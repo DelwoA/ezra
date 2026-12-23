@@ -37,5 +37,8 @@ struct RootView: View {
         }
         .onChange(of: services.library.hasUsableModel) { services.publishStatus() }
         .onChange(of: services.settings.hapticsEnabled) { services.publishStatus() }
+        .onChange(of: services.settings.sessionTimeout) { _, timeout in
+            services.session.timeout = timeout.duration
+        }
     }
 }

@@ -131,7 +131,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - The SDK declares `documentIdentifier` as never nil, but it was nil for a moment while text changed, and that crashed the keyboard. The keyboard now treats it as an unknown field.
 - `HandoffFlagTests` covers the flag. A build with the flag off was not tried by hand.
 - Landscape, dark mode and a phone without a home button were not checked.
-- The UI tests do not run in CI yet.
+- The UI tests do not run in CI yet. Each of the seven passed on a Simulator that was already set up. The one complete run of the script ended before the first test, when the test runner stopped on a very busy Mac.
 
 **Device checklist (iPhone 12)**
 
@@ -153,9 +153,17 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 
 **Acceptance criteria**
 
-- [ ] With a test clock: 15 minutes without use ends the session, use extends it, and 60 minutes always ends it.
-- [ ] A dictation running at the cap finishes, and then the session ends.
-- [ ] No audio outside a dictation reaches the disk.
+- [x] With a test clock: 15 minutes without use ends the session, use extends it, and 60 minutes always ends it. `WarmSessionTests`.
+- [x] A dictation running at the cap finishes, and then the session ends. `WarmSessionTests`.
+- [x] No audio outside a dictation reaches the disk. No code writes audio at all, and `WarmSourceTests` shows that only 0.4 seconds stay in memory.
+
+**Shown so far, without an iPhone**
+
+- `SpeechChunkerTests` and `DictationProcessorTests` show that chunks are transcribed while the recording goes on, that no sample is lost or used twice, and that memory holds at most 28 seconds of audio waiting for a cut.
+- `SessionStatusTests` and the random sequences in `NoDuplicateTests` cover sessions that end by time, by Stop, by an interruption and with the process.
+- In the iOS 27.2 Simulator, with made-up audio and a made-up transcript, one session held several dictations, and one of them was started, transcribed and delivered while another app was on screen. The app also stopped answering there for many seconds. A likely reason is that made-up audio does not count as recording, so iOS pauses the app, but this was not proven. The Simulator cannot answer the question of background recording.
+- iOS accepted the Live Activity in the Simulator. Nobody has seen it drawn or pressed its Stop button yet.
+- The UI tests from M2 were not run again after these changes.
 
 **Device checklist (iPhone 12)**
 
@@ -164,6 +172,10 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [ ] A phone call during recording ends the session with a clear message.
 - [ ] Stop in the Live Activity turns off the orange indicator.
 - [ ] The session works with Live Activities disabled.
+- [ ] The Live Activity looks right on the Lock Screen and in the Dynamic Island, and says "Session ended" after the app was force-quit.
+- [ ] Music in another app goes on during a session, and the recording is still good enough.
+- [ ] Connecting and disconnecting a headset ends the session with a clear message.
+- [ ] Dictations longer than 30 seconds, with and without pauses, in a quiet and in a loud room: no words lost at the seams.
 - [ ] Battery use over a 15-minute session.
 - [ ] Opening the camera and a large game: record whether iOS closes Ezra, and check that the keyboard recovers.
 

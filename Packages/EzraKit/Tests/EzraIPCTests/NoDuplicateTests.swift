@@ -30,11 +30,13 @@ import Testing
             var trace: [Int] = []
             var dictation = 0
             for _ in 0..<60 {
-                let step = Int.random(in: 0..<16, using: &random)
+                let step = Int.random(in: 0..<17, using: &random)
                 trace.append(step)
                 switch step {
                 case 0: world.launchHost()
-                case 1: world.killHost()
+                case 1:
+                    if Bool.random(using: &random) { world.host?.terminate(now: world.now) }
+                    world.killHost()
                 case 2: world.restartKeyboard()
                 case 3: world.showKeyboard()
                 case 4, 5: world.tapMic()
@@ -50,6 +52,9 @@ import Testing
                     world.refresh(
                         crashingAt: Bool.random(using: &random) ? .beforeInserting : .afterInserting)
                 case 14: world.losesSignals.toggle()
+                case 15:
+                    let ends = Int.random(in: 0..<4, using: &random) == 0
+                    world.setSession(expiresAt: ends ? nil : world.now.addingTimeInterval(900))
                 default:
                     world.wait([0.1, 0.5, 5, 700].randomElement(using: &random)!)
                     if Int.random(in: 0..<4, using: &random) == 0 { world.field = UUID() }

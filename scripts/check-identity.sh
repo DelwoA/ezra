@@ -58,12 +58,17 @@ expect() {
 }
 app_info="$app/Info.plist"
 keyboard_info="$app/PlugIns/EzraKeyboard.appex/Info.plist"
+activity_info="$app/PlugIns/EzraLiveActivity.appex/Info.plist"
 expect "$app_info" CFBundleIdentifier com.example.zed
 expect "$app_info" CFBundleDisplayName 'Zed Voice'
 expect "$app_info" CFBundleURLTypes.0.CFBundleURLName com.example.zed
 expect "$app_info" CFBundleURLTypes.0.CFBundleURLSchemes.0 zedvoice
 expect "$keyboard_info" CFBundleIdentifier com.example.zed.keyboard
 expect "$keyboard_info" CFBundleDisplayName 'Zed Keys'
+expect "$activity_info" CFBundleIdentifier com.example.zed.liveactivity
+expect "$activity_info" CFBundleDisplayName 'Zed Voice'
+# It gets everything from ActivityKit, so it needs no access to the shared files.
+expect "$activity_info" AppGroupID nothing
 for info in "$app_info" "$keyboard_info"; do
     expect "$info" AppBundleIDBase com.example.zed
     expect "$info" AppGroupID group.com.example.zed
@@ -75,6 +80,8 @@ for file in App/EzraApp/EzraApp.entitlements Keyboard/EzraKeyboard/EzraKeyboard.
     [ "$actual" = '{"com.apple.security.application-groups":["$(APP_GROUP_ID)"]}' ] ||
         report "$file must contain only the App Group setting" "$actual"
 done
+found=$(find Widgets -name '*.entitlements')
+[ -z "$found" ] || report "the Live Activity must have no entitlements" "$found"
 found=$(grep -rlF "$bundle_id_base" "$app" || true)
 [ -z "$found" ] || report "the renamed build still contains $bundle_id_base" "$found"
 

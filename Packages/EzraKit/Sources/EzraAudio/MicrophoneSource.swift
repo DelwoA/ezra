@@ -27,7 +27,11 @@
             stop()
             let session = AVAudioSession.sharedInstance()
             do {
-                try session.setCategory(.record, mode: .default)
+                // A session can last an hour, so music in other apps must go on, and must not move to the
+                // earpiece. `record` would silence it and cannot be mixed.
+                try session.setCategory(
+                    .playAndRecord, mode: .default,
+                    options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
                 // iOS mutes haptics during a recording unless the recording app asks otherwise.
                 try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
                 try session.setActive(true)

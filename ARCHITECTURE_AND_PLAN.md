@@ -2,7 +2,7 @@
 
 Ezra is an offline dictation keyboard for iOS that runs Whisper on the phone. This document records the design, the evidence behind it and the decisions taken.
 
-- **Status:** M0 (scaffold) is done. M1 (Whisper in the app) and M2 (keyboard and IPC) are built and checked in the Simulator. M0.5 (hardware validation) and all measurements on iPhones are still open.
+- **Status:** M0 (scaffold) is done. M1 (Whisper in the app), M2 (keyboard and IPC) and M3 (warm session) are built and checked without an iPhone. M0.5 (hardware validation) and all measurements on iPhones are still open.
 - **Last updated:** 23 December 2026.
 - **Related:** [UX](docs/UX_AND_QOL.md), [milestones](docs/MILESTONES.md), [feature map](docs/FEATURE_MAP.md).
 
@@ -101,9 +101,9 @@ We found no published figures for Whisper `small` on an iPhone 12.
 |---|---|---|---|
 | `EzraApp` | App, SwiftUI | M0 | All packages |
 | `EzraKeyboard` | Keyboard extension, UIKit only | M0 | `EzraIPC`, `EzraFormatting` |
-| `EzraLiveActivity` | WidgetKit extension | M3 | Shared activity attributes only |
+| `EzraLiveActivity` | WidgetKit extension | M3 | No package. It compiles `Widgets/Shared` together with the app. |
 
-The Live Activity waits until M3 because an empty extension proves nothing. Its Stop button uses `LiveActivityIntent`, which runs in the host process, so it needs no IPC.
+The Stop button of the Live Activity uses `LiveActivityIntent`, which runs in the host process. The extension therefore needs no IPC and has no App Group entitlement.
 
 ### 4.2 Two packages
 
@@ -115,12 +115,14 @@ ezra/
 ├── project.yml                    XcodeGen input; .xcodeproj is never committed
 ├── App/EzraApp/
 ├── Keyboard/EzraKeyboard/
-├── Widgets/EzraLiveActivity/      M3
+├── Widgets/
+│   ├── EzraLiveActivity/          what the Live Activity looks like
+│   └── Shared/                    its attributes and Stop intent, also compiled into the app
 ├── Packages/
 │   ├── EzraKit/                   no third-party dependencies
 │   │   ├── EzraIPC                contract, file store, both sides' decisions, identity reader, feature flags
 │   │   ├── EzraFormatting         formatter, commands, glossary, insertion and undo planning, key layouts
-│   │   ├── EzraAudio              capture, conversion, silence detection
+│   │   ├── EzraAudio              microphone, warm session and its limits, conversion, splitting at pauses
 │   │   └── EzraInference          SpeechEngine, models (catalogue, download, storage), load guard, fake engine
 │   └── EzraWhisperKit/            depends on EzraKit and WhisperKit 1.2.0
 ├── scripts/
@@ -185,7 +187,7 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `mode`, `createdAt`, `expiresAt` |
 | `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `sessionExpiresAt`, `hapticsEnabled`, `error` |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `error` |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt` |
 | `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The keyboard compares the file's modification time, so the last level of a dead host does not look like live audio. |
 
@@ -210,7 +212,7 @@ idle -> preparing -> recording -> transcribing -> ready
 - **Late host:** the host ignores a `record` intent after `expiresAt`, so it can never start recording long after the tap. `expiresAt` is 2 seconds for a warm request and 60 seconds for a handoff.
 - **Quick stop:** `finish` can replace `record` before the host reads it. The host then reports `noSpeech`.
 - **New request:** the latest `requestId` wins, and the host cancels the earlier one.
-- **Is the host there?** When the keyboard appears, it reads `status.json`, then posts a probe notification. A running host updates `updatedAt`. The keyboard can then show the right route before the user taps. A host answers only while it could start the microphone, or while a dictation is running. In M2 that means while it is on screen.
+- **Is the host there?** When the keyboard appears, it reads `status.json`, then posts a probe notification. A running host updates `updatedAt`. The keyboard can then show the right route before the user taps. A host answers only while it could start the microphone, or while a dictation is running. It could start the microphone while it is on screen or has a session. `canRecord` says the same in the file: when a session ends, the host writes `false` at once, so a keyboard on screen does not go on showing "Ready".
 
 While a request is in progress, the keyboard reads the files every 200 ms and sends a probe every second. After 3.5 seconds without a sign of life it says that the app stopped.
 
@@ -244,7 +246,10 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | Keyboard dies after claiming | A receipt without `deliveredAt` | Chip only |
 | Receipt cannot be written or read | An error | Chip only; without a receipt the chip inserts nothing |
 | Keyboard dies after delivery | A complete receipt | Nothing more to do |
-| Phone call or Siri | `failed(interrupted)` | Session ends |
+| Phone call, Siri or a change of the microphone | `failed(interrupted)` if a recording was running, and `canRecord: false` | Session ends; the next tap opens the host |
+| Session ends by time or by Stop | `canRecord: false` | The next tap opens the host. A recording that was running is transcribed first |
+| User swipes the host away, and iOS tells it | `failed(hostRestarted)` if work was running, and `canRecord: false` | Keyboard knows at once. Without the warning it finds out through the probe |
+| iOS refuses to transcribe in the background | No answer to a probe, because the host turns the microphone off and is paused | Keyboard asks the user to open Ezra, which finishes the text |
 | App updated during a request | An unknown `v` | File ignored |
 
 ### 5.6 How long data is kept
@@ -252,7 +257,7 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | Data | Deleted |
 |---|---|
 | Glossary | When the user deletes an entry, or the app |
-| Audio of a dictation | When it is transcribed, cancelled or failed |
+| Audio of a dictation | Chunk by chunk, once each is transcribed. All of it when the dictation is cancelled or fails |
 | Audio outside a dictation | Never written to disk; only the last 0.4 seconds are in memory |
 | Result text | When the receipt shows delivery, or after 10 minutes |
 | Receipt | By the keyboard, once its result is gone |
@@ -263,16 +268,24 @@ The host deletes results, so if iOS kills it first, the text stays until its nex
 
 ### 6.1 Warm session
 
-1. The host starts the microphone in the foreground and starts the Live Activity.
-2. Audio flows all the time. A capture flag decides whether it is kept.
+1. The host starts the microphone in the foreground and starts the Live Activity. A dictation does this, and so does "Keep the microphone ready" in the app.
+2. Audio flows all the time. A capture flag decides whether it is kept (`WarmSource`).
 3. The user taps the mic in the keyboard, and the host sets the flag.
-4. The host transcribes finished chunks at pauses while recording continues. If the last chunk is short, little work is left after stop.
+4. The host transcribes finished chunks at pauses while recording continues, so little work is left after stop.
 5. The user stops. The host transcribes the rest, joins and formats the text, and writes one result.
 6. The keyboard inserts it.
 
 The microphone stays on until transcription ends. If it stopped earlier, iOS could suspend the host in the middle.
 
-**Session end:** `min(lastUse + timeout, start + 60 minutes)`. The default timeout is 15 minutes. A use is the start or the end of a dictation. A dictation running at the cap finishes first.
+**Session end:** `min(lastUse + timeout, start + 60 minutes)`, in `SessionPolicy`. The default timeout is 15 minutes; the user can choose 5 minutes, 1 hour or Off. Off means that the microphone stops with each dictation. A use is the start or the end of a dictation. A dictation running at the cap finishes first, but the microphone is off 10 minutes after the cap whatever happens, so a transcription that hangs cannot keep it on. `WarmSession` takes its clock as a parameter, and the tests move it by hand.
+
+**Chunks:** `SpeechChunker` cuts in the middle of the first half second of quiet after 15 seconds. Without a pause it cuts at 28 seconds, at the quietest place of the last 5, because Whisper hears 30 seconds at a time. "Quiet" is 20 dB below the loudest moment so far. Every sample is in exactly one chunk, so nothing is transcribed twice and joining needs no matching of words. A chunk 30 dB below the loudest moment is skipped, because Whisper invents sentences for silence. The spoken commands, glossary and filler rules run on the joined text. Both thresholds are guesses until someone tests them with real speech in real rooms **(unproven)**. If one chunk fails, the whole dictation fails, because half a text would look complete.
+
+**In the background:** if transcription fails while another app is on screen, the host lets the user finish speaking, turns the microphone off and waits. iOS then pauses it, the keyboard says that Ezra has to be opened, and the text is finished there. Whether iOS allows the Neural Engine in the background at all is question 1 of M0.5.
+
+**Other audio:** the session uses `playAndRecord` with `mixWithOthers`, so that music in other apps goes on. The recording category would silence it for the whole session. What this does to the sound of the recording is **(unproven)**.
+
+**Live Activity:** it shows a countdown, or the time of the running dictation, and Stop. If the user turned Live Activities off or iOS refuses one, the session works the same, and the app shows its state. Its stale date is the end of the session, so an activity that a crash leaves behind says "Session ended" by itself. The next launch removes it.
 
 ### 6.2 Handoff
 
@@ -282,8 +295,6 @@ The microphone stays on until transcription ends. If it stopped earlier, iOS cou
 4. The keyboard inserts the text or shows the chip.
 
 `EzraFeatureFlags.coldHandoffEnabled` is one constant in `EzraIPC`. When it is false, no code path opens the host, and the keyboard asks the user to open Ezra instead. The only way to open the app is `HostLauncher`, which accepts nothing but a `HandoffLink`, and no `HandoffLink` can be made while the flag is off. A test walks through every state with the flag off, and `check-boundaries.sh` allows opening links only in `HostLauncher.swift`.
-
-In M2 there is no session yet, so iOS stops the microphone when the user leaves Ezra. The user therefore speaks and stops inside Ezra, and then swipes back. M3 adds step 3.
 
 **Open problem.** The keyboard is UIKit only, and the commonly recommended way to open an app from a keyboard is a SwiftUI `Link`. UIKit has no equivalent control. The candidates are `extensionContext.open`, which Apple documents for other extension types, and `UIApplication.open` reached through the responder chain. `HostLauncher` tries them in this order. In the iOS 27.2 Simulator the app opens; phones and App Review are **(unproven)**, and M0.5 tests them. If only `Link` works, maintainers must choose between one small SwiftUI exception and switching off the flag.
 
@@ -395,7 +406,7 @@ whisper.cpp comes last because its Metal path [cannot run in the background](htt
 - The capture flag and pre-roll buffer sit behind a `Mutex` from the `Synchronization` module, held for a short copy only.
 - Darwin callbacks go into an `AsyncStream<Void>` that keeps only the newest value.
 - Audio is converted to 16 kHz mono Float32.
-- An interruption or a loss of the input route ends the session.
+- An interruption or a change of the audio hardware ends the session. The user starts the next one, because iOS may not allow the microphone to start in the background.
 
 ## 9. Checks and CI
 
@@ -409,9 +420,10 @@ Trust is built in four layers: architecture, static checks, real verification, t
 |---|---|
 | `swift format lint --strict` | Code is not formatted. The tool comes with Xcode 27.2; nothing to install. |
 | `swift test` in `EzraKit` and `EzraWhisperKit` | A unit test fails |
-| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting`, opens a link outside `HostLauncher.swift`, or uses the glossary or formatter. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
+| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting`, opens a link outside `HostLauncher.swift`, or uses the glossary or formatter. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
 | `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |
 | `xcodegen generate` and a Release Simulator build | The project does not build without signing |
+| `check-live-activity-binary.sh` | The Live Activity links an audio, Core ML or network framework or contains code of our packages, or the app does not declare Live Activities and exactly the `audio` background mode |
 | `check-keyboard-binary.sh` | The keyboard links Core ML, AVFAudio, Speech, SwiftUI or WebKit, or contains WhisperKit symbols |
 
 The binary check uses a Release build, because Debug builds move code into a separate library. It uses both `otool -L` for frameworks and `nm` for symbols, because Swift packages are linked statically and do not show in `otool`.
@@ -459,7 +471,7 @@ M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IP
 | Background Neural Engine work fails or is refused | M0.5 question 1; CPU fallback; redesign before M1 if that is too slow |
 | First load is killed on 4 GB phones | Loading guard, smaller model, M0.5 question 3 |
 | App Review rejects the handoff under 4.4.1 | `coldHandoffEnabled` off; the warm session still works from the app |
-| App Review questions the background microphone | Started by the user, Live Activity with Stop, time limits, review notes |
+| App Review questions the background microphone | Started by the user, Live Activity with Stop, time limits, [review notes](docs/APP_REVIEW_NOTES.md) |
 | No public way to open the app from a UIKit keyboard | M0.5 question 5; flag off, or a maintainer decision on `Link` |
 | iOS closes the host while other apps run | Probe and acknowledgement detect it; handoff restarts it |
 | Text goes into the wrong field | Field check, then the chip |

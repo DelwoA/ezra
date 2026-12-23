@@ -25,9 +25,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Dictation")
                 } footer: {
-                    Text(
-                        "The microphone setting is saved now, but has no effect yet. For now, each dictation from the keyboard opens this app."
-                    )
+                    Text(sessionExplanation)
                 }
 
                 Section {
@@ -61,6 +59,16 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+        }
+    }
+
+    private var sessionExplanation: LocalizedStringResource {
+        if services.settings.sessionTimeout == .off {
+            "The microphone turns off after each dictation, and each dictation from the keyboard opens this app."
+        } else if services.session.activity.isAllowed {
+            "After a dictation the microphone stays on for this long, so that you can dictate again without opening this app. It never stays on for more than an hour. Only what you dictate is kept."
+        } else {
+            "After a dictation the microphone stays on for this long, but never for more than an hour. Live Activities are off, so the Lock Screen does not show it. You can end the session in Dictate."
         }
     }
 

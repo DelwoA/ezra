@@ -25,7 +25,7 @@ public final class HostSession {
         self.post = post
         status =
             (try? store.readStatus())?.afterRelaunch(hostLaunchId: launchId, at: now)
-            ?? StatusRecord(hostLaunchId: launchId, updatedAt: now, setup: .needsModel)
+            ?? StatusRecord(hostLaunchId: launchId, updatedAt: now, setup: .needsModel, canRecord: false)
         save(at: now)
         deleteFinishedResults(now: now)
     }
@@ -40,6 +40,21 @@ public final class HostSession {
     public func publish(setup: StatusRecord.Setup, hapticsEnabled: Bool, now: Date) {
         status.setup = setup
         status.hapticsEnabled = hapticsEnabled
+        save(at: now)
+    }
+
+    /// The app came to the screen or left it, or its session started, was used or ended. The keyboard learns
+    /// at once that it has to open the app again, whatever the reason.
+    public func publish(canRecord: Bool, sessionExpiresAt: Date?, now: Date) {
+        status.canRecord = canRecord
+        status.sessionExpiresAt = sessionExpiresAt
+        save(at: now)
+    }
+
+    /// iOS is about to end this process. A crash leaves this out, and then the next launch or the keyboard's
+    /// probe finds the same thing out later.
+    public func terminate(now: Date) {
+        status = status.afterRelaunch(hostLaunchId: UUID(), at: now)
         save(at: now)
     }
 

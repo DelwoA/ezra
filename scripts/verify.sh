@@ -17,6 +17,7 @@ build_lane() {
     local app
     app=$(scripts/build-simulator.sh build/release)
     scripts/check-keyboard-binary.sh "$app"
+    scripts/check-live-activity-binary.sh "$app"
     scripts/check-identity.sh build/identity
 }
 test_lane() {
@@ -25,7 +26,7 @@ test_lane() {
 }
 
 echo "==> Format"
-swift format lint --strict --recursive App Keyboard UITests Packages/*/Package.swift Packages/*/Sources Packages/*/Tests
+swift format lint --strict --recursive App Keyboard Widgets UITests Packages/*/Package.swift Packages/*/Sources Packages/*/Tests
 echo "==> Boundaries"
 scripts/check-boundaries.sh
 echo "==> Project"

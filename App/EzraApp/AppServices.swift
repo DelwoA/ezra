@@ -10,6 +10,7 @@ final class AppServices {
     let identity: AppIdentity
     let settings: AppSettings
     let library: ModelLibrary
+    let session: SessionController
     let dictation: DictationController
     let glossary: GlossaryLibrary
     let keyboard: KeyboardLink
@@ -46,10 +47,19 @@ final class AppServices {
                 needsMicrophone = false
             }
         #endif
+        session = SessionController(microphone: source, timeout: settings.sessionTimeout.duration)
         dictation = DictationController(
-            source: source, engine: speech, settings: settings, library: library, glossary: glossary,
+            session: session, engine: speech, settings: settings, library: library, glossary: glossary,
             needsMicrophone: needsMicrophone)
-        keyboard = KeyboardLink(identity: identity, dictation: dictation)
+        keyboard = KeyboardLink(identity: identity, dictation: dictation, microphone: session)
+        session.onChange = { [weak keyboard] in keyboard?.publishSession() }
+    }
+
+    /// iOS is about to end the app, for example because the user swiped it away.
+    func terminate() {
+        session.end(.stopped)
+        keyboard.terminate()
+        SessionActivity.endAllBeforeTermination()
     }
 
     /// Tells the keyboard whether the app is set up, and which settings concern it.
@@ -83,7 +93,7 @@ final class AppServices {
                     let time = Double(index) / Double(PCM16kMono.sampleRate)
                     return Float(0.3 * sin(time * 1_400) * abs(sin(time * 2.3) * sin(time * 7.1)))
                 }
-                source = FixtureAudioSource(PCM16kMono(samples: samples), isRealTime: true)
+                source = FixtureAudioSource(PCM16kMono(samples: samples), isRealTime: true, repeats: true)
                 engine = FakeSpeechEngine(
                     responses: Array(
                         repeating: .text(

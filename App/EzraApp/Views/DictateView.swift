@@ -31,7 +31,11 @@ struct DictateView: View {
 
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if canRecord || dictation.isBusy { controls }
+                if canRecord || dictation.isBusy {
+                    controls
+                    SessionRow(
+                        session: services.session, isOffered: services.settings.sessionTimeout != .off)
+                }
             }
             .padding()
             .navigationTitle(services.identity.displayName)
@@ -69,7 +73,7 @@ struct DictateView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 if dictation.request != nil {
-                    Text("Tap Stop when you are done, and then go back.").font(.headline)
+                    SwipeBackHint(text: "Swipe right along the bottom edge to go back, and keep speaking.")
                 }
             }
         case .transcribing:
@@ -77,7 +81,12 @@ struct DictateView: View {
         case .finished(let result, let reachedLimit):
             VStack {
                 ResultView(result: result, reachedLimit: reachedLimit)
-                if dictation.request != nil { SwipeBackHint() }
+                if dictation.request != nil {
+                    SwipeBackHint(
+                        text:
+                            "Swipe right along the bottom edge to go back. Your text is waiting in the keyboard."
+                    )
+                }
             }
         case .failed where !canRecord:
             idle
@@ -166,14 +175,58 @@ struct DictateView: View {
     }
 }
 
+/// Says whether the microphone is on, and turns it on or off without a dictation.
+private struct SessionRow: View {
+    let session: SessionController
+    let isOffered: Bool
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if let expiresAt = session.expiresAt {
+                HStack {
+                    Label {
+                        if session.isInUse {
+                            Text("Microphone on")
+                        } else {
+                            Text("Microphone ready until \(expiresAt, format: .dateTime.hour().minute())")
+                        }
+                    } icon: {
+                        Image(systemName: "mic.fill").foregroundStyle(.orange)
+                    }
+                    Button("End session") { session.end(.stopped) }.accessibilityIdentifier("end-session")
+                }
+            } else {
+                if let reason { Text(reason).foregroundStyle(.secondary) }
+                if isOffered {
+                    Button("Keep the microphone ready") { session.start() }
+                        .accessibilityIdentifier("start-session")
+                }
+            }
+        }
+        .font(.footnote)
+        .multilineTextAlignment(.center)
+        .frame(minHeight: 44)
+        .padding(.top, 8)
+    }
+
+    private var reason: LocalizedStringKey? {
+        switch session.lastEnd {
+        case .interrupted: "The session ended because of a call, another app or a change of the microphone."
+        case .needsForeground: "iOS did not allow transcription in the background."
+        case .expired, .stopped, nil: nil
+        }
+    }
+}
+
 /// iOS does not let an app send the user back, so this shows the gesture.
 private struct SwipeBackHint: View {
+    let text: LocalizedStringKey
     @State private var isMoved = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 10) {
-            Text("Swipe right along the bottom edge to go back. Your text is waiting in the keyboard.")
+            Text(text)
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
             Image(systemName: "hand.point.up.left")

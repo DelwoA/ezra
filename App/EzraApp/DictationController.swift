@@ -45,27 +45,30 @@ final class DictationController {
     private(set) var levels = [Float](repeating: 0, count: levelCount)
 
     @ObservationIgnored private let recorder: DictationRecorder
-    @ObservationIgnored private let processor: DictationProcessor
+    @ObservationIgnored private let engine: any SpeechEngine
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let library: ModelLibrary
     @ObservationIgnored private let glossary: GlossaryLibrary
+    @ObservationIgnored private let session: SessionController
     @ObservationIgnored var onReport: ((UUID, Report) -> Void)?
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var isStopRequested = false
     @ObservationIgnored private var isActive = true
     @ObservationIgnored private var leftDuringTranscription = false
-    @ObservationIgnored private var whenActive: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private var backgroundTime: BackgroundTime?
+    @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
 
     /// True when the app has what it needs apart from the model, as with a made-up engine.
     let needsModel: Bool
     let needsMicrophone: Bool
 
     init(
-        source: any AudioSource, engine: any SpeechEngine, settings: AppSettings, library: ModelLibrary,
+        session: SessionController, engine: any SpeechEngine, settings: AppSettings, library: ModelLibrary,
         glossary: GlossaryLibrary, needsMicrophone: Bool = true
     ) {
-        recorder = DictationRecorder(source: source)
-        processor = DictationProcessor(engine: engine)
+        recorder = DictationRecorder(source: session.source)
+        self.session = session
+        self.engine = engine
         self.settings = settings
         self.library = library
         self.glossary = glossary
@@ -114,16 +117,11 @@ final class DictationController {
         work?.cancel()
     }
 
-    /// Without a session, iOS stops the microphone when the app leaves the screen. Keep what was said.
+    /// A session keeps the microphone on while the app is not on screen, so recording goes on.
     func setActive(_ active: Bool) {
         isActive = active
-        if active {
-            for continuation in whenActive { continuation.resume() }
-            whenActive = []
-        } else {
-            leftDuringTranscription = true
-            if phase == .recording { stop() }
-        }
+        if !active { leftDuringTranscription = true }
+        wake()
     }
 
     private func run(for request: Request?) async {
@@ -142,28 +140,51 @@ final class DictationController {
             phase = .microphoneDenied
             return report(.failed(.microphoneDenied))
         }
+        // iOS starts the microphone only while the app is on screen. A request that comes too late must fail
+        // now, and not start recording whenever the user opens the app again.
+        guard isActive || session.isActive else {
+            phase = .failed(message: UserMessage.text(for: AudioError.microphoneUnavailable))
+            return report(.failed(.interrupted))
+        }
         elapsed = .zero
         levels = [Float](repeating: 0, count: Self.levelCount)
         phase = .recording
+        let processor = DictationProcessor { [weak self] audio in
+            guard let self else { throw CancellationError() }
+            return try await transcribe(audio)
+        }
+        defer {
+            processor.cancel()
+            endBackgroundTime()
+            session.endUse()
+        }
         do {
-            // A link may just have opened the app, and iOS allows the microphone only once it is active.
-            await untilActive()
-            let recording = try await record(report: report)
+            try session.beginUse()
+            let recording = try await record(into: processor, report: report)
+            // People tap Stop and swipe back at once. Without a session, this gives the work some time.
+            backgroundTime = BackgroundTime()
             phase = .transcribing
+            wake()
             report(.transcribing)
-            let dictation = try await transcribe(recording.audio, mode: request?.mode ?? settings.mode)
+            let mode = request?.mode ?? settings.mode
+            let dictation = try await processor.finish(
+                formatter: TranscriptFormatter(
+                    options: mode == .prompt ? .prompt : .dictation, glossary: glossary.glossary))
             phase = .finished(dictation, reachedLimit: recording.end == .limit)
             report(.finished(text: dictation.text))
         } catch is CancellationError {
             phase = .idle
             report(.cancelled)
         } catch {
+            if error is AudioError { session.end(.interrupted) }
             phase = .failed(message: UserMessage.text(for: error))
             report(.failed(UserMessage.failure(for: error)))
         }
     }
 
-    private func record(report: @escaping (Report) -> Void) async throws -> Recording {
+    private func record(
+        into processor: DictationProcessor, report: @escaping (Report) -> Void
+    ) async throws -> Recording {
         // A stream instead of a task for each update, so that updates stay in order.
         let (updates, continuation) = AsyncStream.makeStream(of: RecordingUpdate.self)
         let display = Task {
@@ -181,32 +202,57 @@ final class DictationController {
             continuation.finish()
             display.cancel()
         }
-        return try await recorder.record { continuation.yield($0) }
+        return try await recorder.record {
+            processor.append($0.samples)
+            continuation.yield($0)
+        }
     }
 
-    /// iOS does not let the app use the Neural Engine in the background. If the user leaves, the work can
-    /// fail, so it runs again when they come back.
-    private func transcribe(_ audio: PCM16kMono, mode: DictationMode) async throws -> Dictation {
-        let formatter = TranscriptFormatter(
-            options: mode == .prompt ? .prompt : .dictation, glossary: glossary.glossary)
-        // People tap Stop and swipe back at once. This gives the work some time to finish.
-        let time = BackgroundTime()
-        defer { time.end() }
+    /// Transcribes one chunk, often while the user is in another app. iOS may refuse the Neural Engine there.
+    /// The chunk is then tried again once the user comes back.
+    private func transcribe(_ audio: PCM16kMono) async throws -> Transcript {
         if needsModel { try await library.waitUntilReady() }
         while true {
-            await untilActive()
-            leftDuringTranscription = false
+            leftDuringTranscription = !isActive
             do {
-                return try await processor.process(audio, formatter: formatter)
-            } catch  where leftDuringTranscription && !Task.isCancelled && !(error is DictationError) {
-                continue
+                return try await engine.transcribe(audio, options: .init())
+            } catch  where leftDuringTranscription && !Task.isCancelled {
+                // Let the user finish speaking first.
+                await wait { self.isActive || self.phase != .recording }
+                if !isActive {
+                    // Nothing more can happen until the user opens the app, so the microphone must not stay on.
+                    // iOS then pauses the app, and the keyboard asks the user to open it.
+                    session.end(.needsForeground)
+                    endBackgroundTime()
+                    await wait { self.isActive }
+                }
+                try Task.checkCancellation()
             }
         }
     }
 
-    private func untilActive() async {
-        guard !isActive else { return }
-        await withCheckedContinuation { whenActive.append($0) }
+    // MARK: Waiting for the app or the user
+
+    /// Returns when the condition is true or the task is cancelled.
+    private func wait(until condition: () -> Bool) async {
+        await withTaskCancellationHandler {
+            while !condition(), !Task.isCancelled {
+                await withCheckedContinuation { waiting.append($0) }
+            }
+        } onCancel: {
+            Task { @MainActor in self.wake() }
+        }
+    }
+
+    private func wake() {
+        let resumed = waiting
+        waiting = []
+        for continuation in resumed { continuation.resume() }
+    }
+
+    private func endBackgroundTime() {
+        backgroundTime?.end()
+        backgroundTime = nil
     }
 }
 

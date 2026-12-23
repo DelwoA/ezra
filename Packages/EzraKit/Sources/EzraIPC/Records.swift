@@ -98,6 +98,10 @@ public struct StatusRecord: IPCRecord {
     /// When the first audio arrived. Nil before that.
     public var recordingStartedAt: Date?
     public var setup: Setup
+    /// Whether the host could start the microphone when it wrote this: it is on screen or has a session. Nil
+    /// means yes, because hosts without this field stayed silent when they could not.
+    public var canRecord: Bool?
+    /// When the session ends without another use. Nil without a session.
     public var sessionExpiresAt: Date?
     public var hapticsEnabled: Bool
     public var error: Failure?
@@ -105,7 +109,8 @@ public struct StatusRecord: IPCRecord {
     public init(
         hostLaunchId: UUID, updatedAt: Date, requestId: UUID? = nil, ackedSeq: Int? = nil,
         phase: Phase = .idle, recordingStartedAt: Date? = nil,
-        setup: Setup, sessionExpiresAt: Date? = nil, hapticsEnabled: Bool = true, error: Failure? = nil
+        setup: Setup, canRecord: Bool? = nil, sessionExpiresAt: Date? = nil, hapticsEnabled: Bool = true,
+        error: Failure? = nil
     ) {
         v = IPCVersion.current
         self.hostLaunchId = hostLaunchId
@@ -115,6 +120,7 @@ public struct StatusRecord: IPCRecord {
         self.phase = phase
         self.recordingStartedAt = recordingStartedAt
         self.setup = setup
+        self.canRecord = canRecord
         self.sessionExpiresAt = sessionExpiresAt
         self.hapticsEnabled = hapticsEnabled
         self.error = error
@@ -132,6 +138,8 @@ public struct StatusRecord: IPCRecord {
         var next = self
         next.hostLaunchId = newLaunchId
         next.updatedAt = now
+        // The microphone stopped with the old process. The new one says so when it can record.
+        next.canRecord = false
         next.sessionExpiresAt = nil
         if phase.isInProgress {
             next.phase = .failed

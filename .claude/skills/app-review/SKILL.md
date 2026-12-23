@@ -1,0 +1,41 @@
+---
+name: app-review
+description: Use when preparing a TestFlight or App Store submission, answering an App Review message, or changing something a reviewer checks - background audio, session limits, the Live Activity, the handoff, Full Access, permission texts, network use or privacy. Covers what must stay true and which document to update.
+---
+
+# App Review
+
+`docs/APP_REVIEW_NOTES.md` is what the reviewer reads. Every sentence in it must be true of the build that is submitted.
+
+## Promises the code must keep
+
+| Promise | Where it is kept | What proves it |
+|---|---|---|
+| The microphone starts only while the app is on screen, after a tap | `DictationController`, `HostSession.isExpected` | `CrashTests`, `HandoffFlagTests` |
+| A session ends after the timeout, and after 60 minutes at the latest | `SessionPolicy`, `WarmSession` | `WarmSessionTests` |
+| Outside a dictation only 0.4 seconds of audio are kept, in memory | `WarmSource` | `WarmSourceTests` |
+| Stop turns the microphone off at once | `StopSessionIntent`, `WarmSession.end` | `WarmSessionTests`, and an iPhone |
+| The Live Activity carries no words | `SessionAttributes` | `check-boundaries.sh` |
+| Only the model downloader uses the network | `ModelDownloader` | `check-boundaries.sh` |
+| The background mode is `audio` and nothing else | `App/EzraApp/Info.plist` | `check-live-activity-binary.sh` |
+| QWERTY works without Full Access | `KeyGridView` | `TypingUITests` |
+
+## When you change one of them
+
+1. Change the notes in the same pull request: the text for the reviewer, the test steps and the table of guidelines.
+2. Change the text the user sees: `NSMicrophoneUsageDescription`, the Settings footers, the keyboard messages.
+3. Do not add a background mode, an entitlement or a network request without a maintainer's approval.
+
+## Before a submission
+
+1. Read the current guidelines. Section numbers and wording change, so do not rely on memory or on our notes.
+2. Decide on `EzraFeatureFlags.coldHandoffEnabled` with a maintainer. Opening the app from the keyboard is the most likely reason for a rejection under 4.4.1.
+3. Work through "Before each submission" in the notes on a physical iPhone, with the `device-proof` skill.
+4. Submitting is a maintainer's decision. Prepare it, and stop there.
+
+## After a rejection
+
+1. Quote the guideline and the reviewer's words exactly. Do not guess what they meant; ask in the Resolution Center if it is unclear.
+2. If it is about the handoff, turn the flag off, run `scripts/verify.sh`, and change the test steps as the notes describe.
+3. If it is about background audio, answer with the limits, the Live Activity and test step 8. Never hide or shorten what the microphone does.
+4. Record the outcome in section 11 of `ARCHITECTURE_AND_PLAN.md`.

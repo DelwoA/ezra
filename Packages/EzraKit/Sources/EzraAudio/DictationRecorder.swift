@@ -7,17 +7,20 @@ public struct Recording: Equatable, Sendable {
         case limit
     }
 
-    public let audio: PCM16kMono
+    public let duration: Duration
     public let end: End
 }
 
 public struct RecordingUpdate: Equatable, Sendable {
+    /// The new audio since the last update.
+    public let samples: [Float]
     /// From 0 to 1.
     public let level: Float
+    /// Of the whole recording so far.
     public let duration: Duration
 }
 
-/// Collects one dictation from an audio source. The audio stays in memory and is never written to disk.
+/// Takes one dictation from an audio source and passes it on piece by piece. It keeps no audio itself.
 public struct DictationRecorder: Sendable {
     public static let maximumDuration = Duration.seconds(300)
 
@@ -30,24 +33,27 @@ public struct DictationRecorder: Sendable {
     }
 
     /// Records until `stop`, the maximum duration, a failure or cancellation. The source is stopped in every
-    /// case. A failure or cancellation discards the audio.
-    public func record(onUpdate: @Sendable (RecordingUpdate) -> Void = { _ in }) async throws -> Recording {
+    /// case.
+    public func record(onUpdate: @Sendable (RecordingUpdate) -> Void) async throws -> Recording {
         try Task.checkCancellation()
         let stream = try source.start()
         defer { source.stop() }
-        var audio = PCM16kMono(samples: [])
+        var count = 0
         var end = Recording.End.stopped
         for try await piece in stream {
-            let kept = piece.prefix(maximumSamples - audio.samples.count)
-            audio.samples.append(contentsOf: kept)
-            onUpdate(RecordingUpdate(level: AudioLevel.level(of: kept), duration: audio.duration))
-            if audio.samples.count >= maximumSamples {
+            let kept = Array(piece.prefix(maximumSamples - count))
+            count += kept.count
+            onUpdate(
+                RecordingUpdate(
+                    samples: kept, level: AudioLevel.level(of: kept),
+                    duration: PCM16kMono.duration(ofSamples: count)))
+            if count >= maximumSamples {
                 end = .limit
                 break
             }
         }
         try Task.checkCancellation()
-        return Recording(audio: audio, end: end)
+        return Recording(duration: PCM16kMono.duration(ofSamples: count), end: end)
     }
 
     public func stop() {

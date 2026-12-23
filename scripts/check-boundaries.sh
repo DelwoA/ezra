@@ -37,12 +37,20 @@ found=$(grep -nE '\.package\(|\.binaryTarget\(|\.plugin\(' Packages/EzraKit/Pack
 
 # 2. The keyboard, and the packages it links, use only what they need.
 allow_imports Keyboard/EzraKeyboard 'UIKit|Foundation|os|EzraIPC|EzraFormatting'
+# The Live Activity only draws. Its Stop button runs in the app.
+allow_imports Widgets 'ActivityKit|AppIntents|Foundation|SwiftUI|WidgetKit'
 allow_imports Packages/EzraKit/Sources/EzraIPC 'Foundation|Dispatch|notify|os'
 allow_imports Packages/EzraKit/Sources/EzraFormatting 'CoreGraphics|Foundation'
 
-# 3. project.yml gives the keyboard no other package product.
-found=$(awk '/^  [A-Za-z]/ { target = $1 } target == "EzraKeyboard:" && /product:|target:|framework:|sdk:/ { print $NF }' \
-    project.yml | grep -vxE 'EzraIPC|EzraFormatting' || true)
+# 3. project.yml gives the keyboard no other package product, and the Live Activity none at all.
+linked() {
+    awk -v name="$1:" '/^  [A-Za-z]/ { target = $1 } target == name && /product:|target:|framework:|sdk:/ { print $NF }' \
+        project.yml
+}
+grep -qx '  EzraLiveActivity:' project.yml || report "EzraLiveActivity is not in project.yml; update this check"
+found=$(linked EzraLiveActivity)
+[ -z "$found" ] || report "EzraLiveActivity may link no package or framework in project.yml" "$found"
+found=$(linked EzraKeyboard | grep -vxE 'EzraIPC|EzraFormatting' || true)
 [ -z "$found" ] || report "EzraKeyboard may link only EzraIPC and EzraFormatting in project.yml" "$found"
 
 # 4. Only EzraWhisperKit imports WhisperKit.
@@ -76,6 +84,10 @@ found=$(swift_files Keyboard | grep -vxF "$launcher" |
 # 8. Formatting and the glossary run in the app. In the keyboard they would cost memory.
 found=$(swift_files Keyboard | matches 'Glossary|TranscriptFormatter' || true)
 [ -z "$found" ] || report "the keyboard must not format text or load the glossary" "$found"
+
+# 9. What the Live Activity shows is stored by iOS and visible on the Lock Screen, so it holds no words.
+found=$(swift_files Widgets/Shared | matches '(let|var)[[:space:]]+[A-Za-z_]+:[[:space:]]*\[?(String|Substring|AttributedString|Data)' || true)
+[ -z "$found" ] || report "the Live Activity must not carry text" "$found"
 
 [ "$failed" = 0 ] || exit 1
 echo "Boundaries: ok"

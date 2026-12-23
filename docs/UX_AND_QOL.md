@@ -65,15 +65,13 @@ Every failure names its cause: microphone permission missing, model missing, int
 ## Recording
 
 - **Tap:** starts and stops. Works on every route.
-- **Hold:** holding for 0.35 seconds starts push-to-talk, and lifting the finger stops it. It works only during a warm session, because the handoff leaves the app under the finger.
+- **Hold (planned):** holding for 0.35 seconds starts push-to-talk, and lifting the finger stops it. It works only during a warm session, because the handoff leaves the app under the finger.
 - **First word:** during a session the app keeps the last 0.4 seconds of audio in memory, so the first word is not cut off. This audio is never written to disk unless a dictation starts.
 - **Length:** one dictation can last 5 minutes. Ezra then stops and transcribes what it has.
 - **Text arrives once:** the app transcribes while you speak to shorten the wait, but the keyboard inserts only the final text.
 - Ezra never presses Return or Send. In a field where Return sends, searches or goes on, a dictated line break becomes a space.
 
 ## Opening Ezra when no session is active
-
-This is the M3 flow. M2 has no session, so iOS stops the microphone as soon as the user leaves Ezra. Until M3 the app therefore says "Tap Stop when you are done, and then go back", and shows the swipe after the text is ready.
 
 1. The user taps the mic. The keyboard opens the Ezra app, which starts recording at once.
 2. The app shows a large recording state and an animation: swipe right along the bottom edge to go back.
@@ -151,11 +149,15 @@ The keyboard's own insertion also triggers the text-changed callbacks, sometimes
 
 ## Session and Live Activity
 
-- The user can choose Off, 5 minutes, 15 minutes (default) or 1 hour. The time counts from the last use, and each dictation restarts it.
+- The user can choose Off, 5 minutes, 15 minutes (default) or 1 hour. The time counts from the last use, and each dictation restarts it. With Off, the microphone stops after each dictation.
 - A session always ends 60 minutes after it started. If a dictation is running at that moment, it finishes first.
-- The Live Activity shows the remaining time and a Stop button. Stop turns off the microphone at once.
-- If the user has disabled Live Activities, the session still works, and the app and keyboard show its state.
-- A phone call or Siri ends the session. iOS does not let the app restart the microphone from the background, so Ezra says the session ended.
+- A session starts with a dictation, or with "Keep the microphone ready" in the app. The app shows until when the microphone stays on, and an "End session" button.
+- The Live Activity shows the remaining time and a Stop button. Stop turns off the microphone at once. If a recording is running, what was said so far is still transcribed and inserted.
+- During a dictation the Live Activity counts up and says "Dictating". It never shows what was said.
+- If the user has disabled Live Activities, the session still works, and the app and keyboard show its state. Settings says that the Lock Screen does not show the session.
+- If the user swipes the Live Activity away, the session goes on and the activity stays away until the next session.
+- A phone call, Siri or a change of the microphone, such as a headset being connected, ends the session. iOS may not let the app restart the microphone from the background, so Ezra says the session ended.
+- Music in other apps goes on during a session.
 
 ## Onboarding
 

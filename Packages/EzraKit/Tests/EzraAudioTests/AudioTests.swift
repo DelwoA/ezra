@@ -84,6 +84,22 @@ private func buffer(channels: [[Float]], sampleRate: Double) throws -> AVAudioPC
     }
 }
 
+extension DictationRecorder {
+    /// Records and keeps the audio, which the recorder itself does not.
+    fileprivate func collect(
+        onUpdate: @Sendable (RecordingUpdate) -> Void = { _ in }
+    ) async throws -> (audio: PCM16kMono, end: Recording.End) {
+        let samples = Mutex<[Float]>([])
+        let recording = try await record { update in
+            samples.withLock { $0 += update.samples }
+            onUpdate(update)
+        }
+        let audio = PCM16kMono(samples: samples.withLock { $0 })
+        #expect(recording.duration == audio.duration)
+        return (audio, recording.end)
+    }
+}
+
 @Suite(.timeLimit(.minutes(1))) struct DictationRecorderTests {
     private struct SourceBroke: Error {}
 
@@ -103,7 +119,7 @@ private func buffer(channels: [[Float]], sampleRate: Double) throws -> AVAudioPC
 
     @Test func collectsEverySampleAndReportsProgress() async throws {
         let updates = Mutex<[RecordingUpdate]>([])
-        let recording = try await DictationRecorder(source: FixtureAudioSource(second)).record { update in
+        let recording = try await DictationRecorder(source: FixtureAudioSource(second)).collect { update in
             updates.withLock { $0.append(update) }
         }
         #expect(recording.audio == second)
@@ -118,7 +134,7 @@ private func buffer(channels: [[Float]], sampleRate: Double) throws -> AVAudioPC
         let source = SpySource(FixtureAudioSource(second, isRealTime: true))
         // Not a multiple of the source's pieces.
         let recorder = DictationRecorder(source: source, maximumDuration: .milliseconds(250))
-        let recording = try await recorder.record()
+        let recording = try await recorder.collect()
         #expect(recording.end == .limit)
         #expect(recording.audio.samples == Array(second.samples.prefix(4_000)))
         #expect(source.stops.withLock { $0 } > 0, "the microphone must not stay on")
@@ -127,14 +143,14 @@ private func buffer(channels: [[Float]], sampleRate: Double) throws -> AVAudioPC
     @Test func aDictationLastsAtMostFiveMinutes() async throws {
         #expect(DictationRecorder.maximumDuration == .seconds(300))
         let long = PCM16kMono(samples: Array(repeating: 0.1, count: 301 * 16_000))
-        let recording = try await DictationRecorder(source: FixtureAudioSource(long)).record()
+        let recording = try await DictationRecorder(source: FixtureAudioSource(long)).collect()
         #expect(recording.end == .limit)
         #expect(recording.audio.duration == .seconds(300))
     }
 
     @Test func stopKeepsTheAudioSoFar() async throws {
         let recorder = DictationRecorder(source: FixtureAudioSource(second, isRealTime: true))
-        let recording = try await recorder.record { _ in recorder.stop() }
+        let recording = try await recorder.collect { _ in recorder.stop() }
         #expect(recording.end == .stopped)
         #expect(!recording.audio.samples.isEmpty)
         #expect(recording.audio.samples.count < second.samples.count)
@@ -143,14 +159,14 @@ private func buffer(channels: [[Float]], sampleRate: Double) throws -> AVAudioPC
     @Test func aFailureStopsTheSource() async throws {
         let source = SpySource(FixtureAudioSource(second, failure: AudioError.interrupted))
         await #expect(throws: AudioError.interrupted) {
-            try await DictationRecorder(source: source).record()
+            try await DictationRecorder(source: source).collect()
         }
         #expect(source.stops.withLock { $0 } > 0)
     }
 
     @Test func cancellationDiscardsTheAudio() async throws {
         let source = SpySource(FixtureAudioSource(second, isRealTime: true))
-        let work = Task { try await DictationRecorder(source: source).record() }
+        let work = Task { try await DictationRecorder(source: source).collect() }
         try await Task.sleep(for: .milliseconds(150))
         work.cancel()
         await #expect(throws: CancellationError.self) { try await work.value }
@@ -159,8 +175,8 @@ private func buffer(channels: [[Float]], sampleRate: Double) throws -> AVAudioPC
 
     @Test func aSourceCanRecordAgain() async throws {
         let recorder = DictationRecorder(source: FixtureAudioSource(second))
-        #expect(try await recorder.record().audio == second)
-        #expect(try await recorder.record().audio == second)
+        #expect(try await recorder.collect().audio == second)
+        #expect(try await recorder.collect().audio == second)
     }
 
     @Test func readsAnAudioFile() async throws {

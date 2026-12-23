@@ -55,6 +55,7 @@ import Testing
         #expect(new.hostLaunchId == launch)
         #expect(new.updatedAt == now)
         #expect(new.sessionExpiresAt == nil, "the microphone stopped with the old process")
+        #expect(new.canRecord == false)
     }
 
     @Test(arguments: [StatusRecord.Phase.idle, .ready, .cancelled, .failed])

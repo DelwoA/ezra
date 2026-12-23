@@ -5,6 +5,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     /// finished downloads.
     let services = Result { try AppServices() }
 
+    func applicationWillTerminate(_ application: UIApplication) {
+        try? services.get().terminate()
+    }
+
     func application(
         _ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
         completionHandler: @escaping () -> Void

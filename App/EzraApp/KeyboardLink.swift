@@ -17,6 +17,7 @@ final class KeyboardLink {
     private(set) var presence: Presence = .notSeen
 
     @ObservationIgnored private let dictation: DictationController
+    @ObservationIgnored private let microphone: SessionController
     @ObservationIgnored private let urlScheme: String
     @ObservationIgnored private let store: HostStore?
     @ObservationIgnored private let session: HostSession?
@@ -25,8 +26,9 @@ final class KeyboardLink {
     @ObservationIgnored private var pendingHandoff: UUID?
     @ObservationIgnored private var cleanUp: Task<Void, Never>?
 
-    init(identity: AppIdentity, dictation: DictationController) {
+    init(identity: AppIdentity, dictation: DictationController, microphone: SessionController) {
         self.dictation = dictation
+        self.microphone = microphone
         urlScheme = identity.urlScheme
         store = IPCLocation.directory(appGroupID: identity.appGroupID).map(HostStore.init)
         let groupID = identity.appGroupID
@@ -41,10 +43,13 @@ final class KeyboardLink {
 
     // MARK: What the app tells the keyboard
 
-    /// Without a session, iOS lets the app start the microphone only while it is on screen. Only then does the
-    /// app answer, so that the keyboard knows when it has to open the app.
+    /// iOS lets the app start the microphone only while it is on screen. After that, a session keeps it on.
+    /// Without either, the app does not answer, so that the keyboard knows it has to open the app.
+    private var canRecord: Bool { isActive || microphone.isActive }
+
     func setActive(_ active: Bool) {
         isActive = active
+        publishSession()
         guard active else { return }
         refreshPresence()
         session?.deleteFinishedResults(now: .now)
@@ -56,9 +61,21 @@ final class KeyboardLink {
         session?.publish(setup: setup, hapticsEnabled: hapticsEnabled, now: .now)
     }
 
+    /// Call when the session starts, is used or ends.
+    func publishSession() {
+        session?.publish(
+            canRecord: canRecord, sessionExpiresAt: microphone.isActive ? microphone.expiresAt : nil,
+            now: .now)
+    }
+
+    /// iOS is about to end the app.
+    func terminate() {
+        session?.terminate(now: .now)
+    }
+
     private func answerProbe() {
         // A running dictation is worth reporting even while the user is on the way back.
-        guard isActive || session?.status.phase.isInProgress == true else { return }
+        guard canRecord || session?.status.phase.isInProgress == true else { return }
         session?.answerProbe(now: .now)
     }
 
@@ -108,7 +125,7 @@ final class KeyboardLink {
     }
 
     private func readIntent() {
-        switch session?.handleIntent(canRecord: isActive, now: .now) {
+        switch session?.handleIntent(canRecord: canRecord, now: .now) {
         case .start(let id, let mode): dictation.start(.init(id: id, mode: mode))
         case .finish(let id): if dictation.request?.id == id { dictation.stop() }
         case .cancel(let id): if dictation.request?.id == id { dictation.cancel() }

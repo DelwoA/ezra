@@ -2,12 +2,12 @@
 
 Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech model on the iPhone itself, so your voice never leaves the device. It is built first for dictating prompts to AI tools, and works in any app that accepts custom keyboards.
 
-> **Status: M2 is built, but not yet proven on an iPhone.** The app downloads a Whisper model, checks it, and transcribes offline. The keyboard types, opens the app to dictate, and inserts the text. For now you speak inside the app and then swipe back; the session that lets you stay in your own app is M3. Memory, speed, haptics and the microphone have not been tested on a physical iPhone. See the [milestones](docs/MILESTONES.md).
+> **Status: M3 is built, but not yet proven on an iPhone.** The app downloads a Whisper model, checks it, and transcribes offline. The keyboard types, opens the app for the first dictation, and inserts the text. After that a session keeps the microphone ready, so the next dictations need no app switch. Memory, speed, haptics, the microphone and background work have not been tested on a physical iPhone. See the [milestones](docs/MILESTONES.md).
 
 ## What it does
 
 - Transcribes on the phone with [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift). The network is used only to download a speech model.
-- Keeps the microphone ready for a limited time, so you can dictate again without leaving the app you are typing in (planned for M3).
+- Keeps the microphone ready for a limited time, so you can dictate again without leaving the app you are typing in.
 - Has two modes: Prompt removes "um" and "uh", and Dictation keeps your wording.
 - Fixes names and technical terms with a personal glossary.
 - Includes a full QWERTY keyboard, which also works without Full Access.
@@ -33,7 +33,7 @@ An iOS keyboard gets too little memory for a Whisper model and cannot reliably r
 
 The files live in a shared App Group folder, and each file has exactly one writer. Darwin notifications only tell the other side to look again. The first dictation of a session has to open the Ezra app, because iOS does not let an app start the microphone from the background. You then swipe back to where you were typing.
 
-While a session is active, the microphone stays on and iOS shows its orange indicator. Ezra discards the audio unless you are dictating. A session ends 15 minutes after its last use by default, and never lasts longer than 60 minutes.
+While a session is active, the microphone stays on and iOS shows its orange indicator. Ezra discards the audio unless you are dictating. A session ends 15 minutes after its last use by default, and never lasts longer than 60 minutes. A Live Activity shows the time that is left and has a Stop button.
 
 Read the [architecture document](ARCHITECTURE_AND_PLAN.md) for the full design and the evidence behind it.
 

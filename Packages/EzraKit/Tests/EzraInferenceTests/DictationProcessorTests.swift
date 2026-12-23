@@ -13,8 +13,11 @@ import Testing
     private func dictate(
         _ audio: PCM16kMono, engine: FakeSpeechEngine, formatter: TranscriptFormatter
     ) async throws -> Dictation {
-        let recording = try await DictationRecorder(source: FixtureAudioSource(audio)).record()
-        return try await DictationProcessor(engine: engine).process(recording.audio, formatter: formatter)
+        let processor = DictationProcessor { try await engine.transcribe($0, options: .init()) }
+        _ = try await DictationRecorder(source: FixtureAudioSource(audio)).record {
+            processor.append($0.samples)
+        }
+        return try await processor.finish(formatter: formatter)
     }
 
     @Test func recordsTranscribesAndFormats() async throws {
@@ -26,7 +29,7 @@ import Testing
         let prompt = try await dictate(
             speech, engine: engine, formatter: TranscriptFormatter(options: .prompt, glossary: glossary))
         #expect(prompt.text == "Ask WhisperKit to write a test.")
-        #expect(prompt.transcript.text == raw)
+        #expect(prompt.transcript.text == "Um, ask whisper kit to write a test.")
         #expect(prompt.audioDuration == .seconds(1))
         #expect(prompt.latency > .zero)
 
@@ -77,5 +80,90 @@ import Testing
         await #expect(throws: EngineBroke.self) {
             try await dictate(speech, engine: engine, formatter: TranscriptFormatter(options: .dictation))
         }
+    }
+
+    // MARK: Chunks
+
+    private let pause = [Float](repeating: 0.000_1, count: 16_000)
+    private func speech(seconds: Int) -> [Float] {
+        (0..<16_000 * seconds).map { 0.2 * sin(Float($0 % 16_000) / 10) }
+    }
+
+    /// Records which chunks arrived, and answers when the test allows it.
+    private actor Transcriber {
+        private(set) var received: [PCM16kMono] = []
+        private var answers: [Transcript]
+        private var waiting: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+
+        init(_ answers: [Transcript]) { self.answers = answers }
+
+        func transcribe(_ audio: PCM16kMono) -> Transcript {
+            received.append(audio)
+            for waiter in waiting where waiter.count <= received.count { waiter.continuation.resume() }
+            waiting.removeAll { $0.count <= received.count }
+            return answers.removeFirst()
+        }
+
+        func untilReceived(_ count: Int) async {
+            guard received.count < count else { return }
+            await withCheckedContinuation { waiting.append((count, $0)) }
+        }
+    }
+
+    @Test func transcribesWhileTheRecordingGoesOnAndJoinsTheParts() async throws {
+        let transcriber = Transcriber([
+            Transcript(text: " We ship on", segments: [.init(start: 1, end: 2, text: " We ship on")]),
+            Transcript(text: " whisper kit today. ", segments: [.init(start: 0.5, end: 1, text: "x")]),
+        ])
+        let processor = DictationProcessor { await transcriber.transcribe($0) }
+        processor.append(speech(seconds: 16) + pause)
+        // Would wait forever if the first chunk were held back until the end.
+        await transcriber.untilReceived(1)
+        processor.append(speech(seconds: 3))
+        let glossary = try Glossary(entries: [.init(spoken: "on whisper kit", replacement: "on WhisperKit")])
+        let result = try await processor.finish(formatter: .init(options: .prompt, glossary: glossary))
+        #expect(result.text == "We ship on WhisperKit today.", "formatting sees across the seam")
+        #expect(result.audioDuration == .seconds(20))
+        #expect(result.transcript.segments.map(\.start) == [1, 16.8], "times count from the start")
+        #expect(await transcriber.received.map(\.duration) == [.milliseconds(16_300), .milliseconds(3_700)])
+    }
+
+    @Test func aRestWithoutSpeechIsNotTranscribed() async throws {
+        let transcriber = Transcriber([
+            Transcript(text: "Done."), Transcript(text: "Thank you for watching."),
+        ])
+        let processor = DictationProcessor { await transcriber.transcribe($0) }
+        processor.append(speech(seconds: 16) + pause + pause + pause)
+        #expect(try await processor.finish(formatter: .init(options: .prompt)).text == "Done.")
+        #expect(await transcriber.received.count == 1)
+    }
+
+    @Test func aChunkWithOnlyNoiseAddsNothing() async throws {
+        let transcriber = Transcriber([Transcript(text: "One."), Transcript(text: "(door closes)")])
+        let processor = DictationProcessor { await transcriber.transcribe($0) }
+        processor.append(speech(seconds: 16) + pause + speech(seconds: 1))
+        #expect(try await processor.finish(formatter: .init(options: .prompt)).text == "One.")
+        #expect(await transcriber.received.count == 2)
+    }
+
+    /// Half a text would look finished, and nobody would notice what is missing.
+    @Test func aFailedChunkFailsTheDictation() async throws {
+        let engine = FakeSpeechEngine(
+            responses: [.failure(EngineBroke()), .text("The end.")], isPrepared: true)
+        let processor = DictationProcessor { try await engine.transcribe($0, options: .init()) }
+        processor.append(speech(seconds: 16) + pause + speech(seconds: 3))
+        await #expect(throws: EngineBroke.self) {
+            try await processor.finish(formatter: .init(options: .prompt))
+        }
+    }
+
+    @Test func cancellingStopsARunningChunk() async throws {
+        let engine = FakeSpeechEngine(responses: [.text("Late")], delay: .seconds(600), isPrepared: true)
+        let processor = DictationProcessor { try await engine.transcribe($0, options: .init()) }
+        processor.append(speech(seconds: 1))
+        let work = Task { try await processor.finish(formatter: .init(options: .prompt)) }
+        while await engine.receivedAudio.isEmpty { await Task.yield() }
+        work.cancel()
+        await #expect(throws: CancellationError.self) { try await work.value }
     }
 }

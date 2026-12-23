@@ -2,7 +2,7 @@ import EzraIPC
 import Foundation
 import Observation
 
-/// How long the microphone stays ready after a dictation. Milestone M3 adds the session that uses it.
+/// How long the microphone stays ready after a dictation.
 enum SessionTimeout: Int, CaseIterable, Identifiable {
     case off = 0
     case fiveMinutes = 5
@@ -10,6 +10,7 @@ enum SessionTimeout: Int, CaseIterable, Identifiable {
     case oneHour = 60
 
     var id: Int { rawValue }
+    var duration: Duration { .seconds(rawValue * 60) }
 
     var title: LocalizedStringResource {
         switch self {

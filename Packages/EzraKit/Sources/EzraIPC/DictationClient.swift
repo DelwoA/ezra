@@ -289,7 +289,7 @@ public final class DictationClient {
 
     private var isHostAnswering: Bool {
         guard let status else { return false }
-        return status.updatedAt >= lastProbeAt
+        return status.updatedAt >= lastProbeAt && status.canRecord != false
     }
 
     private func derivedState(now: Date) -> State {

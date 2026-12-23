@@ -34,8 +34,8 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Microphone capture | M1 | `EzraAudio/MicrophoneSource.swift` | None: the Simulator could not open an audio input. Conversion is covered by `SampleConverterTests`. | | Started |
 | Recording, level and 5-minute limit | M1 | `EzraAudio/DictationRecorder.swift`, `EzraAudio/AudioLevel.swift` | `DictationRecorderTests`, `AudioLevelTests` | | Built |
 | Dictation inside the app | M1 | `App/EzraApp/DictationController.swift`, `EzraInference/DictationProcessor.swift` | `DictationProcessorTests` | | Built |
-| Background inference | M3 | `EzraWhisperKit/WhisperKitSpeechEngine.swift` | None possible in the Simulator | | Planned |
-| Transcription during recording | M3 | `App/EzraApp/DictationController.swift` | *`ChunkedTranscriptionTests`* | | Planned |
+| Background inference | M3 | `EzraWhisperKit/WhisperKitSpeechEngine.swift`, `App/EzraApp/DictationController.swift` | None possible in the Simulator | | Started |
+| Transcription during recording | M3 | `EzraAudio/SpeechChunker.swift`, `EzraInference/DictationProcessor.swift`, `App/EzraApp/DictationController.swift` | `SpeechChunkerTests`, `DictationProcessorTests` | | Built |
 
 ## IPC
 
@@ -45,6 +45,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | No double insertion | M2 | `EzraIPC/KeyboardStore.swift`, `EzraIPC/Delivery.swift`, `EzraIPC/DictationClient.swift` | `NoDuplicateTests`, `CrashTests`, `StoreTests`, `DeliveryTests`, `DictationUITests` | | Built |
 | Host restart recovery | M2 | `EzraIPC/Records.swift`, `EzraIPC/HostSession.swift` | `HostRelaunchTests`, `CrashTests` | | Built |
 | Results deleted on time | M2 | `EzraIPC/HostStore.swift`, `App/EzraApp/KeyboardLink.swift` | `StoreTests`, `DictationFlowTests` | n/a | Built |
+| Session state for the keyboard | M3 | `EzraIPC/Records.swift`, `EzraIPC/HostSession.swift`, `App/EzraApp/KeyboardLink.swift` | `SessionStatusTests`, `NoDuplicateTests` | | Built |
 | Live level for the waveform | M2 | `EzraIPC/IPCFiles.swift`, `Keyboard/EzraKeyboard/WaveformView.swift` | `MeterTests` | | Built |
 
 ## Keyboard
@@ -73,11 +74,11 @@ One row per feature: where the code is, which test covers it, and what a physica
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| 15-minute sliding timeout, 60-minute cap | M3 | *`App/EzraApp/SessionPolicy.swift`* | *`SessionPolicyTests`* | | Planned |
-| Warm recording with capture flag | M3 | *`EzraAudio/CaptureEngine.swift`* | *`CaptureGateTests`* | | Planned |
-| Live Activity with Stop | M3 | *`Widgets/EzraLiveActivity/`* | *`SessionPolicyTests`* | | Planned |
-| Interruption ends the session | M3 | *`App/EzraApp/SessionController.swift`* | *`SessionInterruptionTests`* | | Planned |
-| Settings and keyboard setup guide | M1 | `App/EzraApp/Views/SettingsView.swift`, `App/EzraApp/AppSettings.swift` | `DictationUITests` covers the glossary and the sample field; the rest was checked by hand in the Simulator. The session timeout is saved but has no effect before M3. | n/a | Started |
+| 15-minute sliding timeout, 60-minute cap | M3 | `EzraAudio/WarmSession.swift`, `App/EzraApp/SessionController.swift` | `WarmSessionTests` | | Built |
+| Warm recording with capture flag | M3 | `EzraAudio/WarmSource.swift` | `WarmSourceTests` | | Built |
+| Live Activity with Stop | M3 | `Widgets/EzraLiveActivity/`, `Widgets/Shared/`, `App/EzraApp/SessionActivity.swift` | `scripts/check-live-activity-binary.sh`, `scripts/check-identity.sh`; no test presses Stop | | Built |
+| Interruption or termination ends the session | M3 | `EzraAudio/MicrophoneSource.swift`, `App/EzraApp/SessionController.swift`, `App/EzraApp/AppDelegate.swift` | `WarmSourceTests`, `WarmSessionTests`, `SessionStatusTests` | | Built |
+| Settings and keyboard setup guide | M1 | `App/EzraApp/Views/SettingsView.swift`, `App/EzraApp/AppSettings.swift` | `DictationUITests` covers the glossary and the sample field; the rest was checked by hand in the Simulator. | n/a | Started |
 | Onboarding | M2 | *`App/EzraApp/Onboarding/`* | *`OnboardingUITests`* | | Planned |
 
 UI tests are in `UITests/` and run with `scripts/ui-tests.sh`. Package paths are short for `Packages/EzraKit/Sources/` and `Packages/EzraWhisperKit/Sources/`.

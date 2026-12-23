@@ -32,7 +32,7 @@ targets:
   EzraApp:
     type: application
     platform: iOS
-    sources: App/EzraApp
+    sources: [App/EzraApp, Widgets/Shared]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
@@ -40,6 +40,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: App/EzraApp/EzraApp.entitlements
     dependencies:
       - target: EzraKeyboard
+      - target: EzraLiveActivity
       - package: EzraKit
         product: EzraIPC
       - package: EzraKit
@@ -66,6 +67,16 @@ targets:
         product: EzraIPC
       - package: EzraKit
         product: EzraFormatting
+
+  # Shows the session. It links no package and has no App Group, because its Stop button runs in the app.
+  EzraLiveActivity:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets/EzraLiveActivity, Widgets/Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LIVE_ACTIVITY_BUNDLE_ID)
+        INFOPLIST_FILE: Widgets/EzraLiveActivity/Info.plist
 
   # Drives the keyboard and the app in the Simulator. Run it with scripts/ui-tests.sh.
   EzraUITests:

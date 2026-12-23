@@ -1,0 +1,69 @@
+# App Review notes
+
+The text to send with a submission, and what must be true before it is sent. Everything here describes the code as it is. If a change makes a sentence wrong, change this file in the same pull request.
+
+## Notes for the reviewer
+
+Copy this section into "Notes" in App Store Connect.
+
+> **What the app does.** Ezra is a dictation keyboard. The user speaks, and the text is typed into the app they are using. Speech is turned into text by a Whisper model that runs on the iPhone.
+>
+> **Why there are two parts.** iOS gives a keyboard extension too little memory for a speech model, and no reliable way to record. The app records and transcribes. The keyboard shows the controls and inserts the text. They exchange small files in a shared App Group container.
+>
+> **Why the app uses the audio background mode.** The user dictates while another app is on screen, so the microphone has to keep working after they leave Ezra. The background mode records speech for this and does nothing else. The app plays no audio, and does not use the mode to stay alive for other work.
+>
+> **How the user stays in control.**
+> - Only the user starts a session, by tapping the microphone or "Keep the microphone ready". It always starts while Ezra is on screen.
+> - While the microphone is on, iOS shows its orange indicator, and a Live Activity shows the remaining time with a Stop button. Stop turns the microphone off at once.
+> - A session ends by itself 15 minutes after the last dictation. The user can choose 5 minutes, 1 hour, or Off, which turns the microphone off after each dictation. After 60 minutes the session always ends; a dictation that is running at that moment may finish first.
+> - A phone call, Siri or a change of the microphone ends the session.
+> - If the user has turned Live Activities off, the app shows the state and an "End session" button.
+>
+> **What happens to the audio.** During a session but outside a dictation, the app keeps only the last 0.4 seconds, in memory, so that the first word is not cut off. During a dictation the audio is in memory until it is transcribed. Audio is never written to storage and never leaves the iPhone.
+>
+> **Network.** The app uses the network for one thing: downloading the speech model that the user chooses. The keyboard makes no network requests. There is no account, no analytics and no advertising.
+>
+> **Full Access.** The keyboard asks for it only to exchange files with the app. Without it, the full QWERTY keyboard still works, and the microphone button explains what is missing. The keyboard does not store or send what is typed.
+
+## Test steps for the reviewer
+
+> You need an iPhone and an internet connection for step 1 only. No account is needed.
+>
+> 1. Open Ezra. In Models, download the recommended model and wait until it is ready. The first preparation can take a minute or two.
+> 2. In Dictate, tap the record button, allow the microphone, say a sentence and tap Stop. The text appears.
+> 3. In Settings on the iPhone: General, Keyboard, Keyboards, Add New Keyboard, Ezra. Then tap Ezra and turn on Allow Full Access.
+> 4. Open Notes, start a note, and switch to Ezra with the globe key. "ABC" shows the QWERTY keyboard.
+> 5. Tap the microphone. If no session is active, Ezra opens and starts recording. Swipe right along the bottom edge to go back to Notes and keep speaking.
+> 6. Tap the button again to stop. The text is inserted. If iOS reports a different text field, tap "Insert last dictation".
+> 7. Tap the microphone again. This time the recording starts without leaving Notes.
+> 8. Lock the iPhone. The Live Activity shows the remaining time. Tap Stop. The orange indicator goes away.
+> 9. Turn on airplane mode and repeat steps 5 to 7. Everything still works.
+
+## Guidelines that matter here
+
+| Guideline | Question a reviewer may ask | Answer in the app |
+|---|---|---|
+| 2.5.4 Background modes | Is audio in the background used as intended? | Recording that the user started, visible the whole time, with time limits. The guideline names audio playback and not recording, so the notes must explain this. |
+| 2.3.1 Accurate notes | Are new features described specifically? | The text above; generic notes are rejected |
+| 2.5.14 Recording | Is there consent and a clear indication? | Permission text, orange indicator, Live Activity, waveform |
+| 4.4.1 Keyboards | Does it work without Full Access and without a network? | QWERTY does; dictation explains what it needs |
+| 4.4.1 Keyboards | Does the keyboard launch other apps? | It opens only its own app, to start the microphone. See below. |
+| 5.1.1, 5.1.2 Privacy | What is collected? | Nothing |
+
+**The risk in 4.4.1.** The guideline says that keyboards must not launch apps other than Settings. The handoff opens Ezra itself, and a reviewer may reject that. `EzraFeatureFlags.coldHandoffEnabled` turns it off without other changes: the keyboard then asks the user to open Ezra and start a session there. If the build is submitted with the flag off, replace steps 5 to 7 with: "Open Ezra, tap 'Keep the microphone ready', go back to Notes and tap the microphone."
+
+## Privacy answers
+
+- App privacy in App Store Connect: "Data Not Collected".
+- Microphone permission text: `NSMicrophoneUsageDescription` in `App/EzraApp/Info.plist`.
+- The privacy manifest (`PrivacyInfo.xcprivacy`) is not written yet. It is due before the first upload, because the app uses `UserDefaults` and file times.
+
+## Before each submission
+
+- [ ] The numbers above match `SessionPolicy`, `SessionTimeout` and `WarmSource.preRoll`.
+- [ ] A physical iPhone has done all nine test steps with the build that is submitted.
+- [ ] On that iPhone, Stop in the Live Activity turned off the orange indicator, and the session worked with Live Activities off.
+- [ ] The build uses `coldHandoffEnabled` as these notes describe.
+- [ ] Someone checked the wording of the guidelines above against [Apple's current text](https://developer.apple.com/app-store/review/guidelines/).
+
+No iPhone has done these steps yet. Do not submit before one has.

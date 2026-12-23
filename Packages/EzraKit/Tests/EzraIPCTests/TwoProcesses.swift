@@ -57,7 +57,14 @@ final class TwoProcesses {
     func launchHost(setup: StatusRecord.Setup = .ready) {
         let host = HostSession(store: hostStore, now: now, post: { _ in })
         host.publish(setup: setup, hapticsEnabled: true, now: now)
+        host.publish(canRecord: canRecord, sessionExpiresAt: nil, now: now)
         self.host = host
+    }
+
+    /// The session starts or ends while the app is in the background.
+    func setSession(expiresAt: Date?) {
+        canRecord = expiresAt != nil
+        host?.publish(canRecord: canRecord, sessionExpiresAt: expiresAt, now: now)
     }
 
     func killHost() {
@@ -88,9 +95,9 @@ final class TwoProcesses {
     func runHost() {
         let kinds = signals.toHost
         signals.toHost = []
-        guard !losesSignals, let host, canRecord else { return }
+        guard !losesSignals, let host else { return }
         for kind in kinds {
-            if kind == .probe { host.answerProbe(now: now) }
+            if kind == .probe, canRecord || host.status.phase.isInProgress { host.answerProbe(now: now) }
             if kind == .intentChanged { readIntent() }
         }
     }

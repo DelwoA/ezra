@@ -45,7 +45,7 @@ enum KeyboardStatus: Equatable {
             canOpenApp
                 ? Message(
                     title: "Tap to open \(appName)",
-                    detail: "It starts recording. Speak, tap Stop, then swipe back.")
+                    detail: "It starts recording. Swipe back and keep speaking.")
                 : Message(
                     title: "Open \(appName)",
                     detail: "Open \(appName) to start a session, then come back here.")
