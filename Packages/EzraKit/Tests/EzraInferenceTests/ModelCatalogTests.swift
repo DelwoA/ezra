@@ -5,7 +5,7 @@ import Testing
 @Suite struct ModelCatalogTests {
     private typealias Object = [String: Any]
 
-    // Made-up values with the right shape. The real manifest arrives in M1.
+    // Made-up values with the right shape.
     private static let commit = String(repeating: "a1", count: 20)
     private static let hash = String(repeating: "0f", count: 32)
 
@@ -21,9 +21,11 @@ import Testing
         source(ModelCatalog.requiredTokenizerFiles.map { file($0) })
     }
 
-    private func model(_ id: String = "small", weights: Object? = nil, tokenizer: Object? = nil) -> Object {
+    private func model(
+        _ id: String = "small", weights: Object? = nil, tokenizer: Object? = nil, fallback: String? = nil
+    ) -> Object {
         [
-            "id": id, "languages": "english",
+            "id": id, "name": "Test", "languages": "english", "minimumMemory": 4, "fallback": fallback as Any,
             "weights": weights
                 ?? source([file("Encoder.mlmodelc/weights/weight.bin", size: 100)], folder: "small"),
             "tokenizer": tokenizer ?? self.tokenizer,
@@ -92,5 +94,85 @@ import Testing
         #expect(throws: ModelCatalog.ValidationError.noFiles(model: "small")) {
             try decode([model(weights: source([]))])
         }
+    }
+
+    @Test func aFallbackMustExistAndBeSmaller() throws {
+        let big = source([file("a", size: 1_000)])
+        let catalog = try decode([model("big", weights: big, fallback: "small"), model("small")])
+        #expect(catalog.models.first.flatMap(catalog.fallback(for:))?.id == "small")
+        typealias Invalid = ModelCatalog.ValidationError
+        #expect(throws: Invalid.invalidFallback(model: "big", fallback: "gone")) {
+            try decode([model("big", weights: big, fallback: "gone")])
+        }
+        // Two models of the same size could otherwise point at each other forever.
+        #expect(throws: Invalid.invalidFallback(model: "a", fallback: "b")) {
+            try decode([model("a", fallback: "b"), model("b", fallback: "a")])
+        }
+    }
+}
+
+/// Decoding the shipped manifest already checks commits, hashes, paths and tokenizer files.
+@Suite struct BundledCatalogTests {
+    private let catalog: ModelCatalog
+
+    init() throws {
+        catalog = try ModelCatalog.bundled()
+    }
+
+    @Test func holdsTheSupportedModels() {
+        #expect(
+            catalog.models.map(\.id)
+                == ["tiny.en", "base.en", "small.en", "large-v3-v20240930_626MB", "small"])
+    }
+
+    /// WhisperKit cannot load a model without these, and WhisperKit's own folders lack the tokenizer.
+    @Test func everyModelIsComplete() throws {
+        for model in catalog.models {
+            let weights = Set(model.weights.files.map(\.path))
+            for part in ["MelSpectrogram", "AudioEncoder", "TextDecoder"] {
+                #expect(weights.contains("\(part).mlmodelc/weights/weight.bin"), "\(model.id): \(part)")
+                #expect(weights.contains("\(part).mlmodelc/model.mil"), "\(model.id): \(part)")
+            }
+            #expect(weights.contains("config.json"))
+            #expect(weights.contains("generation_config.json"))
+            #expect(model.weights.repository == "argmaxinc/whisperkit-coreml")
+            // The weights and the tokenizer must belong to the same Whisper model.
+            let family = model.id.hasPrefix("large-v3") ? "large-v3" : model.id
+            #expect(model.tokenizer.repository == "openai/whisper-\(family)")
+            #expect(model.weights.folder.hasPrefix("openai_whisper-\(model.id)"))
+        }
+    }
+
+    @Test func sizesAreTheKnownOnes() {
+        let megabytes = catalog.models.map { Int((Double($0.downloadSize) / 1_000_000).rounded()) }
+        #expect(megabytes == [79, 149, 489, 629, 489])
+    }
+
+    @Test func everyModelButTheSmallestHasAFallback() {
+        for model in catalog.models { #expect((model.fallback == nil) == (model.id == "tiny.en")) }
+    }
+}
+
+@Suite struct DeviceTests {
+    private func device(_ identifier: String, gigabytes: Double) -> Device {
+        Device(identifier: identifier, physicalMemory: UInt64(gigabytes * 1_073_741_824))
+    }
+
+    /// The memory is what these phones report, which is below the advertised size.
+    @Test(arguments: [
+        ("iPhone13,2", 3.6, "small.en", false),  // iPhone 12
+        ("iPhone13,3", 5.5, "small.en", false),  // iPhone 12 Pro
+        ("iPhone16,1", 7.4, "small.en", true),  // iPhone 15 Pro
+        ("iPhone12,1", 3.7, "base.en", false),  // iPhone 11
+        ("iPhone11,8", 2.8, "base.en", false),  // iPhone XR
+        ("iPad13,4", 7.5, "base.en", true),
+        ("unknown", 0, "base.en", false),
+    ])
+    func choosesByChipAndMemory(identifier: String, memory: Double, recommended: String, large: Bool) throws {
+        let device = device(identifier, gigabytes: memory)
+        let catalog = try ModelCatalog.bundled()
+        #expect(device.recommendedModelID == recommended)
+        #expect(device.supports(try #require(catalog.model(id: recommended))))
+        #expect(device.supports(try #require(catalog.model(id: "large-v3-v20240930_626MB"))) == large)
     }
 }

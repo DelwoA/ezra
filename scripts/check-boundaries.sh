@@ -50,11 +50,16 @@ found=$(swift_files App Keyboard Widgets Packages | grep -v '^Packages/EzraWhisp
     grep -E ': (WhisperKit|ArgmaxCore|ArgmaxOSS)$' || true)
 [ -z "$found" ] || report "only EzraWhisperKit may import WhisperKit" "$found"
 
-# 5. Only the model downloader uses the network.
-found=$(swift_files App Keyboard Widgets Packages | grep -v '^App/EzraApp/ModelDownloader\.swift$' |
-    matches 'URLSession|NWConnection|CFNetwork|import Network|https?://' |
+# 5. Only the model downloader uses the network. Its tests run a server on this Mac.
+downloader=Packages/EzraKit/Sources/EzraInference/ModelDownloader.swift
+[ -f "$downloader" ] || report "$downloader is gone; update this check"
+found=$(swift_files App Keyboard Widgets Packages | grep -vxF "$downloader" |
+    grep -vE '^Packages/EzraKit/Tests/EzraInferenceTests/(LocalServer|ModelDownloaderTests)\.swift$' |
+    matches 'URLSession|NWConnection|NWListener|CFNetwork|import Network|https?://' |
+    # The name of the system's "downloads finished" event, which the app passes on.
+    grep -vE '^App/EzraApp/AppDelegate\.swift:[0-9]+:.* handleEventsForBackgroundURLSession identifier: String,$' |
     grep -v '^Packages/EzraWhisperKit/Package.swift:' || true)
-[ -z "$found" ] || report "only App/EzraApp/ModelDownloader.swift may use the network" "$found"
+[ -z "$found" ] || report "only $downloader may use the network" "$found"
 
 # 6. No escape from the concurrency checks.
 found=$(swift_files App Keyboard Widgets Packages | grep -v '^Packages/EzraWhisperKit/' |

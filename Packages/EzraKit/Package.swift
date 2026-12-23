@@ -16,10 +16,14 @@ let package = Package(
         .target(name: "EzraIPC"),
         .target(name: "EzraFormatting"),
         .target(name: "EzraAudio"),
-        .target(name: "EzraInference", dependencies: ["EzraAudio"]),
+        .target(
+            name: "EzraInference", dependencies: ["EzraAudio", "EzraFormatting"],
+            resources: [.process("Resources")]),
         .testTarget(name: "EzraIPCTests", dependencies: ["EzraIPC"]),
         .testTarget(name: "EzraFormattingTests", dependencies: ["EzraFormatting"]),
-        .testTarget(name: "EzraInferenceTests", dependencies: ["EzraInference", "EzraAudio"]),
+        .testTarget(name: "EzraAudioTests", dependencies: ["EzraAudio"]),
+        .testTarget(
+            name: "EzraInferenceTests", dependencies: ["EzraInference", "EzraAudio", "EzraFormatting"]),
     ],
     swiftLanguageModes: [.v6]
 )

@@ -1,0 +1,236 @@
+import EzraInference
+import Foundation
+import Observation
+
+/// The models on this phone: downloads, the active model, and whether the engine is ready.
+@Observable
+final class ModelLibrary {
+    enum EngineState: Equatable {
+        case idle
+        /// The first time takes longest, because iOS prepares the model for this phone's chip.
+        case preparing(modelID: String)
+        case ready(modelID: String)
+        case failed(modelID: String, message: String)
+    }
+
+    /// A model ended the app while it loaded.
+    struct CrashNotice: Equatable {
+        let modelID: String
+        /// Already in use instead.
+        var replacementID: String?
+        /// Could be downloaded instead.
+        var suggestionID: String?
+    }
+
+    let catalog: ModelCatalog
+    let device: Device
+    private(set) var states: [String: ModelStorage.State] = [:]
+    private(set) var downloads: [String: InstallProgress] = [:]
+    private(set) var downloadErrors: [String: String] = [:]
+    private(set) var footprint: Int64 = 0
+    private(set) var engineState = EngineState.idle
+    private(set) var crashNotice: CrashNotice?
+
+    @ObservationIgnored private let storage: ModelStorage
+    @ObservationIgnored private let downloader: ModelDownloader
+    @ObservationIgnored private let loadGuard: ModelLoadGuard
+    @ObservationIgnored private let engine: any SpeechEngine
+    @ObservationIgnored private let settings: AppSettings
+    @ObservationIgnored private var installs: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var hasOpened = false
+    @ObservationIgnored private var backgroundCompletion: (() -> Void)?
+
+    init(
+        catalog: ModelCatalog, device: Device, storage: ModelStorage, downloader: ModelDownloader,
+        loadGuard: ModelLoadGuard, engine: any SpeechEngine, settings: AppSettings
+    ) {
+        self.catalog = catalog
+        self.device = device
+        self.storage = storage
+        self.downloader = downloader
+        self.loadGuard = loadGuard
+        self.engine = engine
+        self.settings = settings
+        refresh()
+    }
+
+    var recommended: ModelCatalog.Model? { catalog.model(id: device.recommendedModelID) }
+    var readyModelID: String? { if case .ready(let id) = engineState { id } else { nil } }
+
+    /// Of all running downloads together.
+    var downloadFraction: Double {
+        let total = downloads.values.reduce(0) { $0 + $1.totalBytes }
+        let completed = downloads.values.reduce(0) { $0 + $1.completedBytes }
+        return total == 0 ? 0 : Double(completed) / Double(total)
+    }
+
+    func name(of id: String) -> String {
+        guard let model = catalog.model(id: id) else { return id }
+        return model.languages == .english ? "\(model.name) (English)" : "\(model.name) (Multilingual)"
+    }
+
+    /// Call when the app comes to the foreground. Models load only there.
+    func open() {
+        refresh()
+        guard !hasOpened else { return }
+        hasOpened = true
+        applyLoadPlan()
+        Task { await continueRunningDownloads() }
+    }
+
+    // MARK: Downloads
+
+    /// Starts, continues or repairs a model.
+    func download(_ model: ModelCatalog.Model) {
+        guard installs[model.id] == nil else { return }
+        downloadErrors[model.id] = nil
+        downloads[model.id] = InstallProgress(completedBytes: 0, totalBytes: model.downloadSize)
+        installs[model.id] = Task {
+            let (updates, continuation) = AsyncStream.makeStream(
+                of: InstallProgress.self, bufferingPolicy: .bufferingNewest(1))
+            let display = Task { for await update in updates { downloads[model.id] = update } }
+            do {
+                let installer = ModelInstaller(storage: storage, transport: downloader)
+                try await installer.install(model) { continuation.yield($0) }
+                finished(model)
+            } catch is CancellationError {
+                // The user paused it. The row shows how to continue.
+            } catch {
+                downloadErrors[model.id] = UserMessage.text(for: error)
+            }
+            continuation.finish()
+            await display.value
+            downloads[model.id] = nil
+            installs[model.id] = nil
+            refresh()
+        }
+    }
+
+    /// Stops the download and keeps what has arrived.
+    func pauseDownload(_ model: ModelCatalog.Model) {
+        installs[model.id]?.cancel()
+    }
+
+    private func finished(_ model: ModelCatalog.Model) {
+        refresh()
+        let isWanted =
+            settings.activeModelID == nil || settings.activeModelID == model.id
+            || crashNotice?.suggestionID == model.id
+        if isWanted { select(model) }
+    }
+
+    /// iOS may still be downloading for an earlier launch of the app. Follow those downloads again.
+    private func continueRunningDownloads() async {
+        for model in catalog.models {
+            guard case .partial = states[model.id],
+                await downloader.hasRunningTasks(under: "staging/\(model.id)/")
+            else { continue }
+            download(model)
+        }
+    }
+
+    /// iOS woke the app to hand over finished files, and waits for `completion`.
+    func handleBackgroundEvents(completion: @escaping () -> Void) {
+        backgroundCompletion = completion
+        downloader.setBackgroundEventsHandler { [weak self] in
+            Task { @MainActor in
+                self?.backgroundCompletion?()
+                self?.backgroundCompletion = nil
+            }
+        }
+    }
+
+    // MARK: Using models
+
+    func select(_ model: ModelCatalog.Model) {
+        settings.activeModelID = model.id
+        crashNotice = nil
+        applyLoadPlan()
+    }
+
+    func delete(_ model: ModelCatalog.Model) {
+        do {
+            if settings.activeModelID == model.id {
+                settings.activeModelID = nil
+                replaceLoad { [engine] in await engine.unload() }
+                engineState = .idle
+            }
+            try storage.delete(model)
+            try loadGuard.allowRetry(modelID: model.id)
+            if crashNotice?.modelID == model.id { crashNotice = nil }
+            downloadErrors[model.id] = nil
+        } catch {
+            downloadErrors[model.id] = UserMessage.text(for: error)
+        }
+        refresh()
+    }
+
+    /// The user wants the model that ended the app after all.
+    func retryAfterCrash() {
+        guard let notice = crashNotice, let model = catalog.model(id: notice.modelID) else { return }
+        do {
+            try loadGuard.allowRetry(modelID: model.id)
+            select(model)
+        } catch {
+            engineState = .failed(modelID: model.id, message: UserMessage.text(for: error))
+        }
+    }
+
+    func dismissCrashNotice() {
+        crashNotice = nil
+    }
+
+    private func applyLoadPlan() {
+        let installed = catalog.models.filter { storage.installedModel($0) != nil }.map(\.id)
+        let plan = LoadPlan(
+            activeID: settings.activeModelID, installedIDs: Set(installed),
+            interruptedIDs: loadGuard.interruptedModelIDs(), catalog: catalog)
+        switch plan {
+        case .load(let id):
+            load(id)
+        case .fallBack(let from, let to):
+            crashNotice = CrashNotice(modelID: from, replacementID: to)
+            settings.activeModelID = to
+            load(to)
+        case .blocked(let id, let suggestion):
+            crashNotice = CrashNotice(modelID: id, suggestionID: suggestion)
+            engineState = .idle
+        case .chooseModel:
+            engineState = .idle
+        }
+    }
+
+    private func load(_ id: String) {
+        guard readyModelID != id, let model = catalog.model(id: id),
+            let installed = storage.installedModel(model)
+        else { return }
+        engineState = .preparing(modelID: id)
+        replaceLoad { [weak self, loadGuard, engine] in
+            // The user may have chosen another model while the previous one was loading.
+            guard let self, engineState == .preparing(modelID: id) else { return }
+            let result: EngineState
+            do {
+                try await loadGuard.load(installed, with: engine)
+                result = .ready(modelID: id)
+            } catch {
+                result = .failed(modelID: id, message: UserMessage.text(for: error))
+            }
+            if engineState == .preparing(modelID: id) { engineState = result }
+        }
+    }
+
+    /// One at a time: two models do not fit in memory, and Core ML cannot stop a load that has started.
+    private func replaceLoad(with work: @escaping () async -> Void) {
+        let previous = loading
+        loading = Task {
+            await previous?.value
+            await work()
+        }
+    }
+
+    private func refresh() {
+        states = Dictionary(uniqueKeysWithValues: catalog.models.map { ($0.id, storage.state(of: $0)) })
+        footprint = storage.footprint()
+    }
+}

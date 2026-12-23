@@ -2,7 +2,7 @@
 
 Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech model on the iPhone itself, so your voice never leaves the device. It is built first for dictating prompts to AI tools, and works in any app that accepts custom keyboards.
 
-> **Status: M0 (scaffold) is done. Ezra does not dictate yet.** The app shows its status, and the keyboard types one test character. Next is M0.5, which tests the risky assumptions on a physical iPhone 12. See the [milestones](docs/MILESTONES.md).
+> **Status: M1 is built, but not yet proven on an iPhone.** The app downloads a Whisper model, checks it, and transcribes offline. The keyboard still types only one test character; dictating from it is M2. Memory, speed and the microphone have not been tested on a physical iPhone. See the [milestones](docs/MILESTONES.md).
 
 ## What it does
 
@@ -49,6 +49,8 @@ scripts/verify.sh
 ```
 
 `scripts/verify.sh` runs the formatter, the unit tests, the boundary checks and two Simulator builds: one normal, and one with another name and bundle ID. CI runs the same script. The first run downloads and compiles WhisperKit, so it takes longer than later ones.
+
+To try the app in the Simulator without a model or a microphone, add the launch argument `--demo`. `--audio <file>` plays a recording to the real engine instead of the microphone. Both exist only in Debug builds.
 
 To run the app, open `Ezra.xcodeproj`, choose the `EzraApp` scheme and an iPhone Simulator, and press Run. Then add the keyboard in Settings, General, Keyboard, Keyboards.
 

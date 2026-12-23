@@ -6,8 +6,7 @@ import Testing
 @Suite struct FakeSpeechEngineTests {
     private struct EngineBroke: Error {}
 
-    private let model = InstalledModel(
-        id: "test", modelFolder: URL(filePath: "/model"), tokenizerFolder: URL(filePath: "/tokenizer"))
+    private let model = TestModel.installed()
     private let audio = PCM16kMono(samples: [0, 0.5, -0.5])
 
     @Test func answersInOrderAndThenFallsSilent() async throws {
@@ -38,12 +37,5 @@ import Testing
         let work = Task { try await engine.transcribe(audio, options: .init()) }
         work.cancel()
         await #expect(throws: CancellationError.self) { try await work.value }
-    }
-}
-
-@Suite struct PCM16kMonoTests {
-    @Test func durationFollowsTheSampleRate() {
-        #expect(PCM16kMono(samples: Array(repeating: 0, count: 24_000)).duration == .milliseconds(1_500))
-        #expect(PCM16kMono(samples: []).duration == .zero)
     }
 }

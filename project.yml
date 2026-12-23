@@ -25,6 +25,8 @@ settings:
 packages:
   EzraKit:
     path: Packages/EzraKit
+  EzraWhisperKit:
+    path: Packages/EzraWhisperKit
 
 targets:
   EzraApp:
@@ -40,6 +42,14 @@ targets:
       - target: EzraKeyboard
       - package: EzraKit
         product: EzraIPC
+      - package: EzraKit
+        product: EzraFormatting
+      - package: EzraKit
+        product: EzraAudio
+      - package: EzraKit
+        product: EzraInference
+      - package: EzraWhisperKit
+        product: EzraWhisperKit
 
   # The keyboard may link EzraIPC and EzraFormatting only. scripts/check-boundaries.sh enforces it.
   EzraKeyboard:

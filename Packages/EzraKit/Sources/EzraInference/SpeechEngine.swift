@@ -15,18 +15,19 @@ public enum SpeechEngineError: Error, Equatable {
     case notPrepared
 }
 
-/// A model whose files are on this phone and have been verified.
+/// A model whose files are on this phone and were verified when they were installed.
 public struct InstalledModel: Equatable, Sendable {
-    public let id: String
-    public let modelFolder: URL
-    /// Separate from the model folder, because both contain a `config.json`.
-    public let tokenizerFolder: URL
+    public let model: ModelCatalog.Model
+    /// Holds the model folder and the tokenizer folder. They are separate, because both have a `config.json`.
+    public let folder: URL
 
-    public init(id: String, modelFolder: URL, tokenizerFolder: URL) {
-        self.id = id
-        self.modelFolder = modelFolder
-        self.tokenizerFolder = tokenizerFolder
+    public init(model: ModelCatalog.Model, folder: URL) {
+        self.model = model
+        self.folder = folder
     }
+
+    public var modelFolder: URL { folder.appending(path: ModelCatalog.Part.weights.rawValue) }
+    public var tokenizerFolder: URL { folder.appending(path: ModelCatalog.Part.tokenizer.rawValue) }
 }
 
 public struct TranscriptionOptions: Equatable, Sendable {
@@ -39,9 +40,24 @@ public struct TranscriptionOptions: Equatable, Sendable {
 }
 
 public struct Transcript: Equatable, Sendable {
-    public let text: String
+    public struct Segment: Equatable, Sendable {
+        /// Seconds from the start of the audio.
+        public let start: TimeInterval
+        public let end: TimeInterval
+        public let text: String
 
-    public init(text: String) {
+        public init(start: TimeInterval, end: TimeInterval, text: String) {
+            self.start = start
+            self.end = end
+            self.text = text
+        }
+    }
+
+    public let text: String
+    public let segments: [Segment]
+
+    public init(text: String, segments: [Segment] = []) {
         self.text = text
+        self.segments = segments
     }
 }

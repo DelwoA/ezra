@@ -14,7 +14,12 @@ public struct ModelCatalog: Equatable, Sendable, Decodable {
         }
 
         public let id: String
+        public let name: String
         public let languages: Languages
+        /// The advertised memory, in GB, of the smallest phone this model is meant for.
+        public let minimumMemory: Int
+        /// The smaller model to offer when this one does not fit in memory.
+        public let fallback: String?
         public let weights: Source
         /// WhisperKit downloads a missing tokenizer even with `download: false`, so it is part of the model.
         public let tokenizer: Source
@@ -22,6 +27,24 @@ public struct ModelCatalog: Equatable, Sendable, Decodable {
         public var downloadSize: Int64 {
             (weights.files + tokenizer.files).reduce(0) { $0 + $1.size }
         }
+
+        public subscript(part: Part) -> Source {
+            switch part {
+            case .weights: weights
+            case .tokenizer: tokenizer
+            }
+        }
+
+        /// A rough limit until milestone M1 measures the first load on an iPhone: the weights, three times.
+        public var estimatedPeakMemory: Int64 {
+            weights.files.reduce(0) { $0 + $1.size } * 3
+        }
+    }
+
+    /// The two folders a model has on disk.
+    public enum Part: String, CaseIterable, Sendable {
+        case weights
+        case tokenizer
     }
 
     /// Files from one Hugging Face repository at one commit.
@@ -49,12 +72,30 @@ public struct ModelCatalog: Equatable, Sendable, Decodable {
         case invalidSize(model: String, path: String)
         case invalidHash(model: String, path: String)
         case missingTokenizerFile(model: String, path: String)
+        /// The fallback is not in the catalog, or is not smaller. Always going smaller rules out a loop.
+        case invalidFallback(model: String, fallback: String)
     }
 
     public static let requiredTokenizerFiles = ["config.json", "tokenizer.json", "tokenizer_config.json"]
 
     private enum CodingKeys: CodingKey {
         case models
+    }
+
+    /// The manifest that ships with the app. `scripts/update-model-manifest.py` writes it.
+    public static func bundled() throws -> ModelCatalog {
+        guard let url = Bundle.module.url(forResource: "models", withExtension: "json") else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return try JSONDecoder().decode(ModelCatalog.self, from: Data(contentsOf: url))
+    }
+
+    public func model(id: String) -> Model? {
+        models.first { $0.id == id }
+    }
+
+    public func fallback(for model: Model) -> Model? {
+        model.fallback.flatMap(self.model(id:))
     }
 
     public init(from decoder: any Decoder) throws {
@@ -71,6 +112,12 @@ public struct ModelCatalog: Equatable, Sendable, Decodable {
             for name in Self.requiredTokenizerFiles
             where !model.tokenizer.files.contains(where: { $0.path == name }) {
                 throw .missingTokenizerFile(model: model.id, path: name)
+            }
+        }
+        for model in models {
+            guard let fallback = model.fallback else { continue }
+            guard let smaller = self.model(id: fallback), smaller.downloadSize < model.downloadSize else {
+                throw .invalidFallback(model: model.id, fallback: fallback)
             }
         }
     }

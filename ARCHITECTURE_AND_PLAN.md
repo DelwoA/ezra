@@ -2,7 +2,7 @@
 
 Ezra is an offline dictation keyboard for iOS that runs Whisper on the phone. This document records the design, the evidence behind it and the decisions taken.
 
-- **Status:** M0 (scaffold) is built. M0.5 (hardware validation) is next.
+- **Status:** M0 (scaffold) is done. M1 (Whisper in the app) is built and checked in the Simulator. M0.5 (hardware validation) and all measurements on iPhones are still open.
 - **Last updated:** 23 December 2026.
 - **Related:** [UX](docs/UX_AND_QOL.md), [milestones](docs/MILESTONES.md), [feature map](docs/FEATURE_MAP.md).
 
@@ -121,7 +121,7 @@ ezra/
 │   │   ├── EzraIPC                contract, file store, identity reader, feature flags
 │   │   ├── EzraFormatting         formatter, commands, glossary, insertion and undo planning
 │   │   ├── EzraAudio              capture, conversion, silence detection
-│   │   └── EzraInference          SpeechEngine, model catalogue, load guard, fake engine
+│   │   └── EzraInference          SpeechEngine, models (catalogue, download, storage), load guard, fake engine
 │   └── EzraWhisperKit/            depends on EzraKit and WhisperKit 1.2.0
 ├── scripts/
 └── docs/
@@ -287,10 +287,10 @@ These are starting points. M1 replaces them with measurements.
 
 | Device | Default | Fallback | Optional |
 |---|---|---|---|
-| 4 GB: iPhone 12, 12 mini, 13, 13 mini, SE (3rd generation) | `small.en_217MB` or `small.en`, decided in M1 | `base.en` | Multilingual `small` or `base` |
+| 4 GB: iPhone 12, 12 mini, 13, 13 mini, SE (3rd generation) | `small.en`, unless M1 measurements favour `small.en_217MB` | `base.en` | Multilingual `small` or `base` |
 | A14 with 6 GB: iPhone 12 Pro, 12 Pro Max | `small.en` | `base.en` | Multilingual `small` |
-| A15 or newer with 6 GB: iPhone 13 Pro, 14, 14 Pro, 15 and variants | `small.en` | `base.en` | `large-v3-v20240930_626MB` |
-| 8 GB or more: iPhone 15 Pro, 16 and later | `large-v3-v20240930_626MB` | `small.en` | Multilingual `small` |
+| A15 or newer with 6 GB: iPhone 13 Pro, 14, 14 Pro, 15 and variants | `small.en` | `base.en` | Multilingual `small` |
+| 8 GB or more: iPhone 15 Pro, 16 and later | `small.en` | `base.en` | `large-v3-v20240930_626MB`, multilingual `small` |
 | Older than A14 (can install iOS 18, not tested) | `base.en` | `tiny.en` | None |
 
 - English is the default. Multilingual models are optional downloads. The `large-v3` model is multilingual, and Ezra sets it to English unless the user chooses another language.
@@ -300,21 +300,24 @@ These are starting points. M1 replaces them with measurements.
 
 | Model | Download |
 |---|---|
-| `base.en`, `base` | About 147 MB |
-| `small.en_217MB` | 218 MB |
-| `small.en`, `small` | 487 MB |
-| `large-v3-v20240930_626MB` | 627 MB |
+| `tiny.en` | 79 MB |
+| `base.en` | 149 MB |
+| `small.en_217MB` (not in the manifest yet) | 218 MB |
+| `small.en`, `small` | 489 MB |
+| `large-v3-v20240930_626MB` | 629 MB |
+
+Sizes include the tokenizer. OpenAI's `v20240930` release of `large-v3` is the one it calls "turbo".
 
 ### 7.2 Loading guard
 
 The host prepares a model only in the foreground: after a download, and again after an iOS update.
 
-1. Check `os_proc_available_memory()` against the model's expected peak. Use measured peaks once M1 has them.
+1. Check `os_proc_available_memory()` against the model's expected peak. Until M1 has measured peaks, the estimate is three times the size of the weights.
 2. Write a marker file with the model, iOS version and app build.
 3. Load with `prewarm`, which prepares one part at a time to lower the peak.
 4. Delete the marker when the load succeeds or returns an error.
 
-If the marker is still there at launch, the last load ended the process. Ezra does not repeat it. It explains and offers the fallback model. The user can also retry, because force-quitting the app during a load leaves the same marker.
+If the marker is still there at launch, the last load ended the process. Ezra does not repeat it. It switches to a smaller model if one is installed, or offers to download one, and explains why. The user can also retry, because force-quitting the app during a load leaves the same marker.
 
 A warm session never triggers a first load.
 
@@ -335,7 +338,7 @@ The tokenizer comes from a different repository from the model:
 
 The manifest includes `tokenizer.json`, `tokenizer_config.json` and the repository's `config.json`. Keep them in their own folder, passed as `tokenizerFolder`, because the model folder has a different `config.json`.
 
-Hugging Face publishes SHA-256 only for large files. A script downloads the rest once, computes their hashes and writes the manifest. A maintainer reviews the result.
+Hugging Face publishes SHA-256 only for large files. `scripts/update-model-manifest.py` downloads the rest once, computes their hashes and writes the manifest. A maintainer reviews the result.
 
 At run time:
 
@@ -394,7 +397,7 @@ Trust is built in four layers: architecture, static checks, real verification, t
 |---|---|
 | `swift format lint --strict` | Code is not formatted. The tool comes with Xcode 27.2; nothing to install. |
 | `swift test` in `EzraKit` and `EzraWhisperKit` | A unit test fails |
-| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting`. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside the downloader and manifests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
+| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting`. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
 | `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |
 | `xcodegen generate` and a Release Simulator build | The project does not build without signing |
 | `check-keyboard-binary.sh` | The keyboard links Core ML, AVFAudio, Speech, SwiftUI or WebKit, or contains WhisperKit symbols |
@@ -435,7 +438,7 @@ Unit tests cover the contract, formatter, insertion, session policy, load guard 
 
 ## 10. Milestones
 
-M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IPC, M3 warm session, M4 release quality. M0.5 is a gate: M1 to M3 do not start until its questions are answered. Criteria are in [milestones](docs/MILESTONES.md).
+M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IPC, M3 warm session, M4 release quality. M0.5 was planned as a gate before M1. On 23 December 2026 the maintainers chose to build M1 to M4 against the Simulator first. The risk is that a failed M0.5 question, such as background use of the Neural Engine, forces a redesign of finished work. M0.5 still blocks a release. Criteria are in [milestones](docs/MILESTONES.md).
 
 ## 11. Risks
 
@@ -469,3 +472,5 @@ M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IP
 | 11 | Glossary by replacement | Predictable; avoids prompt bugs in WhisperKit |
 | 12 | M0 before the hardware gate | Scaffolding does not depend on the device results |
 | 13 | MIT licence | Matches WhisperKit |
+| 14 | Build M1 to M4 before M0.5 | No test iPhone yet; every device result stays marked as unproven |
+| 15 | `small.en` for every phone from the iPhone 12 on; the large model is optional from 8 GB | One default to measure and support |

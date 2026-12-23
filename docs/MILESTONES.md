@@ -5,7 +5,7 @@ Each milestone is done when every criterion is met and the [feature map](FEATURE
 | Milestone | Needs a physical iPhone | Blocks |
 |---|---|---|
 | M0 Scaffold | No | M0.5 |
-| M0.5 Hardware validation | iPhone 12 on iOS 27 | M1, M2, M3 |
+| M0.5 Hardware validation | iPhone 12 on iOS 27 | Release |
 | M1 Whisper in the app | iPhone 12 and one newer iPhone | M2 |
 | M2 Keyboard and IPC | iPhone 12 | M3 |
 | M3 Warm session | iPhone 12 | M4 |
@@ -27,7 +27,7 @@ Build the project so that anyone can clone it, generate it and test it without a
 **Acceptance criteria**
 
 - [x] On a clean clone with no signing file, `xcodegen generate` and `scripts/verify.sh` pass.
-- [ ] CI passes with `CODE_SIGNING_ALLOWED=NO` and no secrets.
+- [x] CI passes with `CODE_SIGNING_ALLOWED=NO` and no secrets.
 - [x] The app and keyboard run in the iOS 27.2 Simulator, and the keyboard types its character.
 - [x] Building with a different `APP_BUNDLE_ID_BASE` changes both bundle IDs, the App Group and the URL scheme owner in the built products, with no other edit. `scripts/check-identity.sh` repeats this on every run.
 - [x] Each static check has been seen to fail: import WhisperKit in the keyboard, add a dependency to `EzraKit`, and hard-code the App Group. Undo each one afterwards.
@@ -36,7 +36,7 @@ The Live Activity extension is not part of M0. Its bundle ID suffix, `.liveactiv
 
 ## M0.5: hardware validation spike (gate)
 
-Prove the assumptions the Simulator cannot show, before building on them. Write the code on a throwaway branch that is never merged. Only the evidence is merged.
+Prove the assumptions the Simulator cannot show. M1 to M4 are being built before this is done, so a failure here can force a redesign of finished work. Write the code on a throwaway branch that is never merged. Only the evidence is merged.
 
 **Before starting**
 
@@ -81,11 +81,18 @@ For question 5, test these in order and record each result:
 
 **Acceptance criteria**
 
-- [ ] A changed, missing or cut-off file is rejected, including `tokenizer.json`.
+- [x] A changed, missing or cut-off file is rejected, including `tokenizer.json`. `ModelInstallerTests` and `TokenizerPreflightTests` repeat this on every run.
 - [ ] After setup, with the app deleted from memory and airplane mode on, dictation works.
 - [ ] A network capture of a dictation shows no requests.
 - [ ] Every row of the profiling table below is filled in.
 - [ ] The default model for 4 GB phones is chosen from those numbers and recorded.
+
+**Shown so far, without an iPhone**
+
+- The download, pause, continue after a relaunch, verification, transcription of recorded speech, and recovery from a process killed while loading all work in the iOS 27.2 Simulator with `tiny.en`.
+- On a Mac with networking denied to the process, `tiny.en` loads with its tokenizer and transcribes speech. `RealModelTests` describes how to repeat it. This does not replace the two network criteria above, which are about the app on a phone.
+- The real microphone is unproven. The Simulator could not open an audio input, also not for an app without any Ezra code.
+- The iOS 18 CI job is not written yet.
 
 **Profiling table (iPhone 12, plus one newer iPhone)**
 

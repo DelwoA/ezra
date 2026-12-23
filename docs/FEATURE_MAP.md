@@ -26,12 +26,16 @@ One row per feature: where the code is, which test covers it, and what a physica
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| Model catalogue and tier choice | M1 | `EzraInference/ModelCatalog.swift`; tier choice in M1 | `ModelCatalogTests` | | Started |
-| Download, resume and verify | M1 | *`App/EzraApp/ModelDownloader.swift`* | *`ModelVerificationTests`* | | Planned |
-| Offline load, tokenizer included | M1 | `EzraWhisperKit/OfflineConfiguration.swift`, *`EzraWhisperKit/WhisperKitEngine.swift`* | `OfflineConfigurationTests`, *`TokenizerPreflightTests`* | | Started |
-| Loading guard and crash marker | M1 | *`EzraInference/ModelLoadGuard.swift`* | *`ModelLoadGuardTests`* | | Planned |
-| Background inference | M3 | *`EzraWhisperKit/WhisperKitEngine.swift`* | None possible in the Simulator | | Planned |
-| Transcription during recording | M3 | *`App/EzraApp/DictationController.swift`* | *`ChunkedTranscriptionTests`* | | Planned |
+| Model catalogue and tier choice | M1 | `EzraInference/ModelCatalog.swift`, `EzraInference/Device.swift`, `scripts/update-model-manifest.py` | `ModelCatalogTests`, `BundledCatalogTests`, `DeviceTests` | | Built |
+| Download, resume and verify | M1 | `EzraInference/ModelDownloader.swift`, `EzraInference/ModelInstaller.swift`, `EzraInference/FileVerifier.swift` | `ModelDownloaderTests`, `ModelInstallerTests` | | Built |
+| Model storage and deletion | M1 | `EzraInference/ModelStorage.swift`, `App/EzraApp/ModelLibrary.swift` | `ModelInstallerTests` | | Built |
+| Offline load, tokenizer included | M1 | `EzraWhisperKit/WhisperKitSpeechEngine.swift`, `EzraWhisperKit/OfflineConfiguration.swift`, `EzraInference/FileVerifier.swift` | `TokenizerPreflightTests`, `OfflineConfigurationTests`, `WhisperKitSpeechEngineTests`; `RealModelTests` on request | | Built |
+| Loading guard and crash marker | M1 | `EzraInference/ModelLoadGuard.swift` | `ModelLoadGuardTests`, `LoadPlanTests` | | Built |
+| Microphone capture | M1 | `EzraAudio/MicrophoneSource.swift` | None: the Simulator could not open an audio input. Conversion is covered by `SampleConverterTests`. | | Started |
+| Recording, level and 5-minute limit | M1 | `EzraAudio/DictationRecorder.swift`, `EzraAudio/AudioLevel.swift` | `DictationRecorderTests`, `AudioLevelTests` | | Built |
+| Dictation inside the app | M1 | `App/EzraApp/DictationController.swift`, `EzraInference/DictationProcessor.swift` | `DictationProcessorTests` | | Built |
+| Background inference | M3 | `EzraWhisperKit/WhisperKitSpeechEngine.swift` | None possible in the Simulator | | Planned |
+| Transcription during recording | M3 | `App/EzraApp/DictationController.swift` | *`ChunkedTranscriptionTests`* | | Planned |
 
 ## IPC
 
@@ -71,6 +75,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Warm recording with capture flag | M3 | *`EzraAudio/CaptureEngine.swift`* | *`CaptureGateTests`* | | Planned |
 | Live Activity with Stop | M3 | *`Widgets/EzraLiveActivity/`* | *`SessionPolicyTests`* | | Planned |
 | Interruption ends the session | M3 | *`App/EzraApp/SessionController.swift`* | *`SessionInterruptionTests`* | | Planned |
-| Onboarding | M1, M2 | *`App/EzraApp/Onboarding/`* | *`OnboardingUITests`* | | Planned |
+| Settings and keyboard setup guide | M1 | `App/EzraApp/Views/SettingsView.swift`, `App/EzraApp/AppSettings.swift`, `App/EzraApp/KeyboardLink.swift` | None: checked by hand in the Simulator. The session timeout is saved but has no effect before M3. | n/a | Started |
+| Onboarding | M2 | *`App/EzraApp/Onboarding/`* | *`OnboardingUITests`* | | Planned |
 
 Package paths are short for `Packages/EzraKit/Sources/` and `Packages/EzraWhisperKit/Sources/`.

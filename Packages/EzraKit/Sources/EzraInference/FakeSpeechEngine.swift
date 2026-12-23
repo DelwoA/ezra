@@ -7,24 +7,26 @@ public actor FakeSpeechEngine: SpeechEngine {
         case failure(any Error)
     }
 
-    public private(set) var preparedModel: InstalledModel?
+    private var isPrepared: Bool
     public private(set) var receivedAudio: [PCM16kMono] = []
 
     private var responses: [Response]
     private let delay: Duration
 
     /// Each transcription uses the next response. After the last one, transcripts are empty.
-    public init(responses: [Response], delay: Duration = .zero) {
+    /// - Parameter isPrepared: true for an engine that needs no model.
+    public init(responses: [Response], delay: Duration = .zero, isPrepared: Bool = false) {
         self.responses = responses
         self.delay = delay
+        self.isPrepared = isPrepared
     }
 
     public func prepare(_ model: InstalledModel) {
-        preparedModel = model
+        isPrepared = true
     }
 
     public func transcribe(_ audio: PCM16kMono, options: TranscriptionOptions) async throws -> Transcript {
-        guard preparedModel != nil else { throw SpeechEngineError.notPrepared }
+        guard isPrepared else { throw SpeechEngineError.notPrepared }
         receivedAudio.append(audio)
         let response = responses.isEmpty ? .text("") : responses.removeFirst()
         try await Task.sleep(for: delay)
@@ -35,6 +37,6 @@ public actor FakeSpeechEngine: SpeechEngine {
     }
 
     public func unload() {
-        preparedModel = nil
+        isPrepared = false
     }
 }

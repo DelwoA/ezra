@@ -1,0 +1,189 @@
+import EzraAudio
+import Foundation
+import Testing
+
+@testable import EzraInference
+
+@Suite struct ModelLoadGuardTests {
+    private struct EngineBroke: Error {}
+
+    /// Looks at the marker while it loads, and can leave it behind like a process that iOS ended.
+    private actor LoadingEngine: SpeechEngine {
+        let marker: URL
+        let failure: (any Error)?
+        private(set) var loads = 0
+        private(set) var sawMarker = false
+
+        init(marker: URL, failure: (any Error)? = nil) {
+            self.marker = marker
+            self.failure = failure
+        }
+
+        func prepare(_ model: InstalledModel) throws {
+            loads += 1
+            sawMarker = FileManager.default.fileExists(atPath: marker.path)
+            if let failure { throw failure }
+        }
+        func transcribe(_ audio: PCM16kMono, options: TranscriptionOptions) -> Transcript {
+            Transcript(text: "")
+        }
+        func unload() {}
+    }
+
+    private let folder: TemporaryFolder
+    private let model = TestModel.installed()
+
+    init() throws {
+        folder = try TemporaryFolder()
+    }
+
+    private func makeGuard(available: Int64? = nil) throws -> ModelLoadGuard {
+        try ModelLoadGuard(directory: folder.url, appBuild: "1", availableMemory: { available })
+    }
+
+    /// What is on disk when iOS ends the app during a load: the marker, copied while it is there.
+    private func crashDuringLoad() async throws {
+        struct Crash: Error {}
+        actor CrashingEngine: SpeechEngine {
+            let marker: URL
+            let copy: URL
+            init(marker: URL, copy: URL) { (self.marker, self.copy) = (marker, copy) }
+            func prepare(_ model: InstalledModel) throws {
+                try FileManager.default.copyItem(at: marker, to: copy)
+                throw Crash()
+            }
+            func transcribe(_ audio: PCM16kMono, options: TranscriptionOptions) -> Transcript {
+                .init(text: "")
+            }
+            func unload() {}
+        }
+        let loadGuard = try makeGuard()
+        let copy = folder.url.appending(path: "copy")
+        let engine = CrashingEngine(marker: loadGuard.markerFile, copy: copy)
+        await #expect(throws: Crash.self) { try await loadGuard.load(model, with: engine) }
+        try FileManager.default.moveItem(at: copy, to: loadGuard.markerFile)
+    }
+
+    @Test func theMarkerExistsOnlyDuringTheLoad() async throws {
+        let loadGuard = try makeGuard()
+        let engine = LoadingEngine(marker: loadGuard.markerFile)
+        try await loadGuard.load(model, with: engine)
+        #expect(await engine.sawMarker)
+        #expect(!FileManager.default.fileExists(atPath: loadGuard.markerFile.path))
+        try loadGuard.recoverAtLaunch()
+        #expect(loadGuard.interruptedModelIDs().isEmpty)
+    }
+
+    @Test func anErrorIsNotACrash() async throws {
+        let loadGuard = try makeGuard()
+        let engine = LoadingEngine(marker: loadGuard.markerFile, failure: EngineBroke())
+        await #expect(throws: EngineBroke.self) { try await loadGuard.load(model, with: engine) }
+        try makeGuard().recoverAtLaunch()
+        #expect(loadGuard.interruptedModelIDs().isEmpty)
+    }
+
+    @Test func aCrashingLoadIsNotRepeated() async throws {
+        try await crashDuringLoad()
+
+        // The next launch, and the one after it, in case the user ignored the message.
+        for _ in 1...2 {
+            let loadGuard = try makeGuard()
+            try loadGuard.recoverAtLaunch()
+            #expect(loadGuard.interruptedModelIDs() == ["test"])
+            let engine = LoadingEngine(marker: loadGuard.markerFile)
+            await #expect(throws: ModelLoadError.endedTheAppBefore(modelID: "test")) {
+                try await loadGuard.load(model, with: engine)
+            }
+            #expect(await engine.loads == 0)
+        }
+
+        // The user may try again, because force-quitting leaves the same marker.
+        let loadGuard = try makeGuard()
+        try loadGuard.allowRetry(modelID: "test")
+        let engine = LoadingEngine(marker: loadGuard.markerFile)
+        try await loadGuard.load(model, with: engine)
+        #expect(await engine.loads == 1)
+        try makeGuard().recoverAtLaunch()
+        #expect(loadGuard.interruptedModelIDs().isEmpty)
+    }
+
+    @Test func aRetryThatCrashesIsFlaggedAgain() async throws {
+        try await crashDuringLoad()
+        try makeGuard().recoverAtLaunch()
+        try makeGuard().allowRetry(modelID: "test")
+        try await crashDuringLoad()
+        let loadGuard = try makeGuard()
+        try loadGuard.recoverAtLaunch()
+        #expect(loadGuard.interruptedModelIDs() == ["test"])
+    }
+
+    @Test func tooLittleMemoryStopsTheLoad() async throws {
+        let needed = model.model.estimatedPeakMemory
+        let short = try makeGuard(available: needed - 1)
+        let engine = LoadingEngine(marker: short.markerFile)
+        await #expect(throws: ModelLoadError.notEnoughMemory(needed: needed, available: needed - 1)) {
+            try await short.load(model, with: engine)
+        }
+        #expect(await engine.loads == 0)
+        #expect(!FileManager.default.fileExists(atPath: short.markerFile.path), "nothing crashed")
+        try await makeGuard(available: needed).load(model, with: engine)
+        #expect(await engine.loads == 1)
+    }
+
+    @Test func anUnreadableMarkerDoesNotBlockTheApp() throws {
+        let loadGuard = try makeGuard()
+        try Data("{".utf8).write(to: loadGuard.markerFile)
+        try loadGuard.recoverAtLaunch()
+        #expect(!FileManager.default.fileExists(atPath: loadGuard.markerFile.path))
+        try loadGuard.recoverAtLaunch()
+    }
+}
+
+@Suite struct LoadPlanTests {
+    private let large = "large-v3-v20240930_626MB"
+    private let catalog: ModelCatalog
+
+    init() throws {
+        catalog = try ModelCatalog.bundled()
+    }
+
+    private func plan(_ active: String?, installed: Set<String>, interrupted: Set<String> = []) -> LoadPlan {
+        LoadPlan(activeID: active, installedIDs: installed, interruptedIDs: interrupted, catalog: catalog)
+    }
+
+    @Test func loadsAHealthyModel() {
+        #expect(plan("small.en", installed: ["small.en"]) == .load(modelID: "small.en"))
+        // Another model's crash does not matter.
+        #expect(plan("small.en", installed: ["small.en"], interrupted: [large]) == .load(modelID: "small.en"))
+    }
+
+    @Test func asksWhenThereIsNothingToLoad() {
+        #expect(plan(nil, installed: ["small.en"]) == .chooseModel)
+        #expect(plan("small.en", installed: []) == .chooseModel)
+        #expect(plan("removed-from-catalog", installed: ["removed-from-catalog"]) == .chooseModel)
+    }
+
+    @Test func fallsBackToTheLargestSafeInstalledModel() {
+        let installed: Set = [large, "small.en", "base.en", "tiny.en"]
+        #expect(
+            plan(large, installed: installed, interrupted: [large]) == .fallBack(from: large, to: "small.en"))
+        #expect(
+            plan(large, installed: installed, interrupted: [large, "small.en"])
+                == .fallBack(from: large, to: "base.en"))
+        #expect(
+            plan("small.en", installed: ["small.en", "tiny.en"], interrupted: ["small.en"])
+                == .fallBack(from: "small.en", to: "tiny.en"))
+    }
+
+    @Test func suggestsADownloadWhenNothingSmallerIsInstalled() {
+        #expect(
+            plan("small.en", installed: ["small.en"], interrupted: ["small.en"])
+                == .blocked(modelID: "small.en", suggestion: "base.en"))
+        #expect(
+            plan("small.en", installed: ["small.en"], interrupted: ["small.en", "base.en"])
+                == .blocked(modelID: "small.en", suggestion: "tiny.en"))
+        #expect(
+            plan("tiny.en", installed: ["tiny.en"], interrupted: ["tiny.en"])
+                == .blocked(modelID: "tiny.en", suggestion: nil))
+    }
+}
