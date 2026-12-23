@@ -33,7 +33,9 @@ The extension is UIKit only. It has two views and shows one at a time.
 
 ### QWERTY
 
-- Letters, numbers (`123`) and symbols (`#+=`), with shift, caps lock, space, return and repeat delete.
+- Letters, numbers (`123`) and symbols (`#+=`), with shift, caps lock (double tap), space, return and repeat delete.
+- Holding delete removes characters, and after about two seconds whole words.
+- Not in v1: automatic capitals, key previews and accents on a long press.
 - The top bar stays in place: mode pill, status and a mic key. The mic key returns to the pad and starts dictation.
 - QWERTY must work without Full Access and without a model. App Review guideline 4.4.1 requires this.
 - The globe key appears when `needsInputModeSwitchKey` is true.
@@ -44,6 +46,7 @@ The extension is UIKit only. It has two views and shows one at a time.
 | State | What the user sees | Mic button |
 |---|---|---|
 | No Full Access | "Turn on Full Access to dictate" and the steps. QWERTY works. | Explains, does not record |
+| Unsigned build | "Dictation unavailable". QWERTY works. | Explains, does not record |
 | Setup unfinished | "Finish setup in Ezra" | Opens the handoff, if enabled |
 | Session off | "Tap to open Ezra" | Starts the handoff |
 | Ready | "Ready", with a small session dot | Starts recording |
@@ -52,6 +55,7 @@ The extension is UIKit only. It has two views and shows one at a time.
 | Transcribing | Progress indicator | Disabled; a Cancel button is shown |
 | Inserted | Undo pill | Starts recording |
 | Result waiting | "Insert last dictation" chip | Starts recording |
+| App stopped answering | "Ezra stopped": open it to finish the text, or start again | Starts recording |
 | Failed | One line with the reason and the next step | Starts recording |
 
 The waveform moves only when real audio arrives, so a dead microphone never looks alive.
@@ -65,18 +69,20 @@ Every failure names its cause: microphone permission missing, model missing, int
 - **First word:** during a session the app keeps the last 0.4 seconds of audio in memory, so the first word is not cut off. This audio is never written to disk unless a dictation starts.
 - **Length:** one dictation can last 5 minutes. Ezra then stops and transcribes what it has.
 - **Text arrives once:** the app transcribes while you speak to shorten the wait, but the keyboard inserts only the final text.
-- Ezra never presses Return or Send.
+- Ezra never presses Return or Send. In a field where Return sends, searches or goes on, a dictated line break becomes a space.
 
 ## Opening Ezra when no session is active
+
+This is the M3 flow. M2 has no session, so iOS stops the microphone as soon as the user leaves Ezra. Until M3 the app therefore says "Tap Stop when you are done, and then go back", and shows the swipe after the text is ready.
 
 1. The user taps the mic. The keyboard opens the Ezra app, which starts recording at once.
 2. The app shows a large recording state and an animation: swipe right along the bottom edge to go back.
 3. The user swipes back, finishes speaking and taps stop in the keyboard. Stopping in the app also works.
-4. The text is inserted if the same field is still active. Otherwise the "Insert last dictation" chip appears.
+4. The text is inserted if iOS says that the same field is still active. Otherwise the "Insert last dictation" chip appears. In the Simulator that is the case after every handoff.
 
 Since iOS 26.4 an app cannot return the user automatically, so no text in Ezra may promise that.
 
-`EzraFeatureFlags.coldHandoffEnabled` controls this route. When it is off, the mic shows "Open Ezra to start a session" and launches nothing. That screen must be complete enough to ship.
+`EzraFeatureFlags.coldHandoffEnabled` controls this route. When it is off, the mic shows "Open Ezra" with "Open Ezra to start a session, then come back here", and launches nothing. The same text appears if iOS refuses to open the app. That screen must be complete enough to ship.
 
 ## Modes
 
@@ -85,12 +91,12 @@ The pill in the top bar switches modes and remembers the last choice. Both modes
 | Step | Prompt | Dictation |
 |---|---|---|
 | Trim outer whitespace | Yes | Yes |
-| Spoken commands | Yes | Yes |
 | Remove "um", "uh", "erm" | Yes | No |
+| Spoken commands | Yes | Yes |
 | Glossary | Yes | Yes |
 | Spacing around the cursor | Yes | Yes |
 
-Words such as "like" and "you know" stay, because they are often meant. Filler removal and spoken commands apply to English only in v1.
+The steps run in this order, so "um, new line" still works in Prompt mode. Words such as "like" and "you know" stay, because they are often meant. Filler removal and spoken commands apply to English only in v1.
 
 ## Spoken commands
 
@@ -99,7 +105,7 @@ Words such as "like" and "you know" stay, because they are often meant. Filler r
 | "new line" | One line break |
 | "new paragraph" | Two line breaks |
 
-Whisper often adds punctuation around a command, such as "New line." The formatter removes it. A command counts only when it stands alone between pauses or punctuation, so "add a new line of code" stays as spoken. The test suite holds sentences that must not change.
+Whisper often adds punctuation around a command, such as "New line." The formatter removes it, along with a comma or semicolon in front of the command. A full stop or question mark in front stays. A command counts only when it stands alone between pauses or punctuation, so "add a new line of code" stays as spoken. The test suite holds sentences that must not change.
 
 Whisper already writes most punctuation. Spoken symbols are left out of v1 because words like "dash" and "period" are common in prose.
 
@@ -113,17 +119,18 @@ The user edits the glossary in the app: what Whisper writes, and what it should 
 - Empty and duplicate entries are rejected when saved.
 - The same input always gives the same output.
 
-Replacement runs in the app after transcription, so the keyboard never loads the glossary. Passing the terms to Whisper as a prompt is left for later: WhisperKit has had bugs where a prompt gave an empty result, and [one is still open](https://github.com/argmaxinc/argmax-oss-swift/issues/525).
+The list is one file in the App Group, written and read only by the app. Replacement runs in the app after transcription, so the keyboard gets text that is already corrected and never loads the glossary. Passing the terms to Whisper as a prompt is left for later: WhisperKit has had bugs where a prompt gave an empty result, and [one is still open](https://github.com/argmaxinc/argmax-oss-swift/issues/525).
 
 ## Undo last insertion
 
 After an insertion, a pill offers one-tap undo.
 
 - It removes exactly the inserted characters, and only when the text before the cursor still ends with them. iOS may show the keyboard only part of a long text, so Ezra compares the part it can see.
+- The text after the cursor and the field must be the same too, and nothing may be selected.
 - It disappears on any key press, edit, cursor move or new dictation, or when the keyboard closes.
 - If the text cannot be checked, the pill is not offered. Undo must never delete something the user wrote.
 
-The keyboard's own insertion also triggers the text-changed callbacks. The code must ignore that first change, or the pill disappears at once.
+The keyboard's own insertion also triggers the text-changed callbacks, sometimes before the new text is visible. The code ignores that first change, and checks the text again 0.2 seconds later.
 
 ## Haptics
 
@@ -189,6 +196,6 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Mode pill, chips and undo | A few labels, plus the last inserted text |
 | Waveform | One layer and 24 numbers |
 | QWERTY | One view, drawn once per layer change |
-| Haptics | Three system generators |
+| Haptics | Five system generators |
 | Glossary, commands, modes | None; they run in the app |
 | Session countdown | None; the app and Live Activity own it |

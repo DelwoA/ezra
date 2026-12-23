@@ -1,0 +1,380 @@
+import Foundation
+
+/// The keyboard's side of the contract: asks the host to record, follows what it does, and inserts the
+/// result once.
+///
+/// The files hold all the facts, so a new keyboard process continues where the last one stopped.
+public final class DictationClient {
+    public enum State: Equatable, Sendable {
+        /// Nil means the app has never run.
+        case needsSetup(StatusRecord.Setup?)
+        /// The app is not running, or cannot record now.
+        case sessionOff
+        case ready
+        case preparing
+        case recording(since: Date)
+        case transcribing
+        /// "Insert last dictation". `mayBeInserted` is true if a keyboard stopped in the middle of inserting it.
+        case resultWaiting(mayBeInserted: Bool)
+        /// The host stopped answering in the middle. iOS may have closed it or only paused it, and the keyboard
+        /// cannot tell which. Opening the app finishes the text if it still can.
+        case hostSilent
+        case failed(StatusRecord.Failure)
+
+        public var isInProgress: Bool {
+            switch self {
+            case .preparing, .recording, .transcribing: true
+            case .needsSetup, .sessionOff, .ready, .resultWaiting, .hostSilent, .failed: false
+            }
+        }
+    }
+
+    public enum MicAction: Equatable, Sendable {
+        case started
+        case stopped
+        case cancelled
+        /// The app has to come to the foreground first.
+        case open(HandoffLink)
+        /// Nothing happened. The state says what the user must do.
+        case explain
+    }
+
+    /// How long the host has to acknowledge a request before the keyboard treats it as gone.
+    public static let acknowledgementTimeout: TimeInterval = 0.4
+    static let warmLifetime: TimeInterval = 2
+    static let handoffLifetime: TimeInterval = 60
+    static let probeInterval: TimeInterval = 1
+    /// Longer than a few probes, so that one lost notification does not look like a dead host.
+    static let hostSilenceLimit: TimeInterval = 3.5
+
+    public private(set) var state = State.sessionOff
+    public private(set) var hapticsEnabled = true
+
+    private let store: KeyboardStore
+    private let memory: RequestMemory
+    private let urlScheme: String
+    private let isHandoffEnabled: Bool
+    private let post: (DarwinNotification.Kind) -> Void
+
+    private var intent: IntentRecord?
+    private var status: StatusRecord?
+    private var watchingSince = Date.distantPast
+    private var lastProbeAt = Date.distantFuture
+    /// When a request to a host that seemed to be running was sent. Nil once it is answered or given up.
+    private var unansweredSince: Date?
+    /// Guards against a disk that is too full to store the receipt after an insertion.
+    private var insertedRequestId: UUID?
+
+    /// - Parameter privateDirectory: a folder that only the keyboard can read.
+    public init(
+        store: KeyboardStore, privateDirectory: URL, urlScheme: String,
+        isHandoffEnabled: Bool = EzraFeatureFlags.coldHandoffEnabled,
+        post: @escaping (DarwinNotification.Kind) -> Void
+    ) {
+        self.store = store
+        memory = RequestMemory(file: privateDirectory.appending(path: "request.json"))
+        self.urlScheme = urlScheme
+        self.isHandoffEnabled = isHandoffEnabled
+        self.post = post
+    }
+
+    // MARK: Following the host
+
+    /// Call when the keyboard comes on screen, and then `refresh`.
+    public func appear(now: Date) {
+        try? store.writeSeen(at: now)
+        try? store.deleteOrphanedReceipts()
+        watchingSince = now
+        probe(now: now)
+    }
+
+    /// Reads the files, inserts a finished dictation if that is safe, and updates `state`. Call it after
+    /// every signal, and regularly while a request is in progress.
+    ///
+    /// `field` is nil while iOS does not say which field is active. A result then waits, or is offered.
+    ///
+    /// Returns a link if the host did not answer and the app has to be opened.
+    @discardableResult
+    public func refresh(field: UUID?, now: Date, insert: (String) throws -> Void) rethrows -> HandoffLink? {
+        // A file that cannot be read is treated like one that is not there.
+        intent = (try? store.readIntent()) ?? nil
+        status = (try? store.readStatus()) ?? nil
+        hapticsEnabled = status?.hapticsEnabled ?? true
+
+        try insertIfSafe(field: field, now: now, insert: insert)
+        let link = openAppIfUnanswered(now: now)
+        state = derivedState(now: now)
+        if state.isInProgress, now.timeIntervalSince(lastProbeAt) >= Self.probeInterval { probe(now: now) }
+        return link
+    }
+
+    /// The newest loudness, or nil if no audio arrived since `date`.
+    public func level(after date: Date) -> MeterReading? {
+        guard let reading = (try? store.readMeter()) ?? nil, reading.writtenAt > date else { return nil }
+        return reading
+    }
+
+    /// Hides a reported failure. Call when the user moves on, for example by typing.
+    public func dismissFailure(now: Date) {
+        guard let intent else { return }
+        switch state {
+        case .failed, .hostSilent: break
+        default: return
+        }
+        memory.dismissFailure(of: intent.requestId)
+        state = derivedState(now: now)
+    }
+
+    // MARK: What the user does
+
+    public func tapMic(mode: DictationMode, field: UUID?, now: Date) -> MicAction {
+        switch state {
+        case .preparing: return cancel(now: now) ? .cancelled : .explain
+        case .recording: return send(.finish, now: now) ? .stopped : .explain
+        case .transcribing: return .explain
+        case .needsSetup, .sessionOff: return requestByHandoff(mode: mode, field: field, now: now)
+        case .ready, .resultWaiting, .hostSilent, .failed:
+            guard isHostAnswering else { return requestByHandoff(mode: mode, field: field, now: now) }
+            guard start(mode: mode, field: field, lifetime: Self.warmLifetime, now: now) else {
+                return .explain
+            }
+            unansweredSince = now
+            return .started
+        }
+    }
+
+    /// Discards the running dictation.
+    @discardableResult
+    public func cancel(now: Date) -> Bool {
+        guard state.isInProgress else { return false }
+        return send(.cancel, now: now)
+    }
+
+    /// iOS refused to open the app. The user has to open it.
+    public func handoffFailed(now: Date) {
+        cancel(now: now)
+    }
+
+    /// The user tapped "Insert last dictation". Returns false if the result is gone or was inserted.
+    @discardableResult
+    public func insertWaitingResult(now: Date, insert: (String) throws -> Void) rethrows -> Bool {
+        guard case .resultWaiting = state, let requestId = intent?.requestId else { return false }
+        defer { state = derivedState(now: now) }
+        guard decision(for: requestId, isSameField: false, now: now) == .offer else { return false }
+        do {
+            // An existing receipt is fine here: the user can see whether the text is already there.
+            _ = try store.claim(requestId, at: now)
+        } catch {
+            // Without a receipt, another keyboard process could insert the text again.
+            return false
+        }
+        return try insertClaimed(requestId, now: now, insert: insert)
+    }
+
+    // MARK: Requests
+
+    private func requestByHandoff(mode: DictationMode, field: UUID?, now: Date) -> MicAction {
+        let requestId = UUID()
+        guard let link = handoffLink(for: requestId),
+            start(requestId, mode: mode, field: field, lifetime: Self.handoffLifetime, now: now)
+        else { return .explain }
+        return .open(link)
+    }
+
+    private func start(
+        _ requestId: UUID = UUID(), mode: DictationMode, field: UUID?, lifetime: TimeInterval, now: Date
+    ) -> Bool {
+        unansweredSince = nil
+        // Remember the field first. If this fails, the result is offered and not inserted.
+        memory.remember(requestId: requestId, field: field)
+        return write(requestId, .record, mode: mode, lifetime: lifetime, now: now)
+    }
+
+    private func send(_ desired: IntentRecord.Desired, now: Date) -> Bool {
+        guard let intent else { return false }
+        unansweredSince = nil
+        return write(intent.requestId, desired, mode: intent.mode, lifetime: Self.warmLifetime, now: now)
+    }
+
+    private func write(
+        _ requestId: UUID, _ desired: IntentRecord.Desired, mode: DictationMode, lifetime: TimeInterval,
+        now: Date
+    ) -> Bool {
+        let next = IntentRecord(
+            requestId: requestId, seq: (intent?.seq ?? 0) + 1, desired: desired, mode: mode, createdAt: now,
+            expiresAt: now.addingTimeInterval(lifetime))
+        do {
+            try store.writeIntent(next)
+        } catch {
+            return false
+        }
+        intent = next
+        // The host gets a full silence limit to react to a new step.
+        watchingSince = now
+        state = derivedState(now: now)
+        post(.intentChanged)
+        return true
+    }
+
+    /// The host looked alive but did not acknowledge. It may have been closed a moment ago.
+    private func openAppIfUnanswered(now: Date) -> HandoffLink? {
+        guard let since = unansweredSince, let intent else { return nil }
+        if status?.acknowledges(intent) == true {
+            unansweredSince = nil
+            return nil
+        }
+        guard now.timeIntervalSince(since) >= Self.acknowledgementTimeout else { return nil }
+        unansweredSince = nil
+        // Everything the host wrote before now came from a process that no longer answers.
+        lastProbeAt = now
+        // The same request, so that a host that was only slow does not start twice.
+        guard let link = handoffLink(for: intent.requestId),
+            write(intent.requestId, .record, mode: intent.mode, lifetime: Self.handoffLifetime, now: now)
+        else { return nil }
+        return link
+    }
+
+    private func handoffLink(for requestId: UUID) -> HandoffLink? {
+        HandoffLink(requestId: requestId, scheme: urlScheme, isEnabled: isHandoffEnabled)
+    }
+
+    private func probe(now: Date) {
+        lastProbeAt = now
+        post(.probe)
+    }
+
+    // MARK: Delivery
+
+    private func insertIfSafe(field: UUID?, now: Date, insert: (String) throws -> Void) rethrows {
+        guard let requestId = intent?.requestId,
+            decision(
+                for: requestId, isSameField: field != nil && memory.field(of: requestId) == field, now: now)
+                == .insertAutomatically,
+            // False means another keyboard process got there first. An error means nobody may insert.
+            (try? store.claim(requestId, at: now)) == true
+        else { return }
+        _ = try insertClaimed(requestId, now: now, insert: insert)
+    }
+
+    /// Reads the result again after the claim. If another keyboard delivered it in the meantime, the host has
+    /// deleted it, and only then can the old receipt be gone.
+    private func insertClaimed(
+        _ requestId: UUID, now: Date, insert: (String) throws -> Void
+    ) rethrows -> Bool {
+        guard let result = (try? store.readResult(requestId)) ?? nil, !result.isExpired(at: now) else {
+            return false
+        }
+        try insert(result.text)
+        insertedRequestId = requestId
+        try? store.markDelivered(requestId, at: now)
+        // The host deletes the result.
+        post(.intentChanged)
+        return true
+    }
+
+    private func decision(for requestId: UUID, isSameField: Bool, now: Date) -> DeliveryDecision {
+        guard intent?.desired != .cancel, insertedRequestId != requestId else { return .nothing }
+        let result = (try? store.readResult(requestId)) ?? nil
+        do {
+            let receipt = try store.readReceipt(requestId)
+            return .decide(result: result, receipt: receipt, isSameField: isSameField, now: now)
+        } catch {
+            // A receipt exists but cannot be read, so the text may have been inserted.
+            let doubtful = ReceiptRecord(requestId: requestId, claimedAt: now)
+            return .decide(result: result, receipt: doubtful, isSameField: isSameField, now: now)
+        }
+    }
+
+    // MARK: State
+
+    private var isHostAnswering: Bool {
+        guard let status else { return false }
+        return status.updatedAt >= lastProbeAt
+    }
+
+    private func derivedState(now: Date) -> State {
+        if let intent, let state = state(of: intent, now: now) { return state }
+        guard let status else { return .needsSetup(nil) }
+        guard status.setup == .ready else { return .needsSetup(status.setup) }
+        return isHostAnswering ? .ready : .sessionOff
+    }
+
+    /// Nil when the request needs no attention any more.
+    private func state(of intent: IntentRecord, now: Date) -> State? {
+        guard intent.desired != .cancel else { return nil }
+        if decision(for: intent.requestId, isSameField: false, now: now) == .offer {
+            // Without a receipt, "same field" would insert, so nobody has tried yet.
+            let isUntouched =
+                decision(for: intent.requestId, isSameField: true, now: now) == .insertAutomatically
+            return .resultWaiting(mayBeInserted: !isUntouched)
+        }
+        guard let status, status.requestId == intent.requestId else {
+            let isWaiting = intent.desired == .record && now < intent.expiresAt
+            // Without a handoff, a host that did not answer in time will not be asked again.
+            let hasGivenUp =
+                !isHandoffEnabled
+                && now.timeIntervalSince(intent.createdAt) >= Self.acknowledgementTimeout
+            return isWaiting && !hasGivenUp ? .preparing : nil
+        }
+        if status.phase.isInProgress {
+            let lastSign = max(status.updatedAt, watchingSince)
+            guard now.timeIntervalSince(lastSign) < Self.hostSilenceLimit else {
+                return memory.isFailureDismissed(of: intent.requestId) ? nil : .hostSilent
+            }
+        }
+        switch status.phase {
+        case .preparing: return intent.desired == .finish ? .transcribing : .preparing
+        case .recording:
+            return intent.desired == .finish
+                ? .transcribing : .recording(since: status.recordingStartedAt ?? status.updatedAt)
+        case .transcribing: return .transcribing
+        case .failed:
+            return memory.isFailureDismissed(of: intent.requestId)
+                ? nil : .failed(status.error ?? .engineFailed)
+        case .idle, .ready, .cancelled: return nil
+        }
+    }
+}
+
+/// What the keyboard has to remember about the latest request, and nobody else needs to know. It is kept on
+/// disk because iOS may end the keyboard while the app is open.
+private final class RequestMemory {
+    private struct Record: Codable {
+        var requestId: UUID
+        var field: UUID?
+        var isFailureDismissed = false
+    }
+
+    private let file: URL
+    private var record: Record?
+
+    init(file: URL) {
+        self.file = file
+        record = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Record.self, from: $0) }
+    }
+
+    func remember(requestId: UUID, field: UUID?) {
+        save(Record(requestId: requestId, field: field))
+    }
+
+    func field(of requestId: UUID) -> UUID? {
+        record?.requestId == requestId ? record?.field : nil
+    }
+
+    func isFailureDismissed(of requestId: UUID) -> Bool {
+        record?.requestId == requestId && record?.isFailureDismissed == true
+    }
+
+    func dismissFailure(of requestId: UUID) {
+        guard var record, record.requestId == requestId else { return }
+        record.isFailureDismissed = true
+        save(record)
+    }
+
+    private func save(_ record: Record) {
+        self.record = record
+        try? FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(record).write(to: file, options: .atomic)
+    }
+}

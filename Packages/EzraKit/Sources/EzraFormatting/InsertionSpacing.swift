@@ -10,6 +10,11 @@ public enum InsertionSpacing {
         return leading + text + trailing
     }
 
+    /// Replaces line breaks with spaces, for a field where Return would send or search.
+    public static func onOneLine(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline).joined(separator: " ")
+    }
+
     private static let closingMarks: Set<Character> = [
         ".", ",", "!", "?", ";", ":", "…", ")", "]", "}", "”", "’",
     ]

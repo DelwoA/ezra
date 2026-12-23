@@ -68,11 +68,19 @@ struct DictateView: View {
                 )
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                if dictation.request != nil {
+                    Text("Tap Stop when you are done, and then go back.").font(.headline)
+                }
             }
         case .transcribing:
             ProgressView("Transcribing on this iPhone")
         case .finished(let result, let reachedLimit):
-            ResultView(result: result, reachedLimit: reachedLimit)
+            VStack {
+                ResultView(result: result, reachedLimit: reachedLimit)
+                if dictation.request != nil { SwipeBackHint() }
+            }
+        case .failed where !canRecord:
+            idle
         case .failed(let message):
             ContentUnavailableView(
                 "Nothing was transcribed", systemImage: "waveform.badge.exclamationmark",
@@ -155,6 +163,30 @@ struct DictateView: View {
                 .disabled(!dictation.isBusy)
                 .accessibilityHidden(!dictation.isBusy)
         }
+    }
+}
+
+/// iOS does not let an app send the user back, so this shows the gesture.
+private struct SwipeBackHint: View {
+    @State private var isMoved = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Text("Swipe right along the bottom edge to go back. Your text is waiting in the keyboard.")
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+            Image(systemName: "hand.point.up.left")
+                .font(.title2)
+                .offset(x: isMoved && !reduceMotion ? 60 : -60)
+                .animation(
+                    reduceMotion ? nil : .easeInOut(duration: 1.4).repeatForever(autoreverses: false),
+                    value: isMoved
+                )
+                .accessibilityHidden(true)
+        }
+        .accessibilityIdentifier("swipe-back")
+        .onAppear { isMoved = true }
     }
 }
 

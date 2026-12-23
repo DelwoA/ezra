@@ -41,31 +41,33 @@ One row per feature: where the code is, which test covers it, and what a physica
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| Intent, status and acknowledgement | M2 | `EzraIPC/Records.swift`, `EzraIPC/HostStore.swift`, `EzraIPC/KeyboardStore.swift`, `EzraIPC/DarwinNotifications.swift` | `StoreTests`, `IntentTests`, `DarwinNotificationTests` | | Started |
-| No double insertion | M2 | `EzraIPC/KeyboardStore.swift`, `EzraIPC/Delivery.swift` | `StoreTests`, `DeliveryTests` | | Started |
-| Host restart recovery | M2 | `EzraIPC/Records.swift` | `HostRelaunchTests` | | Started |
-| Results deleted on time | M2 | `EzraIPC/HostStore.swift` | `StoreTests` | n/a | Started |
+| Intent, status and acknowledgement | M2 | `EzraIPC/Records.swift`, `EzraIPC/DictationClient.swift`, `EzraIPC/HostSession.swift`, `EzraIPC/DarwinNotifications.swift`, `App/EzraApp/KeyboardLink.swift` | `DictationFlowTests`, `CrashTests`, `StoreTests`, `IntentTests`, `DarwinNotificationTests`, `DictationUITests` | | Built |
+| No double insertion | M2 | `EzraIPC/KeyboardStore.swift`, `EzraIPC/Delivery.swift`, `EzraIPC/DictationClient.swift` | `NoDuplicateTests`, `CrashTests`, `StoreTests`, `DeliveryTests`, `DictationUITests` | | Built |
+| Host restart recovery | M2 | `EzraIPC/Records.swift`, `EzraIPC/HostSession.swift` | `HostRelaunchTests`, `CrashTests` | | Built |
+| Results deleted on time | M2 | `EzraIPC/HostStore.swift`, `App/EzraApp/KeyboardLink.swift` | `StoreTests`, `DictationFlowTests` | n/a | Built |
+| Live level for the waveform | M2 | `EzraIPC/IPCFiles.swift`, `Keyboard/EzraKeyboard/WaveformView.swift` | `MeterTests` | | Built |
 
 ## Keyboard
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| Dictation Pad and states | M2 | *`Keyboard/EzraKeyboard/DictationPadView.swift`* | *`KeyboardStateTests`* | | Planned |
-| QWERTY without Full Access | M2 | *`Keyboard/EzraKeyboard/QwertyView.swift`* | *`KeyLayoutTests`* | | Planned |
-| Handoff and feature flag | M2 | *`Keyboard/EzraKeyboard/HostLauncher.swift`* | *`RouteDecisionTests`* | | Planned |
-| Tap and push-to-talk | M2, M3 | *`Keyboard/EzraKeyboard/MicButton.swift`* | *`MicGestureTests`* | | Planned |
-| Insert into the right field | M2 | `EzraIPC/Delivery.swift`, `EzraFormatting/InsertionSpacing.swift` | `DeliveryTests`, `InsertionSpacingTests` | | Started |
-| Undo last insertion | M2 | `EzraFormatting/LastInsertion.swift` | `LastInsertionTests` | | Started |
-| Haptics | M2 | *`Keyboard/EzraKeyboard/Haptics.swift`* | None possible in the Simulator | | Planned |
+| Dictation Pad and states | M2 | `Keyboard/EzraKeyboard/DictationPadView.swift`, `Keyboard/EzraKeyboard/TopBar.swift`, `Keyboard/EzraKeyboard/KeyboardStatus.swift` | `DictationFlowTests`, `DictationUITests` | | Built |
+| QWERTY without Full Access | M2 | `Keyboard/EzraKeyboard/KeyGridView.swift`, `EzraFormatting/KeyLayout.swift` | `KeyLayoutTests`, `ShiftStateTests`, `DeleteRepeatTests`, `TypingUITests` | | Built |
+| Handoff and feature flag | M2 | `EzraIPC/EzraFeatureFlags.swift`, `EzraIPC/HandoffLink.swift`, `Keyboard/EzraKeyboard/HostLauncher.swift` | `HandoffFlagTests`, `scripts/check-boundaries.sh`, `DictationUITests` | | Built |
+| Tap to start and stop | M2 | `Keyboard/EzraKeyboard/DictationPadView.swift` | `DictationFlowTests`, `DictationUITests` | | Built |
+| Push-to-talk | M3 | *`Keyboard/EzraKeyboard/MicButton.swift`* | *`MicGestureTests`* | | Planned |
+| Insert into the right field | M2 | `EzraIPC/DictationClient.swift`, `EzraFormatting/InsertionSpacing.swift` | `DeliveryTests`, `CrashTests`, `InsertionSpacingTests`, `OneLineTests`, `DictationUITests` | | Built |
+| Undo last insertion | M2 | `EzraFormatting/LastInsertion.swift`, `Keyboard/EzraKeyboard/KeyboardViewController.swift` | `LastInsertionTests`, `DictationUITests` | | Built |
+| Haptics | M2 | `Keyboard/EzraKeyboard/Haptics.swift` | None possible in the Simulator | | Built |
 | Memory under 30 MB steady, 45 MB peak | M2 | All keyboard code | None possible in the Simulator | | Planned |
 
 ## Text
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| Prompt and Dictation modes | M2 | `EzraFormatting/TranscriptFormatter.swift`, `EzraFormatting/FillerRemover.swift` | `TranscriptFormatterTests` | n/a | Started |
-| Spoken commands | M2 | *`EzraFormatting/SpokenCommands.swift`* | *`SpokenCommandTests`* | n/a | Planned |
-| Personal glossary | M2 | `EzraFormatting/Glossary.swift` | `GlossaryTests` | n/a | Started |
+| Prompt and Dictation modes | M2 | `EzraFormatting/TranscriptFormatter.swift`, `EzraFormatting/FillerRemover.swift` | `TranscriptFormatterTests`, `DictationUITests` | n/a | Proven |
+| Spoken commands | M2 | `EzraFormatting/SpokenCommands.swift` | `SpokenCommandTests` | n/a | Proven |
+| Personal glossary | M2 | `EzraFormatting/Glossary.swift`, `EzraFormatting/GlossaryStore.swift`, `App/EzraApp/GlossaryLibrary.swift`, `App/EzraApp/Views/GlossaryView.swift` | `GlossaryTests`, `GlossaryStoreTests`, `DictationUITests` | n/a | Proven |
 
 ## Session and setup
 
@@ -75,7 +77,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Warm recording with capture flag | M3 | *`EzraAudio/CaptureEngine.swift`* | *`CaptureGateTests`* | | Planned |
 | Live Activity with Stop | M3 | *`Widgets/EzraLiveActivity/`* | *`SessionPolicyTests`* | | Planned |
 | Interruption ends the session | M3 | *`App/EzraApp/SessionController.swift`* | *`SessionInterruptionTests`* | | Planned |
-| Settings and keyboard setup guide | M1 | `App/EzraApp/Views/SettingsView.swift`, `App/EzraApp/AppSettings.swift`, `App/EzraApp/KeyboardLink.swift` | None: checked by hand in the Simulator. The session timeout is saved but has no effect before M3. | n/a | Started |
+| Settings and keyboard setup guide | M1 | `App/EzraApp/Views/SettingsView.swift`, `App/EzraApp/AppSettings.swift` | `DictationUITests` covers the glossary and the sample field; the rest was checked by hand in the Simulator. The session timeout is saved but has no effect before M3. | n/a | Started |
 | Onboarding | M2 | *`App/EzraApp/Onboarding/`* | *`OnboardingUITests`* | | Planned |
 
-Package paths are short for `Packages/EzraKit/Sources/` and `Packages/EzraWhisperKit/Sources/`.
+UI tests are in `UITests/` and run with `scripts/ui-tests.sh`. Package paths are short for `Packages/EzraKit/Sources/` and `Packages/EzraWhisperKit/Sources/`.

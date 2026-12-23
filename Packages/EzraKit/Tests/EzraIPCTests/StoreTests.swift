@@ -125,6 +125,16 @@ import Testing
         #expect(try keyboard.readReceipt(gone) == nil)
     }
 
+    @Test func cleaningUpKeepsAReceiptThatIsJustBeingWritten() throws {
+        let id = UUID()
+        try keyboard.deleteOrphanedReceipts {
+            // Another keyboard process inserts a new result while this one cleans up.
+            try host.writeResult(result(id))
+            #expect(try keyboard.claim(id, at: now))
+        }
+        #expect(try !keyboard.claim(id, at: now), "a second claim would insert the text again")
+    }
+
     // MARK: Files from other versions, and damaged files
 
     @Test func anUnknownVersionIsIgnored() throws {

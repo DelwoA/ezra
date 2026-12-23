@@ -1,9 +1,22 @@
 import EzraAudio
+import EzraIPC
 import EzraInference
 import Foundation
 
 /// Says what went wrong and what to do next.
 enum UserMessage {
+    /// The same errors, as the keyboard hears about them.
+    static func failure(for error: any Error) -> StatusRecord.Failure {
+        switch error {
+        case AudioError.interrupted, AudioError.microphoneUnavailable, AudioError.unsupportedFormat:
+            .interrupted
+        case DictationError.noSpeech: .noSpeech
+        case SpeechEngineError.notPrepared: .modelMissing
+        case ModelLoadError.notEnoughMemory: .outOfMemory
+        default: .engineFailed
+        }
+    }
+
     static func text(for error: any Error) -> String {
         switch error {
         case AudioError.interrupted:

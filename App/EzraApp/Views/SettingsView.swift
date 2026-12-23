@@ -16,11 +16,17 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("session-timeout")
                     Toggle("Haptics", isOn: $settings.hapticsEnabled)
+                    NavigationLink {
+                        GlossaryView(library: services.glossary)
+                    } label: {
+                        LabeledContent("Glossary", value: services.glossary.entries.count.formatted())
+                    }
+                    .accessibilityIdentifier("glossary")
                 } header: {
                     Text("Dictation")
                 } footer: {
                     Text(
-                        "The microphone setting is saved now and takes effect when the keyboard can dictate. That is still being built."
+                        "The microphone setting is saved now, but has no effect yet. For now, each dictation from the keyboard opens this app."
                     )
                 }
 
@@ -38,7 +44,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Keyboard")
                 } footer: {
-                    Text("The keyboard types one test character for now.")
+                    Text("Without Full Access the keyboard still types, but it cannot dictate.")
                 }
 
                 Section {

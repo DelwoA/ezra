@@ -1,7 +1,7 @@
 import Foundation
 
 // The files the host app and the keyboard exchange. Section 5 of ARCHITECTURE_AND_PLAN.md is the contract.
-// Changing a field means raising `IPCVersion.current`.
+// Changing or removing a field means raising `IPCVersion.current`. Adding an optional field does not.
 
 public enum IPCVersion {
     public static let current = 1
@@ -95,6 +95,8 @@ public struct StatusRecord: IPCRecord {
     public var requestId: UUID?
     public var ackedSeq: Int?
     public var phase: Phase
+    /// When the first audio arrived. Nil before that.
+    public var recordingStartedAt: Date?
     public var setup: Setup
     public var sessionExpiresAt: Date?
     public var hapticsEnabled: Bool
@@ -102,7 +104,7 @@ public struct StatusRecord: IPCRecord {
 
     public init(
         hostLaunchId: UUID, updatedAt: Date, requestId: UUID? = nil, ackedSeq: Int? = nil,
-        phase: Phase = .idle,
+        phase: Phase = .idle, recordingStartedAt: Date? = nil,
         setup: Setup, sessionExpiresAt: Date? = nil, hapticsEnabled: Bool = true, error: Failure? = nil
     ) {
         v = IPCVersion.current
@@ -111,6 +113,7 @@ public struct StatusRecord: IPCRecord {
         self.requestId = requestId
         self.ackedSeq = ackedSeq
         self.phase = phase
+        self.recordingStartedAt = recordingStartedAt
         self.setup = setup
         self.sessionExpiresAt = sessionExpiresAt
         self.hapticsEnabled = hapticsEnabled

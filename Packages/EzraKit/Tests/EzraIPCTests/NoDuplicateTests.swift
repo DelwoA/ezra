@@ -1,0 +1,117 @@
+import Foundation
+import Testing
+
+@testable import EzraIPC
+
+@Suite struct NoDuplicateTests {
+    /// The same seed gives the same sequence, so a failure can be repeated.
+    private struct SplitMix: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+    }
+
+    /// Crashes, repeats, lost signals, other fields and time, in random order. Each dictation has its own
+    /// text, so a repeated insertion is a repeated text.
+    ///
+    /// The user never taps the chip in this test, because after a crash during an insertion the chip may
+    /// repeat the text on purpose.
+    @Test(arguments: 0..<8 as Range<UInt64>)
+    func noSequenceInsertsAResultTwice(batch: UInt64) {
+        var insertedAnything = false
+        for seed in (batch * 40)..<(batch * 40 + 40) {
+            var random = SplitMix(state: seed)
+            let world = TwoProcesses(isHandoffEnabled: seed % 2 == 0)
+            var trace: [Int] = []
+            var dictation = 0
+            for _ in 0..<60 {
+                let step = Int.random(in: 0..<16, using: &random)
+                trace.append(step)
+                switch step {
+                case 0: world.launchHost()
+                case 1: world.killHost()
+                case 2: world.restartKeyboard()
+                case 3: world.showKeyboard()
+                case 4, 5: world.tapMic()
+                case 6: world.readIntent()
+                case 7, 8: world.runHost()
+                case 9: if let id = world.requestId { world.host?.startedRecording(id, now: world.now) }
+                case 10, 11:
+                    guard world.requestId != nil else { break }
+                    dictation += 1
+                    world.finishRecording(text: "Text \(dictation)")
+                case 12: world.refresh()
+                case 13:
+                    world.refresh(
+                        crashingAt: Bool.random(using: &random) ? .beforeInserting : .afterInserting)
+                case 14: world.losesSignals.toggle()
+                default:
+                    world.wait([0.1, 0.5, 5, 700].randomElement(using: &random)!)
+                    if Int.random(in: 0..<4, using: &random) == 0 { world.field = UUID() }
+                }
+            }
+            insertedAnything = insertedAnything || !world.document.isEmpty
+            #expect(
+                Set(world.document).count == world.document.count,
+                "seed \(seed), steps \(trace), typed \(world.document)")
+        }
+        #expect(insertedAnything, "a test that never inserts proves nothing")
+    }
+
+    /// Several keyboards deliver and clean up the same results while the host deletes them. This runs on real
+    /// threads, because the danger is in what happens between two file operations.
+    @Test func racingKeyboardsInsertOnce() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "ipc-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let host = HostStore(directory: directory)
+
+        for _ in 0..<60 {
+            let id = UUID()
+            let inserted = Counter()
+            try KeyboardStore(directory: directory).writeIntent(
+                IntentRecord(
+                    requestId: id, seq: 1, desired: .record, mode: .prompt, createdAt: now, expiresAt: now))
+            await withTaskGroup(of: Void.self) { group in
+                for _ in 0..<4 {
+                    group.addTask {
+                        let store = KeyboardStore(directory: directory)
+                        for _ in 0..<12 {
+                            let folder = directory.appending(path: "private-\(UUID().uuidString)")
+                            let field = UUID()
+                            let client = DictationClient(
+                                store: store, privateDirectory: folder, urlScheme: "test", post: { _ in })
+                            try? RequestMemoryFile(requestId: id, field: field).write(in: folder)
+                            let ready = DictationClient(
+                                store: store, privateDirectory: folder, urlScheme: "test", post: { _ in })
+                            client.appear(now: now)
+                            ready.refresh(field: field, now: now) { _ in inserted.add() }
+                        }
+                    }
+                }
+                group.addTask {
+                    try? host.writeResult(ResultRecord(requestId: id, text: "Hello", completedAt: now))
+                    for _ in 0..<30 { try? host.deleteFinishedResults(now: now) }
+                }
+            }
+            #expect(inserted.value <= 1)
+        }
+    }
+
+    /// What the keyboard keeps for itself, written as another process would have left it.
+    private struct RequestMemoryFile: Codable {
+        var requestId: UUID
+        var field: UUID
+        var isFailureDismissed = false
+
+        func write(in folder: URL) throws {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try JSONEncoder().encode(self).write(to: folder.appending(path: "request.json"))
+        }
+    }
+}

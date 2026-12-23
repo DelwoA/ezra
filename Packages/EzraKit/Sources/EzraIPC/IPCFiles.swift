@@ -10,6 +10,7 @@ struct IPCFiles: Sendable {
     var intent: URL { root.appending(path: "intent.json") }
     var status: URL { root.appending(path: "status.json") }
     var keyboardSeen: URL { root.appending(path: "keyboard-seen.json") }
+    var meter: URL { root.appending(path: "meter.bin") }
     var results: URL { root.appending(path: "results", directoryHint: .isDirectory) }
     var receipts: URL { root.appending(path: "receipts", directoryHint: .isDirectory) }
 
@@ -51,6 +52,52 @@ struct IPCFiles: Sendable {
         return false
     }
 
+    /// Overwrites the level in place. This happens about 10 times a second, so it skips the atomic replace. A
+    /// torn read shows one wrong frame.
+    func writeMeter(_ level: Float) throws {
+        var bits = level.bitPattern.littleEndian
+        try withOpenFile(meter, flags: O_WRONLY | O_CREAT) { file in
+            guard pwrite(file, &bits, MemoryLayout.size(ofValue: bits), 0) == MemoryLayout.size(ofValue: bits)
+            else { throw Self.lastError() }
+        }
+    }
+
+    /// Returns nil when nothing was ever recorded.
+    func readMeter() throws -> MeterReading? {
+        do {
+            return try withOpenFile(meter, flags: O_RDONLY) { file in
+                var bits: UInt32 = 0
+                var info = stat()
+                guard fstat(file, &info) == 0 else { throw Self.lastError() }
+                guard
+                    pread(file, &bits, MemoryLayout.size(ofValue: bits), 0)
+                        == MemoryLayout.size(ofValue: bits)
+                else { return nil }
+                let level = Float(bitPattern: UInt32(littleEndian: bits))
+                let time = info.st_mtimespec
+                return MeterReading(
+                    level: level.isFinite ? min(max(level, 0), 1) : 0,
+                    writtenAt: Date(
+                        timeIntervalSince1970: Double(time.tv_sec) + Double(time.tv_nsec) / 1_000_000_000))
+            }
+        } catch POSIXError.ENOENT {
+            return nil
+        }
+    }
+
+    private func withOpenFile<Value>(_ url: URL, flags: Int32, _ body: (Int32) throws -> Value) throws
+        -> Value
+    {
+        let file = open(url.path, flags, 0o644)
+        guard file >= 0 else { throw Self.lastError() }
+        defer { close(file) }
+        return try body(file)
+    }
+
+    private static func lastError() -> POSIXError {
+        POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
+
     /// Deleting a file that is already gone is not an error.
     func delete(_ url: URL) throws {
         do {
@@ -79,6 +126,14 @@ struct IPCFiles: Sendable {
     private struct VersionHeader: Decodable {
         let v: Int
     }
+}
+
+/// `meter.bin`, written by the host: how loud the microphone is.
+public struct MeterReading: Equatable, Sendable {
+    /// From 0 to 1.
+    public let level: Float
+    /// Tells live audio from the last level of a host that stopped.
+    public let writtenAt: Date
 }
 
 /// The folder inside the App Group that holds the IPC files.

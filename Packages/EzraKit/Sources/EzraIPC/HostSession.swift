@@ -1,0 +1,167 @@
+import Foundation
+
+/// The host's side of the contract: reads what the keyboard wants, says what to do, and publishes status and
+/// results. The app does the recording and reports back.
+///
+/// Writes are best effort. A keyboard that sees no status treats the host as gone.
+public final class HostSession {
+    public enum Command: Equatable, Sendable {
+        /// Start recording. If another dictation is running, it is replaced.
+        case start(requestId: UUID, mode: DictationMode)
+        case finish(requestId: UUID)
+        case cancel(requestId: UUID)
+    }
+
+    public private(set) var status: StatusRecord
+    private let store: HostStore
+    private let post: (DarwinNotification.Kind) -> Void
+
+    /// Marks work that an earlier process left unfinished as failed, and deletes old results.
+    public init(
+        store: HostStore, launchId: UUID = UUID(), now: Date,
+        post: @escaping (DarwinNotification.Kind) -> Void
+    ) {
+        self.store = store
+        self.post = post
+        status =
+            (try? store.readStatus())?.afterRelaunch(hostLaunchId: launchId, at: now)
+            ?? StatusRecord(hostLaunchId: launchId, updatedAt: now, setup: .needsModel)
+        save(at: now)
+        deleteFinishedResults(now: now)
+    }
+
+    // MARK: Answering the keyboard
+
+    /// Answer a probe only while the app could start recording. Silence sends the keyboard to the handoff.
+    public func answerProbe(now: Date) {
+        save(at: now)
+    }
+
+    public func publish(setup: StatusRecord.Setup, hapticsEnabled: Bool, now: Date) {
+        status.setup = setup
+        status.hapticsEnabled = hapticsEnabled
+        save(at: now)
+    }
+
+    /// Reads the intent and returns what the app must do. Calling it again for the same intent does nothing.
+    ///
+    /// `canRecord` is false while iOS would refuse the microphone. The host then leaves a new request
+    /// unacknowledged, and the keyboard opens the app.
+    public func handleIntent(canRecord: Bool, now: Date) -> Command? {
+        deleteFinishedResults(now: now)
+        guard let intent = try? store.readIntent() else { return nil }
+        guard intent.requestId == status.requestId else {
+            return handleNewRequest(intent, canRecord: canRecord, now: now)
+        }
+        guard intent.seq > status.ackedSeq ?? 0 else { return nil }
+
+        status.ackedSeq = intent.seq
+        defer { save(at: now) }
+        switch intent.desired {
+        case .record:
+            // A request records at most once.
+            return nil
+        case .finish:
+            return status.phase == .preparing || status.phase == .recording
+                ? .finish(requestId: intent.requestId) : nil
+        case .cancel:
+            let wasRunning = status.phase.isInProgress
+            if status.phase == .ready { try? store.deleteResult(intent.requestId) }
+            // From here on, late reports about this request are ignored and it can have no result.
+            if status.phase != .failed { status.phase = .cancelled }
+            return wasRunning ? .cancel(requestId: intent.requestId) : nil
+        }
+    }
+
+    /// True if the keyboard is waiting for this request, so a link from another app starts nothing.
+    public func isExpected(handoff requestId: UUID, now: Date) -> Bool {
+        guard let intent = try? store.readIntent() else { return false }
+        return intent.requestId == requestId && intent.desired == .record && intent.isActionable(at: now)
+    }
+
+    private func handleNewRequest(_ intent: IntentRecord, canRecord: Bool, now: Date) -> Command? {
+        guard intent.isActionable(at: now) else { return nil }
+        if intent.desired == .record, !canRecord { return nil }
+
+        let replaced = status.phase.isInProgress ? status.requestId : nil
+        status.requestId = intent.requestId
+        status.ackedSeq = intent.seq
+        status.recordingStartedAt = nil
+        status.error = nil
+        defer { save(at: now) }
+        switch intent.desired {
+        case .record:
+            status.phase = .preparing
+            return .start(requestId: intent.requestId, mode: intent.mode)
+        case .finish:
+            // Stopped before this host heard about the start.
+            status.phase = .failed
+            status.error = .noSpeech
+        case .cancel:
+            status.phase = .cancelled
+        }
+        return replaced.map(Command.cancel)
+    }
+
+    // MARK: Reports from the app
+
+    public func startedRecording(_ requestId: UUID, now: Date) {
+        update(requestId, now: now) {
+            $0.phase = .recording
+            $0.recordingStartedAt = now
+        }
+    }
+
+    public func startedTranscribing(_ requestId: UUID, now: Date) {
+        update(requestId, now: now) { $0.phase = .transcribing }
+    }
+
+    public func fail(_ requestId: UUID, error: StatusRecord.Failure, now: Date) {
+        update(requestId, now: now) {
+            $0.phase = .failed
+            $0.error = error
+        }
+    }
+
+    public func cancelled(_ requestId: UUID, now: Date) {
+        update(requestId, now: now) { $0.phase = .cancelled }
+    }
+
+    /// Writes the result before the status, so that a keyboard that sees `ready` also finds the text.
+    public func complete(_ requestId: UUID, text: String, now: Date) {
+        guard isRunning(requestId) else { return }
+        do {
+            try store.writeResult(ResultRecord(requestId: requestId, text: text, completedAt: now))
+            update(requestId, now: now) { $0.phase = .ready }
+        } catch {
+            fail(requestId, error: .engineFailed, now: now)
+        }
+    }
+
+    /// For the waveform in the keyboard.
+    public func writeLevel(_ level: Float, for requestId: UUID) {
+        guard isRunning(requestId) else { return }
+        try? store.writeMeter(level)
+    }
+
+    public func deleteFinishedResults(now: Date) {
+        try? store.deleteFinishedResults(now: now)
+    }
+
+    private func isRunning(_ requestId: UUID) -> Bool {
+        status.requestId == requestId && status.phase.isInProgress
+    }
+
+    /// Ignores reports about a request that was replaced, cancelled or already has an outcome.
+    private func update(_ requestId: UUID, now: Date, _ change: (inout StatusRecord) -> Void) {
+        guard isRunning(requestId) else { return }
+        change(&status)
+        save(at: now)
+    }
+
+    private func save(at now: Date) {
+        status.updatedAt = now
+        try? store.writeStatus(status)
+        post(.statusChanged)
+    }
+}

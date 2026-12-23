@@ -2,7 +2,7 @@
 
 Ezra is an offline dictation keyboard for iOS that runs Whisper on the phone. This document records the design, the evidence behind it and the decisions taken.
 
-- **Status:** M0 (scaffold) is done. M1 (Whisper in the app) is built and checked in the Simulator. M0.5 (hardware validation) and all measurements on iPhones are still open.
+- **Status:** M0 (scaffold) is done. M1 (Whisper in the app) and M2 (keyboard and IPC) are built and checked in the Simulator. M0.5 (hardware validation) and all measurements on iPhones are still open.
 - **Last updated:** 23 December 2026.
 - **Related:** [UX](docs/UX_AND_QOL.md), [milestones](docs/MILESTONES.md), [feature map](docs/FEATURE_MAP.md).
 
@@ -118,8 +118,8 @@ ezra/
 ├── Widgets/EzraLiveActivity/      M3
 ├── Packages/
 │   ├── EzraKit/                   no third-party dependencies
-│   │   ├── EzraIPC                contract, file store, identity reader, feature flags
-│   │   ├── EzraFormatting         formatter, commands, glossary, insertion and undo planning
+│   │   ├── EzraIPC                contract, file store, both sides' decisions, identity reader, feature flags
+│   │   ├── EzraFormatting         formatter, commands, glossary, insertion and undo planning, key layouts
 │   │   ├── EzraAudio              capture, conversion, silence detection
 │   │   └── EzraInference          SpeechEngine, models (catalogue, download, storage), load guard, fake engine
 │   └── EzraWhisperKit/            depends on EzraKit and WhisperKit 1.2.0
@@ -185,11 +185,15 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `mode`, `createdAt`, `expiresAt` |
 | `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `setup`, `sessionExpiresAt`, `hapticsEnabled`, `error` |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `sessionExpiresAt`, `hapticsEnabled`, `error` |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt` |
-| `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. |
+| `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The keyboard compares the file's modification time, so the last level of a dead host does not look like live audio. |
 
-Audio, models and the glossary are not in this folder, because the keyboard does not need them. The host keeps them in its private container. M1 checks whether a private path makes Core ML prepare the model again after an app update. If it does, models move to the App Group.
+Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return.
+
+`glossary.json` is in the App Group too, next to this folder and not in it. Only the host reads or writes it, because replacement runs in the host after transcription. It has its own version number: the words were typed by the user, and an update of the IPC files must not lose them. The keyboard never loads it, and `check-boundaries.sh` enforces that.
+
+Audio and models are not in the App Group, because the keyboard does not need them. The host keeps them in its private container. M1 checks whether a private path makes Core ML prepare the model again after an app update. If it does, models move to the App Group.
 
 ### 5.3 Requests
 
@@ -202,11 +206,13 @@ idle -> preparing -> recording -> transcribing -> ready
 ```
 
 - **Start:** the keyboard writes a new `requestId` with `desired: record` and posts a notification.
-- **Acknowledge:** the host writes `status.json` with that `requestId` and `ackedSeq`. If the keyboard sees no acknowledgement within about 400 ms, it treats the host as gone. M2 tunes this number.
+- **Acknowledge:** the host writes `status.json` with that `requestId` and `ackedSeq`. If the keyboard sees no acknowledgement within 400 ms, it treats the host as gone and sends the same request again as a handoff. Only a phone can show whether 400 ms is right **(unproven)**.
 - **Late host:** the host ignores a `record` intent after `expiresAt`, so it can never start recording long after the tap. `expiresAt` is 2 seconds for a warm request and 60 seconds for a handoff.
 - **Quick stop:** `finish` can replace `record` before the host reads it. The host then reports `noSpeech`.
 - **New request:** the latest `requestId` wins, and the host cancels the earlier one.
-- **Is the host there?** When the keyboard appears, it reads `status.json`, then posts a probe notification. A running host updates `updatedAt`. The keyboard can then show the right route before the user taps.
+- **Is the host there?** When the keyboard appears, it reads `status.json`, then posts a probe notification. A running host updates `updatedAt`. The keyboard can then show the right route before the user taps. A host answers only while it could start the microphone, or while a dictation is running. In M2 that means while it is on screen.
+
+While a request is in progress, the keyboard reads the files every 200 ms and sends a probe every second. After 3.5 seconds without a sign of life it says that the app stopped.
 
 There is no regular heartbeat. A heartbeat can claim a dead host is alive until it goes stale, and it writes to disk the whole session.
 
@@ -216,24 +222,27 @@ To insert a result, the keyboard:
 
 1. checks that it is under 10 minutes old and has no receipt;
 2. creates the receipt with `claimedAt`, using an exclusive create that fails if the file exists;
-3. inserts the text;
-4. adds `deliveredAt`.
+3. reads the result again, and stops if it is gone;
+4. inserts the text;
+5. adds `deliveredAt`.
 
-Two keyboard processes may see the same result, and only one can create the receipt.
+Two keyboard processes may see the same result, and only one can create the receipt. Step 3 covers a third process that arrives after the first one delivered and both files were deleted: its claim succeeds, but the result is gone. For the same reason the keyboard lists the receipts before the results when it deletes old receipts.
 
-`insertText` gives no confirmation, so a crash between steps 2 and 4 leaves a doubt. Ezra never inserts automatically in that case. It offers the "Insert last dictation" chip and lets the user decide.
+`insertText` gives no confirmation, so a crash between steps 2 and 5 leaves a doubt. Ezra never inserts automatically in that case. It offers the "Insert last dictation" chip and lets the user decide.
 
-Automatic insertion also needs the same `documentIdentifier` as when the dictation started. The keyboard keeps that value in its private container. If it differs, the chip appears. Whether the value survives a handoff is **(unproven)**.
+Automatic insertion also needs the same `documentIdentifier` as when the dictation started. The keyboard keeps that value in its private container. If it differs, the chip appears. In the iOS 27.2 Simulator the value changes during a handoff, so the chip appears after every one. Phones are **(unproven)**. iOS also reports no value for a moment while text changes, although the SDK says it always does. An unknown field never counts as the same field.
 
 ### 5.5 Crash and failure cases
 
 | What happens | What the next reader sees | Result |
 |---|---|---|
 | Notification lost | The files, on the next read. The keyboard also polls while a request is active. | No effect |
-| Host dies while recording or transcribing | No answer to a probe | Keyboard reports that Ezra was closed |
+| Host dies while recording or transcribing | No answer to a probe | Keyboard reports that Ezra stopped |
+| iOS pauses the host because the user went back early | No answer to a probe | The same report. If the user opens Ezra again, it finishes, and the text arrives |
 | Host starts again | Its own old request with a different `hostLaunchId` | Marked `failed(hostRestarted)`; its audio is deleted |
 | Keyboard dies before claiming | A result without a receipt | Inserted if the field matches, otherwise the chip |
 | Keyboard dies after claiming | A receipt without `deliveredAt` | Chip only |
+| Receipt cannot be written or read | An error | Chip only; without a receipt the chip inserts nothing |
 | Keyboard dies after delivery | A complete receipt | Nothing more to do |
 | Phone call or Siri | `failed(interrupted)` | Session ends |
 | App updated during a request | An unknown `v` | File ignored |
@@ -242,6 +251,7 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 
 | Data | Deleted |
 |---|---|
+| Glossary | When the user deletes an entry, or the app |
 | Audio of a dictation | When it is transcribed, cancelled or failed |
 | Audio outside a dictation | Never written to disk; only the last 0.4 seconds are in memory |
 | Result text | When the receipt shows delivery, or after 10 minutes |
@@ -271,9 +281,11 @@ The microphone stays on until transcription ends. If it stopped earlier, iOS cou
 3. The user swipes back and stops from the keyboard, or stops in the host.
 4. The keyboard inserts the text or shows the chip.
 
-`EzraFeatureFlags.coldHandoffEnabled` is one constant in `EzraIPC`. When it is false, no code path opens the host, and the keyboard asks the user to open Ezra instead.
+`EzraFeatureFlags.coldHandoffEnabled` is one constant in `EzraIPC`. When it is false, no code path opens the host, and the keyboard asks the user to open Ezra instead. The only way to open the app is `HostLauncher`, which accepts nothing but a `HandoffLink`, and no `HandoffLink` can be made while the flag is off. A test walks through every state with the flag off, and `check-boundaries.sh` allows opening links only in `HostLauncher.swift`.
 
-**Open problem.** The keyboard is UIKit only, and the commonly recommended way to open an app from a keyboard is a SwiftUI `Link`. UIKit has no equivalent control. The candidates are `extensionContext.open`, which Apple documents for other extension types, and `UIApplication.open` reached through the responder chain. M0.5 tests both **(unproven)**. If only `Link` works, maintainers must choose between one small SwiftUI exception and switching off the flag.
+In M2 there is no session yet, so iOS stops the microphone when the user leaves Ezra. The user therefore speaks and stops inside Ezra, and then swipes back. M3 adds step 3.
+
+**Open problem.** The keyboard is UIKit only, and the commonly recommended way to open an app from a keyboard is a SwiftUI `Link`. UIKit has no equivalent control. The candidates are `extensionContext.open`, which Apple documents for other extension types, and `UIApplication.open` reached through the responder chain. `HostLauncher` tries them in this order. In the iOS 27.2 Simulator the app opens; phones and App Review are **(unproven)**, and M0.5 tests them. If only `Link` works, maintainers must choose between one small SwiftUI exception and switching off the flag.
 
 ### 6.3 Setup
 
@@ -397,7 +409,7 @@ Trust is built in four layers: architecture, static checks, real verification, t
 |---|---|
 | `swift format lint --strict` | Code is not formatted. The tool comes with Xcode 27.2; nothing to install. |
 | `swift test` in `EzraKit` and `EzraWhisperKit` | A unit test fails |
-| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting`. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
+| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting`, opens a link outside `HostLauncher.swift`, or uses the glossary or formatter. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
 | `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |
 | `xcodegen generate` and a Release Simulator build | The project does not build without signing |
 | `check-keyboard-binary.sh` | The keyboard links Core ML, AVFAudio, Speech, SwiftUI or WebKit, or contains WhisperKit symbols |
@@ -434,7 +446,7 @@ jobs:
 
 ### 9.3 Real verification
 
-Unit tests cover the contract, formatter, insertion, session policy, load guard and manifest checks. The Simulator covers onboarding and settings. Memory, haptics, the Neural Engine, background work and the handoff need a physical iPhone. The [feature map](docs/FEATURE_MAP.md) shows which features have which proof.
+Unit tests cover the contract, formatter, insertion, session policy, load guard and manifest checks. `scripts/ui-tests.sh` covers the keyboard, the handoff and the glossary in the Simulator, with made-up speech. Memory, haptics, the Neural Engine, background work and the handoff need a physical iPhone. The [feature map](docs/FEATURE_MAP.md) shows which features have which proof.
 
 ## 10. Milestones
 

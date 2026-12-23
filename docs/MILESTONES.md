@@ -119,10 +119,19 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 
 **Acceptance criteria**
 
-- [ ] No test sequence of crashes, repeats or lost notifications inserts a result twice.
-- [ ] Undo never removes text it did not insert.
-- [ ] With Full Access off, QWERTY types and the microphone explains what is missing.
-- [ ] With the flag off, no code path opens the app, and the keyboard is still usable.
+- [x] No test sequence of crashes, repeats or lost notifications inserts a result twice. `CrashTests` has a test for each row of the crash table, and `NoDuplicateTests` runs 320 random sequences and a race between four keyboards.
+- [x] Undo never removes text it did not insert. `LastInsertionTests` and `DictationUITests`.
+- [x] With Full Access off, QWERTY types and the microphone explains what is missing. `TypingUITests`.
+- [x] With the flag off, no code path opens the app, and the keyboard is still usable. `HandoffFlagTests` walks through every state, and `check-boundaries.sh` allows opening links in one file only.
+
+**Shown so far, without an iPhone**
+
+- `scripts/ui-tests.sh` creates a new Simulator (iPhone SE, 3rd generation, iOS 27.2) and checks the inserted text for typing, both modes, undo, cancel, the glossary, the handoff and missing Full Access. The app uses a fake speech engine and recorded levels there, so these tests say nothing about the microphone or Whisper.
+- The keyboard opens the app from the Settings app, and the text is inserted once. iOS gives the field a new identifier during the handoff, so the text arrives through "Insert last dictation" and not by itself. Whether a phone does the same decides how good the handoff feels.
+- The SDK declares `documentIdentifier` as never nil, but it was nil for a moment while text changed, and that crashed the keyboard. The keyboard now treats it as an unknown field.
+- `HandoffFlagTests` covers the flag. A build with the flag off was not tried by hand.
+- Landscape, dark mode and a phone without a home button were not checked.
+- The UI tests do not run in CI yet.
 
 **Device checklist (iPhone 12)**
 

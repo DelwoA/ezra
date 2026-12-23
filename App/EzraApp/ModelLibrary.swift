@@ -58,6 +58,23 @@ final class ModelLibrary {
     var recommended: ModelCatalog.Model? { catalog.model(id: device.recommendedModelID) }
     var readyModelID: String? { if case .ready(let id) = engineState { id } else { nil } }
 
+    /// True while a model is loaded or loading. Recording may start before loading ends.
+    var hasUsableModel: Bool {
+        switch engineState {
+        case .ready, .preparing: true
+        case .idle, .failed: false
+        }
+    }
+
+    /// Returns once the active model can transcribe.
+    func waitUntilReady() async throws {
+        while case .preparing = engineState {
+            await loading?.value
+            try Task.checkCancellation()
+        }
+        guard readyModelID != nil else { throw SpeechEngineError.notPrepared }
+    }
+
     /// Of all running downloads together.
     var downloadFraction: Double {
         let total = downloads.values.reduce(0) { $0 + $1.totalBytes }

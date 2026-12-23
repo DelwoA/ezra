@@ -67,8 +67,26 @@ targets:
       - package: EzraKit
         product: EzraFormatting
 
+  # Drives the keyboard and the app in the Simulator. Run it with scripts/ui-tests.sh.
+  EzraUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: UITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID_BASE).uitests
+        INFOPLIST_FILE: UITests/Info.plist
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+    dependencies:
+      - target: EzraApp
+
 schemes:
   EzraApp:
     build:
       targets:
         EzraApp: all
+        EzraUITests: [test]
+    test:
+      targets: [EzraUITests]
+      # Video costs more than the tests themselves.
+      preferredScreenCaptureFormat: screenshots

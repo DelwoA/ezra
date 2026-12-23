@@ -1,0 +1,129 @@
+import CoreGraphics
+import Foundation
+import Testing
+
+@testable import EzraFormatting
+
+@Suite struct KeyLayoutTests {
+    private static let layers: [KeyLayer] = [.letters, .numbers, .symbols]
+    /// A small and a large iPhone, upright and on its side.
+    private static let sizes = [
+        CGSize(width: 320, height: 216), CGSize(width: 440, height: 226), CGSize(width: 956, height: 160),
+    ]
+
+    private static var layouts: [KeyLayout] {
+        layers.flatMap { [.qwerty($0, showsGlobe: true), .qwerty($0, showsGlobe: false)] }
+            + [.pad(showsGlobe: true), .pad(showsGlobe: false)]
+    }
+
+    @Test func everyASCIICharacterCanBeTyped() {
+        var typed: Set<Character> = [" "]
+        for layer in Self.layers {
+            for case .character(let text) in KeyLayout.qwerty(layer, showsGlobe: false).keys {
+                typed.formUnion(text)
+                typed.formUnion(text.uppercased())
+            }
+        }
+        let printable = Set((32..<127).map { Character(UnicodeScalar($0)) })
+        // The backtick is on no iPhone layer without a long press.
+        #expect(printable.subtracting(typed) == ["`"])
+    }
+
+    @Test(arguments: layers)
+    func everyLayerCanBeLeft(layer: KeyLayer) {
+        let keys = KeyLayout.qwerty(layer, showsGlobe: false).keys
+        #expect(keys.contains { if case .layer(let other) = $0 { other != layer } else { false } })
+        for key in [Key.delete, .space, .enter] { #expect(keys.contains(key)) }
+        #expect(keys.contains(.shift) == (layer == .letters))
+    }
+
+    @Test func theGlobeIsThereOnlyWhenIOSNeedsIt() {
+        for layer in Self.layers {
+            #expect(KeyLayout.qwerty(layer, showsGlobe: true).keys.contains(.globe))
+            #expect(!KeyLayout.qwerty(layer, showsGlobe: false).keys.contains(.globe))
+        }
+        #expect(KeyLayout.pad(showsGlobe: true).keys.first == .globe)
+        #expect(!KeyLayout.pad(showsGlobe: false).keys.contains(.globe))
+    }
+
+    @Test(arguments: sizes)
+    func everyPointBelongsToOneKey(size: CGSize) {
+        for layout in Self.layouts {
+            let slots = layout.slots(in: size)
+            #expect(slots.count == layout.keys.count)
+            for x in stride(from: 1.3, to: size.width, by: 7.1) {
+                for y in stride(from: 1.3, to: size.height, by: 7.1) {
+                    let hits = slots.filter { $0.touchFrame.contains(CGPoint(x: x, y: y)) }
+                    #expect(hits.count == 1, "\(hits.map(\.key)) at \(x), \(y)")
+                }
+            }
+        }
+    }
+
+    @Test(arguments: sizes)
+    func keysAreInsideTheViewAndLargeEnough(size: CGSize) {
+        let bounds = CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01)
+        for layout in Self.layouts {
+            for slot in layout.slots(in: size) {
+                #expect(bounds.contains(slot.frame))
+                #expect(slot.touchFrame.contains(slot.frame))
+                #expect(slot.frame.width >= 24, "\(slot.key)")
+            }
+        }
+    }
+}
+
+@Suite struct ShiftStateTests {
+    private var shift = ShiftState()
+
+    @Test mutating func aTapCapitalizesOneLetter() {
+        shift.tap(at: 0)
+        #expect(shift.type("a") == "A")
+        #expect(shift.type("b") == "b")
+    }
+
+    @Test mutating func aDoubleTapLocks() {
+        shift.tap(at: 0)
+        shift.tap(at: 0.2)
+        #expect(shift.type("a") + shift.type("b") == "AB")
+        shift.tap(at: 5)
+        #expect(shift.type("c") == "c")
+    }
+
+    @Test mutating func twoSlowTapsTurnItOff() {
+        shift.tap(at: 0)
+        shift.tap(at: 1)
+        #expect(shift.type("a") == "a")
+    }
+
+    @Test mutating func aLetterBetweenTwoTapsIsNoDoubleTap() {
+        shift.tap(at: 0)
+        _ = shift.type("a")
+        shift.tap(at: 0.1)
+        #expect(shift.mode == .nextLetter)
+    }
+
+    @Test mutating func punctuationUsesUpTheShift() {
+        shift.tap(at: 0)
+        #expect(shift.type(".") == ".")
+        #expect(shift.mode == .off)
+    }
+}
+
+@Suite struct DeleteRepeatTests {
+    @Test func startsWithCharacters() {
+        #expect((1...18).allSatisfy { DeleteRepeat.count(tick: $0, before: "some words") == 1 })
+    }
+
+    @Test(arguments: [("one two", 3), ("one two  ", 5), ("one", 3), ("  ", 2), ("Hi 👩‍💻", 1), ("a\n", 2)])
+    func thenDeletesWords(context: String, expected: Int) {
+        #expect(DeleteRepeat.count(tick: 19, before: context) == expected)
+        #expect(DeleteRepeat.count(tick: 20, before: context) == 0, "words are slower than characters")
+        #expect(DeleteRepeat.count(tick: 22, before: context) == expected)
+    }
+
+    @Test(arguments: [nil, ""] as [String?])
+    func deletesOneCharacterWhenNothingIsVisible(context: String?) {
+        #expect(DeleteRepeat.count(tick: 30, before: context) == 1)
+    }
+}

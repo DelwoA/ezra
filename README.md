@@ -2,12 +2,12 @@
 
 Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech model on the iPhone itself, so your voice never leaves the device. It is built first for dictating prompts to AI tools, and works in any app that accepts custom keyboards.
 
-> **Status: M1 is built, but not yet proven on an iPhone.** The app downloads a Whisper model, checks it, and transcribes offline. The keyboard still types only one test character; dictating from it is M2. Memory, speed and the microphone have not been tested on a physical iPhone. See the [milestones](docs/MILESTONES.md).
+> **Status: M2 is built, but not yet proven on an iPhone.** The app downloads a Whisper model, checks it, and transcribes offline. The keyboard types, opens the app to dictate, and inserts the text. For now you speak inside the app and then swipe back; the session that lets you stay in your own app is M3. Memory, speed, haptics and the microphone have not been tested on a physical iPhone. See the [milestones](docs/MILESTONES.md).
 
 ## What it does
 
 - Transcribes on the phone with [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift). The network is used only to download a speech model.
-- Keeps the microphone ready for a limited time, so you can dictate again without leaving the app you are typing in.
+- Keeps the microphone ready for a limited time, so you can dictate again without leaving the app you are typing in (planned for M3).
 - Has two modes: Prompt removes "um" and "uh", and Dictation keeps your wording.
 - Fixes names and technical terms with a personal glossary.
 - Includes a full QWERTY keyboard, which also works without Full Access.
@@ -49,6 +49,8 @@ scripts/verify.sh
 ```
 
 `scripts/verify.sh` runs the formatter, the unit tests, the boundary checks and two Simulator builds: one normal, and one with another name and bundle ID. CI runs the same script. The first run downloads and compiles WhisperKit, so it takes longer than later ones.
+
+`scripts/ui-tests.sh` drives the keyboard and the app in a new Simulator and deletes it afterwards. It adds the keyboard in Settings, types, dictates with made-up speech, and goes from another app to Ezra and back. CI does not run it.
 
 To try the app in the Simulator without a model or a microphone, add the launch argument `--demo`. `--audio <file>` plays a recording to the real engine instead of the microphone. Both exist only in Debug builds.
 

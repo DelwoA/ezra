@@ -1,0 +1,43 @@
+#!/bin/bash
+# Runs the UI tests of the keyboard and the app on a new Simulator, and deletes that Simulator afterwards.
+# Usage: scripts/ui-tests.sh [TestClass/testMethod ...]
+#   DEVICE: device type (default "iPhone SE (3rd generation)", which shows our own globe key)
+#   JOBS:   compile jobs (default 4)
+# Screenshots and details are in build/ui-tests/results.xcresult.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+device=${DEVICE:-iPhone SE (3rd generation)}
+output=build/ui-tests
+results=$output/results.xcresult
+mkdir -p "$output"
+rm -rf "$results"
+
+only=()
+for test in "$@"; do only+=("-only-testing:EzraUITests/$test"); done
+
+xcodegen generate --quiet
+simulator=$(xcrun simctl create "UI tests $$" "$device")
+trap 'xcrun simctl shutdown "$simulator" 2>/dev/null || true; xcrun simctl delete "$simulator"' EXIT
+xcrun simctl boot "$simulator" &
+boot=$!
+
+# Signed to run locally: without a signature there is no App Group, and nothing to test.
+if ! xcodebuild build-for-testing -project Ezra.xcodeproj -scheme EzraApp -configuration Debug \
+    -destination "id=$simulator" -derivedDataPath "$output/derived" -jobs "${JOBS:-4}" \
+    >"$output/build.log" 2>&1; then
+    grep -E '(error|warning):' "$output/build.log" >&2 || tail -40 "$output/build.log" >&2
+    exit 1
+fi
+wait "$boot"
+xcrun simctl bootstatus "$simulator" >/dev/null
+# iOS lists the keyboard in Settings only once the app is installed.
+xcrun simctl install "$simulator" "$output/derived/Build/Products/Debug-iphonesimulator/EzraApp.app"
+
+# Collecting diagnostics after a failure takes minutes and shows nothing that the result does not.
+status=0
+xcodebuild test-without-building -project Ezra.xcodeproj -scheme EzraApp -configuration Debug \
+    -destination "id=$simulator" -derivedDataPath "$output/derived" -resultBundlePath "$results" \
+    -collect-test-diagnostics never ${only[@]+"${only[@]}"} >"$output/test.log" 2>&1 || status=$?
+grep -E "^Test Case .*(passed|failed)|: error: |Executed [0-9]+ tests" "$output/test.log" || tail -40 "$output/test.log"
+exit "$status"

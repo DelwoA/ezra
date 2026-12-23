@@ -23,6 +23,14 @@ public struct HostStore: Sendable {
         try files.write(result, to: files.result(result.requestId))
     }
 
+    public func deleteResult(_ requestId: UUID) throws {
+        try files.delete(files.result(requestId))
+    }
+
+    public func writeMeter(_ level: Float) throws {
+        try files.writeMeter(level)
+    }
+
     /// Deletes every result that was delivered, has expired, or was written by an incompatible version.
     public func deleteFinishedResults(now: Date) throws {
         for id in try files.requestIds(in: files.results) {

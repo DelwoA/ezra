@@ -2,7 +2,7 @@ import EzraIPC
 import Foundation
 import Observation
 
-/// The app's side of the shared folder: what the keyboard last told us, and what it can read about us.
+/// Connects the keyboard to the dictation: carries out its requests and tells it what happens.
 @Observable
 final class KeyboardLink {
     enum Presence: Equatable {
@@ -15,15 +15,123 @@ final class KeyboardLink {
     }
 
     private(set) var presence: Presence = .notSeen
-    @ObservationIgnored private let store: HostStore?
-    @ObservationIgnored private let launchID = UUID()
 
-    init(appGroupID: String) {
-        store = IPCLocation.directory(appGroupID: appGroupID).map(HostStore.init)
-        refresh()
+    @ObservationIgnored private let dictation: DictationController
+    @ObservationIgnored private let urlScheme: String
+    @ObservationIgnored private let store: HostStore?
+    @ObservationIgnored private let session: HostSession?
+    @ObservationIgnored private var isActive = false
+    /// A link that opened the app before it was active.
+    @ObservationIgnored private var pendingHandoff: UUID?
+    @ObservationIgnored private var cleanUp: Task<Void, Never>?
+
+    init(identity: AppIdentity, dictation: DictationController) {
+        self.dictation = dictation
+        urlScheme = identity.urlScheme
+        store = IPCLocation.directory(appGroupID: identity.appGroupID).map(HostStore.init)
+        let groupID = identity.appGroupID
+        session = store.map {
+            HostSession(store: $0, now: .now) { DarwinNotification($0, appGroupID: groupID).post() }
+        }
+        dictation.onReport = { [weak self] in self?.handle($1, for: $0) }
+        refreshPresence()
+        listen(for: .intentChanged, groupID: groupID) { $0.readIntent() }
+        listen(for: .probe, groupID: groupID) { $0.answerProbe() }
     }
 
-    func refresh() {
+    // MARK: What the app tells the keyboard
+
+    /// Without a session, iOS lets the app start the microphone only while it is on screen. Only then does the
+    /// app answer, so that the keyboard knows when it has to open the app.
+    func setActive(_ active: Bool) {
+        isActive = active
+        guard active else { return }
+        refreshPresence()
+        session?.deleteFinishedResults(now: .now)
+        answerProbe()
+        startPendingHandoff()
+    }
+
+    func publish(setup: StatusRecord.Setup, hapticsEnabled: Bool) {
+        session?.publish(setup: setup, hapticsEnabled: hapticsEnabled, now: .now)
+    }
+
+    private func answerProbe() {
+        // A running dictation is worth reporting even while the user is on the way back.
+        guard isActive || session?.status.phase.isInProgress == true else { return }
+        session?.answerProbe(now: .now)
+    }
+
+    private func handle(_ report: DictationController.Report, for id: UUID) {
+        guard let session else { return }
+        switch report {
+        case .recording: session.startedRecording(id, now: .now)
+        case .level(let level): session.writeLevel(level, for: id)
+        case .transcribing: session.startedTranscribing(id, now: .now)
+        case .finished(let text):
+            session.complete(id, text: text, now: .now)
+            deleteResultsLater()
+        case .failed(let failure): session.fail(id, error: failure, now: .now)
+        case .cancelled: session.cancelled(id, now: .now)
+        }
+    }
+
+    /// The keyboard may never fetch a result. While the app is suspended this waits, and the next launch or
+    /// return deletes what is left.
+    private func deleteResultsLater() {
+        cleanUp?.cancel()
+        cleanUp = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(ResultRecord.lifetime))
+            guard !Task.isCancelled else { return }
+            self?.session?.deleteFinishedResults(now: .now)
+        }
+    }
+
+    // MARK: What the keyboard asks for
+
+    /// The keyboard opened the app. Returns false for a link that does not belong to a current request.
+    @discardableResult
+    func open(_ url: URL) -> Bool {
+        guard let id = HandoffLink.requestId(in: url, scheme: urlScheme),
+            session?.isExpected(handoff: id, now: .now) == true
+        else { return false }
+        pendingHandoff = id
+        if isActive { startPendingHandoff() }
+        return true
+    }
+
+    private func startPendingHandoff() {
+        guard let id = pendingHandoff else { return }
+        pendingHandoff = nil
+        // Time may have passed since the link arrived.
+        if session?.isExpected(handoff: id, now: .now) == true { readIntent() }
+    }
+
+    private func readIntent() {
+        switch session?.handleIntent(canRecord: isActive, now: .now) {
+        case .start(let id, let mode): dictation.start(.init(id: id, mode: mode))
+        case .finish(let id): if dictation.request?.id == id { dictation.stop() }
+        case .cancel(let id): if dictation.request?.id == id { dictation.cancel() }
+        case nil: break
+        }
+    }
+
+    private func listen(
+        for kind: DarwinNotification.Kind, groupID: String, _ react: @escaping (KeyboardLink) -> Void
+    ) {
+        guard session != nil, let signals = try? DarwinNotification(kind, appGroupID: groupID).signals()
+        else {
+            return
+        }
+        Task { [weak self] in
+            for await _ in signals {
+                guard let self else { return }
+                react(self)
+            }
+        }
+    }
+
+    private func refreshPresence() {
         guard let store else {
             presence = .noSharedFolder
             return
@@ -33,18 +141,5 @@ final class KeyboardLink {
         } catch {
             presence = .unreadable
         }
-    }
-
-    /// Best effort: the keyboard treats a missing status as an app that is not running.
-    func publish(setup: StatusRecord.Setup, hapticsEnabled: Bool) {
-        guard let store else { return }
-        let now = Date.now
-        var status =
-            (try? store.readStatus())?.afterRelaunch(hostLaunchId: launchID, at: now)
-            ?? StatusRecord(hostLaunchId: launchID, updatedAt: now, setup: setup)
-        status.updatedAt = now
-        status.setup = setup
-        status.hapticsEnabled = hapticsEnabled
-        try? store.writeStatus(status)
     }
 }

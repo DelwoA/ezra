@@ -22,15 +22,20 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             // `inactive` is brief, for example while Control Center is open. Recording goes on.
             if phase == .active {
+                // The model first: a request from the keyboard needs to know whether there is one.
                 services.library.open()
-                services.keyboard.refresh()
                 services.dictation.setActive(true)
                 services.publishStatus()
+                services.keyboard.setActive(true)
             } else if phase == .background {
+                services.keyboard.setActive(false)
                 services.dictation.setActive(false)
             }
         }
-        .onChange(of: services.library.readyModelID) { services.publishStatus() }
+        .onOpenURL { url in
+            if services.keyboard.open(url) { page = .dictate }
+        }
+        .onChange(of: services.library.hasUsableModel) { services.publishStatus() }
         .onChange(of: services.settings.hapticsEnabled) { services.publishStatus() }
     }
 }

@@ -1,0 +1,150 @@
+import Foundation
+
+@testable import EzraIPC
+
+/// A host and a keyboard that share a folder, with a clock the test moves by hand. Either process can crash
+/// and start again, and signals between them can be lost.
+final class TwoProcesses {
+    struct Crash: Error {}
+    enum CrashPoint { case beforeInserting, afterInserting }
+
+    let directory = FileManager.default.temporaryDirectory.appending(path: "ipc-\(UUID().uuidString)")
+    var now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    /// Nil while iOS does not say which field is active.
+    var field: UUID? = UUID()
+    /// Everything the keyboard typed, in order.
+    private(set) var document: [String] = []
+    private(set) var opened: [HandoffLink] = []
+
+    private(set) var client: DictationClient
+    private(set) var host: HostSession?
+    /// False while iOS would refuse the microphone.
+    var canRecord = true
+    var losesSignals = false
+    private(set) var commands: [HostSession.Command] = []
+
+    var hostStore: HostStore { HostStore(directory: directory.appending(path: "ipc")) }
+    var keyboardStore: KeyboardStore { KeyboardStore(directory: directory.appending(path: "ipc")) }
+
+    private let isHandoffEnabled: Bool
+    private let signals = Signals()
+
+    /// Signals wait here until `deliverSignals`, as they do between real processes.
+    private final class Signals {
+        var toHost: [DarwinNotification.Kind] = []
+    }
+
+    init(isHandoffEnabled: Bool = true) {
+        self.isHandoffEnabled = isHandoffEnabled
+        client = Self.makeClient(directory, isHandoffEnabled, signals)
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private static func makeClient(
+        _ directory: URL, _ isHandoffEnabled: Bool, _ signals: Signals
+    ) -> DictationClient {
+        DictationClient(
+            store: KeyboardStore(directory: directory.appending(path: "ipc")),
+            privateDirectory: directory.appending(path: "private"), urlScheme: "test",
+            isHandoffEnabled: isHandoffEnabled, post: { signals.toHost.append($0) })
+    }
+
+    // MARK: Processes
+
+    func launchHost(setup: StatusRecord.Setup = .ready) {
+        let host = HostSession(store: hostStore, now: now, post: { _ in })
+        host.publish(setup: setup, hapticsEnabled: true, now: now)
+        self.host = host
+    }
+
+    func killHost() {
+        // Time passes, so that what the host wrote is older than what the keyboard does next.
+        now += 0.01
+        host = nil
+    }
+
+    /// A new keyboard process, as after a crash or when iOS shows the keyboard again.
+    func restartKeyboard() {
+        client = Self.makeClient(directory, isHandoffEnabled, signals)
+        showKeyboard()
+    }
+
+    func showKeyboard() {
+        client.appear(now: now)
+        runHost()
+        refresh()
+    }
+
+    // MARK: Time and signals
+
+    func wait(_ seconds: TimeInterval) {
+        now += seconds
+    }
+
+    /// The host reacts to what arrived.
+    func runHost() {
+        let kinds = signals.toHost
+        signals.toHost = []
+        guard !losesSignals, let host, canRecord else { return }
+        for kind in kinds {
+            if kind == .probe { host.answerProbe(now: now) }
+            if kind == .intentChanged { readIntent() }
+        }
+    }
+
+    func readIntent() {
+        if let command = host?.handleIntent(canRecord: canRecord, now: now) { commands.append(command) }
+    }
+
+    @discardableResult
+    func refresh() -> DictationClient.State {
+        if let link = client.refresh(field: field, now: now, insert: { document.append($0) }) {
+            opened.append(link)
+        }
+        return client.state
+    }
+
+    func refresh(crashingAt point: CrashPoint) {
+        do {
+            _ = try client.refresh(field: field, now: now) { text in
+                if point == .afterInserting { document.append(text) }
+                throw Crash()
+            }
+        } catch {
+            restartKeyboard()
+        }
+    }
+
+    // MARK: Steps
+
+    @discardableResult
+    func tapMic() -> DictationClient.MicAction {
+        let action = client.tapMic(mode: .prompt, field: field, now: now)
+        if case .open(let link) = action { opened.append(link) }
+        return action
+    }
+
+    @discardableResult
+    func tapChip() -> Bool {
+        client.insertWaitingResult(now: now) { document.append($0) }
+    }
+
+    var requestId: UUID? { (try? keyboardStore.readIntent())??.requestId }
+
+    /// The user taps the mic, and the host starts to record.
+    func startRecording() {
+        tapMic()
+        runHost()
+        host?.startedRecording(requestId!, now: now)
+        refresh()
+    }
+
+    /// The host has the text. The keyboard has not looked yet.
+    func finishRecording(text: String = "Hello") {
+        host?.startedTranscribing(requestId!, now: now)
+        host?.complete(requestId!, text: text, now: now)
+    }
+}

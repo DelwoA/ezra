@@ -25,7 +25,7 @@ test_lane() {
 }
 
 echo "==> Format"
-swift format lint --strict --recursive App Keyboard Packages/*/Package.swift Packages/*/Sources Packages/*/Tests
+swift format lint --strict --recursive App Keyboard UITests Packages/*/Package.swift Packages/*/Sources Packages/*/Tests
 echo "==> Boundaries"
 scripts/check-boundaries.sh
 echo "==> Project"

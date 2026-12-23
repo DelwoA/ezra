@@ -1,4 +1,5 @@
 import EzraAudio
+import EzraFormatting
 import EzraIPC
 import EzraInference
 import EzraWhisperKit
@@ -10,14 +11,19 @@ final class AppServices {
     let settings: AppSettings
     let library: ModelLibrary
     let dictation: DictationController
+    let glossary: GlossaryLibrary
     let keyboard: KeyboardLink
 
     init() throws {
         identity = try AppIdentity()
         settings = AppSettings()
-        keyboard = KeyboardLink(appGroupID: identity.appGroupID)
 
         let support = URL.applicationSupportDirectory
+        // An unsigned build has no App Group. Its glossary stays in the app's own folder.
+        let shared = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: identity.appGroupID)
+        glossary = GlossaryLibrary(
+            store: GlossaryStore(url: (shared ?? support).appending(path: "glossary.json")))
         let storage = try ModelStorage(root: support.appending(path: "Models"))
         let loadGuard = try ModelLoadGuard(
             directory: support.appending(path: "LoadGuard"),
@@ -30,23 +36,28 @@ final class AppServices {
                 root: storage.root, identifier: "\(identity.bundleIDBase).models"),
             loadGuard: loadGuard, engine: engine, settings: settings)
 
+        var source: any AudioSource = MicrophoneSource()
+        var speech: any SpeechEngine = engine
+        var needsMicrophone = true
         #if DEBUG
             if let demo = try Demo(arguments: ProcessInfo.processInfo.arguments) {
-                dictation = DictationController(
-                    source: demo.source, engine: demo.engine ?? engine, settings: settings,
-                    needsMicrophone: false)
-                return
+                source = demo.source
+                speech = demo.engine ?? engine
+                needsMicrophone = false
             }
         #endif
-        dictation = DictationController(source: MicrophoneSource(), engine: engine, settings: settings)
+        dictation = DictationController(
+            source: source, engine: speech, settings: settings, library: library, glossary: glossary,
+            needsMicrophone: needsMicrophone)
+        keyboard = KeyboardLink(identity: identity, dictation: dictation)
     }
 
     /// Tells the keyboard whether the app is set up, and which settings concern it.
     func publishStatus() {
         let setup: StatusRecord.Setup =
-            if !MicrophoneSource.isPermissionGranted {
+            if dictation.needsMicrophone, !MicrophoneSource.isPermissionGranted {
                 .needsMicrophone
-            } else if library.readyModelID == nil {
+            } else if dictation.needsModel, !library.hasUsableModel {
                 .needsModel
             } else {
                 .ready

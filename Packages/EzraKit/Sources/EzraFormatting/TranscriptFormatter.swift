@@ -24,12 +24,14 @@ public struct TranscriptFormatter: Sendable {
     }
 
     public func format(_ rawText: String) -> String {
-        var text = rawText
+        var text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Fillers go first, so that "um new line" is a command and "whisper um kit" can match the glossary.
         if options.removesFillers {
             text = FillerRemover.removeFillers(from: text)
         }
-        // After fillers, so that "whisper um kit" can still match a glossary entry.
+        // A line break that the user asked for may stay at the end, so only spaces are trimmed after this.
+        text = SpokenCommands.apply(to: text)
         text = glossary.apply(to: text)
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.trimmingCharacters(in: .whitespaces)
     }
 }
