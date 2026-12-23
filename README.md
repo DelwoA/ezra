@@ -2,7 +2,7 @@
 
 Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech model on the iPhone itself, so your voice never leaves the device. It is built first for dictating prompts to AI tools, and works in any app that accepts custom keyboards.
 
-> **Status: M0 to M4 are built, except onboarding, but no iPhone has run Ezra yet.** Everything below works in unit tests or the iOS Simulator. Memory, speed, haptics, the microphone and background work are unproven. There is no TestFlight or App Store build. See [what needs an iPhone](#what-needs-an-iphone).
+> **Status: M0 to M4 are built, except onboarding.** The first run on an iPhone [ended in a crash](docs/device-runs/2026-12-23-first-run.md), which is fixed but not yet retested. Everything below works in unit tests or the iOS Simulator. Memory, speed, haptics, the microphone and background work are unproven. There is no public TestFlight or App Store build. See [what needs an iPhone](#what-needs-an-iphone).
 
 ## What it does
 
@@ -55,7 +55,7 @@ xcodegen generate
 scripts/verify.sh
 ```
 
-`scripts/verify.sh` runs the formatter, the unit tests, the boundary, privacy and text checks, and two Simulator builds: one normal, and one with another name and bundle ID. Set `JOBS=2` to keep a busy Mac usable. CI runs the same script. The first run downloads and compiles WhisperKit, so it takes longer than later ones.
+`scripts/verify.sh` runs the formatter, the unit tests, the boundary, colour, privacy and text checks, and two Simulator builds: one normal, and one with another name and bundle ID. Set `JOBS=2` to keep a busy Mac usable. CI runs the same script. The first run downloads and compiles WhisperKit, so it takes longer than later ones.
 
 If you add or change a text that users see, run `scripts/update-strings.sh` after a build. It updates the `Localizable.xcstrings` files, and `verify.sh` fails if they are out of date.
 
