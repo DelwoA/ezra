@@ -44,6 +44,7 @@ struct GlossaryView: View {
             }
             .themedRows()
         }
+        .endsAboveTabBar()
         .themedPage()
         .overlay {
             if library.isUnreadable {

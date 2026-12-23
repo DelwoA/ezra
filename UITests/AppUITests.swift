@@ -41,4 +41,26 @@ final class AppUITests: KeyboardTestCase {
         models.tap()
         XCTAssertTrue(app.tabBars.buttons["Models"].isSelected)
     }
+
+    /// The tab bar floats above the page, so the end of each page must stop before it.
+    func testTheEndOfEachPageIsClearOfTheTabBar() {
+        app.launchArguments = ["--demo"]
+        app.launch()
+        let last = [
+            "Setup": app.descendants(matching: .any)["sample"].firstMatch,
+            "Models": app.staticTexts["Speed and accuracy compare these models with each other."],
+            "Customize": app.staticTexts["Version"],
+        ]
+        for page in ["Setup", "Models", "Customize"] {
+            let tab = app.tabBars.buttons[page]
+            XCTAssertTrue(tab.waitForExistence(timeout: 10))
+            tab.tap()
+            for _ in 0..<4 { app.swipeUp() }
+            guard let end = last[page], end.waitForExistence(timeout: 5) else {
+                return XCTFail("the end of \(page) is missing")
+            }
+            XCTAssertLessThanOrEqual(end.frame.maxY, tab.frame.minY - 16, page)
+            screenshot("end-\(page)")
+        }
+    }
 }

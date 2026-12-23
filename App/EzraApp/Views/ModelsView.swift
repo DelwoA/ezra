@@ -22,6 +22,7 @@ struct ModelsView: View {
                 }
                 .padding(16)
             }
+            .endsAboveTabBar()
             .background(EzraTheme.page)
             .navigationTitle("Models")
             .confirmationDialog(

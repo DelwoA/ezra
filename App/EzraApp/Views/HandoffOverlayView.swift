@@ -278,7 +278,10 @@ private struct WayBackHint: View {
         HStack(spacing: 10) {
             Image(systemName: "chevron.right.2")
                 .foregroundStyle(EzraTheme.accent)
-                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
+                // Moves instead of blinking, so that it always has its full colour.
+                .symbolEffect(
+                    .wiggle.right, options: .repeat(.periodic(delay: 1)), isActive: !reduceMotion
+                )
                 .accessibilityHidden(true)
             Text("Swipe right on the bottom bar, or tap Back at the top")
         }

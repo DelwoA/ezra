@@ -6,6 +6,10 @@ struct SetupView: View {
     let showModels: () -> Void
     @State private var showsSteps = false
     @FocusState private var isPadFocused: Bool
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    /// In landscape the title and the keyboard leave less than 100 points, enough for a small pad alone.
+    private var showsOnlyPad: Bool { isPadFocused && verticalSizeClass == .compact }
 
     private var library: ModelLibrary { services.library }
     private var isKeyboardSeen: Bool {
@@ -26,6 +30,8 @@ struct SetupView: View {
                         withAnimation { scroller.scrollTo("test-pad", anchor: .bottom) }
                     }
             }
+            // The keyboard covers the tab bar, and needs the room.
+            .endsAboveTabBar(!isPadFocused)
             .background(EzraTheme.page)
             .scrollDismissesKeyboard(.immediately)
             .navigationTitle(services.identity.displayName)
@@ -34,22 +40,26 @@ struct SetupView: View {
 
     private var cards: some View {
         VStack(alignment: .leading, spacing: 16) {
-            intro
-            if library.isAfterUpdate, case .preparing(let id) = library.engineState {
-                updateCard(library.name(of: id))
-            }
-            if isReady { ReadyCard(services: services, showsSteps: $showsSteps) }
-            if !isReady || showsSteps {
-                checklist
-                if !isKeyboardSeen || showsSteps { walkthrough }
-            }
+            if !showsOnlyPad { steps }
             TestPad(
                 dictation: services.dictation, keyboardName: services.identity.displayName,
-                isFocused: $isPadFocused
+                isSmall: showsOnlyPad, isFocused: $isPadFocused
             )
             .id("test-pad")
         }
         .padding(16)
+    }
+
+    @ViewBuilder private var steps: some View {
+        intro
+        if library.isAfterUpdate, case .preparing(let id) = library.engineState {
+            updateCard(library.name(of: id))
+        }
+        if isReady { ReadyCard(services: services, showsSteps: $showsSteps) }
+        if !isReady || showsSteps {
+            checklist
+            if !isKeyboardSeen || showsSteps { walkthrough }
+        }
     }
 
     private var intro: some View {
@@ -314,23 +324,28 @@ private struct ReadyCard: View {
 private struct TestPad: View {
     let dictation: DictationController
     let keyboardName: String
+    /// Two lines and nothing else.
+    let isSmall: Bool
     @State private var text = ""
     @State private var isConnected = false
     @FocusState.Binding var isFocused: Bool
 
     var body: some View {
+        // The field keeps its place in this stack, or it would lose the keyboard when the phone turns.
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Quick Test Pad").font(.headline).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button("Clear") {
-                    text = ""
-                    isConnected = false
+            if !isSmall {
+                HStack {
+                    Text("Quick Test Pad").font(.headline).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button("Clear") {
+                        text = ""
+                        isConnected = false
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .opacity(text.isEmpty ? 0 : 1)
+                    .disabled(text.isEmpty)
+                    .accessibilityIdentifier("sample-clear")
                 }
-                .font(.subheadline.weight(.medium))
-                .opacity(text.isEmpty ? 0 : 1)
-                .disabled(text.isEmpty)
-                .accessibilityIdentifier("sample-clear")
             }
             TextField(
                 "Sample text", text: $text,
@@ -339,9 +354,10 @@ private struct TestPad: View {
                 )
                 .foregroundStyle(EzraTheme.muted), axis: .vertical
             )
-            .lineLimit(4...10)
+            .lineLimit(isSmall ? 2...2 : 4...10)
             .focused($isFocused)
-            .padding(12)
+            .padding(.horizontal, 12)
+            .padding(.vertical, isSmall ? 8 : 12)
             .background(EzraTheme.well, in: .rect(cornerRadius: 12))
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
@@ -350,12 +366,12 @@ private struct TestPad: View {
             // The padding belongs to the field too.
             .onTapGesture { isFocused = true }
             .accessibilityIdentifier("sample")
-            if isConnected {
+            if isConnected, !isSmall {
                 Badge("The keyboard is connected and works", "checkmark", tone: .success)
                     .accessibilityIdentifier("sample-works")
             }
         }
-        .card()
+        .card(verticalPadding: isSmall ? 10 : 16)
         .onChange(of: text) { old, new in
             // A dictation arrives in one piece, and typing does not.
             if case .finished = dictation.phase, new.count > old.count + 1 { isConnected = true }

@@ -75,11 +75,32 @@ extension View {
         listRowBackground(EzraTheme.card).listRowSeparatorTint(EzraTheme.hairline)
     }
 
+    /// Ends a page above the floating tab bar, which would otherwise cover whatever scrolls below it. The last
+    /// 16 points fade out, and the page can scroll that much further than the bar.
+    func endsAboveTabBar(_ isOn: Bool = true) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            if isOn {
+                EzraTheme.page
+                    .mask {
+                        VStack(spacing: 0) {
+                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 16)
+                            Color.black
+                        }
+                    }
+                    .ignoresSafeArea(edges: .bottom)
+                    .frame(height: 16)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
     /// A group of things that belong together, on a page of cards.
-    func card(_ tone: Tone? = nil) -> some View {
+    func card(_ tone: Tone? = nil, verticalPadding: CGFloat = 16) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16)
         return
-            padding(16)
+            padding(.horizontal, 16)
+            .padding(.vertical, verticalPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(tone?.soft ?? EzraTheme.card, in: shape)
             .overlay { shape.strokeBorder(tone?.color.opacity(0.35) ?? EzraTheme.hairline) }

@@ -210,7 +210,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - `StoreTests` and `HostRelaunchTests`: a new process repairs a damaged status, ends the old session, and deletes damaged results and text that was still being written.
 - `scripts/check-privacy.sh` and `scripts/update-strings.sh --check` run in `scripts/verify.sh`.
 - In the iOS 27.2 Simulator the app opened, and its first screen could be read at the largest text size. Nobody has checked the other screens or the keyboard at that size, or used VoiceOver or Reduce Motion with it.
-- All 16 UI tests passed on an iPhone SE Simulator that was already set up. `scripts/ui-tests.sh`, which makes a new Simulator, has not had a complete run yet.
+- All 18 UI tests passed in one run of `scripts/ui-tests.sh`, on a new iPhone SE Simulator with iOS 27.2. The test for the pad in landscape also passed on an iPhone 18 Pro Simulator, which has less room.
 - The three pages, the keyboard, a pressed key and the listening sheet were looked at in light and dark mode on an iPhone 18 Pro Simulator, and the keyboard and the sheet also in landscape in dark mode. The large forms of the Live Activity have not been seen.
 - `leaks` found the same blocks in the keyboard (about 70, under 4 KB) before and after the listening sheet was opened and closed 12 times under a UI test, so the sheet leaks nothing. With allocation stacks on, every block but one of 32 bytes came from iOS: the Objective-C runtime loading Apple's accessibility code, and a closed UIKit session.
 - The keyboard used about 29 MB, and 31 MB at peak, in the Simulator in a Debug build. The Simulator counts memory differently from a phone, so the device check stays open.

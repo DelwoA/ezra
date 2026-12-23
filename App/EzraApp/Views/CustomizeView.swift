@@ -87,6 +87,7 @@ struct CustomizeView: View {
                 }
                 .themedRows()
             }
+            .endsAboveTabBar()
             .themedPage()
             .navigationTitle("Customize")
             .navigationDestination(isPresented: $showsGlossary) {

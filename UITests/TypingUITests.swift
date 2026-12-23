@@ -98,4 +98,32 @@ final class TypingUITests: KeyboardTestCase {
             XCTAssertTrue(app.buttons["Next keyboard"].exists)
         }
     }
+
+    /// In landscape there is little room between the title and the keyboard.
+    func testTheTestPadIsNotCutOffInLandscape() {
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let field = openSampleField()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let title = app.navigationBars[keyboardName]
+        let mode = app.buttons["mode"]
+        for text in ["", "hi"] {
+            for letter in text { type(String(letter)) }
+            let isClear = NSPredicate { _, _ in
+                MainActor.assumeIsolated {
+                    field.frame.minY >= title.frame.maxY + 12 && field.frame.maxY <= mode.frame.minY
+                }
+            }
+            let done = XCTNSPredicateExpectation(predicate: isClear, object: nil)
+            XCTAssertEqual(
+                XCTWaiter().wait(for: [done], timeout: 10), .completed,
+                "title \(title.frame), field \(field.frame), keyboard \(mode.frame)")
+        }
+        waitForValue("hi", of: field)
+        screenshot("landscape")
+        // Turning back keeps the text, the keyboard and the rest of the page.
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.staticTexts["Quick Test Pad"].waitForExistence(timeout: 5))
+        XCTAssertTrue(key("a").exists)
+        waitForValue("hi", of: field)
+    }
 }

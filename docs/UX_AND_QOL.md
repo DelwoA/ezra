@@ -25,6 +25,8 @@ The keyboard is the product. The app sets it up and holds the models, and has no
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
 | Customize | Colours, default mode, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, the version |
 
+Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the Setup page shows only the test pad with two lines, because the title and the keyboard leave less than 100 points between them.
+
 ## Keyboard views
 
 The extension is UIKit only. It shows the keys, or the listening sheet in front of them.
