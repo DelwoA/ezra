@@ -26,6 +26,7 @@ final class AppSettings {
         static let haptics = "hapticsEnabled"
         static let hapticStrength = "hapticStrength"
         static let appearance = "appearance"
+        static let showsKeyboardTest = "showsKeyboardTest"
         /// Written by earlier builds, and read by nobody now.
         static let unused = "dictationMode"
     }
@@ -50,11 +51,16 @@ final class AppSettings {
     var appearance: KeyboardOptions.Appearance {
         didSet { defaults.set(appearance.rawValue, forKey: Key.appearance) }
     }
+    /// Off until the user turns it on.
+    var showsKeyboardTest: Bool {
+        didSet { defaults.set(showsKeyboardTest, forKey: Key.showsKeyboardTest) }
+    }
 
     /// The choices that the keyboard follows too.
     var keyboardOptions: KeyboardOptions {
         KeyboardOptions(
-            hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength, appearance: appearance)
+            hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength, appearance: appearance,
+            showsKeyboardTest: showsKeyboardTest)
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -66,6 +72,7 @@ final class AppSettings {
         hapticsEnabled = Self.isOn(Key.haptics, in: defaults)
         hapticStrength = Self.choice(Key.hapticStrength, in: defaults) ?? .standard
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
+        showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
     }
 
     /// Reads the saved choices again. Needed if the app started before the first unlock after a restart: iOS
@@ -77,6 +84,7 @@ final class AppSettings {
         hapticsEnabled = Self.isOn(Key.haptics, in: defaults)
         hapticStrength = Self.choice(Key.hapticStrength, in: defaults) ?? .standard
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
+        showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
     }
 
     private static func choice<Choice: RawRepresentable<String>>(

@@ -2,7 +2,7 @@ import EzraFormatting
 import EzraIPC
 import UIKit
 
-/// The row above the keys: shortcuts into the app, room for one message or action, and the microphone.
+/// The row above the keys: shortcuts, room for one message or action, and the microphone.
 final class TopBar: UIView, UIGestureRecognizerDelegate {
     /// What stands in the middle. Nothing most of the time.
     enum Middle: Equatable {
@@ -32,11 +32,21 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     /// Whether holding the microphone would record at once. If not, the touch stays a tap.
     var canHold: (() -> Bool)?
     var onHold: ((Hold) -> Void)?
-    /// A shortcut into the app. Nil while nothing may open it.
-    var onPage: ((AppPage) -> Void)? { didSet { updateShortcuts() } }
+    var onShortcut: ((KeyboardShortcut) -> Void)?
+    /// What the button on the left opens. The button is gone while this is empty.
+    var offered: [KeyboardShortcut] = [] {
+        didSet {
+            guard offered != oldValue else { return }
+            closeShortcuts()
+            more.isHidden = offered.isEmpty
+            more.accessibilityLabel =
+                hasTest ? String(localized: "Shortcuts") : String(localized: "Settings and glossary")
+        }
+    }
+    private var hasTest: Bool { offered.contains(.keyboardTest) }
 
     private let appName: String
-    /// Opens the shortcuts. Gone while nothing may open the app.
+    /// Opens the shortcuts.
     private let more = UIButton(configuration: .plain())
     private let middle = UIButton(configuration: .plain())
     private let mic = MicButton()
@@ -57,7 +67,6 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         more.configuration?.baseForegroundColor = Theme.text
         more.setFill(Theme.functionKey, pressed: Theme.functionKeyPressed)
         more.accessibilityIdentifier = "shortcuts"
-        more.accessibilityLabel = String(localized: "Settings and glossary")
         more.isHidden = true
         setFingerWidth(of: more)
         more.addAction(UIAction { [weak self] _ in self?.openShortcuts() }, for: .touchUpInside)
@@ -175,18 +184,23 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         }
     }
 
-    // MARK: Shortcuts into the app
+    // MARK: Shortcuts
 
-    private var pages: [(AppPage, String, String)] {
-        [
-            (.customize, String(localized: "\(appName) settings"), "slider.horizontal.3"),
-            (.glossary, String(localized: "Glossary"), "text.book.closed"),
-        ]
-    }
-
-    private func updateShortcuts() {
-        if onPage == nil { closeShortcuts() }
-        more.isHidden = onPage == nil || shortcuts != nil
+    private func makeButton(for shortcut: KeyboardShortcut) -> UIButton {
+        let (title, symbol, name) =
+            switch shortcut {
+            case .page(.glossary): (String(localized: "Glossary"), "text.book.closed", "glossary")
+            case .page(let page):
+                (String(localized: "\(appName) settings"), "slider.horizontal.3", page.rawValue)
+            case .keyboardTest: (String(localized: "Test"), "stethoscope", "test")
+            }
+        // On the narrowest phone, three titles would leave less than a finger for each button.
+        let showsTitle = !hasTest || shortcut == .keyboardTest
+        let button = makeShortcut(title, symbol, showsTitle: showsTitle) { [weak self] in
+            self?.onShortcut?(shortcut)
+        }
+        button.accessibilityIdentifier = "shortcut-\(name)"
+        return button
     }
 
     private func openShortcuts() {
@@ -196,12 +210,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
             UIAccessibility.post(notification: .layoutChanged, argument: self?.more)
         }
         close.accessibilityIdentifier = "shortcuts-close"
-        setFingerWidth(of: close)
-        let buttons = pages.map { page, title, symbol in
-            let button = makeShortcut(title, symbol, showsTitle: true) { [weak self] in self?.onPage?(page) }
-            button.accessibilityIdentifier = "shortcut-\(page.rawValue)"
-            return button
-        }
+        let buttons = offered.map(makeButton)
         let stack = UIStackView(arrangedSubviews: [close] + buttons)
         stack.spacing = 6
         row.insertArrangedSubview(stack, at: 0)
@@ -215,7 +224,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         guard let shortcuts else { return }
         shortcuts.removeFromSuperview()
         self.shortcuts = nil
-        more.isHidden = onPage == nil
+        more.isHidden = offered.isEmpty
         middle.isHidden = shown == nil
     }
 
@@ -236,7 +245,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         button.configuration?.imagePadding = 5
         button.configuration?.contentInsets = .init(top: 0, leading: 11, bottom: 0, trailing: 11)
         button.setCapsule(inset: (bounds.height - 30) / 2, stroke: Theme.hairline)
-        if showsTitle { button.setTitle(title, size: 13, max: 16) }
+        if showsTitle { button.setTitle(title, size: 13, max: 16) } else { setFingerWidth(of: button) }
         button.setFill(Theme.functionKey, pressed: Theme.functionKeyPressed)
         button.accessibilityLabel = title
         button.addAction(

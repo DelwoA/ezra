@@ -60,6 +60,18 @@ struct CustomizeView: View {
                 }
                 .themedRows()
 
+                Section {
+                    Toggle("Show the keyboard test", isOn: $settings.showsKeyboardTest)
+                        .accessibilityIdentifier("keyboard-test")
+                } header: {
+                    Text("For testing")
+                } footer: {
+                    Text(
+                        "Adds Test to the \"…\" button of the keyboard. The test listens for about two seconds to find out whether the keyboard can record without this app, and shows how much memory the keyboard uses. No sound is kept or sent."
+                    ).themedFooter()
+                }
+                .themedRows()
+
                 Section("About") {
                     DisclosureGroup("Spoken commands") {
                         LabeledContent("\"new line\"", value: String(localized: "Line break"))

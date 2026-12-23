@@ -82,6 +82,9 @@
     "Insert last dictation" : {
 
     },
+    "Insert result" : {
+
+    },
     "Inserted: %@" : {
 
     },
@@ -98,6 +101,9 @@
 
     },
     "Letters" : {
+
+    },
+    "Listening for two seconds. Say something." : {
 
     },
     "Listening…" : {
@@ -160,6 +166,9 @@
     "Shift" : {
 
     },
+    "Shortcuts" : {
+
+    },
     "Shows other keys" : {
 
     },
@@ -190,6 +199,9 @@
     "Tap to try again." : {
 
     },
+    "Test" : {
+
+    },
     "Text is ready" : {
 
     },
@@ -203,6 +215,9 @@
 
     },
     "Turns capitals off" : {
+
+    },
+    "Types the result at the cursor" : {
 
     },
     "Types the waiting text at the cursor" : {

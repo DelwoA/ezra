@@ -16,10 +16,11 @@ report() {
 
 [ -f "$binary" ] || { echo "error: no keyboard at $binary" >&2; exit 1; }
 
-# Frameworks are linked dynamically and show in `otool`.
+# Frameworks are linked dynamically and show in `otool`. AVFAudio is allowed for the hidden keyboard test only, and
+# check-boundaries.sh keeps it in that one file.
 frameworks=$(otool -L "$binary" | tail -n +2)
 found=$(echo "$frameworks" |
-    grep -E '/(CoreML|AVFAudio|AVFoundation|Speech|SwiftUI|SwiftUICore|WebKit|Network|CFNetwork)\.framework/' || true)
+    grep -E '/(CoreML|AVFoundation|Speech|SwiftUI|SwiftUICore|WebKit|Network|CFNetwork)\.framework/' || true)
 [ -z "$found" ] || report "the keyboard links a framework it must not use" "$found"
 found=$(echo "$frameworks" | grep -E '@rpath|@executable_path|@loader_path' || true)
 [ -z "$found" ] || report "the keyboard links a bundled library" "$found"
