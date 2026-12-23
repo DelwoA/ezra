@@ -80,7 +80,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| 15-minute sliding timeout, 60-minute cap | M3 | `EzraAudio/WarmSession.swift`, `App/EzraApp/SessionController.swift` | `WarmSessionTests` | | Built |
+| Sliding timeout of 1 minute by default, 60-minute cap | M3 | `EzraAudio/WarmSession.swift`, `EzraAudio/SessionTimeout.swift`, `App/EzraApp/AppSettings.swift`, `App/EzraApp/SessionController.swift` | `WarmSessionTests`, `SessionTimeoutTests` | | Built |
 | Warm recording with capture flag | M3 | `EzraAudio/WarmSource.swift` | `WarmSourceTests` | | Built |
 | Live Activity with Stop | M3 | `Widgets/EzraLiveActivity/`, `Widgets/Shared/`, `App/EzraApp/SessionActivity.swift` | `scripts/check-live-activity-binary.sh`, `scripts/check-identity.sh`; no test presses Stop | | Built |
 | Interruption or termination ends the session | M3 | `EzraAudio/MicrophoneSource.swift`, `App/EzraApp/SessionController.swift`, `App/EzraApp/AppDelegate.swift` | `WarmSourceTests`, `WarmSessionTests`, `SessionStatusTests` | | Built |

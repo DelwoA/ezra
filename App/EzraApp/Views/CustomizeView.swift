@@ -1,3 +1,4 @@
+import EzraAudio
 import EzraIPC
 import SwiftUI
 

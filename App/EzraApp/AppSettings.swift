@@ -1,19 +1,9 @@
+import EzraAudio
 import EzraIPC
 import Foundation
 import Observation
 
-/// How long the microphone stays ready after a dictation.
-enum SessionTimeout: Int, CaseIterable, Identifiable {
-    case off = 0
-    case oneMinute = 1
-    case threeMinutes = 3
-    case fiveMinutes = 5
-    case fifteenMinutes = 15
-    case oneHour = 60
-
-    var id: Int { rawValue }
-    var duration: Duration { .seconds(rawValue * 60) }
-
+extension SessionTimeout {
     var title: LocalizedStringResource {
         switch self {
         case .off: "Off"
@@ -45,7 +35,12 @@ final class AppSettings {
     var activeModelID: String? { didSet { defaults.set(activeModelID, forKey: Key.activeModel) } }
     var removesFillers: Bool { didSet { defaults.set(removesFillers, forKey: Key.removesFillers) } }
     var sessionTimeout: SessionTimeout {
-        didSet { defaults.set(sessionTimeout.rawValue, forKey: Key.sessionTimeout) }
+        didSet {
+            // `reload` also sets this. Storing the default there would look like a choice, and a later change of
+            // the default would not reach this user.
+            guard sessionTimeout != oldValue else { return }
+            defaults.set(sessionTimeout.rawValue, forKey: Key.sessionTimeout)
+        }
     }
     var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Key.haptics) } }
     var hapticStrength: KeyboardOptions.HapticStrength {
@@ -92,7 +87,7 @@ final class AppSettings {
 
     private static func sessionTimeout(in defaults: UserDefaults) -> SessionTimeout {
         // `object`, because a missing number would read as 0, which means Off.
-        (defaults.object(forKey: Key.sessionTimeout) as? Int).flatMap(SessionTimeout.init) ?? .fifteenMinutes
+        SessionTimeout(storedMinutes: defaults.object(forKey: Key.sessionTimeout) as? Int)
     }
 
     /// These switches are on until the user turns them off.

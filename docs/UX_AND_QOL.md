@@ -12,7 +12,7 @@ This document defines how Ezra behaves for the person using it. The [architectur
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
 | QWERTY | Three layers, shift, repeat delete, globe | Autocorrect, suggestions, swipe typing |
-| Session | 15 minutes since last use, 60-minute cap, Live Activity | Action Button shortcut |
+| Session | 1 minute since last use, 60-minute cap, Live Activity | Action Button shortcut |
 
 ## The app and the keyboard
 
@@ -188,7 +188,7 @@ The keyboard's own insertion also triggers the text-changed callbacks, sometimes
 
 ## Session and Live Activity
 
-- The user can choose Off, 1, 3, 5 or 15 minutes (default), or 1 hour. The time counts from the last use, and each dictation restarts it. With Off, the microphone stops after each dictation.
+- The user can choose Off, 1 (default), 3, 5 or 15 minutes, or 1 hour. The time counts from the last use, and each dictation restarts it. With Off, the microphone stops after each dictation.
 - A session always ends 60 minutes after it started. If a dictation is running at that moment, it finishes first.
 - A session starts with a dictation, or with Start session on the app's Setup page. That page counts down to the end of the session and has an End button.
 - The Live Activity shows the remaining time and a Stop button. Stop turns off the microphone at once. If a recording is running, what was said so far is still transcribed and inserted.

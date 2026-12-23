@@ -54,7 +54,7 @@ Prove the assumptions the Simulator cannot show. M1 to M4 are being built before
 | 7 | Do keyboard haptics fire while the app records? | Every event in the haptics table is felt, with Full Access on | Rely on visual feedback |
 | 8 | Does `documentIdentifier` survive hiding the keyboard, switching apps and the handoff? | Same value for the same field, different value for another field | Always show the chip after a handoff |
 | 9 | What does an empty UIKit keyboard cost? | Under 15 MB | Revise the budget from the measured number |
-| 10 | Does the session survive 15 minutes behind other apps? | The microphone still delivers audio, and the app was not suspended | Shorten the default session |
+| 10 | Does the session survive 15 minutes behind other apps, with Keep microphone ready at 15 minutes? | The microphone still delivers audio, and the app was not suspended | Remove the choices that are too long |
 
 For question 5, test these in order and record each result:
 

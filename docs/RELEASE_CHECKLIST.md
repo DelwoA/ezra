@@ -12,7 +12,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] The build is signed with App Groups. If the entitlement for background inference is needed, it is approved, added to `EzraApp.entitlements` and signed too. It is not in the project today.
 - [ ] 10 dictations of 10 seconds finish while another app is on screen, each within twice the foreground time.
-- [ ] The session survives 15 minutes behind other apps, and the microphone still delivers audio.
+- [ ] With Keep microphone ready at 15 minutes, the session survives 15 minutes behind other apps, and the microphone still delivers audio.
 
 **Memory on 4 GB (questions 3, 4 and 9)**
 

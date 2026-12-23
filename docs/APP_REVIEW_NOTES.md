@@ -15,7 +15,7 @@ Copy this section into "Notes" in App Store Connect.
 > **How the user stays in control.**
 > - Only the user starts a session, by tapping the microphone in the keyboard or Start session on the app's Setup page. It always starts while Ezra is on screen.
 > - While the microphone is on, iOS shows its orange indicator, and a Live Activity shows the remaining time with a Stop button. Stop turns the microphone off at once.
-> - A session ends by itself 15 minutes after the last dictation. The user can choose 1, 3 or 5 minutes, 1 hour, or Off, which turns the microphone off after each dictation. After 60 minutes the session always ends; a dictation that is running at that moment may finish first.
+> - A session ends by itself 1 minute after the last dictation. The user can choose 3, 5 or 15 minutes, 1 hour, or Off, which turns the microphone off after each dictation. After 60 minutes the session always ends; a dictation that is running at that moment may finish first.
 > - A phone call, Siri or a change of the microphone ends the session.
 > - If the user has turned Live Activities off, the app's Setup page shows the state and an End session button.
 >
@@ -35,8 +35,8 @@ Copy this section into "Notes" in App Store Connect.
 > 4. Open Notes, start a note, and switch to Ezra. It opens as a normal QWERTY keyboard.
 > 5. Tap the orange microphone. If no session is active, Ezra opens and starts recording. Swipe right along the bottom edge to go back to Notes, and speak.
 > 6. Tap the check mark. The text is inserted. If iOS reports a different text field, tap "Insert last".
-> 7. Tap the microphone again. This time the recording starts without leaving Notes.
-> 8. Lock the iPhone. The Live Activity shows the remaining time. Tap Stop. The orange indicator goes away.
+> 7. Tap the microphone again within a minute. This time the recording starts without leaving Notes.
+> 8. Finish that dictation, and lock the iPhone right after it. The Live Activity shows the remaining time. Tap Stop. The orange indicator goes away.
 > 9. Turn on airplane mode and repeat steps 5 to 7. Everything still works.
 
 ## Guidelines that matter here

@@ -284,7 +284,7 @@ The host deletes results, so if iOS kills it first, the text stays until its nex
 
 The microphone stays on until transcription ends. If it stopped earlier, iOS could suspend the host in the middle.
 
-**Session end:** `min(lastUse + timeout, start + 60 minutes)`, in `SessionPolicy`. The default timeout is 15 minutes; the user can choose 1, 3 or 5 minutes, 1 hour or Off. Off means that the microphone stops with each dictation. A use is the start or the end of a dictation. A dictation running at the cap finishes first, but the microphone is off 10 minutes after the cap whatever happens, so a transcription that hangs cannot keep it on. `WarmSession` takes its clock as a parameter, and the tests move it by hand.
+**Session end:** `min(lastUse + timeout, start + 60 minutes)`, in `SessionPolicy`. The default timeout is 1 minute (`SessionTimeout.standard`); the user can choose 3, 5 or 15 minutes, 1 hour or Off. Off means that the microphone stops with each dictation. A use is the start or the end of a dictation. A dictation running at the cap finishes first, but the microphone is off 10 minutes after the cap whatever happens, so a transcription that hangs cannot keep it on. `WarmSession` takes its clock as a parameter, and the tests move it by hand.
 
 **Chunks:** `SpeechChunker` cuts in the middle of the first half second of quiet after 15 seconds. Without a pause it cuts at 28 seconds, at the quietest place of the last 5, because Whisper hears 30 seconds at a time. "Quiet" is 20 dB below the loudest moment so far. Every sample is in exactly one chunk, so nothing is transcribed twice and joining needs no matching of words. A chunk 30 dB below the loudest moment is skipped, because Whisper invents sentences for silence. The spoken commands, glossary and filler rules run on the joined text. Both thresholds are guesses until someone tests them with real speech in real rooms **(unproven)**. If one chunk fails, the whole dictation fails, because half a text would look complete.
 
@@ -506,7 +506,7 @@ M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IP
 | 5 | UIKit only in the keyboard | Protects the memory budget |
 | 6 | One writer per IPC file, with receipts | No lost or repeated insertions from shared writes |
 | 7 | Handoff behind one flag | A review rejection does not force a redesign |
-| 8 | 15 minutes since last use, 60-minute cap | A forgotten session always ends |
+| 8 | 1 minute since last use, 60-minute cap | A forgotten session always ends. The default was 15 minutes until the first run on an iPhone: the orange dot stayed on long after the dictation, and looked like a fault |
 | 9 | English first, multilingual optional | Better accuracy per megabyte for the main use |
 | 10 | Models from Hugging Face at pinned commits | No hosting cost, and files can be verified |
 | 11 | Glossary by replacement | Predictable; avoids prompt bugs in WhisperKit |
