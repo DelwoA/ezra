@@ -28,6 +28,7 @@ public final class HostSession {
             ?? StatusRecord(hostLaunchId: launchId, updatedAt: now, setup: .needsModel, canRecord: false)
         save(at: now)
         deleteFinishedResults(now: now)
+        try? store.deleteUnfinishedResults()
     }
 
     // MARK: Answering the keyboard

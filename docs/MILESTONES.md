@@ -183,10 +183,12 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 
 **Deliverables**
 
-- Accessibility and strings ready for translation.
-- Low storage, restart and iOS update handling.
-- Privacy manifest and privacy page.
-- TestFlight build and App Review submission.
+- [x] VoiceOver labels and hints, Dynamic Type and Reduce Motion in the app and the keyboard.
+- [x] String catalogs for all three targets. English is the only language so far.
+- [x] Low storage, restart and iOS update handling.
+- [x] Privacy manifests, [privacy policy](PRIVACY.md) and [release checklist](RELEASE_CHECKLIST.md).
+- [ ] Onboarding. Settings has a short setup guide, but there is no first-run flow.
+- [ ] TestFlight build and App Review submission.
 
 **Acceptance criteria**
 
@@ -196,3 +198,14 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [ ] With too little storage, the download stops with a clear message and leaves no partial model.
 - [ ] Every v1 row in the feature map has automated or device proof.
 - [ ] TestFlight testers have used it on iOS 18, 26 and 27.
+
+**Shown so far, without an iPhone**
+
+- `ModelInstallerTests`: a first download that does not fit is refused before anything is written. A paused one needs space only for the rest, and keeps what it has.
+- `ModelLoadGuardTests`: with another iOS version, the next load counts as a long one and first compares every file with its hash. A damaged file never reaches the engine. A restart alone changes nothing.
+- `StoreTests` and `HostRelaunchTests`: a new process repairs a damaged status, ends the old session, and deletes damaged results and text that was still being written.
+- `scripts/check-privacy.sh` and `scripts/update-strings.sh --check` run in `scripts/verify.sh`.
+- In the iOS 27.2 Simulator the app opened, and its first screen could be read at the largest text size. Nobody has checked the other screens or the keyboard at that size, or used VoiceOver or Reduce Motion with it. The UI tests were not run again after M2.
+- Reading the settings and glossary again after an unlock has no automated test, because that code is in the app target.
+
+**Device checklist:** Part 1 of the [release checklist](RELEASE_CHECKLIST.md).

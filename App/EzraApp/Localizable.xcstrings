@@ -1,0 +1,457 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ (English)" : {
+
+    },
+    "%@ (Multilingual)" : {
+
+    },
+    "%@ becomes %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ becomes %2$@"
+          }
+        }
+      }
+    },
+    "%@ could not be prepared" : {
+
+    },
+    "%@ may need too much memory" : {
+
+    },
+    "%@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "%@ of speech, ready in %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of speech, ready in %2$@"
+          }
+        }
+      }
+    },
+    "%@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "1 hour" : {
+
+    },
+    "15 minutes" : {
+
+    },
+    "5 minutes" : {
+
+    },
+    "A file is damaged or incomplete. Download it again to repair the model." : {
+
+    },
+    "About" : {
+
+    },
+    "Add" : {
+
+    },
+    "After a dictation the microphone stays on for this long, but never for more than an hour. Live Activities are off, so the Lock Screen does not show it. You can end the session in Dictate." : {
+
+    },
+    "After a dictation the microphone stays on for this long, so that you can dictate again without opening this app. It never stays on for more than an hour. Only what you dictate is kept." : {
+
+    },
+    "Allow the microphone in Settings to dictate. Your voice stays on this iPhone." : {
+
+    },
+    "Allowed" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Checking files" : {
+
+    },
+    "Choose a speech model" : {
+
+    },
+    "Copied" : {
+
+    },
+    "Copy" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete %@" : {
+
+    },
+    "Delete this model?" : {
+
+    },
+    "Dictate" : {
+
+    },
+    "Dictation" : {
+
+    },
+    "Download" : {
+
+    },
+    "Download %@ instead" : {
+
+    },
+    "Download one to start. After that, dictation works offline." : {
+
+    },
+    "Downloading" : {
+
+    },
+    "Downloading the speech model" : {
+
+    },
+    "Each file is checked against a known SHA-256 fingerprint before it is used. Models come from Hugging Face. The internet is used for nothing else." : {
+
+    },
+    "End session" : {
+
+    },
+    "English" : {
+
+    },
+    "Enter what it should be." : {
+
+    },
+    "Enter what the transcription writes." : {
+
+    },
+    "Entry" : {
+
+    },
+    "Files are missing or out of date." : {
+
+    },
+    "Fixes names and terms after transcription. Whole words only, and capitals do not matter. The list stays on this iPhone." : {
+
+    },
+    "For example, \"whisper kit\" can become \"WhisperKit\"." : {
+
+    },
+    "Glossary" : {
+
+    },
+    "Haptics" : {
+
+    },
+    "In use" : {
+
+    },
+    "It may come from a newer version of the app. Nothing was changed." : {
+
+    },
+    "It should be" : {
+
+    },
+    "Keep microphone ready" : {
+
+    },
+    "Keep the microphone ready" : {
+
+    },
+    "Keep the smaller model" : {
+
+    },
+    "Keeps your wording as you said it." : {
+
+    },
+    "Keyboard" : {
+
+    },
+    "Last seen" : {
+
+    },
+    "Listening. Stops after 5 minutes." : {
+
+    },
+    "Many languages" : {
+
+    },
+    "Microphone" : {
+
+    },
+    "Microphone level" : {
+
+    },
+    "Microphone on" : {
+
+    },
+    "Microphone ready until %@" : {
+
+    },
+    "Mode" : {
+
+    },
+    "Models" : {
+
+    },
+    "Needs an iPhone with %lld GB of memory." : {
+
+    },
+    "No entries" : {
+
+    },
+    "No speech was heard. Try again closer to the microphone." : {
+
+    },
+    "Not allowed yet" : {
+
+    },
+    "Not available in this build" : {
+
+    },
+    "Not deleted" : {
+
+    },
+    "Not enough storage. Free up %@ and try again." : {
+
+    },
+    "Not enough storage. Free up %@ first." : {
+
+    },
+    "Not seen with Full Access yet" : {
+
+    },
+    "Nothing was transcribed" : {
+
+    },
+    "Now using %@ instead." : {
+
+    },
+    "OK" : {
+
+    },
+    "Off" : {
+
+    },
+    "Open Settings" : {
+
+    },
+    "Open Settings, then Keyboards." : {
+
+    },
+    "Opens the entry to change it" : {
+
+    },
+    "Pause" : {
+
+    },
+    "Paused. %@ saved." : {
+
+    },
+    "Preparing %@" : {
+
+    },
+    "Preparing. Keep the app open." : {
+
+    },
+    "Prompt" : {
+
+    },
+    "Ready" : {
+
+    },
+    "Recommended" : {
+
+    },
+    "Record" : {
+
+    },
+    "Recording time" : {
+
+    },
+    "Removes \"um\" and \"uh\". Made for AI prompts." : {
+
+    },
+    "Repair" : {
+
+    },
+    "Resume" : {
+
+    },
+    "Save" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Shared file cannot be read" : {
+
+    },
+    "Show models" : {
+
+    },
+    "Starting the microphone" : {
+
+    },
+    "Starts recording" : {
+
+    },
+    "Status" : {
+
+    },
+    "Step %lld" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Stop the microphone" : {
+
+    },
+    "Stopped at the 5 minute limit." : {
+
+    },
+    "Stops and transcribes the recording" : {
+
+    },
+    "Storage used" : {
+
+    },
+    "Swipe right along the bottom edge to go back, and keep speaking." : {
+
+    },
+    "Swipe right along the bottom edge to go back. Your text is waiting in the keyboard." : {
+
+    },
+    "Tap the button and speak. This works without internet." : {
+
+    },
+    "The app cannot start" : {
+
+    },
+    "The app closed while it prepared this model, so it was not tried again." : {
+
+    },
+    "The download server answered with error %lld. Try again later." : {
+
+    },
+    "The download was interrupted. Tap Resume to continue." : {
+
+    },
+    "The first time can take a minute or two. Keep the app open." : {
+
+    },
+    "The glossary cannot be read" : {
+
+    },
+    "The iPhone is full. Free up some space and tap Resume to continue." : {
+
+    },
+    "The microphone is not available. Close other apps that use it and try again." : {
+
+    },
+    "The microphone is off" : {
+
+    },
+    "The microphone turns off after each dictation, and each dictation from the keyboard opens this app." : {
+
+    },
+    "The model is not ready. Choose one in Models, or wait until it is prepared." : {
+
+    },
+    "The recording was interrupted by a call or another app. Try again." : {
+
+    },
+    "The session ended because of a call, another app or a change of the microphone." : {
+
+    },
+    "The speech model is not ready yet. Wait until it is prepared, then try again." : {
+
+    },
+    "There is already an entry for \"%@\"." : {
+
+    },
+    "There is no internet connection. Models need it once, for the download." : {
+
+    },
+    "There is not enough free memory for this model. Close other apps or use a smaller model." : {
+
+    },
+    "This model closed the app the last time it was prepared." : {
+
+    },
+    "Transcribing on this iPhone" : {
+
+    },
+    "Transcription writes" : {
+
+    },
+    "Try %@ again" : {
+
+    },
+    "Try the keyboard here" : {
+
+    },
+    "Turn on %@." : {
+
+    },
+    "Turn on Allow Full Access. The keyboard needs it to talk to this app, and never uses the internet." : {
+
+    },
+    "Turns the microphone off" : {
+
+    },
+    "Turns the microphone off and ends the session." : {
+
+    },
+    "Use" : {
+
+    },
+    "Verified with SHA-256 on %@" : {
+
+    },
+    "Version" : {
+
+    },
+    "Without Full Access the keyboard still types, but it cannot dictate." : {
+
+    },
+    "Words that are corrected after transcription" : {
+
+    },
+    "You can download it again later." : {
+
+    },
+    "You can leave the app. The download continues." : {
+
+    },
+    "Your voice stays on this iPhone. Recordings are kept in memory only until they are transcribed." : {
+
+    },
+    "iOS did not allow transcription in the background." : {
+
+    },
+    "iOS was updated, so the model has to be prepared again. This can take a minute or two. Keep the app open." : {
+
+    }
+  },
+  "version" : "1.0"
+}

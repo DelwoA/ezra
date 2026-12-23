@@ -2,7 +2,7 @@
 
 Ezra is an offline dictation keyboard for iOS that runs Whisper on the phone. This document records the design, the evidence behind it and the decisions taken.
 
-- **Status:** M0 (scaffold) is done. M1 (Whisper in the app), M2 (keyboard and IPC) and M3 (warm session) are built and checked without an iPhone. M0.5 (hardware validation) and all measurements on iPhones are still open.
+- **Status:** M0 (scaffold) is done. M1 (Whisper in the app), M2 (keyboard and IPC), M3 (warm session) and most of M4 (release quality) are built and checked without an iPhone. Onboarding is not built. M0.5 (hardware validation) and all measurements on iPhones are still open.
 - **Last updated:** 23 December 2026.
 - **Related:** [UX](docs/UX_AND_QOL.md), [milestones](docs/MILESTONES.md), [feature map](docs/FEATURE_MAP.md).
 
@@ -241,7 +241,7 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | Notification lost | The files, on the next read. The keyboard also polls while a request is active. | No effect |
 | Host dies while recording or transcribing | No answer to a probe | Keyboard reports that Ezra stopped |
 | iOS pauses the host because the user went back early | No answer to a probe | The same report. If the user opens Ezra again, it finishes, and the text arrives |
-| Host starts again | Its own old request with a different `hostLaunchId` | Marked `failed(hostRestarted)`; its audio is deleted |
+| Host starts again, also after a restart of the phone | Its own old request with a different `hostLaunchId` | Marked `failed(hostRestarted)`; its audio is deleted. The session is over. Damaged results and unfinished writes are deleted |
 | Keyboard dies before claiming | A result without a receipt | Inserted if the field matches, otherwise the chip |
 | Keyboard dies after claiming | A receipt without `deliveredAt` | Chip only |
 | Receipt cannot be written or read | An error | Chip only; without a receipt the chip inserts nothing |
@@ -344,6 +344,10 @@ If the marker is still there at launch, the last load ended the process. Ezra do
 
 A warm session never triggers a first load.
 
+After a load succeeds, the host saves the model and the iOS version. If either differs at the next load, Core ML has to prepare the model again, which can take minutes. Until that is done the host reports that no model is ready, so no dictation starts. After an iOS update it also compares every file with its hash first.
+
+iOS can start the host before the first unlock after a restart, when its files are still closed. The host then reads the settings and the glossary again when it comes to the screen, and never writes over a glossary it could not read.
+
 ### 7.3 Manifest and offline use
 
 The repository contains a manifest for each model:
@@ -368,6 +372,7 @@ At run time:
 - The host downloads with a background `URLSession`, verifies every file, then moves the finished model into place.
 - WhisperKit gets `modelFolder`, `tokenizerFolder` and `download: false`.
 - **Before each load, the host checks the tokenizer files against their hashes.** This matters because WhisperKit goes to the network when a local tokenizer fails to load. If the check fails, Ezra stops and offers a repair download.
+- Before a download, the host checks that the missing files fit, with 500 MB to spare. If not, it writes nothing and says how much to free.
 - Models are excluded from backup.
 
 ### 7.4 Memory budget
@@ -424,6 +429,8 @@ Trust is built in four layers: architecture, static checks, real verification, t
 | `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |
 | `xcodegen generate` and a Release Simulator build | The project does not build without signing |
 | `check-live-activity-binary.sh` | The Live Activity links an audio, Core ML or network framework or contains code of our packages, or the app does not declare Live Activities and exactly the `audio` background mode |
+| `check-privacy.sh` | The app or an extension has no privacy manifest, the manifest declares tracking or collected data, or it does not match the required-reason APIs in the binary |
+| `update-strings.sh --check` | A text in the code is missing from its `Localizable.xcstrings`. Run it without `--check` to update them |
 | `check-keyboard-binary.sh` | The keyboard links Core ML, AVFAudio, Speech, SwiftUI or WebKit, or contains WhisperKit symbols |
 
 The binary check uses a Release build, because Debug builds move code into a separate library. It uses both `otool -L` for frameworks and `nm` for symbols, because Swift packages are linked statically and do not show in `otool`.

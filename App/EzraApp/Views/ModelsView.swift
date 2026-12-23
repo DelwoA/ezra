@@ -77,7 +77,7 @@ private struct ModelRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack {
+                AdaptiveRow {
                     Text(model.name).font(.headline)
                     if model.id == library.recommended?.id { badge("Recommended", .accentColor) }
                     if isActive { badge("In use", .green) }
@@ -88,7 +88,7 @@ private struct ModelRow: View {
             }
             status
             if isSupported || state != .notInstalled {
-                HStack { actions }.buttonStyle(.bordered).font(.subheadline)
+                AdaptiveRow { actions }.buttonStyle(.bordered).font(.subheadline)
             }
         }
         .padding(.vertical, 4)
@@ -135,11 +135,18 @@ private struct ModelRow: View {
                         .secondary)
                 }
             }
-            if let error = library.downloadErrors[model.id] { note("\(error)", "xmark.octagon", .red) }
+            if isSupported, library.downloads[model.id] == nil, library.downloadErrors[model.id] == nil,
+                let shortfall = library.shortfalls[model.id]
+            {
+                note(
+                    "Not enough storage. Free up \(shortfall.formatted(.byteCount(style: .file))) first.",
+                    "externaldrive.badge.exclamationmark", .orange)
+            }
+            if let error = library.downloadErrors[model.id] { note(Text(error), "xmark.octagon", .red) }
             if isActive {
                 switch library.engineState {
                 case .preparing: note("Preparing. Keep the app open.", "gearshape.2", .secondary)
-                case .failed(_, let message): note("\(message)", "xmark.octagon", .red)
+                case .failed(_, let message): note(Text(message), "xmark.octagon", .red)
                 case .idle, .ready: EmptyView()
                 }
             }
@@ -147,10 +154,14 @@ private struct ModelRow: View {
     }
 
     private func note(_ text: LocalizedStringKey, _ symbol: String, _ color: Color) -> some View {
+        note(Text(text), symbol, color)
+    }
+
+    private func note(_ text: Text, _ symbol: String, _ color: Color) -> some View {
         Label {
-            Text(text)
+            text
         } icon: {
-            Image(systemName: symbol).foregroundStyle(color)
+            Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
         }
         .font(.footnote)
     }

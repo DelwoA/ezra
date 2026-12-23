@@ -10,3 +10,15 @@ enum Theme {
     static let cornerRadius: CGFloat = 6
     static let topBarHeight: CGFloat = 44
 }
+
+extension UIFont {
+    /// Follows the text size the user chose, up to the size that still fits in the keyboard.
+    static func keyboard(
+        _ size: CGFloat, max: CGFloat, weight: Weight = .regular, for traits: UITraitCollection
+    ) -> UIFont {
+        // iOS makes its own text heavier with Bold Text on, but not text that a view draws itself.
+        let weight = traits.legibilityWeight == .bold ? .semibold : weight
+        return UIFontMetrics(forTextStyle: .body).scaledFont(
+            for: .systemFont(ofSize: size, weight: weight), maximumPointSize: max, compatibleWith: traits)
+    }
+}

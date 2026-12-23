@@ -14,6 +14,8 @@ final class TopBar: UIView {
 
     init(mode: DictationMode) {
         super.init(frame: .zero)
+        // One row of 44 points. Longer text would push the switch button out.
+        maximumContentSizeCategory = .extraExtraLarge
         for (index, mode) in DictationMode.allCases.enumerated() {
             modes.insertSegment(withTitle: mode.title, at: index, animated: false)
         }
@@ -24,14 +26,19 @@ final class TopBar: UIView {
                 onModeChange?(DictationMode.allCases[modes.selectedSegmentIndex])
             }, for: .valueChanged)
         modes.accessibilityIdentifier = "mode"
+        modes.accessibilityLabel = String(localized: "Mode")
 
         title.font = .preferredFont(forTextStyle: .footnote)
         title.textColor = .secondaryLabel
         title.textAlignment = .center
+        title.adjustsFontForContentSizeCategory = true
         title.adjustsFontSizeToFitWidth = true
         title.minimumScaleFactor = 0.7
         title.accessibilityIdentifier = "status"
-        time.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
+        time.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(
+            for: .monospacedDigitSystemFont(ofSize: 14, weight: .medium))
+        time.adjustsFontForContentSizeCategory = true
+        time.accessibilityTraits.insert(.updatesFrequently)
         time.setContentCompressionResistancePriority(.required, for: .horizontal)
         time.accessibilityIdentifier = "elapsed"
 
@@ -68,14 +75,20 @@ final class TopBar: UIView {
         if let elapsed {
             let seconds = max(0, Int(elapsed))
             time.text = String(format: "%d:%02d", seconds / 60, seconds % 60)
-            time.accessibilityLabel = "Recording, \(seconds) seconds"
+            let spoken = Duration.seconds(seconds).formatted(
+                .units(allowed: [.minutes, .seconds], width: .wide))
+            time.accessibilityLabel = String(localized: "Recording, \(spoken)")
         }
     }
 
     func showsKeys(_ showsKeys: Bool) {
-        switchButton.configuration?.title = showsKeys ? nil : "ABC"
+        switchButton.configuration?.title = showsKeys ? nil : String(localized: "ABC")
         switchButton.configuration?.image = showsKeys ? UIImage(systemName: "mic.fill") : nil
-        switchButton.accessibilityLabel = showsKeys ? "Dictate" : "Letters"
+        switchButton.accessibilityLabel =
+            showsKeys ? String(localized: "Dictate") : String(localized: "Letters")
+        switchButton.accessibilityHint =
+            showsKeys
+            ? String(localized: "Shows the microphone") : String(localized: "Shows the letter keys")
         switchButton.accessibilityIdentifier = showsKeys ? "show-pad" : "show-keys"
     }
 }
@@ -83,8 +96,8 @@ final class TopBar: UIView {
 extension DictationMode {
     var title: String {
         switch self {
-        case .prompt: "Prompt"
-        case .dictation: "Dictation"
+        case .prompt: String(localized: "Prompt")
+        case .dictation: String(localized: "Dictation")
         }
     }
 }

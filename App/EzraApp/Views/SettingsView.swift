@@ -21,6 +21,7 @@ struct SettingsView: View {
                     } label: {
                         LabeledContent("Glossary", value: services.glossary.entries.count.formatted())
                     }
+                    .accessibilityHint("Words that are corrected after transcription")
                     .accessibilityIdentifier("glossary")
                 } header: {
                     Text("Dictation")
@@ -78,13 +79,14 @@ struct SettingsView: View {
 
     @ViewBuilder private var keyboardStatus: some View {
         switch services.keyboard.presence {
-        case .noSharedFolder: LabeledContent("Status", value: "Not available in this build")
-        case .notSeen: LabeledContent("Status", value: "Not seen with Full Access yet")
+        case .noSharedFolder:
+            LabeledContent("Status", value: String(localized: "Not available in this build"))
+        case .notSeen: LabeledContent("Status", value: String(localized: "Not seen with Full Access yet"))
         case .lastSeen(let date):
             LabeledContent("Last seen") {
                 Text(date, format: .dateTime.day().month().hour().minute())
             }
-        case .unreadable: LabeledContent("Status", value: "Shared file cannot be read")
+        case .unreadable: LabeledContent("Status", value: String(localized: "Shared file cannot be read"))
         }
     }
 
@@ -92,7 +94,7 @@ struct SettingsView: View {
         Label {
             Text(text)
         } icon: {
-            Image(systemName: "\(number).circle")
+            Image(systemName: "\(number).circle").accessibilityLabel("Step \(number)")
         }
     }
 }

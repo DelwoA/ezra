@@ -31,15 +31,30 @@ public struct HostStore: Sendable {
         try files.writeMeter(level)
     }
 
-    /// Deletes every result that was delivered, has expired, or was written by an incompatible version.
+    /// Deletes every result that was delivered, has expired, is damaged, or was written by an incompatible
+    /// version. One file that cannot be read does not keep the others.
     public func deleteFinishedResults(now: Date) throws {
         for id in try files.requestIds(in: files.results) {
-            let result = try files.read(ResultRecord.self, at: files.result(id))
-            let isDelivered = try files.read(ReceiptRecord.self, at: files.receipt(id))?.deliveredAt != nil
-            if isDelivered || result?.isExpired(at: now) ?? true {
+            let result: ResultRecord?
+            do {
+                result = try files.read(ResultRecord.self, at: files.result(id))
+            } catch is DecodingError {
+                result = nil
+            } catch {
+                // After a restart iOS keeps files closed until the first unlock. Try again later.
+                continue
+            }
+            let receipt = (try? files.read(ReceiptRecord.self, at: files.receipt(id))) ?? nil
+            if receipt?.deliveredAt != nil || result?.isExpired(at: now) ?? true {
                 try files.delete(files.result(id))
             }
         }
+    }
+
+    /// Deletes what an earlier process was still writing when it ended. Such a file can hold dictated text.
+    /// Call only at launch: during a write, the unfinished file is a normal one.
+    public func deleteUnfinishedResults() throws {
+        try files.deleteEverythingButRecords(in: files.results)
     }
 
     // MARK: Files the keyboard owns

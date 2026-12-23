@@ -118,6 +118,32 @@ public struct ModelStorage: Sendable {
         }
     }
 
+    /// How much the user has to free before this model can be downloaded, or nil if there is enough space.
+    /// Counts what an unfinished download already has.
+    public func shortfall(for model: ModelCatalog.Model) -> Int64? {
+        let saved: Int64 = if case .partial(let bytes) = state(of: model) { bytes } else { 0 }
+        do {
+            try requireSpace(for: max(model.downloadSize - saved, 0))
+        } catch StorageError.notEnoughSpace(let needed, let available) {
+            return needed - available
+        } catch {
+            // iOS did not say how much is free. The download finds out.
+        }
+        return nil
+    }
+
+    /// True if writing failed because the phone filled up, for example during a download.
+    public static func isOutOfSpace(_ error: any Error) -> Bool {
+        let error = error as NSError
+        switch (error.domain, error.code) {
+        case (NSCocoaErrorDomain, CocoaError.fileWriteOutOfSpace.rawValue),
+            (NSPOSIXErrorDomain, Int(ENOSPC)), (NSPOSIXErrorDomain, Int(EDQUOT)):
+            return true
+        default:
+            return (error.userInfo[NSUnderlyingErrorKey] as? any Error).map(isOutOfSpace) ?? false
+        }
+    }
+
     /// Moves a complete and verified download into place.
     func finishInstall(of model: ModelCatalog.Model, now: Date = .now) throws -> InstalledModel {
         let staging = stagingFolder(model.id)
@@ -166,6 +192,17 @@ public struct ModelStorage: Sendable {
 }
 
 extension InstalledModel {
+    /// Compares every byte with the manifest. Takes seconds. Concurrent, so that it never blocks the caller's
+    /// actor.
+    @concurrent func verifyAllFiles() async throws {
+        for part in ModelCatalog.Part.allCases {
+            for file in model[part].files {
+                try FileVerifier.verify(
+                    folder.appending(path: "\(part.rawValue)/\(file.path)"), against: file)
+            }
+        }
+    }
+
     /// A quick look at names and sizes. `preflight` is the check to trust before loading.
     var hasAllFiles: Bool {
         ModelCatalog.Part.allCases.allSatisfy { part in

@@ -1,0 +1,39 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Dictating" : {
+
+    },
+    "Dictation time" : {
+
+    },
+    "Microphone off" : {
+
+    },
+    "Microphone on" : {
+
+    },
+    "Microphone ready" : {
+
+    },
+    "Session ended" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Stop the microphone" : {
+
+    },
+    "Time left" : {
+
+    },
+    "Turns the microphone off" : {
+
+    },
+    "Turns the microphone off and ends the session." : {
+
+    }
+  },
+  "version" : "1.0"
+}

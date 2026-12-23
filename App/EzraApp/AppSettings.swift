@@ -44,11 +44,30 @@ final class AppSettings {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         activeModelID = defaults.string(forKey: Key.activeModel)
-        mode = defaults.string(forKey: Key.mode).flatMap(DictationMode.init) ?? .prompt
+        mode = Self.mode(in: defaults)
+        sessionTimeout = Self.sessionTimeout(in: defaults)
+        hapticsEnabled = Self.hapticsEnabled(in: defaults)
+    }
+
+    /// Reads the saved choices again. Needed if the app started before the first unlock after a restart: iOS
+    /// then answers as if nothing had been saved.
+    func reload() {
+        activeModelID = defaults.string(forKey: Key.activeModel)
+        mode = Self.mode(in: defaults)
+        sessionTimeout = Self.sessionTimeout(in: defaults)
+        hapticsEnabled = Self.hapticsEnabled(in: defaults)
+    }
+
+    private static func mode(in defaults: UserDefaults) -> DictationMode {
+        defaults.string(forKey: Key.mode).flatMap(DictationMode.init) ?? .prompt
+    }
+
+    private static func sessionTimeout(in defaults: UserDefaults) -> SessionTimeout {
         // `object`, because a missing number would read as 0, which means Off.
-        sessionTimeout =
-            (defaults.object(forKey: Key.sessionTimeout) as? Int).flatMap(SessionTimeout.init)
-            ?? .fifteenMinutes
-        hapticsEnabled = defaults.object(forKey: Key.haptics) as? Bool ?? true
+        (defaults.object(forKey: Key.sessionTimeout) as? Int).flatMap(SessionTimeout.init) ?? .fifteenMinutes
+    }
+
+    private static func hapticsEnabled(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: Key.haptics) as? Bool ?? true
     }
 }

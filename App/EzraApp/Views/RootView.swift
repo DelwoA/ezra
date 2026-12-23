@@ -22,6 +22,7 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             // `inactive` is brief, for example while Control Center is open. Recording goes on.
             if phase == .active {
+                services.readSavedDataIfNeeded()
                 // The model first: a request from the keyboard needs to know whether there is one.
                 services.library.open()
                 services.dictation.setActive(true)

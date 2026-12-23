@@ -23,16 +23,25 @@ public struct ModelLoadGuard: Sendable {
         let startedAt: Date
     }
 
+    /// The last load that worked. iOS keeps what Core ML prepared until the next iOS update.
+    private struct Prepared: Codable {
+        let modelID: String
+        let osVersion: String
+    }
+
     private let directory: URL
     private let appBuild: String
+    private let osVersion: String
     private let availableMemory: @Sendable () -> Int64?
 
     public init(
         directory: URL, appBuild: String,
+        osVersion: String = ProcessInfo.processInfo.operatingSystemVersionString,
         availableMemory: @escaping @Sendable () -> Int64? = Self.systemAvailableMemory
     ) throws {
         self.directory = directory
         self.appBuild = appBuild
+        self.osVersion = osVersion
         self.availableMemory = availableMemory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
@@ -73,12 +82,34 @@ public struct ModelLoadGuard: Sendable {
         if let available = availableMemory(), available < needed {
             throw ModelLoadError.notEnoughMemory(needed: needed, available: available)
         }
+        // An update rewrites much of the storage, and the next load is the expensive one anyway.
+        if isFirstLoadAfterUpdate(modelID: id) { try await model.verifyAllFiles() }
         let marker = Marker(
-            modelID: id, osVersion: ProcessInfo.processInfo.operatingSystemVersionString, appBuild: appBuild,
-            startedAt: .now)
+            modelID: id, osVersion: osVersion, appBuild: appBuild, startedAt: .now)
         try JSONEncoder().encode(marker).write(to: markerFile, options: .atomic)
         defer { try? FileManager.default.removeItem(at: markerFile) }
         try await engine.prepare(model)
+        // Best effort: without it, the next load only counts as a slow one again.
+        try? JSONEncoder().encode(Prepared(modelID: id, osVersion: osVersion))
+            .write(to: preparedFile, options: .atomic)
+    }
+
+    /// True if Core ML still has to prepare this model for the phone's chip, which can take minutes and a lot
+    /// of memory. That is so for a new model and after an iOS update. It must not happen during a dictation.
+    public func needsLongPreparation(modelID: String) -> Bool {
+        prepared()?.modelID != modelID || prepared()?.osVersion != osVersion
+    }
+
+    /// True if this model worked before, on another version of iOS.
+    public func isFirstLoadAfterUpdate(modelID: String) -> Bool {
+        guard let prepared = prepared(), prepared.modelID == modelID else { return false }
+        return prepared.osVersion != osVersion
+    }
+
+    private var preparedFile: URL { directory.appending(path: "prepared.json") }
+
+    private func prepared() -> Prepared? {
+        (try? Data(contentsOf: preparedFile)).flatMap { try? JSONDecoder().decode(Prepared.self, from: $0) }
     }
 
     var markerFile: URL { directory.appending(path: "loading.json") }

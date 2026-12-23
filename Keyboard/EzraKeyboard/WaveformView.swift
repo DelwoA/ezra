@@ -14,12 +14,21 @@ final class WaveformView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
-        isAccessibilityElement = false
+        isAccessibilityElement = true
+        accessibilityLabel = String(localized: "Microphone level")
+        accessibilityTraits = [.image, .updatesFrequently]
+        accessibilityIdentifier = "waveform"
         shape.lineCap = .round
         shape.lineWidth = 3
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// Made only when VoiceOver asks, and not ten times a second.
+    override var accessibilityValue: String? {
+        get { Double(levels.last ?? 0).formatted(.percent.precision(.fractionLength(0))) }
+        set {}
+    }
 
     func add(_ level: Float) {
         levels.removeFirst()

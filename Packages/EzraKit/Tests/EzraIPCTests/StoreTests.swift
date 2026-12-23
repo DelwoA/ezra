@@ -154,6 +154,44 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 
+    @Test func aDamagedResultDoesNotKeepTheOthers() throws {
+        let damaged = directory.appending(path: "results/\(UUID().uuidString).json")
+        let expired = (0..<5).map { _ in result(age: ResultRecord.lifetime) }
+        for record in expired { try host.writeResult(record) }
+        try Data("{".utf8).write(to: damaged)
+        let fresh = result()
+        try host.writeResult(fresh)
+
+        try host.deleteFinishedResults(now: now)
+
+        #expect(!FileManager.default.fileExists(atPath: damaged.path))
+        for record in expired { #expect(try keyboard.readResult(record.requestId) == nil) }
+        #expect(try keyboard.readResult(fresh.requestId) == fresh)
+    }
+
+    @Test func aRelaunchDeletesTextThatWasStillBeingWritten() throws {
+        let fresh = result()
+        try host.writeResult(fresh)
+        let unfinished = directory.appending(path: "results/.\(UUID().uuidString).tmp")
+        try Data("dictated words".utf8).write(to: unfinished)
+
+        _ = HostSession(store: host, now: now, post: { _ in })
+
+        #expect(!FileManager.default.fileExists(atPath: unfinished.path))
+        #expect(try keyboard.readResult(fresh.requestId) == fresh)
+    }
+
+    @Test func aRelaunchRepairsADamagedStatus() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("{".utf8).write(to: directory.appending(path: "status.json"))
+
+        _ = HostSession(store: host, now: now, post: { _ in })
+
+        let status = try #require(try keyboard.readStatus())
+        #expect(status.canRecord == false, "no session survives a restart")
+        #expect(status.sessionExpiresAt == nil)
+    }
+
     @Test func aDamagedFileIsAnError() throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data("{".utf8).write(to: directory.appending(path: "status.json"))

@@ -2,7 +2,7 @@
 
 Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech model on the iPhone itself, so your voice never leaves the device. It is built first for dictating prompts to AI tools, and works in any app that accepts custom keyboards.
 
-> **Status: M3 is built, but not yet proven on an iPhone.** The app downloads a Whisper model, checks it, and transcribes offline. The keyboard types, opens the app for the first dictation, and inserts the text. After that a session keeps the microphone ready, so the next dictations need no app switch. Memory, speed, haptics, the microphone and background work have not been tested on a physical iPhone. See the [milestones](docs/MILESTONES.md).
+> **Status: M0 to M4 are built, except onboarding, but no iPhone has run Ezra yet.** Everything below works in unit tests or the iOS Simulator. Memory, speed, haptics, the microphone and background work are unproven. There is no TestFlight or App Store build. See [what needs an iPhone](#what-needs-an-iphone).
 
 ## What it does
 
@@ -11,7 +11,8 @@ Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech mode
 - Has two modes: Prompt removes "um" and "uh", and Dictation keeps your wording.
 - Fixes names and technical terms with a personal glossary.
 - Includes a full QWERTY keyboard, which also works without Full Access.
-- Has no account, analytics or telemetry.
+- Supports VoiceOver, larger text and Reduce Motion. The texts are ready for translation; English is the only language so far.
+- Has no account, analytics or telemetry. See the [privacy policy](docs/PRIVACY.md).
 
 Planned support is iOS 18.0 or later. iPhone 12 is the oldest phone we design and test for.
 
@@ -37,6 +38,10 @@ While a session is active, the microphone stays on and iOS shows its orange indi
 
 Read the [architecture document](ARCHITECTURE_AND_PLAN.md) for the full design and the evidence behind it.
 
+## Privacy
+
+Audio stays in memory and is dropped once it is transcribed. Text waits in a private folder until it is inserted. If it is not inserted, it expires after 10 minutes. The keyboard makes no network requests, and the app makes only one kind: the download of the speech model you choose. The app and both extensions ship privacy manifests that declare no tracking and no collected data, and every build is checked against them. The full text is in [PRIVACY.md](docs/PRIVACY.md).
+
 ## Build and verify
 
 You need Xcode 27.2 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.1. Simulator builds need no Apple Developer account.
@@ -48,7 +53,9 @@ xcodegen generate
 scripts/verify.sh
 ```
 
-`scripts/verify.sh` runs the formatter, the unit tests, the boundary checks and two Simulator builds: one normal, and one with another name and bundle ID. CI runs the same script. The first run downloads and compiles WhisperKit, so it takes longer than later ones.
+`scripts/verify.sh` runs the formatter, the unit tests, the boundary, privacy and text checks, and two Simulator builds: one normal, and one with another name and bundle ID. Set `JOBS=2` to keep a busy Mac usable. CI runs the same script. The first run downloads and compiles WhisperKit, so it takes longer than later ones.
+
+If you add or change a text that users see, run `scripts/update-strings.sh` after a build. It updates the `Localizable.xcstrings` files, and `verify.sh` fails if they are out of date.
 
 `scripts/ui-tests.sh` drives the keyboard and the app in a new Simulator and deletes it afterwards. It adds the keyboard in Settings, types, dictates with made-up speech, and goes from another app to Ezra and back. CI does not run it.
 
@@ -67,22 +74,34 @@ APP_BUNDLE_ID_BASE = com.example.yourname.ezra
 
 The second line is needed because a bundle ID can belong to only one developer team. Your team must also be able to use App Groups and, on iOS 27, the Background Inference entitlement.
 
+## What needs an iPhone
+
+The Simulator has no Neural Engine, haptics, memory limits or real background audio. These questions are open until someone answers them on a physical iPhone 12:
+
+- Can Whisper run while Ezra is in the background?
+- Do the models fit into 4 GB of memory, and the keyboard into its budget?
+- Does the handoff open the app from the keyboard, and does the text land in the right field?
+- How good is the transcription with a real microphone, and how fast?
+- Does Stop in the Live Activity turn the microphone off, and are the haptics felt?
+
+The steps are in Part 1 of the [release checklist](docs/RELEASE_CHECKLIST.md).
+
 ## Rename or fork
 
 `Config/AppIdentity.xcconfig` is the only file that holds the app name, bundle ID, App Group and URL scheme. Change it, run `xcodegen generate`, and every target follows. A check fails the build if one of those values appears in another source file.
 
 ## Roadmap
 
-| Milestone | Result |
-|---|---|
-| M0 | Project, packages, checks and CI. Empty app and keyboard run in the Simulator. |
-| M0.5 | A physical iPhone 12 proves or disproves the risky assumptions. |
-| M1 | Whisper runs inside the app. |
-| M2 | The keyboard dictates and types, using the handoff to the app. |
-| M3 | Background session with a Live Activity. |
-| M4 | Accessibility, reliability and TestFlight. |
+| Milestone | Result | State |
+|---|---|---|
+| M0 | Project, packages, checks and CI | Done |
+| M0.5 | A physical iPhone 12 proves or disproves the risky assumptions | Not started; blocks a release |
+| M1 | Whisper runs inside the app | Built; iPhone checks open |
+| M2 | The keyboard dictates and types, using the handoff to the app | Built; iPhone checks open |
+| M3 | Background session with a Live Activity | Built; iPhone checks open |
+| M4 | Accessibility, reliability, privacy and TestFlight | Built, except onboarding and TestFlight; iPhone checks open |
 
-Details: [milestones](docs/MILESTONES.md), [UX](docs/UX_AND_QOL.md), [feature map](docs/FEATURE_MAP.md).
+Details: [milestones](docs/MILESTONES.md), [UX](docs/UX_AND_QOL.md), [feature map](docs/FEATURE_MAP.md), [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## Contributing
 

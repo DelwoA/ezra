@@ -118,6 +118,13 @@ struct IPCFiles: Sendable {
         }
     }
 
+    /// Writing gives a file its final name last, so any other name is a write that never ended.
+    func deleteEverythingButRecords(in directory: URL) throws {
+        let records = Set(try requestIds(in: directory).map { "\($0.uuidString).json" })
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return }
+        for name in names where !records.contains(name) { try delete(directory.appending(path: name)) }
+    }
+
     private func makeParent(of url: URL) throws {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -225,7 +225,7 @@ final class KeyboardViewController: UIInputViewController {
         lastInsertion.record(fitted, insertedAt: context)
         textDocumentProxy.insertText(fitted)
         haptics.play(.inserted)
-        UIAccessibility.post(notification: .announcement, argument: "Inserted: \(fitted)")
+        UIAccessibility.post(notification: .announcement, argument: String(localized: "Inserted: \(fitted)"))
         Task {
             // The field needs a moment before it shows the new text. Without proof, there is no undo.
             try? await Task.sleep(for: .milliseconds(200))
@@ -339,6 +339,10 @@ final class KeyboardViewController: UIInputViewController {
         let grid = KeyGridView(layout: layout, globeControl: makeGlobe())
         grid.onTouchDown = { [weak self] in self?.haptics.play(.keyPress) }
         grid.onKey = { [weak self] in self?.press($0) }
+        grid.onCapsLock = { [weak self, weak grid] in
+            self?.shift.lock()
+            grid?.shift = .locked
+        }
         grid.onDeleteRepeat = { [weak self] in self?.repeatDelete(tick: $0) }
         return grid
     }
@@ -348,7 +352,7 @@ final class KeyboardViewController: UIInputViewController {
         let globe = UIButton(configuration: .plain())
         globe.configuration?.image = UIImage(systemName: "globe")
         globe.configuration?.baseForegroundColor = .label
-        globe.accessibilityLabel = "Next keyboard"
+        globe.accessibilityLabel = String(localized: "Next keyboard")
         globe.accessibilityIdentifier = "globe-key"
         globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
         return globe
@@ -394,7 +398,8 @@ final class KeyboardViewController: UIInputViewController {
         if case .dictation(.recording(let start)) = status { elapsed = Date.now.timeIntervalSince(start) }
         let isInserted = !lastInsertion.isEmpty && !status.isInProgress
         topBar.show(
-            title: isInserted ? "Inserted" : message.title, spoken: isInserted ? "Inserted" : message.spoken,
+            title: isInserted ? String(localized: "Inserted") : message.title,
+            spoken: isInserted ? String(localized: "Inserted") : message.spoken,
             elapsed: elapsed)
         let action: DictationPadView.Action? =
             if status.isInProgress {
@@ -428,17 +433,17 @@ final class KeyboardViewController: UIInputViewController {
 extension UIReturnKeyType {
     fileprivate var title: String {
         switch self {
-        case .go: "go"
-        case .google, .yahoo, .search: "search"
-        case .join: "join"
-        case .next: "next"
-        case .route: "route"
-        case .send: "send"
-        case .done: "done"
-        case .emergencyCall: "call"
-        case .continue: "continue"
-        case .default: "return"
-        @unknown default: "return"
+        case .go: String(localized: "go", comment: "Return key")
+        case .google, .yahoo, .search: String(localized: "search", comment: "Return key")
+        case .join: String(localized: "join", comment: "Return key")
+        case .next: String(localized: "next", comment: "Return key")
+        case .route: String(localized: "route", comment: "Return key")
+        case .send: String(localized: "send", comment: "Return key")
+        case .done: String(localized: "done", comment: "Return key")
+        case .emergencyCall: String(localized: "call", comment: "Return key")
+        case .continue: String(localized: "continue", comment: "Return key")
+        case .default: String(localized: "return", comment: "Return key")
+        @unknown default: String(localized: "return", comment: "Return key")
         }
     }
 }

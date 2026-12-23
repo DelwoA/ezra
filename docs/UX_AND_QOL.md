@@ -174,10 +174,12 @@ After step 3, everything works in airplane mode.
 
 ## Accessibility
 
-- Every control has a VoiceOver label, and state changes are announced.
+- Every control has a VoiceOver label, and a hint where the label does not say what will happen. State changes are announced.
+- Punctuation keys are spoken by name. Caps lock is also an action on Shift, because two quick taps are not possible with VoiceOver.
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
-- Text in the top bar scales up to the size that fits; the full message goes to VoiceOver.
-- Reduce Motion replaces the waveform with a level bar.
+- Text follows the chosen text size. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
+- In the app, rows become columns and screens scroll at the largest sizes.
+- Reduce Motion replaces the waveform with a level bar, and stops the swipe hint and symbol animations.
 - Recording is shown by shape and text as well as colour.
 
 ## Keyboard memory rules

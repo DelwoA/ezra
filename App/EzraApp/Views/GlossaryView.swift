@@ -24,6 +24,8 @@ struct GlossaryView: View {
                         LabeledContent(entry.spoken, value: entry.replacement)
                     }
                     .tint(.primary)
+                    .accessibilityLabel("\(entry.spoken) becomes \(entry.replacement)")
+                    .accessibilityHint("Opens the entry to change it")
                 }
                 .onDelete { offsets in
                     do { try library.delete(at: offsets) } catch { deleteError = Self.message(for: error) }

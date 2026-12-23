@@ -4,6 +4,7 @@ import EzraIPC
 import EzraInference
 import EzraWhisperKit
 import Foundation
+import UIKit
 
 /// Everything that lives as long as the app.
 final class AppServices {
@@ -14,6 +15,9 @@ final class AppServices {
     let dictation: DictationController
     let glossary: GlossaryLibrary
     let keyboard: KeyboardLink
+
+    /// False if iOS started the app while its files were still closed, as after a restart.
+    private var hasReadSavedData = UIApplication.shared.isProtectedDataAvailable
 
     init() throws {
         identity = try AppIdentity()
@@ -53,6 +57,14 @@ final class AppServices {
             needsMicrophone: needsMicrophone)
         keyboard = KeyboardLink(identity: identity, dictation: dictation, microphone: session)
         session.onChange = { [weak keyboard] in keyboard?.publishSession() }
+    }
+
+    /// Call when the app comes to the screen, before anything uses the settings or the models.
+    func readSavedDataIfNeeded() {
+        glossary.retryIfUnreadable()
+        guard !hasReadSavedData else { return }
+        hasReadSavedData = true
+        settings.reload()
     }
 
     /// iOS is about to end the app, for example because the user swiped it away.

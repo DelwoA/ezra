@@ -21,6 +21,8 @@ settings:
     TARGETED_DEVICE_FAMILY: 1
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: true
+    # Lets scripts/update-strings.sh find every text the user sees.
+    SWIFT_EMIT_LOC_STRINGS: true
 
 packages:
   EzraKit:
@@ -28,6 +30,8 @@ packages:
   EzraWhisperKit:
     path: Packages/EzraWhisperKit
 
+# Each target's folder also holds its PrivacyInfo.xcprivacy and Localizable.xcstrings. XcodeGen adds both to the
+# bundle by their file type, and scripts/check-privacy.sh fails if a manifest is missing.
 targets:
   EzraApp:
     type: application

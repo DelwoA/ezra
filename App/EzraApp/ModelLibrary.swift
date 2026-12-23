@@ -27,6 +27,8 @@ final class ModelLibrary {
     private(set) var states: [String: ModelStorage.State] = [:]
     private(set) var downloads: [String: InstallProgress] = [:]
     private(set) var downloadErrors: [String: String] = [:]
+    /// How much space the user has to free before each model can be downloaded.
+    private(set) var shortfalls: [String: Int64] = [:]
     private(set) var footprint: Int64 = 0
     private(set) var engineState = EngineState.idle
     private(set) var crashNotice: CrashNotice?
@@ -58,13 +60,18 @@ final class ModelLibrary {
     var recommended: ModelCatalog.Model? { catalog.model(id: device.recommendedModelID) }
     var readyModelID: String? { if case .ready(let id) = engineState { id } else { nil } }
 
-    /// True while a model is loaded or loading. Recording may start before loading ends.
+    /// True while a model is loaded or loading. Recording may start before a normal load ends, but not while
+    /// iOS prepares the model for minutes, as after an iOS update.
     var hasUsableModel: Bool {
         switch engineState {
-        case .ready, .preparing: true
+        case .ready: true
+        case .preparing: !isLongPreparation
         case .idle, .failed: false
         }
     }
+    private(set) var isLongPreparation = false
+    /// The long preparation comes from an iOS update, and not from a new model.
+    private(set) var isAfterUpdate = false
 
     /// Returns once the active model can transcribe.
     func waitUntilReady() async throws {
@@ -84,7 +91,8 @@ final class ModelLibrary {
 
     func name(of id: String) -> String {
         guard let model = catalog.model(id: id) else { return id }
-        return model.languages == .english ? "\(model.name) (English)" : "\(model.name) (Multilingual)"
+        return model.languages == .english
+            ? String(localized: "\(model.name) (English)") : String(localized: "\(model.name) (Multilingual)")
     }
 
     /// Call when the app comes to the foreground. Models load only there.
@@ -222,6 +230,8 @@ final class ModelLibrary {
         guard readyModelID != id, let model = catalog.model(id: id),
             let installed = storage.installedModel(model)
         else { return }
+        isLongPreparation = loadGuard.needsLongPreparation(modelID: id)
+        isAfterUpdate = loadGuard.isFirstLoadAfterUpdate(modelID: id)
         engineState = .preparing(modelID: id)
         replaceLoad { [weak self, loadGuard, engine] in
             // The user may have chosen another model while the previous one was loading.
@@ -248,6 +258,10 @@ final class ModelLibrary {
 
     private func refresh() {
         states = Dictionary(uniqueKeysWithValues: catalog.models.map { ($0.id, storage.state(of: $0)) })
+        shortfalls = catalog.models.reduce(into: [:]) { result, model in
+            if case .installed = states[model.id] { return }
+            result[model.id] = storage.shortfall(for: model)
+        }
         footprint = storage.footprint()
     }
 }

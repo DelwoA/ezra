@@ -6,6 +6,10 @@ struct DictateView: View {
     let services: AppServices
     let showModels: () -> Void
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var timeSize = 52
+    @ScaledMetric(relativeTo: .title) private var recordSize = 84
 
     private var dictation: DictationController { services.dictation }
     private var library: ModelLibrary { services.library }
@@ -20,17 +24,27 @@ struct DictateView: View {
                 }
                 .pickerStyle(.segmented)
                 .disabled(dictation.isBusy)
-                Text(
-                    settings.mode == .prompt
-                        ? "Removes \"um\" and \"uh\". Made for AI prompts."
-                        : "Keeps your wording as you said it."
-                )
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .padding(.top, 8)
+                // At the largest sizes the recording needs the room more.
+                if !dictation.isBusy || !textSize.isAccessibilitySize {
+                    Text(
+                        settings.mode == .prompt
+                            ? "Removes \"um\" and \"uh\". Made for AI prompts."
+                            : "Keeps your wording as you said it."
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 8)
+                }
 
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Group {
+                    // The transcript scrolls by itself.
+                    if textSize.isAccessibilitySize, !isFinished {
+                        ScrollView { content.frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize)
+                    } else {
+                        content
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if canRecord || dictation.isBusy {
                     controls
                     SessionRow(
@@ -53,6 +67,7 @@ struct DictateView: View {
         }
     }
 
+    private var isFinished: Bool { if case .finished = dictation.phase { true } else { false } }
     private var canRecord: Bool { !dictation.needsModel || library.readyModelID != nil }
 
     @ViewBuilder private var content: some View {
@@ -60,7 +75,9 @@ struct DictateView: View {
         case .recording:
             VStack(spacing: 20) {
                 Text(dictation.elapsed, format: .time(pattern: .minuteSecond))
-                    .font(.system(size: 52, weight: .light, design: .rounded).monospacedDigit())
+                    .font(.system(size: timeSize, weight: .light, design: .rounded).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
                     .accessibilityLabel("Recording time")
                     .accessibilityValue(
                         Text(dictation.elapsed, format: .units(allowed: [.minutes, .seconds])))
@@ -119,8 +136,12 @@ struct DictateView: View {
                 VStack(spacing: 12) {
                     ProgressView()
                     Text("Preparing \(library.name(of: id))").font(.headline)
-                    Text("The first time can take a minute or two. Keep the app open.")
-                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text(
+                        library.isAfterUpdate
+                            ? "iOS was updated, so the model has to be prepared again. This can take a minute or two. Keep the app open."
+                            : "The first time can take a minute or two. Keep the app open."
+                    )
+                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
             case .failed(let id, let message):
                 chooseModel(title: "\(library.name(of: id)) could not be prepared", message: message)
@@ -139,7 +160,7 @@ struct DictateView: View {
         }
     }
 
-    private func chooseModel(title: String, message: String) -> some View {
+    private func chooseModel(title: LocalizedStringKey, message: String) -> some View {
         ContentUnavailableView {
             Label(title, systemImage: "square.stack.3d.up")
         } description: {
@@ -149,22 +170,28 @@ struct DictateView: View {
         }
     }
 
+    /// Larger with larger text, but never so large that it pushes the rest off the screen.
+    private var buttonSize: CGFloat { min(recordSize, 112) }
+
     private var controls: some View {
         VStack(spacing: 12) {
             Button {
                 if dictation.phase == .recording { dictation.stop() } else { dictation.start() }
             } label: {
                 Image(systemName: dictation.phase == .recording ? "stop.fill" : "mic.fill")
-                    .font(.system(size: 32, weight: .semibold))
+                    .font(.system(size: buttonSize * 0.38, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 84, height: 84)
+                    .frame(width: buttonSize, height: buttonSize)
                     .background(dictation.phase == .recording ? Color.red : Color.accentColor, in: .circle)
-                    .contentTransition(.symbolEffect(.replace))
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
             }
             .buttonStyle(.plain)
             .disabled(dictation.phase == .transcribing)
             .opacity(dictation.phase == .transcribing ? 0.4 : 1)
             .accessibilityLabel(dictation.phase == .recording ? "Stop" : "Record")
+            .accessibilityHint(
+                dictation.phase == .recording ? "Stops and transcribes the recording" : "Starts recording"
+            )
             .accessibilityIdentifier("record")
             // Always there, so that the record button does not move.
             Button("Cancel", role: .cancel) { dictation.cancel() }
@@ -183,7 +210,7 @@ private struct SessionRow: View {
     var body: some View {
         VStack(spacing: 4) {
             if let expiresAt = session.expiresAt {
-                HStack {
+                AdaptiveRow {
                     Label {
                         if session.isInUse {
                             Text("Microphone on")
@@ -193,7 +220,10 @@ private struct SessionRow: View {
                     } icon: {
                         Image(systemName: "mic.fill").foregroundStyle(.orange)
                     }
-                    Button("End session") { session.end(.stopped) }.accessibilityIdentifier("end-session")
+                    Button("End session") { session.end(.stopped) }.accessibilityHint(
+                        "Turns the microphone off"
+                    )
+                    .accessibilityIdentifier("end-session")
                 }
             } else {
                 if let reason { Text(reason).foregroundStyle(.secondary) }
@@ -261,7 +291,7 @@ private struct ResultView: View {
             if reachedLimit {
                 Label("Stopped at the 5 minute limit.", systemImage: "timer").font(.footnote)
             }
-            HStack {
+            AdaptiveRow {
                 Text(
                     "\(seconds(result.audioDuration)) of speech, ready in \(seconds(result.latency))"
                 )

@@ -74,6 +74,15 @@ import Testing
 }
 
 @Suite struct ShiftStateTests {
+    @Test func voiceOverCanLockCapitalsWithoutADoubleTap() {
+        var shift = ShiftState()
+        shift.lock()
+        #expect(shift.type("a") == "A")
+        #expect(shift.type("b") == "B")
+        shift.tap(at: 1)
+        #expect(shift.mode == .off)
+    }
+
     private var shift = ShiftState()
 
     @Test mutating func aTapCapitalizesOneLetter() {

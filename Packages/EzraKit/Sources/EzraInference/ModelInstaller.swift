@@ -56,6 +56,8 @@ public struct ModelInstaller: Sendable {
     public func install(
         _ model: ModelCatalog.Model, progress: @escaping @Sendable (InstallProgress) -> Void = { _ in }
     ) async throws -> InstalledModel {
+        // Before anything is written, so that a full phone is not left with an empty, "paused" download.
+        if storage.state(of: model) == .notInstalled { try storage.requireSpace(for: model.downloadSize) }
         try storage.beginInstall(of: model)
         let staging = storage.stagingFolder(model.id)
         let items = ModelCatalog.Part.allCases.flatMap { part in

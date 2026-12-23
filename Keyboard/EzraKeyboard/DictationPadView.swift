@@ -15,9 +15,16 @@ final class DictationPadView: UIView {
 
         fileprivate var title: String {
             switch self {
-            case .undo: "Undo last insertion"
-            case .insertLast: "Insert last dictation"
-            case .cancel: "Cancel"
+            case .undo: String(localized: "Undo last insertion")
+            case .insertLast: String(localized: "Insert last dictation")
+            case .cancel: String(localized: "Cancel")
+            }
+        }
+        fileprivate var hint: String {
+            switch self {
+            case .undo: String(localized: "Removes the dictated text again")
+            case .insertLast: String(localized: "Types the waiting text at the cursor")
+            case .cancel: String(localized: "Throws the recording away")
             }
         }
         fileprivate var identifier: String {
@@ -48,6 +55,8 @@ final class DictationPadView: UIView {
         let side = UIStackView(arrangedSubviews: [detail, pill])
         middle = UIStackView(arrangedSubviews: [mic, side])
         super.init(frame: .zero)
+        // Three lines of help still fit at this size. VoiceOver reads all of it at any size.
+        maximumContentSizeCategory = .extraExtraExtraLarge
 
         mic.configuration?.cornerStyle = .capsule
         mic.accessibilityIdentifier = "mic-button"
@@ -64,6 +73,7 @@ final class DictationPadView: UIView {
         detail.textColor = .secondaryLabel
         detail.textAlignment = .center
         detail.numberOfLines = 0
+        detail.adjustsFontForContentSizeCategory = true
         detail.adjustsFontSizeToFitWidth = true
         detail.minimumScaleFactor = 0.7
         detail.accessibilityIdentifier = "detail"
@@ -116,28 +126,34 @@ final class DictationPadView: UIView {
             pill.configuration?.title = newAction.title
             pill.configuration?.image = UIImage(systemName: newAction.symbol)
             pill.accessibilityIdentifier = newAction.identifier
+            pill.accessibilityHint = newAction.hint
         }
 
         var symbol = "mic.fill"
         var color = UIColor.tintColor
-        var label = "Dictate"
+        var label = String(localized: "Dictate")
+        var hint: String?
         var isEnabled = true
         var isWorking = false
         switch status {
         case .noFullAccess, .noSharedFolder:
             symbol = "mic.slash.fill"
             color = .systemGray
+            hint = String(localized: "Not available yet")
         case .dictation(.preparing):
             color = .systemGray
-            label = "Cancel"
+            label = String(localized: "Cancel")
         case .dictation(.recording):
             symbol = "stop.fill"
             color = .systemRed
-            label = "Stop"
+            label = String(localized: "Stop")
+            hint = String(localized: "Stops recording and inserts the text")
         case .dictation(.transcribing):
-            label = "Transcribing"
+            label = String(localized: "Transcribing")
             isEnabled = false
             isWorking = true
+        case .dictation(.sessionOff): hint = String(localized: "Opens the app and starts recording")
+        case .dictation(.ready): hint = String(localized: "Starts recording")
         case .dictation: break
         }
         mic.configuration?.image = UIImage(
@@ -147,5 +163,6 @@ final class DictationPadView: UIView {
         mic.configuration?.showsActivityIndicator = isWorking
         mic.isEnabled = isEnabled
         mic.accessibilityLabel = label
+        mic.accessibilityHint = hint
     }
 }

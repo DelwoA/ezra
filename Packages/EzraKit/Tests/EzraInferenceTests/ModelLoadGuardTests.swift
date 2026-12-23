@@ -37,8 +37,9 @@ import Testing
         folder = try TemporaryFolder()
     }
 
-    private func makeGuard(available: Int64? = nil) throws -> ModelLoadGuard {
-        try ModelLoadGuard(directory: folder.url, appBuild: "1", availableMemory: { available })
+    private func makeGuard(available: Int64? = nil, iOS: String = "27.0") throws -> ModelLoadGuard {
+        try ModelLoadGuard(
+            directory: folder.url, appBuild: "1", osVersion: iOS, availableMemory: { available })
     }
 
     /// What is on disk when iOS ends the app during a load: the marker, copied while it is there.
@@ -72,6 +73,49 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: loadGuard.markerFile.path))
         try loadGuard.recoverAtLaunch()
         #expect(loadGuard.interruptedModelIDs().isEmpty)
+    }
+
+    /// A model whose files are really there.
+    private func installModel() async throws -> InstalledModel {
+        let root = folder.url.appending(path: "models")
+        return try await ModelInstaller(
+            storage: ModelStorage(root: root), transport: FakeTransport(root: root)
+        ).install(TestModel.model())
+    }
+
+    @Test func anIOSUpdateMeansALongPreparationOnce() async throws {
+        let model = try await installModel()
+        let before = try makeGuard()
+        #expect(before.needsLongPreparation(modelID: "test"), "a new model")
+        #expect(!before.isFirstLoadAfterUpdate(modelID: "test"))
+        try await before.load(model, with: LoadingEngine(marker: before.markerFile))
+        #expect(try !makeGuard().needsLongPreparation(modelID: "test"), "a restart changes nothing")
+
+        let after = try makeGuard(iOS: "27.1")
+        #expect(after.needsLongPreparation(modelID: "test"))
+        #expect(after.isFirstLoadAfterUpdate(modelID: "test"))
+        try await after.load(model, with: LoadingEngine(marker: after.markerFile))
+        #expect(!after.needsLongPreparation(modelID: "test"))
+        #expect(!after.isFirstLoadAfterUpdate(modelID: "test"))
+        #expect(after.needsLongPreparation(modelID: "other"))
+    }
+
+    @Test func anIOSUpdateChecksEveryFileOnce() async throws {
+        let model = try await installModel()
+        let engine = LoadingEngine(marker: try makeGuard().markerFile)
+        try await makeGuard().load(model, with: engine)
+
+        // The same size, so that only the hash can tell.
+        let file = model.folder.appending(path: TestModel.weight)
+        var bytes = try Data(contentsOf: file)
+        bytes[bytes.count / 2] ^= 1
+        try bytes.write(to: file)
+
+        let after = try makeGuard(iOS: "27.1")
+        await #expect(throws: ModelFileError.self) { try await after.load(model, with: engine) }
+        #expect(await engine.loads == 1, "the damaged file never reached the engine")
+        #expect(after.isFirstLoadAfterUpdate(modelID: "test"), "the check is still due")
+        #expect(after.interruptedModelIDs().isEmpty)
     }
 
     @Test func anErrorIsNotACrash() async throws {

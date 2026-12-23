@@ -18,19 +18,20 @@ description: Use when preparing a TestFlight or App Store submission, answering 
 | The Live Activity carries no words | `SessionAttributes` | `check-boundaries.sh` |
 | Only the model downloader uses the network | `ModelDownloader` | `check-boundaries.sh` |
 | The background mode is `audio` and nothing else | `App/EzraApp/Info.plist` | `check-live-activity-binary.sh` |
+| No tracking, no collected data, and every required-reason API is declared | `PrivacyInfo.xcprivacy` in each target | `check-privacy.sh` |
 | QWERTY works without Full Access | `KeyGridView` | `TypingUITests` |
 
 ## When you change one of them
 
 1. Change the notes in the same pull request: the text for the reviewer, the test steps and the table of guidelines.
-2. Change the text the user sees: `NSMicrophoneUsageDescription`, the Settings footers, the keyboard messages.
+2. Change `docs/PRIVACY.md` if it concerns data, and the text the user sees: `NSMicrophoneUsageDescription`, the Settings footers, the keyboard messages.
 3. Do not add a background mode, an entitlement or a network request without a maintainer's approval.
 
 ## Before a submission
 
 1. Read the current guidelines. Section numbers and wording change, so do not rely on memory or on our notes.
 2. Decide on `EzraFeatureFlags.coldHandoffEnabled` with a maintainer. Opening the app from the keyboard is the most likely reason for a rejection under 4.4.1.
-3. Work through "Before each submission" in the notes on a physical iPhone, with the `device-proof` skill.
+3. Work through `docs/RELEASE_CHECKLIST.md` on a physical iPhone, with the `device-proof` skill.
 4. Submitting is a maintainer's decision. Prepare it, and stop there.
 
 ## After a rejection

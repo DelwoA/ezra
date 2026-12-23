@@ -14,10 +14,21 @@ final class GlossaryLibrary {
 
     init(store: GlossaryStore) {
         self.store = store
+        load()
+    }
+
+    /// iOS can start the app after a restart, before the first unlock, when the file is still closed. Call this
+    /// when the app comes to the screen.
+    func retryIfUnreadable() {
+        if isUnreadable { load() }
+    }
+
+    private func load() {
         do {
             let saved = try store.load()
             glossary = try Glossary(entries: saved)
             entries = saved
+            isUnreadable = false
         } catch {
             isUnreadable = true
         }

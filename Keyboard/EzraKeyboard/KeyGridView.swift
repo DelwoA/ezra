@@ -7,6 +7,8 @@ final class KeyGridView: UIView {
     /// A held delete key. The number counts repeats, starting at 1.
     var onDeleteRepeat: ((Int) -> Void)?
     var onTouchDown: (() -> Void)?
+    /// VoiceOver's way to caps lock, which otherwise needs two quick taps.
+    var onCapsLock: (() -> Void)?
 
     var layout: KeyLayout { didSet { rebuild() } }
     var shift = ShiftState.Mode.off { didSet { if shift != oldValue { rebuild() } } }
@@ -29,9 +31,11 @@ final class KeyGridView: UIView {
         isMultipleTouchEnabled = true
         contentMode = .redraw
         if let globeControl { addSubview(globeControl) }
-        registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self]) {
-            (view: KeyGridView, _) in view.setNeedsDisplay()
-        }
+        let traits: [UITrait] = [
+            UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self,
+            UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self,
+        ]
+        registerForTraitChanges(traits) { (view: KeyGridView, _) in view.setNeedsDisplay() }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -77,12 +81,16 @@ final class KeyGridView: UIView {
         if let name = symbolName(for: slot.key) {
             drawSymbol(name, in: slot.frame)
         } else {
-            drawText(title(for: slot.key), size: slot.key.isCharacter ? 22 : 16, in: slot.frame)
+            let font: UIFont =
+                slot.key.isCharacter
+                ? .keyboard(22, max: 30, for: traitCollection)
+                : .keyboard(16, max: 22, for: traitCollection)
+            drawText(title(for: slot.key), font: font, in: slot.frame)
         }
     }
 
     private func drawSymbol(_ name: String, in frame: CGRect) {
-        let configuration = UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)
+        let configuration = UIImage.SymbolConfiguration(font: .keyboard(17, max: 24, for: traitCollection))
         guard
             let image = UIImage(systemName: name, withConfiguration: configuration)?
                 .withTintColor(.label, renderingMode: .alwaysOriginal)
@@ -91,11 +99,15 @@ final class KeyGridView: UIView {
             at: CGPoint(x: frame.midX - image.size.width / 2, y: frame.midY - image.size.height / 2))
     }
 
-    private func drawText(_ text: String, size: CGFloat, in frame: CGRect) {
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: size), .foregroundColor: UIColor.label,
-        ]
-        let measured = text.size(withAttributes: attributes)
+    private func drawText(_ text: String, font: UIFont, in frame: CGRect) {
+        var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.label]
+        var measured = text.size(withAttributes: attributes)
+        // Keys keep their size, so a long word such as "continue" shrinks until it fits.
+        let scale = (frame.width - 4) / measured.width
+        if scale < 1 {
+            attributes[.font] = font.withSize(font.pointSize * scale)
+            measured = text.size(withAttributes: attributes)
+        }
         text.draw(
             at: CGPoint(x: frame.midX - measured.width / 2, y: frame.midY - measured.height / 2),
             withAttributes: attributes)
@@ -104,9 +116,9 @@ final class KeyGridView: UIView {
     private func title(for key: Key) -> String {
         switch key {
         case .character(let text): shift == .off ? text : text.uppercased()
-        case .space: "space"
+        case .space: String(localized: "space")
         case .enter: returnTitle
-        case .layer(.letters): "ABC"
+        case .layer(.letters): String(localized: "ABC")
         case .layer(.numbers): "123"
         case .layer(.symbols): "#+="
         case .shift, .delete, .globe: ""
@@ -213,9 +225,21 @@ final class KeyGridView: UIView {
             let element = KeyElement(accessibilityContainer: self)
             element.accessibilityFrameInContainerSpace = slot.frame
             element.accessibilityTraits = .keyboardKey
-            element.accessibilityLabel = label(for: slot.key)
+            // Without the attribute, VoiceOver can stay silent on a key such as the comma.
+            element.accessibilityAttributedLabel = NSAttributedString(
+                string: label(for: slot.key),
+                attributes: slot.key.isCharacter ? [.accessibilitySpeechPunctuation: true] : [:])
+            element.accessibilityHint = hint(for: slot.key)
             element.accessibilityIdentifier = identifier(for: slot.key)
             if slot.key == .shift, shift != .off { element.accessibilityTraits.insert(.selected) }
+            if slot.key == .shift, shift != .locked {
+                let lock = UIAccessibilityCustomAction(name: String(localized: "Caps lock")) {
+                    [weak self] _ in
+                    self?.onCapsLock?()
+                    return true
+                }
+                element.accessibilityCustomActions = [lock]
+            }
             element.activate = { [weak self] in self?.onKey?(slot.key) }
             return element
         }
@@ -223,13 +247,26 @@ final class KeyGridView: UIView {
 
     private func label(for key: Key) -> String {
         switch key {
-        case .shift: shift == .locked ? "Caps lock" : "Shift"
-        case .delete: "Delete"
-        case .globe: "Next keyboard"
-        case .layer(.letters): "Letters"
-        case .layer(.numbers): "Numbers"
-        case .layer(.symbols): "Symbols"
+        case .shift: shift == .locked ? String(localized: "Caps lock") : String(localized: "Shift")
+        case .delete: String(localized: "Delete")
+        case .globe: String(localized: "Next keyboard")
+        case .layer(.letters): String(localized: "Letters")
+        case .layer(.numbers): String(localized: "Numbers")
+        case .layer(.symbols): String(localized: "Symbols")
         case .character, .space, .enter: title(for: key)
+        }
+    }
+
+    private func hint(for key: Key) -> String? {
+        switch key {
+        case .shift:
+            switch shift {
+            case .off: String(localized: "Makes the next letter a capital")
+            case .nextLetter, .locked: String(localized: "Turns capitals off")
+            }
+        case .delete: String(localized: "Deletes the character before the cursor")
+        case .layer: String(localized: "Shows other keys")
+        case .character, .space, .enter, .globe: nil
         }
     }
 

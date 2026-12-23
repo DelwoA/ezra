@@ -31,67 +31,82 @@ enum KeyboardStatus: Equatable {
         switch self {
         case .noFullAccess:
             Message(
-                title: "Full Access is off",
+                title: String(localized: "Full Access is off"),
                 detail:
-                    "Turn on Full Access to dictate: Settings, General, Keyboard, Keyboards, \(appName). Typing with ABC works without it."
+                    String(
+                        localized:
+                            "Turn on Full Access to dictate: Settings, General, Keyboard, Keyboards, \(appName). Typing with ABC works without it."
+                    )
             )
         case .noSharedFolder:
             Message(
-                title: "Dictation unavailable",
-                detail: "This build is not signed, so it cannot reach the app.")
+                title: String(localized: "Dictation unavailable"),
+                detail: String(localized: "This build is not signed, so it cannot reach the app."))
         case .dictation(.needsSetup(let setup)):
-            Message(title: "Finish setup in \(appName)", detail: Self.setupStep(setup))
+            Message(title: String(localized: "Finish setup in \(appName)"), detail: Self.setupStep(setup))
         case .dictation(.sessionOff):
             canOpenApp
                 ? Message(
-                    title: "Tap to open \(appName)",
-                    detail: "It starts recording. Swipe back and keep speaking.")
+                    title: String(localized: "Tap to open \(appName)"),
+                    detail: String(localized: "It starts recording. Swipe back and keep speaking."))
                 : Message(
-                    title: "Open \(appName)",
-                    detail: "Open \(appName) to start a session, then come back here.")
-        case .dictation(.ready): Message(title: "Ready")
-        case .dictation(.preparing): Message(title: "Starting")
-        case .dictation(.recording): Message(title: "Recording")
-        case .dictation(.transcribing): Message(title: "Transcribing")
+                    title: String(localized: "Open \(appName)"),
+                    detail: String(localized: "Open \(appName) to start a session, then come back here."))
+        case .dictation(.ready): Message(title: String(localized: "Ready"))
+        case .dictation(.preparing): Message(title: String(localized: "Starting"))
+        case .dictation(.recording): Message(title: String(localized: "Recording"))
+        case .dictation(.transcribing): Message(title: String(localized: "Transcribing"))
         case .dictation(.resultWaiting(let mayBeInserted)):
             Message(
-                title: "Text is ready",
-                detail: mayBeInserted ? "It may already be in your text. Check before you insert it." : nil)
+                title: String(localized: "Text is ready"),
+                detail: mayBeInserted
+                    ? String(localized: "It may already be in your text. Check before you insert it.") : nil)
         case .dictation(.hostSilent):
             Message(
-                title: "\(appName) stopped",
-                detail: "Open \(appName) to finish the text, or tap to start again.")
+                title: String(localized: "\(appName) stopped"),
+                detail: String(localized: "Open \(appName) to finish the text, or tap to start again."))
         case .dictation(.failed(let failure)): Self.message(for: failure, appName: appName)
         }
     }
 
     private static func setupStep(_ setup: StatusRecord.Setup?) -> String {
         switch setup {
-        case .needsMicrophone: "Allow the microphone there."
-        case .needsModel: "Download a speech model there."
-        case .ready, nil: "Open it once to set up dictation."
+        case .needsMicrophone: String(localized: "Allow the microphone there.")
+        case .needsModel: String(localized: "Download a speech model there, or wait until it is ready.")
+        case .ready, nil: String(localized: "Open it once to set up dictation.")
         }
     }
 
     private static func message(for failure: StatusRecord.Failure, appName: String) -> Message {
         switch failure {
         case .microphoneDenied:
-            Message(title: "Microphone is off", detail: "Allow the microphone for \(appName) in Settings.")
+            Message(
+                title: String(localized: "Microphone is off"),
+                detail: String(localized: "Allow the microphone for \(appName) in Settings."))
         case .modelMissing:
-            Message(title: "No speech model", detail: "Download one in \(appName).")
+            Message(
+                title: String(localized: "No speech model"),
+                detail: String(localized: "Open \(appName) to download one, or to finish preparing it."))
         case .interrupted:
             Message(
-                title: "Interrupted", detail: "A call or another app took the microphone. Tap to try again.")
+                title: String(localized: "Interrupted"),
+                detail: String(localized: "A call or another app took the microphone. Tap to try again."))
         case .noSpeech:
-            Message(title: "No speech heard", detail: "Tap to try again, closer to the microphone.")
+            Message(
+                title: String(localized: "No speech heard"),
+                detail: String(localized: "Tap to try again, closer to the microphone."))
         case .outOfMemory:
-            Message(title: "Not enough memory", detail: "Close other apps, or use a smaller model.")
+            Message(
+                title: String(localized: "Not enough memory"),
+                detail: String(localized: "Close other apps, or use a smaller model."))
         case .engineFailed:
-            Message(title: "Transcription failed", detail: "Tap to try again.")
+            Message(
+                title: String(localized: "Transcription failed"),
+                detail: String(localized: "Tap to try again."))
         case .hostRestarted:
             Message(
-                title: "\(appName) was closed",
-                detail: "It stopped before the text was ready. Tap to try again.")
+                title: String(localized: "\(appName) was closed"),
+                detail: String(localized: "It stopped before the text was ready. Tap to try again."))
         }
     }
 }

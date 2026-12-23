@@ -56,9 +56,19 @@ Copy this section into "Notes" in App Store Connect.
 
 - App privacy in App Store Connect: "Data Not Collected".
 - Microphone permission text: `NSMicrophoneUsageDescription` in `App/EzraApp/Info.plist`.
-- The privacy manifest (`PrivacyInfo.xcprivacy`) is not written yet. It is due before the first upload, because the app uses `UserDefaults` and file times.
+- Privacy policy: [PRIVACY.md](PRIVACY.md).
+- Privacy manifests: the app and both extensions each have a `PrivacyInfo.xcprivacy` with no tracking and no collected data. `scripts/check-privacy.sh` compares them with the APIs in the built binaries.
+
+| API category | App | Keyboard | Live Activity |
+|---|---|---|---|
+| User defaults | `CA92.1`: settings | `CA92.1`: the chosen mode | Not used |
+| File timestamps | `C617.1`: our own files | `C617.1`: age of the level file | Not used |
+| Disk space | `E174.1`, `85F4.1`: check and show space before a download | Not used | Not used |
+| System boot time | Not used | `35F9.1`: double tap on Shift | Not used |
 
 ## Before each submission
+
+The whole process is in the [release checklist](RELEASE_CHECKLIST.md). For these notes:
 
 - [ ] The numbers above match `SessionPolicy`, `SessionTimeout` and `WarmSource.preRoll`.
 - [ ] A physical iPhone has done all nine test steps with the build that is submitted.

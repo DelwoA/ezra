@@ -133,7 +133,10 @@ final class DictationController {
         // First, because without a model there is no reason to ask for the microphone. A model that is still
         // loading is fine: the user can speak while it gets ready.
         guard !needsModel || library.hasUsableModel else {
-            phase = .failed(message: String(localized: "There is no speech model yet. Choose one in Models."))
+            phase = .failed(
+                message: String(
+                    localized: "The speech model is not ready yet. Wait until it is prepared, then try again."
+                ))
             return report(.failed(.modelMissing))
         }
         if needsMicrophone, !(await MicrophoneSource.requestPermission()) {

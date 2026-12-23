@@ -26,7 +26,7 @@ enum UserMessage {
         case DictationError.noSpeech:
             String(localized: "No speech was heard. Try again closer to the microphone.")
         case SpeechEngineError.notPrepared:
-            String(localized: "The model is not ready. Choose one in Models.")
+            String(localized: "The model is not ready. Choose one in Models, or wait until it is prepared.")
         case ModelLoadError.notEnoughMemory:
             String(
                 localized:
@@ -43,10 +43,15 @@ enum UserMessage {
             )
         case DownloadError.http(let status):
             String(localized: "The download server answered with error \(status). Try again later.")
+        // Before the network errors, which can wrap it.
+        case let error as URLError where ModelStorage.isOutOfSpace(error):
+            String(localized: "The iPhone is full. Free up some space and tap Resume to continue.")
         case let error as URLError where error.code == .notConnectedToInternet:
             String(localized: "There is no internet connection. Models need it once, for the download.")
         case is URLError:
             String(localized: "The download was interrupted. Tap Resume to continue.")
+        case _ where ModelStorage.isOutOfSpace(error):
+            String(localized: "The iPhone is full. Free up some space and tap Resume to continue.")
         default:
             error.localizedDescription
         }

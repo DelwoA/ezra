@@ -128,6 +128,44 @@ import Testing
             try await ModelInstaller(storage: full, transport: transport).install(model)
         }
         #expect(await transport.requests.isEmpty)
+        #expect(full.state(of: model) == .notInstalled, "nothing may look like a paused download")
+        #expect(!FileManager.default.fileExists(atPath: full.stagingFolder(model.id).path))
+        #expect(full.shortfall(for: model) == needed - 1_000)
+    }
+
+    @Test func aPausedDownloadNeedsOnlyTheRest() async throws {
+        await transport.replace("tokenizer/tokenizer.json", with: nil)
+        await #expect(throws: DownloadError.http(status: 404)) { try await installer.install(model) }
+        guard case .partial(let saved) = storage.state(of: model) else {
+            Issue.record("expected a paused download")
+            return
+        }
+        #expect(saved > 0)
+        await transport.replace(
+            "tokenizer/tokenizer.json", with: TestModel.contents["tokenizer/tokenizer.json"])
+
+        let rest = model.downloadSize - saved + ModelStorage.reserve
+        let tooFull = try ModelStorage(root: folder.url, freeSpace: { _ in rest - 1 })
+        #expect(tooFull.shortfall(for: model) == 1)
+        await #expect(throws: ModelStorage.StorageError.self) {
+            try await ModelInstaller(storage: tooFull, transport: transport).install(model)
+        }
+        #expect(tooFull.state(of: model) == .partial(bytes: saved), "the saved part stays")
+
+        let enough = try ModelStorage(root: folder.url, freeSpace: { _ in rest })
+        #expect(enough.shortfall(for: model) == nil)
+        try await ModelInstaller(storage: enough, transport: transport).install(model)
+        #expect(isInstalled)
+    }
+
+    @Test func recognizesAFullPhone() {
+        let full = POSIXError(.ENOSPC)
+        #expect(ModelStorage.isOutOfSpace(full))
+        #expect(ModelStorage.isOutOfSpace(CocoaError(.fileWriteOutOfSpace)))
+        #expect(
+            ModelStorage.isOutOfSpace(URLError(.cannotWriteToFile, userInfo: [NSUnderlyingErrorKey: full])))
+        #expect(!ModelStorage.isOutOfSpace(URLError(.notConnectedToInternet)))
+        #expect(!ModelStorage.isOutOfSpace(POSIXError(.ENOENT)))
     }
 
     @Test func countsAndFreesItsSpace() async throws {

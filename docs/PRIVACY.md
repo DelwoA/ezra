@@ -1,0 +1,46 @@
+# Privacy policy
+
+Last updated: 23 December 2026. It covers the Ezra app, its keyboard and its Live Activity.
+
+**Ezra collects no data.** Your voice is turned into text on your iPhone. There is no account, no analytics, no advertising and no tracking, and we run no server that could receive your data.
+
+## What stays on your iPhone
+
+| Data | What happens to it |
+|---|---|
+| Your voice | Held in memory while you dictate, and dropped once it is transcribed. It is never written to storage. |
+| The microphone between dictations | While a session is active, the microphone stays on and iOS shows its orange indicator. Outside a dictation, Ezra keeps only the last 0.4 seconds, in memory, so that your first word is not cut off. |
+| Dictated text | Kept in a private folder that only the app and its keyboard can open, until it is inserted. If it is not inserted, it expires after 10 minutes, and the app deletes it the next time it runs. |
+| Text around the cursor | The keyboard reads it to add spaces correctly and to undo an insertion. It is not stored or sent. |
+| What you type | Goes to the app you type in. The keyboard does not store or send it. |
+| Glossary and settings | Kept until you change them or delete the app. They can be part of your own iPhone backup. |
+| Speech models | Kept until you delete them in Models, or delete the app. They are not backed up. |
+
+Dictated text that you copy goes to the clipboard, where other apps can read it under the rules of iOS.
+
+## When Ezra uses the internet
+
+Only to download the speech model that you choose. The files come from [Hugging Face](https://huggingface.co/privacy). As with any download, that server sees your IP address and which file was asked for. Ezra sends no name, identifier or dictated content. After the download, dictation works in airplane mode.
+
+The keyboard makes no network requests.
+
+## Permissions
+
+- **Microphone:** to hear what you dictate. Recording starts only after you tap, while Ezra is on screen or during a session you started.
+- **Allow Full Access:** iOS requires it before a keyboard may share files with its app, which is how the text reaches the keyboard. iOS warns that such a keyboard could send what you type. Ezra's keyboard does not. Without Full Access you can still type, but not dictate.
+
+You can withdraw both at any time in the Settings app.
+
+## Apple
+
+If you have agreed to share analytics with app developers in iOS, Apple may send us crash reports and usage totals. Ezra adds nothing to them. [Apple's policy](https://www.apple.com/legal/privacy/) applies, and you can turn this off in Settings, Privacy & Security, Analytics & Improvements.
+
+## Children
+
+Ezra collects no data from anyone, including children.
+
+## Changes and questions
+
+This page changes in the same pull request as the behaviour it describes, so its [history](https://github.com/DelwoA/ezra/commits/main/docs/PRIVACY.md) shows every version. Anyone can check these statements in the [source code](https://github.com/DelwoA/ezra). For questions, open an issue in that repository, and do not include dictated text or other personal details.
+
+This policy covers the app published from this repository. A changed version published by someone else needs its own policy.

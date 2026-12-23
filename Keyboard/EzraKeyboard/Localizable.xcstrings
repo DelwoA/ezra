@@ -1,0 +1,240 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ stopped" : {
+
+    },
+    "%@ was closed" : {
+
+    },
+    "A call or another app took the microphone. Tap to try again." : {
+
+    },
+    "ABC" : {
+
+    },
+    "Allow the microphone for %@ in Settings." : {
+
+    },
+    "Allow the microphone there." : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Caps lock" : {
+
+    },
+    "Close other apps, or use a smaller model." : {
+
+    },
+    "Delete" : {
+
+    },
+    "Deletes the character before the cursor" : {
+
+    },
+    "Dictate" : {
+
+    },
+    "Dictation" : {
+
+    },
+    "Dictation unavailable" : {
+
+    },
+    "Download a speech model there, or wait until it is ready." : {
+
+    },
+    "Finish setup in %@" : {
+
+    },
+    "Full Access is off" : {
+
+    },
+    "Insert last dictation" : {
+
+    },
+    "Inserted" : {
+
+    },
+    "Inserted: %@" : {
+
+    },
+    "Interrupted" : {
+
+    },
+    "It may already be in your text. Check before you insert it." : {
+
+    },
+    "It starts recording. Swipe back and keep speaking." : {
+
+    },
+    "It stopped before the text was ready. Tap to try again." : {
+
+    },
+    "Letters" : {
+
+    },
+    "Makes the next letter a capital" : {
+
+    },
+    "Microphone is off" : {
+
+    },
+    "Microphone level" : {
+
+    },
+    "Mode" : {
+
+    },
+    "Next keyboard" : {
+
+    },
+    "No speech heard" : {
+
+    },
+    "No speech model" : {
+
+    },
+    "Not available yet" : {
+
+    },
+    "Not enough memory" : {
+
+    },
+    "Numbers" : {
+
+    },
+    "Open %@" : {
+
+    },
+    "Open %@ to download one, or to finish preparing it." : {
+
+    },
+    "Open %@ to finish the text, or tap to start again." : {
+
+    },
+    "Open %@ to start a session, then come back here." : {
+
+    },
+    "Open it once to set up dictation." : {
+
+    },
+    "Opens the app and starts recording" : {
+
+    },
+    "Prompt" : {
+
+    },
+    "Ready" : {
+
+    },
+    "Recording" : {
+
+    },
+    "Recording, %@" : {
+
+    },
+    "Removes the dictated text again" : {
+
+    },
+    "Shift" : {
+
+    },
+    "Shows other keys" : {
+
+    },
+    "Shows the letter keys" : {
+
+    },
+    "Shows the microphone" : {
+
+    },
+    "Starting" : {
+
+    },
+    "Starts recording" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Stops recording and inserts the text" : {
+
+    },
+    "Symbols" : {
+
+    },
+    "Tap to open %@" : {
+
+    },
+    "Tap to try again, closer to the microphone." : {
+
+    },
+    "Tap to try again." : {
+
+    },
+    "Text is ready" : {
+
+    },
+    "This build is not signed, so it cannot reach the app." : {
+
+    },
+    "Throws the recording away" : {
+
+    },
+    "Transcribing" : {
+
+    },
+    "Transcription failed" : {
+
+    },
+    "Turn on Full Access to dictate: Settings, General, Keyboard, Keyboards, %@. Typing with ABC works without it." : {
+
+    },
+    "Turns capitals off" : {
+
+    },
+    "Types the waiting text at the cursor" : {
+
+    },
+    "Undo last insertion" : {
+
+    },
+    "call" : {
+      "comment" : "Return key"
+    },
+    "continue" : {
+      "comment" : "Return key"
+    },
+    "done" : {
+      "comment" : "Return key"
+    },
+    "go" : {
+      "comment" : "Return key"
+    },
+    "join" : {
+      "comment" : "Return key"
+    },
+    "next" : {
+      "comment" : "Return key"
+    },
+    "return" : {
+      "comment" : "Return key"
+    },
+    "route" : {
+      "comment" : "Return key"
+    },
+    "search" : {
+      "comment" : "Return key"
+    },
+    "send" : {
+      "comment" : "Return key"
+    },
+    "space" : {
+
+    }
+  },
+  "version" : "1.0"
+}

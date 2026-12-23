@@ -133,6 +133,12 @@ public struct ShiftState: Equatable, Sendable {
         lastTap = time
     }
 
+    /// Turns capitals on until the next tap. For VoiceOver, where two quick taps are not possible.
+    public mutating func lock() {
+        mode = .locked
+        lastTap = nil
+    }
+
     /// Returns what a character key types, and ends a single shift.
     public mutating func type(_ character: String) -> String {
         lastTap = nil

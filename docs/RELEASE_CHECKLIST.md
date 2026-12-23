@@ -1,0 +1,93 @@
+# Release checklist
+
+From a green `main` to TestFlight and the App Store. Copy the list into the release's pull request and tick it there.
+
+**No physical iPhone has run Ezra yet. Part 1 blocks everything after it.**
+
+## 1. Hardware validation on an iPhone 12
+
+This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), which has the question numbers, pass marks and fallbacks, plus the device checklists of M1 to M4. Use a Release build on iOS 27, with the debugger detached. Record every result with the `device-proof` skill in `docs/device-runs/`, including failures.
+
+**Neural Engine in the background (questions 1, 2 and 10)**
+
+- [ ] The build is signed with App Groups. If the entitlement for background inference is needed, it is approved, added to `EzraApp.entitlements` and signed too. It is not in the project today.
+- [ ] 10 dictations of 10 seconds finish while another app is on screen, each within twice the foreground time.
+- [ ] The session survives 15 minutes behind other apps, and the microphone still delivers audio.
+
+**Memory on 4 GB (questions 3, 4 and 9)**
+
+- [ ] The first load of `small.en` stays under 75% of the launch value of `os_proc_available_memory()`. Use a model that this phone has never loaded.
+- [ ] After a forced kill during loading, the next launch does not repeat the load, and offers a smaller model.
+- [ ] The keyboard uses under 30 MB in steady use and under 45 MB at peak, also at the largest text size and with VoiceOver on.
+
+**Real microphone**
+
+- [ ] Dictations of 5, 30 and 120 seconds, in a quiet and in a loud room. No words are lost where chunks meet.
+- [ ] A phone call, Siri, and connecting or removing a headset each end the session with a clear message.
+- [ ] Music in another app goes on during a session.
+
+**Handoff (questions 5, 6 and 8)**
+
+- [ ] The microphone button opens Ezra from Notes, Messages and Safari, and the swipe leads back.
+- [ ] The text lands in the right field, and never twice.
+
+**Live Activity**
+
+- [ ] It looks right on the Lock Screen and in the Dynamic Island of a newer iPhone, and counts down.
+- [ ] Stop turns the orange indicator off at once, from the Lock Screen too.
+- [ ] After Ezra was force-quit, it says "Session ended". The session also works with Live Activities off.
+
+**Haptics (question 7)**
+
+- [ ] Every event in the [haptics table](UX_AND_QOL.md) is felt, also while the app records.
+
+**Accessibility**
+
+- [ ] With VoiceOver: download a model, set up the keyboard, dictate, undo, cancel and stop a session. Comma and full stop keys are read aloud, and caps lock works through the Actions rotor.
+- [ ] At the largest text size, every screen of the app can be read and used, and no text in the keyboard is cut off, upright and on its side.
+- [ ] With Reduce Motion, one level bar replaces the waveform, and the swipe hint stands still.
+- [ ] With Bold Text and Increase Contrast, the keys stay readable.
+
+**Restart, update and storage**
+
+- [ ] After a restart, the first dictation works through the handoff, and the glossary and settings are still there.
+- [ ] After an iOS update, the app says that the model is prepared again, does so on screen, and does not accept a dictation until it is ready.
+- [ ] With too little storage, the download is refused with the amount to free, and the model still says "Download" and not "Resume".
+- [ ] With storage that fills up during a download, the message says so, and Resume works after freeing space.
+
+## 2. The build
+
+- [ ] `scripts/verify.sh` and `scripts/ui-tests.sh` pass on the release commit.
+- [ ] The app also runs on iOS 18 and iOS 26.
+- [ ] There is an app icon. The project has none yet, and an upload without one is rejected.
+- [ ] `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml` are raised. Each upload needs a new build number.
+- [ ] `Config/LocalSigning.xcconfig` holds the release team. It is not committed.
+- [ ] The three bundle IDs and the App Group exist in the developer account.
+- [ ] `ITSAppUsesNonExemptEncryption` is decided. The app uses only HTTPS from iOS and SHA-256.
+- [ ] Archive for a device, then in the Organizer: Validate App. Generate the privacy report there, and compare it with the three `PrivacyInfo.xcprivacy` files.
+- [ ] Run `scripts/check-privacy.sh` on the app inside the archive.
+
+## 3. TestFlight
+
+- [ ] Upload, and install the build from TestFlight on the iPhone 12. Repeat the handoff, background and Stop checks with it.
+- [ ] Internal testers first, then external testers. External testing needs a beta review and the notes from [App Review notes](APP_REVIEW_NOTES.md).
+- [ ] Testers use iOS 18, 26 and 27, and at least one uses VoiceOver every day.
+- [ ] No crash or lost text is open.
+
+## 4. App Store Connect
+
+- [ ] Privacy policy URL: the public address of [PRIVACY.md](PRIVACY.md).
+- [ ] App privacy: "Data Not Collected". Read the policy once more against the code.
+- [ ] Support URL, description, keywords, category, age rating and screenshots.
+- [ ] The description says that dictation needs a model download, Full Access, and a first switch to the app.
+- [ ] Accessibility labels in App Store Connect name only what Part 1 has shown.
+- [ ] The notes and test steps from [App Review notes](APP_REVIEW_NOTES.md) are copied in, and its own list is done.
+- [ ] A maintainer has decided on `EzraFeatureFlags.coldHandoffEnabled`.
+
+## 5. After approval
+
+- [ ] Release in phases, and watch crash reports in the Organizer.
+- [ ] Tag the commit, and list what changed in a GitHub release.
+- [ ] Update the status in the README and the device cells in the [feature map](FEATURE_MAP.md).
+
+If something serious goes wrong: pause the phased release, and submit a fix. An installed version cannot be taken back.
