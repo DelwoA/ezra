@@ -1,3 +1,4 @@
+import EzraIPC
 import UIKit
 
 /// The sheet in front of the keys during a dictation: cancel, done, and what the microphone hears.
