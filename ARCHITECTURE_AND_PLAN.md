@@ -1,0 +1,468 @@
+# Ezra architecture and plan
+
+Ezra is an offline dictation keyboard for iOS that runs Whisper on the phone. This document records the design, the evidence behind it and the decisions taken.
+
+- **Status:** design agreed; no application code yet. M0 is next.
+- **Last updated:** 23 December 2026.
+- **Related:** [UX](docs/UX_AND_QOL.md), [milestones](docs/MILESTONES.md), [feature map](docs/FEATURE_MAP.md).
+
+Statements marked **(unproven)** need a physical iPhone. Milestone M0.5 tests them before we build on them.
+
+## 1. Summary
+
+A keyboard extension cannot hold a Whisper model in memory and cannot reliably record audio. Ezra uses two processes:
+
+| Process | Owns | Must never |
+|---|---|---|
+| Host app (`EzraApp`) | Microphone, Whisper, models, formatting, session, settings | Insert text or assume the keyboard is running |
+| Keyboard (`EzraKeyboard`) | UIKit interface, haptics, text insertion, commands | Load a model, record audio or use the network |
+
+They exchange small files in an App Group container. Darwin notifications only say "look at the files again".
+
+There are two ways to dictate:
+
+1. **Warm session (main route).** The user starts a session in the host. The microphone stays on, and the keyboard can record and insert without leaving the current app.
+2. **Handoff (first use, or after a session ends).** The keyboard opens the host, which starts recording. The user swipes back. This also starts a session.
+
+Capturing audio inside the keyboard through a hidden web view works in some apps on iOS 26 and later. Ezra does not use it: the audio would still have to reach a running host for Whisper, which the warm session already provides.
+
+## 2. Requirements
+
+| # | Requirement | Where it is met |
+|---|---|---|
+| R1 | Open-source iOS keyboard in Swift | Sections 4 and 8 |
+| R2 | Whisper runs on the phone and is stored there | Section 7 |
+| R3 | Works offline after setup | Section 7.3 |
+| R4 | Good for AI prompts and for general dictation | [UX: modes](docs/UX_AND_QOL.md#modes) |
+| R5 | Clear haptics | [UX: haptics](docs/UX_AND_QOL.md#haptics) |
+| R6 | iPhone 12 is the oldest phone we design and test for | Section 7.1 |
+| R7 | iOS 18.0 or later | Section 4 |
+| R8 | Rename by editing one file | Section 4.3 |
+| R9 | Anyone can build and test without an Apple account | Sections 4.4 and 9 |
+| R10 | The speech engine can be replaced | Section 7.5 |
+
+An Android version is out of scope. Keeping the formatter and engine protocol free of UIKit and WhisperKit types leaves that option open at no cost.
+
+## 3. Evidence that shaped the design
+
+### 3.1 Platform rules
+
+| Finding | Effect on Ezra | Source |
+|---|---|---|
+| iOS 27 blocks the Neural Engine in the background unless the app has `com.apple.developer.background-tasks.continued-processing.inference`. It also counts Neural Engine memory against the app. | Warm-session transcription happens in the background, so the host needs this entitlement. Memory must be measured on iOS 27. | [iOS 27 release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-27-release-notes), [entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.background-tasks.continued-processing.inference) |
+| One developer reports that adding the entitlement restored background Whisper on iOS 27. Another measured background Neural Engine work at close to foreground speed while recording. | The design is plausible but **(unproven)** on an iPhone 12. | [whisper.cpp #3914](https://github.com/ggml-org/whisper.cpp/issues/3914), [Liner Notes](https://linernotes.aves.ltd/en/blog/background-neural-engine/) |
+| An app cannot start the microphone from the background, but can continue a recording started in the foreground. | The session starts in the foreground, and the microphone runs until it ends. | [Ara](https://github.com/sebastiendb/Ara) |
+| Guideline 4.4.1: keyboards must work without Full Access, must offer the next keyboard, and must not "launch other apps besides Settings". | QWERTY is required, not optional. The handoff has review risk, so it sits behind a flag. | [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) |
+| Guideline 2.5.4 limits background modes to their purpose, and 2.5.14 requires a clear sign of recording. | Real recording, a visible Live Activity and a time limit. | [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) |
+| Since iOS 26.4, apps can no longer return the user to the previous app automatically. | Ezra teaches the swipe back. Reports differ on whether iOS shows a back arrow. | [Superwhisper](https://superwhisper.com/docs/common-issues/ios-26-keyboard-changes), [KeyboardKit](https://keyboardkit.com/blog/2026/03/02/ios-26-4-host-application-bundle-id-bug) |
+| Opening URLs from a keyboard needs Full Access on iOS 26 and later. | The handoff is offered only with Full Access. | [KeyboardKit](https://docs.keyboardkit.com/documentation/keyboardkit/navigation-article/) |
+| A keyboard without Full Access can only read the App Group. | It cannot send commands, so dictation needs Full Access. | [Apple](https://developer.apple.com/documentation/uikit/configuring-open-access-for-a-custom-keyboard) |
+| The keyboard memory limit is not published. Reports range from about 30 to 90 MB. | Budget: under 30 MB steady, under 45 MB peak. | [KeyboardKit](https://docs.keyboardkit.com/documentation/keyboardkit/developer-memory-management/), [Hex](https://github.com/anomalyco/hex/blob/dev/ios/docs/dictation.md) |
+| iOS mutes haptics during recording unless the recording app allows them. | The host calls `setAllowHapticsAndSystemSoundsDuringRecording(true)`. Its effect on another process is **(unproven)**. | `AVAudioSession.h`, iOS 27.2 SDK |
+
+### 3.2 WhisperKit facts (version 1.2.0)
+
+- `download: false` stops model downloads only. If `tokenizer.json` is missing or fails to load, WhisperKit downloads it from Hugging Face. The published model folders do not contain it. Section 7.3 closes this gap.
+- The package builds in Swift 5 language mode, and its main class is not `Sendable`.
+- By default it uses the CPU for audio features and the CPU with the Neural Engine for the rest. It does not use the GPU on iOS 17 or later, which is what background work needs.
+- Prompt tokens have caused empty results in the past, and [one such bug is open](https://github.com/argmaxinc/argmax-oss-swift/issues/525).
+
+### 3.3 Speed and accuracy
+
+Published Argmax measurements, collected by [Obelisk](https://obelisk.club/models/whisper). Speed is seconds of audio per second of processing. WER is word error rate on LibriSpeech; lower is better.
+
+| Device | Model | WER | Speed |
+|---|---|---|---|
+| iPhone 12 mini | `small` | 9.7% | 5.3x |
+| iPhone 13 | `large-v3` compressed, 626 MB | 6.9% | 4x |
+| iPhone 15 | `large-v3` compressed, 626 MB | 6.8% | 3.5x |
+| iPhone 16 | `large-v3` compressed, 626 MB | 6.8% | 7.2x |
+| iPhone 17 Pro | `base` | 16.5% | 60.6x |
+| iPhone 17 Pro | `small` | 9.9% | 20.6x |
+
+At 5.3x, two minutes of speech would leave about 23 seconds of waiting on an iPhone 12. The host therefore transcribes during recording (section 6.1).
+
+### 3.4 Memory during the first load
+
+The first time Core ML loads a model for the Neural Engine, it prepares the model for that chip. This can use far more memory than normal use:
+
+- A 0.6 GB speech model reached about [2.4 GB and was killed on a 4 GB iPhone 11](https://arturberkovics.com/blog/ios-neural-engine-model-load-memory-crash/).
+- A [separate test](https://github.com/voiceping-ai/ios-mac-offline-transcribe) saw WhisperKit `base` and larger run out of memory on a 4 GB iPad.
+- iOS kills the process, so no error handler runs. An app that loads at launch can crash in a loop.
+- The prepared model is cached. An iOS update clears the cache, so the peak returns.
+
+We found no published figures for Whisper `small` on an iPhone 12.
+
+## 4. Project structure
+
+### 4.1 Targets
+
+| Target | Kind | Added in | Links |
+|---|---|---|---|
+| `EzraApp` | App, SwiftUI | M0 | All packages |
+| `EzraKeyboard` | Keyboard extension, UIKit only | M0 | `EzraIPC`, `EzraFormatting` |
+| `EzraLiveActivity` | WidgetKit extension | M3 | Shared activity attributes only |
+
+The Live Activity waits until M3 because an empty extension proves nothing. Its Stop button uses `LiveActivityIntent`, which runs in the host process, so it needs no IPC.
+
+### 4.2 Two packages
+
+```
+ezra/
+├── Config/
+│   ├── AppIdentity.xcconfig       names, bundle IDs, App Group, URL scheme
+│   └── LocalSigning.xcconfig      git-ignored, optional
+├── project.yml                    XcodeGen input; .xcodeproj is never committed
+├── App/EzraApp/
+├── Keyboard/EzraKeyboard/
+├── Widgets/EzraLiveActivity/      M3
+├── Packages/
+│   ├── EzraKit/                   no third-party dependencies
+│   │   ├── EzraIPC                contract, file store, identity reader, feature flags
+│   │   ├── EzraFormatting         formatter, commands, glossary, insertion and undo planning
+│   │   ├── EzraAudio              capture, conversion, silence detection
+│   │   └── EzraInference          SpeechEngine, model catalogue, load guard, fake engine
+│   └── EzraWhisperKit/            depends on EzraKit and WhisperKit 1.2.0
+├── scripts/
+└── docs/
+```
+
+`EzraKit` declares no external packages, so nothing in it can bring WhisperKit into the keyboard. Only `EzraWhisperKit` imports WhisperKit. Tests for `EzraKit` run on a Mac with `swift test`, without a Simulator.
+
+Because `.xcodeproj` is not committed, neither is its `Package.resolved`. External packages are therefore pinned with `exact:`.
+
+### 4.3 Identity in one file
+
+```
+// Config/AppIdentity.xcconfig
+APP_DISPLAY_NAME = Ezra
+KEYBOARD_DISPLAY_NAME = Ezra
+APP_BUNDLE_ID_BASE = io.github.delwoa.ezra
+APP_GROUP_ID = group.$(APP_BUNDLE_ID_BASE)
+APP_URL_SCHEME = ezra
+
+#include? "LocalSigning.xcconfig"
+```
+
+- The app uses the base bundle ID. Extensions add `.keyboard` and `.liveactivity`.
+- Info.plist and entitlement files refer to these settings. Swift reads the values from Info.plist through one type in `EzraIPC`.
+- Product and module names stay fixed. Only the display name changes in a rename, so a name with a space cannot break the build.
+- Markdown files may mention these values. Source, project and script files may not.
+- Changing the bundle ID or App Group after release creates a new app, and users' data does not move. Choose the final values before the first public build.
+
+### 4.4 Signing
+
+No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. For a physical iPhone, a contributor creates `Config/LocalSigning.xcconfig` with their team ID and their own bundle ID base. The include comes last, so its values win.
+
+## 5. IPC contract
+
+### 5.1 Rules
+
+1. Each file has one writer. Only the writer changes or deletes it.
+2. Files describe the wanted or current state, not events. Reading one twice does no harm.
+3. Writes are atomic: write a temporary file, then rename it. `meter.bin` is the exception.
+4. Every JSON file has a version, `v`. A reader ignores versions it does not know.
+5. A Darwin notification means "read the files again". It carries no data and may be lost.
+6. No file locks and no SQLite in the App Group. iOS can kill an app that is suspended while holding a lock there.
+
+### 5.2 Files
+
+```
+<App Group>/ipc/
+  intent.json              keyboard
+  receipts/<id>.json       keyboard
+  keyboard-seen.json       keyboard
+  status.json              host
+  results/<id>.json        host
+  meter.bin                host
+```
+
+| File | Fields |
+|---|---|
+| `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `mode`, `createdAt`, `expiresAt` |
+| `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
+| `keyboard-seen.json` | `v`, `lastSeenAt` |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `setup`, `sessionExpiresAt`, `hapticsEnabled`, `error` |
+| `results/<id>.json` | `v`, `requestId`, `text`, `completedAt` |
+| `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. |
+
+Audio, models and the glossary are not in this folder, because the keyboard does not need them. The host keeps them in its private container. M1 checks whether a private path makes Core ML prepare the model again after an app update. If it does, models move to the App Group.
+
+### 5.3 Requests
+
+`phase` moves through:
+
+```
+idle -> preparing -> recording -> transcribing -> ready
+            |            |             |
+            +------------+-------------+--> failed(error) or cancelled
+```
+
+- **Start:** the keyboard writes a new `requestId` with `desired: record` and posts a notification.
+- **Acknowledge:** the host writes `status.json` with that `requestId` and `ackedSeq`. If the keyboard sees no acknowledgement within about 400 ms, it treats the host as gone. M2 tunes this number.
+- **Late host:** the host ignores a `record` intent after `expiresAt`, so it can never start recording long after the tap. `expiresAt` is 2 seconds for a warm request and 60 seconds for a handoff.
+- **Quick stop:** `finish` can replace `record` before the host reads it. The host then reports `noSpeech`.
+- **New request:** the latest `requestId` wins, and the host cancels the earlier one.
+- **Is the host there?** When the keyboard appears, it reads `status.json`, then posts a probe notification. A running host updates `updatedAt`. The keyboard can then show the right route before the user taps.
+
+There is no regular heartbeat. A heartbeat can claim a dead host is alive until it goes stale, and it writes to disk the whole session.
+
+### 5.4 Delivery without duplicates
+
+To insert a result, the keyboard:
+
+1. checks that it is under 10 minutes old and has no receipt;
+2. creates the receipt with `claimedAt`, using an exclusive create that fails if the file exists;
+3. inserts the text;
+4. adds `deliveredAt`.
+
+Two keyboard processes may see the same result, and only one can create the receipt.
+
+`insertText` gives no confirmation, so a crash between steps 2 and 4 leaves a doubt. Ezra never inserts automatically in that case. It offers the "Insert last dictation" chip and lets the user decide.
+
+Automatic insertion also needs the same `documentIdentifier` as when the dictation started. The keyboard keeps that value in its private container. If it differs, the chip appears. Whether the value survives a handoff is **(unproven)**.
+
+### 5.5 Crash and failure cases
+
+| What happens | What the next reader sees | Result |
+|---|---|---|
+| Notification lost | The files, on the next read. The keyboard also polls while a request is active. | No effect |
+| Host dies while recording or transcribing | No answer to a probe | Keyboard reports that Ezra was closed |
+| Host starts again | Its own old request with a different `hostLaunchId` | Marked `failed(hostRestarted)`; its audio is deleted |
+| Keyboard dies before claiming | A result without a receipt | Inserted if the field matches, otherwise the chip |
+| Keyboard dies after claiming | A receipt without `deliveredAt` | Chip only |
+| Keyboard dies after delivery | A complete receipt | Nothing more to do |
+| Phone call or Siri | `failed(interrupted)` | Session ends |
+| App updated during a request | An unknown `v` | File ignored |
+
+### 5.6 How long data is kept
+
+| Data | Deleted |
+|---|---|
+| Audio of a dictation | When it is transcribed, cancelled or failed |
+| Audio outside a dictation | Never written to disk; only the last 0.4 seconds are in memory |
+| Result text | When the receipt shows delivery, or after 10 minutes |
+| Receipt | By the keyboard, once its result is gone |
+
+The host deletes results, so if iOS kills it first, the text stays until its next launch. The keyboard treats it as expired after 10 minutes. Transcripts and audio are never logged.
+
+## 6. Flows
+
+### 6.1 Warm session
+
+1. The host starts the microphone in the foreground and starts the Live Activity.
+2. Audio flows all the time. A capture flag decides whether it is kept.
+3. The user taps the mic in the keyboard, and the host sets the flag.
+4. The host transcribes finished chunks at pauses while recording continues. If the last chunk is short, little work is left after stop.
+5. The user stops. The host transcribes the rest, joins and formats the text, and writes one result.
+6. The keyboard inserts it.
+
+The microphone stays on until transcription ends. If it stopped earlier, iOS could suspend the host in the middle.
+
+**Session end:** `min(lastUse + timeout, start + 60 minutes)`. The default timeout is 15 minutes. A use is the start or the end of a dictation. A dictation running at the cap finishes first.
+
+### 6.2 Handoff
+
+1. The keyboard writes the intent and opens `<scheme>://dictate?id=<requestId>`.
+2. The host comes to the foreground, checks the intent against the ID, starts recording and starts a session. An ID that does not match a current intent starts nothing, because any app can open this URL.
+3. The user swipes back and stops from the keyboard, or stops in the host.
+4. The keyboard inserts the text or shows the chip.
+
+`EzraFeatureFlags.coldHandoffEnabled` is one constant in `EzraIPC`. When it is false, no code path opens the host, and the keyboard asks the user to open Ezra instead.
+
+**Open problem.** The keyboard is UIKit only, and the commonly recommended way to open an app from a keyboard is a SwiftUI `Link`. UIKit has no equivalent control. The candidates are `extensionContext.open`, which Apple documents for other extension types, and `UIApplication.open` reached through the responder chain. M0.5 tests both **(unproven)**. If only `Link` works, maintainers must choose between one small SwiftUI exception and switching off the flag.
+
+### 6.3 Setup
+
+Microphone permission, model download and check, first model load in the foreground, keyboard, Full Access, test dictation. See [onboarding](docs/UX_AND_QOL.md#onboarding).
+
+## 7. Models
+
+### 7.1 Tiers
+
+These are starting points. M1 replaces them with measurements.
+
+| Device | Default | Fallback | Optional |
+|---|---|---|---|
+| 4 GB: iPhone 12, 12 mini, 13, 13 mini, SE (3rd generation) | `small.en_217MB` or `small.en`, decided in M1 | `base.en` | Multilingual `small` or `base` |
+| A14 with 6 GB: iPhone 12 Pro, 12 Pro Max | `small.en` | `base.en` | Multilingual `small` |
+| A15 or newer with 6 GB: iPhone 13 Pro, 14, 14 Pro, 15 and variants | `small.en` | `base.en` | `large-v3-v20240930_626MB` |
+| 8 GB or more: iPhone 15 Pro, 16 and later | `large-v3-v20240930_626MB` | `small.en` | Multilingual `small` |
+| Older than A14 (can install iOS 18, not tested) | `base.en` | `tiny.en` | None |
+
+- English is the default. Multilingual models are optional downloads. The `large-v3` model is multilingual, and Ezra sets it to English unless the user chooses another language.
+- Choose by chip and memory together. An iPhone 12 Pro has 6 GB, but [Argmax's device table](https://huggingface.co/argmaxinc/whisperkit-coreml/blob/main/config.json) lists nothing above `small` for its A14.
+- `physicalMemory` reads lower than the advertised size, so compare against ranges: under 5 GiB, 5 to 7 GiB, and above 7 GiB.
+- Argmax's own default for A14 is `base`. The 217 MB variant is not in its A14 list, so it needs proof.
+
+| Model | Download |
+|---|---|
+| `base.en`, `base` | About 147 MB |
+| `small.en_217MB` | 218 MB |
+| `small.en`, `small` | 487 MB |
+| `large-v3-v20240930_626MB` | 627 MB |
+
+### 7.2 Loading guard
+
+The host prepares a model only in the foreground: after a download, and again after an iOS update.
+
+1. Check `os_proc_available_memory()` against the model's expected peak. Use measured peaks once M1 has them.
+2. Write a marker file with the model, iOS version and app build.
+3. Load with `prewarm`, which prepares one part at a time to lower the peak.
+4. Delete the marker when the load succeeds or returns an error.
+
+If the marker is still there at launch, the last load ended the process. Ezra does not repeat it. It explains and offers the fallback model. The user can also retry, because force-quitting the app during a load leaves the same marker.
+
+A warm session never triggers a first load.
+
+### 7.3 Manifest and offline use
+
+The repository contains a manifest for each model:
+
+- the Hugging Face repository and exact commit, for the model and for the tokenizer;
+- every file with its size and SHA-256.
+
+The tokenizer comes from a different repository from the model:
+
+| Model | Tokenizer repository |
+|---|---|
+| `base.en`, `base` | `openai/whisper-base.en`, `openai/whisper-base` |
+| `small.en`, `small` and compressed variants | `openai/whisper-small.en`, `openai/whisper-small` |
+| `large-v3-v20240930_626MB` | `openai/whisper-large-v3` |
+
+The manifest includes `tokenizer.json`, `tokenizer_config.json` and the repository's `config.json`. Keep them in their own folder, passed as `tokenizerFolder`, because the model folder has a different `config.json`.
+
+Hugging Face publishes SHA-256 only for large files. A script downloads the rest once, computes their hashes and writes the manifest. A maintainer reviews the result.
+
+At run time:
+
+- The host downloads with a background `URLSession`, verifies every file, then moves the finished model into place.
+- WhisperKit gets `modelFolder`, `tokenizerFolder` and `download: false`.
+- **Before each load, the host checks the tokenizer files against their hashes.** This matters because WhisperKit goes to the network when a local tokenizer fails to load. If the check fails, Ezra stops and offers a repair download.
+- Models are excluded from backup.
+
+### 7.4 Memory budget
+
+| Process | Budget |
+|---|---|
+| Keyboard | Under 30 MB steady, under 45 MB peak. Rules are in [UX](docs/UX_AND_QOL.md#keyboard-memory-rules). |
+| Host, first load | Under 75% of the memory available at launch |
+| Host, session | Measured in M1. On a memory warning, unload the model unless a dictation is running. |
+
+### 7.5 Engine protocol
+
+```swift
+public protocol SpeechEngine: Sendable {
+    func prepare(_ model: InstalledModel) async throws
+    func transcribe(_ audio: PCM16kMono, options: TranscriptionOptions) async throws -> Transcript
+    func unload() async
+}
+```
+
+Cancelling the task cancels the work. No WhisperKit type appears in the protocol.
+
+If a 4 GB phone runs out of memory, try these in order:
+
+1. A smaller or compressed WhisperKit model.
+2. WhisperKit on the CPU only.
+3. whisper.cpp.
+
+whisper.cpp comes last because its Metal path [cannot run in the background](https://github.com/ggml-org/whisper.cpp/issues/3531). It would run on the CPU, or use a Core ML encoder with the same iOS 27 rule.
+
+## 8. Concurrency and audio
+
+- Swift 6 language mode in every target and package. The app and keyboard use main-actor isolation by default; packages do not.
+- One actor in `EzraWhisperKit` owns the WhisperKit object. That file may use `@preconcurrency import WhisperKit`. `@unchecked Sendable` is not allowed anywhere else.
+- The audio tap runs on an audio thread. Create its closure in a `nonisolated` function, because a closure that inherits the main actor can crash there. It must not start a task for each buffer.
+- The capture flag and pre-roll buffer sit behind a `Mutex` from the `Synchronization` module, held for a short copy only.
+- Darwin callbacks go into an `AsyncStream<Void>` that keeps only the newest value.
+- Audio is converted to 16 kHz mono Float32.
+- An interruption or a loss of the input route ends the session.
+
+## 9. Checks and CI
+
+Trust is built in four layers: architecture, static checks, real verification, then prose. A rule belongs in the lowest layer that can hold it.
+
+### 9.1 Static checks
+
+`scripts/verify.sh` is the single entry point, on a Mac and in CI.
+
+| Step | Fails when |
+|---|---|
+| `swift format lint --strict` | Code is not formatted. The tool comes with Xcode 27.2; nothing to install. |
+| `swift test` in `EzraKit` | A unit test fails |
+| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting`. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside the downloader and manifests. |
+| `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |
+| `xcodegen generate` and a Release Simulator build | The project does not build without signing |
+| `check-keyboard-binary.sh` | The keyboard links Core ML, AVFAudio, Speech, SwiftUI or WebKit, or contains WhisperKit symbols |
+
+The binary check uses a Release build, because Debug builds move code into a separate library. It uses both `otool -L` for frameworks and `nm` for symbols, because Swift packages are linked statically and do not show in `otool`.
+
+### 9.2 CI
+
+```yaml
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@<full commit SHA>
+      - run: scripts/install-xcodegen.sh   # version 2.49.1, checksum verified
+      - run: scripts/verify.sh
+```
+
+- CI uses no secrets and only GitHub-hosted runners. A self-hosted runner on a public repository would run code from any fork.
+- The `xcode-27` image has only iOS 27 Simulators. M1 adds a job on `macos-15`, which has iOS 18 Simulators, to test the oldest version we support. That image has Xcode 26, so the code must also build there.
+
+### 9.3 Real verification
+
+Unit tests cover the contract, formatter, insertion, session policy, load guard and manifest checks. The Simulator covers onboarding and settings. Memory, haptics, the Neural Engine, background work and the handoff need a physical iPhone. The [feature map](docs/FEATURE_MAP.md) shows which features have which proof.
+
+## 10. Milestones
+
+M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IPC, M3 warm session, M4 release quality. M0.5 is a gate: M1 to M3 do not start until its questions are answered. Criteria are in [milestones](docs/MILESTONES.md).
+
+## 11. Risks
+
+| Risk | Response |
+|---|---|
+| Background Neural Engine work fails or is refused | M0.5 question 1; CPU fallback; redesign before M1 if that is too slow |
+| First load is killed on 4 GB phones | Loading guard, smaller model, M0.5 question 3 |
+| App Review rejects the handoff under 4.4.1 | `coldHandoffEnabled` off; the warm session still works from the app |
+| App Review questions the background microphone | Started by the user, Live Activity with Stop, time limits, review notes |
+| No public way to open the app from a UIKit keyboard | M0.5 question 5; flag off, or a maintainer decision on `Link` |
+| iOS closes the host while other apps run | Probe and acknowledgement detect it; handoff restarts it |
+| Text goes into the wrong field | Field check, then the chip |
+| Full Access worries users | Plain explanation, no keyboard network code, checked by script |
+| A name conflict forces a rename | One identity file |
+| A model publisher changes or removes files | Pinned commits and hashes; a mirror needs a manifest change only |
+
+## 12. Decisions
+
+| # | Decision | Reason |
+|---|---|---|
+| 1 | WhisperKit behind `SpeechEngine` | Runs on the Neural Engine, MIT licence |
+| 2 | XcodeGen, with no committed `.xcodeproj` | Readable project file, no merge conflicts |
+| 3 | iOS 18.0 minimum | Runs on every target phone; provides `Mutex` |
+| 4 | Two packages, `EzraKit` and `EzraWhisperKit` | The keyboard cannot reach inference code |
+| 5 | UIKit only in the keyboard | Protects the memory budget |
+| 6 | One writer per IPC file, with receipts | No lost or repeated insertions from shared writes |
+| 7 | Handoff behind one flag | A review rejection does not force a redesign |
+| 8 | 15 minutes since last use, 60-minute cap | A forgotten session always ends |
+| 9 | English first, multilingual optional | Better accuracy per megabyte for the main use |
+| 10 | Models from Hugging Face at pinned commits | No hosting cost, and files can be verified |
+| 11 | Glossary by replacement | Predictable; avoids prompt bugs in WhisperKit |
+| 12 | M0 before the hardware gate | Scaffolding does not depend on the device results |
+| 13 | MIT licence | Matches WhisperKit |

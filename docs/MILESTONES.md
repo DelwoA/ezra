@@ -1,0 +1,170 @@
+# Milestones
+
+Each milestone is done when every criterion is met and the [feature map](FEATURE_MAP.md) shows the evidence. Work lands through reviewed pull requests with passing CI. Physical-device results follow the `device-proof` skill and go in `docs/device-runs/`.
+
+| Milestone | Needs a physical iPhone | Blocks |
+|---|---|---|
+| M0 Scaffold | No | M0.5 |
+| M0.5 Hardware validation | iPhone 12 on iOS 27 | M1, M2, M3 |
+| M1 Whisper in the app | iPhone 12 and one newer iPhone | M2 |
+| M2 Keyboard and IPC | iPhone 12 | M3 |
+| M3 Warm session | iPhone 12 | M4 |
+| M4 Release quality | iPhone 12 and one newer iPhone | Release |
+
+## M0: repository and scaffold
+
+Build the project so that anyone can clone it, generate it and test it without an Apple account.
+
+**Deliverables**
+
+- `project.yml` with the `EzraApp` and `EzraKeyboard` targets, iOS 18.0, Swift 6 language mode.
+- `Config/AppIdentity.xcconfig`, with an optional include of `Config/LocalSigning.xcconfig`.
+- `Packages/EzraKit` and `Packages/EzraWhisperKit`, with WhisperKit pinned to exactly 1.2.0.
+- A UIKit keyboard that types one test character and has a globe key.
+- `scripts/verify.sh` with the checks listed in the architecture document, section 9.
+- `.github/workflows/ci.yml`.
+
+**Acceptance criteria**
+
+- [ ] On a clean clone with no signing file, `xcodegen generate` and `scripts/verify.sh` pass.
+- [ ] CI passes with `CODE_SIGNING_ALLOWED=NO` and no secrets.
+- [ ] The app and keyboard run in the iOS 27.2 Simulator, and the keyboard types its character.
+- [ ] Building with a different `APP_BUNDLE_ID_BASE` changes both bundle IDs, the App Group and the URL scheme owner in the built products, with no other edit.
+- [ ] Each static check has been seen to fail: import WhisperKit in the keyboard, add a dependency to `EzraKit`, and hard-code the App Group. Undo each one afterwards.
+
+The Live Activity extension is not part of M0. Its bundle ID suffix, `.liveactivity`, is reserved.
+
+## M0.5: hardware validation spike (gate)
+
+Prove the assumptions the Simulator cannot show, before building on them. Write the code on a throwaway branch that is never merged. Only the evidence is merged.
+
+**Before starting**
+
+- A physical iPhone 12 running iOS 27. The background Neural Engine rule does not exist on earlier versions.
+- A developer team that can sign App Groups and the Background Inference entitlement.
+
+| # | Question | Pass | If it fails |
+|---|---|---|---|
+| 1 | Can Whisper use the Neural Engine in the background while the microphone is open? | 10 dictations of 10 seconds finish in the background, each within twice the foreground time | Test CPU only. If `base.en` on the CPU is slower than real time, redesign the warm session before M1. |
+| 2 | Can our team sign the Background Inference entitlement, and does the build still run on iOS 18 to 26? | A signed build installs and runs | Same as 1 |
+| 3 | How much memory does the first model load take? | Peak stays under 75% of the launch value of `os_proc_available_memory()` for at least one `small.en` variant | Default 4 GB phones to `base.en` |
+| 4 | Does the crash marker work? | After a forced kill during loading, the next launch offers a smaller model and does not repeat the load | Fix before M1; there is no fallback |
+| 5 | How can a UIKit keyboard open the app? | At least one public method opens it from Notes, Messages and Safari | Turn off `coldHandoffEnabled` |
+| 6 | How does the user get back? | The swipe works; record whether a back arrow appears | Record only |
+| 7 | Do keyboard haptics fire while the app records? | Every event in the haptics table is felt, with Full Access on | Rely on visual feedback |
+| 8 | Does `documentIdentifier` survive hiding the keyboard, switching apps and the handoff? | Same value for the same field, different value for another field | Always show the chip after a handoff |
+| 9 | What does an empty UIKit keyboard cost? | Under 15 MB | Revise the budget from the measured number |
+| 10 | Does the session survive 15 minutes behind other apps? | The microphone still delivers audio, and the app was not suspended | Shorten the default session |
+
+For question 5, test these in order and record each result:
+
+1. `extensionContext.open(_:)`. Apple documents it for other extension types only.
+2. `UIApplication.open(_:options:completionHandler:)`, reached through the responder chain.
+3. A SwiftUI `Link` in a hosting controller. It breaks the UIKit-only rule, so use it only as a comparison. Adopting it needs a maintainer decision and a memory measurement.
+
+**Acceptance criteria**
+
+- [ ] All ten questions have a recorded answer with raw numbers.
+- [ ] The architecture document is updated wherever a result contradicts it.
+- [ ] Maintainers record a decision to continue, change the design or stop.
+
+## M1: Whisper in the app
+
+**Deliverables**
+
+- Model catalogue and manifest: exact Hugging Face commits, file sizes and SHA-256, including the tokenizer files.
+- Background downloader with resume, verification and deletion.
+- `SpeechEngine`, the WhisperKit engine and a fake engine for tests.
+- Loading guard: memory check, marker, smaller-model fallback.
+- Recording and transcription inside the app.
+- A second CI job that builds and tests on an iOS 18 Simulator, using GitHub's `macos-15` image.
+
+**Acceptance criteria**
+
+- [ ] A changed, missing or cut-off file is rejected, including `tokenizer.json`.
+- [ ] After setup, with the app deleted from memory and airplane mode on, dictation works.
+- [ ] A network capture of a dictation shows no requests.
+- [ ] Every row of the profiling table below is filled in.
+- [ ] The default model for 4 GB phones is chosen from those numbers and recorded.
+
+**Profiling table (iPhone 12, plus one newer iPhone)**
+
+| Model | First load time and peak | Warm load time | Memory while ready | 10 s clip | 30 s clip | 120 s clip |
+|---|---|---|---|---|---|---|
+| `base.en` | | | | | | |
+| `small.en_217MB` | | | | | | |
+| `small.en` | | | | | | |
+| `large-v3-v20240930_626MB` (newer iPhone only) | | | | | | |
+
+Also record the thermal state after 10 dictations in a row, and errors on a fixed set of technical prompts.
+
+## M2: keyboard and IPC
+
+**Deliverables**
+
+- The IPC contract, with every crash case in the architecture document covered by a test.
+- Dictation Pad and QWERTY.
+- Handoff behind `EzraFeatureFlags.coldHandoffEnabled`.
+- Formatter, modes, spoken commands and glossary.
+- Insertion, spacing, undo and the "Insert last dictation" chip.
+- Haptics and the missing-Full-Access state.
+- The `ipc-change` skill.
+
+**Acceptance criteria**
+
+- [ ] No test sequence of crashes, repeats or lost notifications inserts a result twice.
+- [ ] Undo never removes text it did not insert.
+- [ ] With Full Access off, QWERTY types and the microphone explains what is missing.
+- [ ] With the flag off, no code path opens the app, and the keyboard is still usable.
+
+**Device checklist (iPhone 12)**
+
+- [ ] Dictate through the handoff into Notes, Messages and Safari.
+- [ ] Keyboard memory is under 30 MB in both views and under 45 MB at peak.
+- [ ] Memory returns to its starting level after showing and hiding the keyboard 50 times.
+- [ ] Force-quit the app while transcribing; the keyboard reports it and nothing is inserted later.
+- [ ] Haptics match the table, with Full Access on and off.
+
+## M3: warm session and Live Activity
+
+**Deliverables**
+
+- Session with sliding timeout, 60-minute cap and capture flag.
+- Transcription in chunks during recording.
+- `EzraLiveActivity` extension with countdown and Stop.
+- Interruption, expiry and restart handling.
+- App Review notes and the `app-review` skill.
+
+**Acceptance criteria**
+
+- [ ] With a test clock: 15 minutes without use ends the session, use extends it, and 60 minutes always ends it.
+- [ ] A dictation running at the cap finishes, and then the session ends.
+- [ ] No audio outside a dictation reaches the disk.
+
+**Device checklist (iPhone 12)**
+
+- [ ] 10 dictations in a row from other apps, with no app switch.
+- [ ] Time from stop to inserted text for 5, 30 and 120 seconds of speech.
+- [ ] A phone call during recording ends the session with a clear message.
+- [ ] Stop in the Live Activity turns off the orange indicator.
+- [ ] The session works with Live Activities disabled.
+- [ ] Battery use over a 15-minute session.
+- [ ] Opening the camera and a large game: record whether iOS closes Ezra, and check that the keyboard recovers.
+
+## M4: release quality
+
+**Deliverables**
+
+- Accessibility and strings ready for translation.
+- Low storage, restart and iOS update handling.
+- Privacy manifest and privacy page.
+- TestFlight build and App Review submission.
+
+**Acceptance criteria**
+
+- [ ] VoiceOver users can complete onboarding, dictate, undo and stop a session.
+- [ ] After a restart, the first dictation works through the handoff.
+- [ ] After an iOS update, the model is prepared again in the foreground, not during a dictation.
+- [ ] With too little storage, the download stops with a clear message and leaves no partial model.
+- [ ] Every v1 row in the feature map has automated or device proof.
+- [ ] TestFlight testers have used it on iOS 18, 26 and 27.

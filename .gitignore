@@ -1,0 +1,37 @@
+# XcodeGen output: generate it with `xcodegen generate`, never commit it
+*.xcodeproj/
+*.xcworkspace/
+
+# Xcode
+DerivedData/
+build/
+xcuserdata/
+*.xcresult/
+*.xcarchive/
+*.ipa
+*.dSYM/
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Local signing (team ID and personal bundle ID override) and credentials
+Config/LocalSigning.xcconfig
+*.mobileprovision
+*.p12
+*.cer
+*.p8
+
+# Downloaded speech models
+*.mlmodelc/
+*.mlpackage/
+
+# Device diagnostics: may contain device names and app lists
+*.ips
+*.trace/
+
+# Agent settings that belong to one machine
+.claude/settings.local.json
+
+# macOS
+.DS_Store

@@ -1,0 +1,87 @@
+# Ezra
+
+Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech model on the iPhone itself, so your voice never leaves the device. It is built first for dictating prompts to AI tools, and works in any app that accepts custom keyboards.
+
+> **Status: design complete, no app yet.** The code starts with milestone M0. The build commands below describe what M0 delivers and will not work until it lands. See the [milestones](docs/MILESTONES.md).
+
+## What it does
+
+- Transcribes on the phone with [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift). The network is used only to download a speech model.
+- Keeps the microphone ready for a limited time, so you can dictate again without leaving the app you are typing in.
+- Has two modes: Prompt removes "um" and "uh", and Dictation keeps your wording.
+- Fixes names and technical terms with a personal glossary.
+- Includes a full QWERTY keyboard, which also works without Full Access.
+- Has no account, analytics or telemetry.
+
+Planned support is iOS 18.0 or later. iPhone 12 is the oldest phone we design and test for.
+
+## How it works
+
+An iOS keyboard gets too little memory for a Whisper model and cannot reliably record audio. Ezra splits the work between two processes:
+
+```
+ Keyboard extension                         Ezra app
+ ------------------                         --------
+ mic button, QWERTY, haptics                microphone, Whisper, models, session
+        |                                          |
+        |-- intent file: "record", "finish" ------>|
+        |                                          | records, transcribes, formats
+        |<------------- status and result files ---|
+        |
+ inserts the text
+```
+
+The files live in a shared App Group folder, and each file has exactly one writer. Darwin notifications only tell the other side to look again. The first dictation of a session has to open the Ezra app, because iOS does not let an app start the microphone from the background. You then swipe back to where you were typing.
+
+While a session is active, the microphone stays on and iOS shows its orange indicator. Ezra discards the audio unless you are dictating. A session ends 15 minutes after its last use by default, and never lasts longer than 60 minutes.
+
+Read the [architecture document](ARCHITECTURE_AND_PLAN.md) for the full design and the evidence behind it.
+
+## Build and verify
+
+You need Xcode 27.2 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.1. Simulator builds need no Apple Developer account.
+
+```sh
+git clone https://github.com/DelwoA/ezra.git
+cd ezra
+xcodegen generate
+scripts/verify.sh
+```
+
+`scripts/verify.sh` runs the formatter, the unit tests, the boundary checks and a Simulator build. CI runs the same script.
+
+### Run on your iPhone
+
+Create `Config/LocalSigning.xcconfig`. Git ignores this file.
+
+```
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+APP_BUNDLE_ID_BASE = com.example.yourname.ezra
+```
+
+The second line is needed because a bundle ID can belong to only one developer team. Your team must also be able to use App Groups and, on iOS 27, the Background Inference entitlement.
+
+## Rename or fork
+
+`Config/AppIdentity.xcconfig` is the only file that holds the app name, bundle ID, App Group and URL scheme. Change it, run `xcodegen generate`, and every target follows. A check fails the build if one of those values appears in another source file.
+
+## Roadmap
+
+| Milestone | Result |
+|---|---|
+| M0 | Project, packages, checks and CI. Empty app and keyboard run in the Simulator. |
+| M0.5 | A physical iPhone 12 proves or disproves the risky assumptions. |
+| M1 | Whisper runs inside the app. |
+| M2 | The keyboard dictates and types, using the handoff to the app. |
+| M3 | Background session with a Live Activity. |
+| M4 | Accessibility, reliability and TestFlight. |
+
+Details: [milestones](docs/MILESTONES.md), [UX](docs/UX_AND_QOL.md), [feature map](docs/FEATURE_MAP.md).
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) first. It is short and applies to people and coding agents alike. Results from physical iPhones are especially useful, since the Simulator cannot show memory limits, haptics or background behaviour.
+
+## License
+
+Ezra is available under the [MIT License](LICENSE). WhisperKit is MIT licensed. Speech models are downloaded from their publishers and keep their own licences.

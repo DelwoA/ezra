@@ -1,0 +1,32 @@
+# Ezra
+
+An offline Whisper dictation keyboard for iOS. The host app records and transcribes. The keyboard sends commands and inserts text.
+
+Trust is built in four layers. Fix a problem in the lowest layer that can hold it:
+
+1. Architecture: package boundaries make the mistake impossible.
+2. Static checks: `scripts/verify.sh` catches it.
+3. Real verification: a test or a device run proves it, recorded in `docs/FEATURE_MAP.md`.
+4. Prose: this file, for what the first three cannot enforce.
+
+## Commands
+
+- Generate the project: `xcodegen generate`. Never edit or commit `.xcodeproj`.
+- Before handing work back: `scripts/verify.sh`.
+
+## Rules
+
+- Identity (names, bundle IDs, App Group, URL scheme) lives only in `Config/AppIdentity.xcconfig`. Signing lives only in the git-ignored `Config/LocalSigning.xcconfig`.
+- The keyboard links `EzraIPC` and `EzraFormatting` only. It is UIKit only.
+- Only `EzraWhisperKit` imports WhisperKit.
+- Every IPC file has one writer. Before changing the contract, read section 5 of `ARCHITECTURE_AND_PLAN.md` and walk through a crash at each step.
+- Never log, upload, or keep a transcript or audio past the lifetime in the architecture document.
+- No private Apple APIs. No new dependency without a maintainer's approval.
+- The Simulator proves nothing about memory, haptics, the Neural Engine, background work or handoff. Use the `device-proof` skill, and leave the device cell empty until a phone has shown it.
+- Update `docs/FEATURE_MAP.md` in the same pull request as the behaviour.
+
+## Where to look
+
+- Design and IPC contract: `ARCHITECTURE_AND_PLAN.md`
+- Behaviour, haptics and keyboard memory rules: `docs/UX_AND_QOL.md`
+- Current milestone and acceptance criteria: `docs/MILESTONES.md`
