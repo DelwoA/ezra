@@ -435,6 +435,7 @@ Trust is built in four layers: architecture, static checks, real verification, t
 | `swift format lint --strict` | Code is not formatted. The tool comes with Xcode 27.2; nothing to install. |
 | `swift test` in `EzraKit` and `EzraWhisperKit` | A unit test fails |
 | `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting`, opens a link outside `HostLauncher.swift`, or uses the glossary or formatter. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
+| `check-colors.sh` | A way of making a colour in `Design` crashes when iOS asks for it off the main thread, or gives the same colour in light and dark mode |
 | `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |
 | `xcodegen generate` and a Release Simulator build | The project does not build without signing |
 | `check-live-activity-binary.sh` | The Live Activity links an audio, Core ML or network framework or contains code of our packages, or the app does not declare Live Activities and exactly the `audio` background mode |

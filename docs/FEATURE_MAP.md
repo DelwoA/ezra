@@ -89,7 +89,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Interruption or termination ends the session | M3 | `EzraAudio/MicrophoneSource.swift`, `App/EzraApp/SessionController.swift`, `App/EzraApp/AppDelegate.swift` | `WarmSourceTests`, `WarmSessionTests`, `SessionStatusTests` | | Built |
 | Setup, test pad and options | M1 | `App/EzraApp/Views/SetupView.swift`, `App/EzraApp/Views/CustomizeView.swift`, `App/EzraApp/AppSettings.swift` | `AppUITests` covers the pages, their ends above the tab bar and the open setup steps; `TypingUITests` covers the test pad in landscape; `DictationUITests` covers the ready card with the session switch, the glossary, the test pad and the default mode | n/a | Built |
 | App icon | M4 | `App/EzraApp/Assets.xcassets/` | None: the build fails without it, and the look is checked by eye | n/a | Built |
-| One set of colours | M4 | `Design/`, `App/EzraApp/EzraTheme.swift`, `Keyboard/EzraKeyboard/Theme.swift`, `Widgets/EzraLiveActivity/LiveActivityTheme.swift` | None: looks are checked by eye | n/a | Built |
+| One set of colours | M4 | `Design/`, `App/EzraApp/EzraTheme.swift`, `Keyboard/EzraKeyboard/Theme.swift`, `Widgets/EzraLiveActivity/LiveActivityTheme.swift` | `scripts/check-colors.sh` for use off the main thread and for light and dark; looks are checked by eye | [Crashed in build 1](device-runs/2026-12-23-first-run.md); the fix is not yet shown on an iPhone | Built |
 | Settings and glossary after a restart | M4 | `App/EzraApp/AppServices.swift`, `App/EzraApp/AppSettings.swift`, `App/EzraApp/GlossaryLibrary.swift` | None: app target only | | Started |
 | Onboarding | M2 | *`App/EzraApp/Onboarding/`* | *`OnboardingUITests`* | | Planned |
 

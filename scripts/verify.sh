@@ -29,9 +29,11 @@ test_lane() {
 }
 
 echo "==> Format"
-swift format lint --strict --recursive App Design Keyboard Widgets UITests Packages/*/Package.swift Packages/*/Sources Packages/*/Tests
+swift format lint --strict --recursive App Design Keyboard Widgets UITests scripts Packages/*/Package.swift Packages/*/Sources Packages/*/Tests
 echo "==> Boundaries"
 scripts/check-boundaries.sh
+echo "==> Colours"
+scripts/check-colors.sh build/colors
 echo "==> Project"
 xcodegen generate --quiet
 

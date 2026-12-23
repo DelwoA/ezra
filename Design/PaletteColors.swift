@@ -12,7 +12,9 @@ extension UIColor {
     }
 
     private convenience init(_ shade: Palette.Shade, opacity: Double, inLight lightOpacity: Double) {
-        self.init { traits in
+        // SwiftUI asks for the colour on its own thread while it draws an animation. Without `@Sendable`, this
+        // would belong to the main actor and end the app there.
+        self.init { @Sendable traits in
             let isLight = traits.userInterfaceStyle == .light
             let (red, green, blue) = Palette.Shade.components(of: isLight ? shade.light : shade.dark)
             return UIColor(red: red, green: green, blue: blue, alpha: isLight ? lightOpacity : opacity)

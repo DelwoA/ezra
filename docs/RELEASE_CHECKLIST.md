@@ -2,7 +2,7 @@
 
 From a green `main` to TestFlight and the App Store. Copy the list into the release's pull request and tick it there.
 
-**No physical iPhone has run Ezra yet. Part 1 blocks everything after it.**
+**No iPhone has passed Part 1 yet. It blocks everything after it.**
 
 ## 1. Hardware validation on an iPhone 12
 
