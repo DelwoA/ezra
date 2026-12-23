@@ -21,6 +21,8 @@ Copy this section into "Notes" in App Store Connect.
 >
 > **What happens to the audio.** During a session but outside a dictation, the app keeps only the last 0.4 seconds, in memory, so that the first word is not cut off. During a dictation the audio is in memory until it is transcribed. Audio is never written to storage and never leaves the iPhone.
 >
+> **The keyboard test.** Customize has a switch, "Show the keyboard test", which is off by default. It adds a Test button behind the "…" button of the keyboard. A tap on Test tries to listen for about two seconds inside the keyboard, to find out whether iOS allows that, and shows the result and the keyboard's memory use on screen. The sound is measured in memory and dropped at once. It is never written, logged or sent, and dictation does not use this path. The keyboard has a microphone permission text for this test only.
+>
 > **Network.** The app uses the network for one thing: downloading the speech model that the user chooses. The keyboard makes no network requests. There is no account, no analytics and no advertising.
 >
 > **Full Access.** The keyboard asks for it only to exchange files with the app. Without it, the full QWERTY keyboard still works, and the microphone button explains what is missing. The keyboard does not store or send what is typed.
@@ -44,7 +46,7 @@ Copy this section into "Notes" in App Store Connect.
 | Guideline | Question a reviewer may ask | Answer in the app |
 |---|---|---|
 | 2.5.4 Background modes | Is audio in the background used as intended? | Recording that the user started, visible the whole time, with time limits. The guideline names audio playback and not recording, so the notes must explain this. |
-| 2.3.1 Accurate notes | Are new features described specifically? | The text above; generic notes are rejected |
+| 2.3.1 Accurate notes | Are new features described specifically, and none of them hidden? | The text above, which names the keyboard test and its switch; generic notes are rejected |
 | 2.5.14 Recording | Is there consent and a clear indication? | Permission text, orange indicator, Live Activity, waveform |
 | 4.4.1 Keyboards | Does it work without Full Access and without a network? | QWERTY does; dictation explains what it needs |
 | 4.4.1 Keyboards | Does the keyboard launch other apps? | It opens only its own app: to start the microphone, or to show the page that solves a problem. See below. |
@@ -55,7 +57,7 @@ Copy this section into "Notes" in App Store Connect.
 ## Privacy answers
 
 - App privacy in App Store Connect: "Data Not Collected".
-- Microphone permission text: `NSMicrophoneUsageDescription` in `App/EzraApp/Info.plist`.
+- Microphone permission text: `NSMicrophoneUsageDescription` in `App/EzraApp/Info.plist`, and in `Keyboard/EzraKeyboard/Info.plist` for the keyboard test.
 - Privacy policy: [PRIVACY.md](PRIVACY.md).
 - Privacy manifests: the app and both extensions each have a `PrivacyInfo.xcprivacy` with no tracking and no collected data. `scripts/check-privacy.sh` compares them with the APIs in the built binaries.
 
@@ -74,6 +76,7 @@ The whole process is in the [release checklist](RELEASE_CHECKLIST.md). For these
 - [ ] A physical iPhone has done all nine test steps with the build that is submitted.
 - [ ] On that iPhone, Stop in the Live Activity turned off the orange indicator, and the session worked with Live Activities off.
 - [ ] The build uses `coldHandoffEnabled` as these notes describe.
+- [ ] For the App Store: a maintainer decided whether the keyboard test stays. If it goes, its text above goes too.
 - [ ] Someone checked the wording of the guidelines above against [Apple's current text](https://developer.apple.com/app-store/review/guidelines/).
 
 No iPhone has done these steps yet. Do not submit before one has.

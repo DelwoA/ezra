@@ -22,7 +22,7 @@ The keyboard is the product. The app sets it up and holds the models, and has no
 |---|---|
 | Setup (opens first) | A list of what is still missing: model, microphone, keyboard with Full Access, and the steps in Settings. Once all is there, one card that also starts and ends a session. Below it, the Quick Test Pad to try the keyboard |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
-| Customize | Colours, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, the version |
+| Customize | Colours, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the version |
 
 Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the Setup page shows only the test pad with two lines, because the title and the keyboard leave less than 100 points between them.
 
@@ -51,7 +51,8 @@ The extension is UIKit only. It shows the keys, or the listening sheet in front 
 - Not in v1: automatic capitals while typing, and accents on a long press.
 - The bar above the keys has a small button on the left and the orange microphone on the right. Between them there is nothing most of the time, so nothing distracts. Undo, Insert last or one short message appears there when there is a reason.
 - A green dot and a ring on the microphone mean that a session is running, so a dictation starts at once and without opening the app.
-- The button on the left shows two shortcuts into the app: its settings and the glossary. X closes them, and so does the next key. The button is there only while the keyboard may open the app, so not without Full Access and not with the handoff turned off.
+- The button on the left shows two shortcuts into the app: its settings and the glossary. X closes them, and so does the next key. The shortcuts are there only while the keyboard may open the app, so not without Full Access and not with the handoff turned off.
+- With "Show the keyboard test" on in Customize, the same button also offers Test. The two shortcuts then show only their symbols, so that every button stays at least 44 points wide on a screen of 320 points. See [Keyboard test](#keyboard-test).
 - The space bar shows the keyboard's name. VoiceOver says "space".
 - The keys must work without Full Access and without a model. App Review guideline 4.4.1 requires this.
 - The globe key appears when `needsInputModeSwitchKey` is true.
@@ -74,6 +75,15 @@ The extension is UIKit only. It shows the keys, or the listening sheet in front 
 - X discards the recording. The check mark stops it and inserts the text.
 - The time turns amber for the last 10 seconds of the 5 minutes.
 - The hint at the bottom appears only while a finger holds the microphone.
+
+### Keyboard test
+
+A diagnostic for TestFlight, not a feature. It is off until the user turns it on in Customize, under "For testing". It answers two questions on a real iPhone: can the keyboard record by itself, and how much memory does it have?
+
+- A tap on Test covers the keys with a panel and listens for about 1.5 seconds. The panel then shows each step in plain words: the permission, the audio session, the start of the recording, how many buffers arrived and the loudest sample. It also shows the memory before and during the recording, whether the app had its microphone on, the iPhone model and the iOS version.
+- "Insert result" types that text at the cursor. X closes the panel, and also stops a test that is still running. So does leaving the keyboard.
+- Each buffer is measured and dropped. Nothing is written, logged or sent, and the result is gone when the panel closes.
+- The result is in English on every phone, because it goes back to the people who build the app.
 
 ### Messages
 
@@ -235,7 +245,7 @@ After step 3, everything works in airplane mode.
 
 The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not publish its limit; reports range from about 30 to 90 MB. These numbers are targets until M0.5 and M2 measure them.
 
-1. UIKit only. No SwiftUI, WebKit, Core ML or AVFAudio in the extension.
+1. UIKit only. No SwiftUI, WebKit or Core ML in the extension. AVFAudio is there for the [keyboard test](#keyboard-test) alone, in one file. The keyboard links it even while the test is off, and what that costs has not been measured on an iPhone.
 2. Only the view in front exists. The key grid is released once the listening sheet covers it, and drawn again when the sheet leaves.
 3. QWERTY is one view that draws its keys and finds touches itself, not a view per key.
 4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. Backgrounds are plain colours, which need none.
@@ -251,5 +261,6 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Waveform | One layer and 24 numbers |
 | QWERTY | One view, drawn once per key press or layer change, and one small view for the letter above the finger. It goes when iOS warns about memory |
 | Haptics | Six system generators |
+| Keyboard test | AVFAudio is linked. The rest exists only while the panel is open, in place of the keys |
 | Glossary, commands, filler words | None; they run in the app |
 | Session countdown | None; the app and Live Activity own it |
