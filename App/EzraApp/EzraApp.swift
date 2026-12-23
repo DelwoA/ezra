@@ -10,9 +10,17 @@ struct EzraApp: App {
             case .success(let services): RootView(services: services)
             case .failure(let error):
                 // Only a broken build or a full disk gets here.
-                ContentUnavailableView(
-                    "The app cannot start", systemImage: "exclamationmark.triangle",
-                    description: Text(error.localizedDescription))
+                ContentUnavailableView {
+                    Label {
+                        Text("The app cannot start")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(EzraTheme.destructive)
+                    }
+                } description: {
+                    Text(error.localizedDescription)
+                }
+                .background(EzraTheme.page)
+                .preferredColorScheme(.dark)
             }
         }
     }

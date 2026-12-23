@@ -42,6 +42,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
         INFOPLIST_FILE: App/EzraApp/Info.plist
         CODE_SIGN_ENTITLEMENTS: App/EzraApp/EzraApp.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - target: EzraKeyboard
       - target: EzraLiveActivity

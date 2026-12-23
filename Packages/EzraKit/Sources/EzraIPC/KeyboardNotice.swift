@@ -1,0 +1,88 @@
+import Foundation
+
+/// How long one dictation can last. The recorder and the keyboard's clock use the same numbers.
+public enum DictationLimit {
+    public static let duration: TimeInterval = 5 * 60
+    /// From here on, the keyboard shows that the time is running out.
+    public static let warning: TimeInterval = duration - 10
+}
+
+/// Which message stands above the keys, and for how long. One at a time, and never in the way of typing.
+public struct KeyboardNotice: Equatable, Sendable {
+    public enum Reason: Equatable, Sendable {
+        /// The microphone button cannot start a dictation. The state says why.
+        case explanation
+        /// The dictation failed. The state says how.
+        case failure
+        /// The dictation reached `DictationLimit`, and its text was inserted.
+        case limitReached
+    }
+
+    public static let duration: TimeInterval = 4
+
+    public private(set) var reason: Reason?
+    private var expiresAt = Date.distantPast
+    private var lastState: DictationClient.State?
+    private var recordingSince: Date?
+    private var hasReachedLimit = false
+
+    public init() {}
+
+    /// Call after every change of the dictation's state. Nil means that the keyboard cannot dictate at all.
+    public mutating func follow(_ state: DictationClient.State?, now: Date) {
+        defer { lastState = state }
+        switch state {
+        case .preparing:
+            startOver()
+        case .recording(let since):
+            startOver()
+            recordingSince = since
+        case .transcribing:
+            reason = nil
+            // Up to a second early, because the recording starts with what was heard just before the tap.
+            if let recordingSince, now.timeIntervalSince(recordingSince) >= DictationLimit.duration - 1 {
+                hasReachedLimit = true
+            }
+            // Transcribing takes time too, and that does not count.
+            recordingSince = nil
+        case .failed, .hostSilent:
+            hasReachedLimit = false
+            if state != lastState { show(.failure, now: now) }
+        case .ready, .sessionOff, .needsSetup, .resultWaiting, nil:
+            // The user dealt with it, for example by typing.
+            if reason == .failure { reason = nil }
+            // Text that still waits is more important than the reason why it is short.
+            if hasReachedLimit, state == .ready || state == .sessionOff { show(.limitReached, now: now) }
+            hasReachedLimit = false
+            recordingSince = nil
+        }
+    }
+
+    /// The microphone button cannot start a dictation now.
+    public mutating func explain(now: Date) {
+        show(.explanation, now: now)
+    }
+
+    /// The user moved on.
+    public mutating func dismiss() {
+        reason = nil
+    }
+
+    /// Returns the message whose time is up, if there is one.
+    public mutating func expire(now: Date) -> Reason? {
+        guard let reason, now >= expiresAt else { return nil }
+        self.reason = nil
+        return reason
+    }
+
+    private mutating func show(_ reason: Reason, now: Date) {
+        self.reason = reason
+        expiresAt = now.addingTimeInterval(Self.duration)
+    }
+
+    private mutating func startOver() {
+        reason = nil
+        recordingSince = nil
+        hasReachedLimit = false
+    }
+}

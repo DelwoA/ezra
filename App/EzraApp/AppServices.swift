@@ -101,8 +101,7 @@ final class AppServices {
             } else {
                 .ready
             }
-        keyboard.publish(
-            setup: setup, hapticsEnabled: settings.hapticsEnabled, defaultMode: settings.defaultMode)
+        keyboard.publish(setup: setup, options: settings.keyboardOptions)
     }
 }
 

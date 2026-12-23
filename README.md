@@ -2,7 +2,7 @@
 
 Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech model on the iPhone itself, so your voice never leaves the device. It is built first for dictating prompts to AI tools, and works in any app that accepts custom keyboards.
 
-> **Status: M0 to M4 are built, except onboarding and the app icon, but no iPhone has run Ezra yet.** Everything below works in unit tests or the iOS Simulator. Memory, speed, haptics, the microphone and background work are unproven. There is no TestFlight or App Store build. See [what needs an iPhone](#what-needs-an-iphone).
+> **Status: M0 to M4 are built, except onboarding, but no iPhone has run Ezra yet.** Everything below works in unit tests or the iOS Simulator. Memory, speed, haptics, the microphone and background work are unproven. There is no TestFlight or App Store build. See [what needs an iPhone](#what-needs-an-iphone).
 
 ## What it does
 
@@ -11,7 +11,8 @@ Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech mode
 - Is a full QWERTY keyboard first, which also works without Full Access. The orange microphone turns it into a listening view with a waveform, and the text goes where your cursor is.
 - Has two modes: Prompt removes "um" and "uh", and Dictation keeps your wording.
 - Fixes names and technical terms with a personal glossary.
-- Uses the app only for setup: the keyboard's options, the speech models and the settings.
+- Lets you tap to record or hold to talk, moves the cursor when you slide on the space bar, and undoes a dictation with one tap.
+- Uses the app only for setup, the speech models and your options.
 - Supports VoiceOver, larger text and Reduce Motion. The texts are ready for translation; English is the only language so far.
 - Has no account, analytics or telemetry. See the [privacy policy](docs/PRIVACY.md).
 
@@ -100,7 +101,7 @@ The steps are in Part 1 of the [release checklist](docs/RELEASE_CHECKLIST.md).
 | M1 | Whisper runs inside the app | Built; iPhone checks open |
 | M2 | The keyboard dictates and types, using the handoff to the app | Built; iPhone checks open |
 | M3 | Background session with a Live Activity | Built; iPhone checks open |
-| M4 | Accessibility, reliability, privacy and TestFlight | Built, except onboarding, the app icon and TestFlight; iPhone checks open |
+| M4 | Accessibility, reliability, privacy and TestFlight | Built, except onboarding and TestFlight; iPhone checks open |
 
 Details: [milestones](docs/MILESTONES.md), [UX](docs/UX_AND_QOL.md), [feature map](docs/FEATURE_MAP.md), [release checklist](docs/RELEASE_CHECKLIST.md).
 

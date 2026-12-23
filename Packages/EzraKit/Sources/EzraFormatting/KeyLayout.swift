@@ -36,9 +36,13 @@ public struct KeyLayout: Sendable {
         var keys: [(key: Key, width: CGFloat)]
         /// Gives all the space that is left to the space bar.
         var fills = false
+        var hasEdgeGaps = false
     }
 
     private static let columns: CGFloat = 10
+    /// The keys at both ends of the third row are drawn a little smaller than what reacts, which sets them
+    /// apart from the letters.
+    private static let edgeGap: CGFloat = 0.2
 
     private let rows: [Row]
 
@@ -63,7 +67,8 @@ public struct KeyLayout: Sendable {
             Row(keys: characters[0].map { (.character(String($0)), 1) }),
             Row(keys: characters[1].map { (.character(String($0)), 1) }),
             Row(
-                keys: [(left, 1.5)] + third.map { (.character(String($0)), width) } + [(.delete, 1.5)]),
+                keys: [(left, 1.5)] + third.map { (.character(String($0)), width) } + [(.delete, 1.5)],
+                hasEdgeGaps: true),
             Row(
                 keys: (showsGlobe ? [(.globe, 1.25)] : [])
                     + [(.layer(layer == .letters ? .numbers : .letters), 1.5), (.space, 1), (.enter, 2)],
@@ -73,9 +78,11 @@ public struct KeyLayout: Sendable {
 
     public var keys: [Key] { rows.flatMap { $0.keys.map(\.key) } }
 
-    /// Places the keys in a view of this size.
-    public func slots(in size: CGSize, spacing: CGFloat = 6, lineSpacing: CGFloat = 10) -> [Slot] {
-        let unit = size.width / Self.columns
+    /// Places the keys in a view of this size. `margin` is on the left and the right, besides half a gap.
+    public func slots(
+        in size: CGSize, spacing: CGFloat = 6, lineSpacing: CGFloat = 10, margin: CGFloat = 0
+    ) -> [Slot] {
+        let unit = (size.width - 2 * margin) / Self.columns
         let height = size.height / CGFloat(rows.count)
         return rows.enumerated().flatMap { index, row in
             let used = row.keys.reduce(0) { $0 + $1.width }
@@ -89,8 +96,13 @@ public struct KeyLayout: Sendable {
                 // The first and last keys of a row also take the margin beside them.
                 let left = position == 0 ? 0 : cell.minX
                 let right = position == row.keys.count - 1 ? size.width : cell.maxX
+                var frame = cell.insetBy(dx: spacing / 2, dy: lineSpacing / 2)
+                if row.hasEdgeGaps, position == 0 || position == row.keys.count - 1 {
+                    frame.size.width -= Self.edgeGap * unit
+                    if position > 0 { frame.origin.x += Self.edgeGap * unit }
+                }
                 return Slot(
-                    key: item.key, frame: cell.insetBy(dx: spacing / 2, dy: lineSpacing / 2),
+                    key: item.key, frame: frame,
                     touchFrame: CGRect(x: left, y: y, width: right - left, height: height))
             }
         }
@@ -140,18 +152,33 @@ public struct ShiftState: Equatable, Sendable {
 
 /// How fast a held delete key works.
 public enum DeleteRepeat {
-    public static let delay: TimeInterval = 0.45
+    public static let delay: TimeInterval = 0.38
     public static let interval: TimeInterval = 0.09
-    /// After this many characters, whole words go.
-    static let charactersBeforeWords = 18
+    /// After this many characters, about 1.8 seconds, whole words go.
+    static let charactersBeforeWords = 16
     /// Words are slower, so that the user can stop in time.
-    static let ticksPerWord = 3
+    static let ticksPerWord = 2
 
     /// How many characters to delete on a repeat. `tick` counts from 1.
     public static func count(tick: Int, before context: String?) -> Int {
         guard tick > charactersBeforeWords, let context, !context.isEmpty else { return 1 }
         guard (tick - charactersBeforeWords) % ticksPerWord == 1 else { return 0 }
-        let word = context.reversed().drop(while: \.isWhitespace).prefix { !$0.isWhitespace }
-        return max(1, context.reversed().prefix(while: \.isWhitespace).count + word.count)
+        return max(1, lastWordLength(in: context))
+    }
+
+    /// For a swipe to the left on delete: how much of the last word is still there. The finger already deleted
+    /// one character when it landed.
+    ///
+    /// - Parameter context: what was before the cursor when the finger landed.
+    public static func restOfWord(before context: String?, hadSelection: Bool) -> Int {
+        // The first delete removed the selection, and the word in front of it was never meant.
+        guard !hadSelection, let context else { return 0 }
+        return max(0, lastWordLength(in: context) - 1)
+    }
+
+    /// With the spaces after it.
+    private static func lastWordLength(in context: String) -> Int {
+        let spaces = context.reversed().prefix(while: \.isWhitespace).count
+        return spaces + context.reversed().dropFirst(spaces).prefix { !$0.isWhitespace }.count
     }
 }

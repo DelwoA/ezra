@@ -24,6 +24,7 @@ final class KeyboardLink {
     @ObservationIgnored private let store: HostStore?
     @ObservationIgnored private let session: HostSession?
     @ObservationIgnored private var isActive = false
+    @ObservationIgnored private var activeSince = Date.distantFuture
     /// A link that opened the app before it was active.
     @ObservationIgnored private var pendingHandoff: UUID?
     @ObservationIgnored private var cleanUp: Task<Void, Never>?
@@ -52,6 +53,7 @@ final class KeyboardLink {
     func setActive(_ active: Bool) {
         let isComingBack = active && !isActive
         isActive = active
+        if isComingBack { activeSince = .now }
         publishSession()
         guard active else {
             // The next time, the user opens the app for something else.
@@ -67,9 +69,8 @@ final class KeyboardLink {
         startPendingHandoff()
     }
 
-    func publish(setup: StatusRecord.Setup, hapticsEnabled: Bool, defaultMode: DictationMode) {
-        session?.publish(
-            setup: setup, hapticsEnabled: hapticsEnabled, defaultMode: defaultMode, now: .now)
+    func publish(setup: StatusRecord.Setup, options: KeyboardOptions) {
+        session?.publish(setup: setup, options: options, now: .now)
     }
 
     /// Call when the session starts, is used or ends.
@@ -139,8 +140,10 @@ final class KeyboardLink {
         guard let id = pendingHandoff else { return }
         pendingHandoff = nil
         // Time may have passed since the link arrived.
-        guard session?.isExpected(handoff: id, now: .now) == true else { return }
-        handoff = id
+        guard let date = session?.dateOfExpected(handoff: id, now: .now) else { return }
+        // A busy iPhone can answer too late even while the app is on screen, and the keyboard then opens it.
+        // The user is here already, so there is no way back to show.
+        if date < activeSince { handoff = id }
         readIntent()
     }
 
@@ -156,7 +159,10 @@ final class KeyboardLink {
             // A newer request from the keyboard in the app itself, whose own sheet shows it.
             if handoff != id { handoff = nil }
             dictation.start(.init(id: id, mode: mode))
-        case .finish(let id): if dictation.request?.id == id { dictation.stop() }
+        case .setMode(let id, let mode): dictation.setMode(mode, of: id)
+        case .finish(let id, let mode):
+            dictation.setMode(mode, of: id)
+            if dictation.request?.id == id { dictation.stop() }
         case .cancel(let id): if dictation.request?.id == id { dictation.cancel() }
         case nil: break
         }

@@ -29,6 +29,7 @@ public struct IntentRecord: IPCRecord {
     public let requestId: UUID
     public let seq: Int
     public let desired: Desired
+    /// How to format the text. It may change while the request is recorded, and the newest one counts.
     public let mode: DictationMode
     public let createdAt: Date
     public let expiresAt: Date
@@ -106,13 +107,18 @@ public struct StatusRecord: IPCRecord {
     public var hapticsEnabled: Bool
     /// The mode the user chose in the app. Nil from a host without this field, and the keyboard then keeps its own.
     public var defaultMode: DictationMode?
+    /// Nil from a host without this field means `standard`.
+    public var hapticStrength: KeyboardOptions.HapticStrength?
+    /// Nil from a host without this field, and the keyboard then keeps the colours it has.
+    public var appearance: KeyboardOptions.Appearance?
     public var error: Failure?
 
     public init(
         hostLaunchId: UUID, updatedAt: Date, requestId: UUID? = nil, ackedSeq: Int? = nil,
         phase: Phase = .idle, recordingStartedAt: Date? = nil,
         setup: Setup, canRecord: Bool? = nil, sessionExpiresAt: Date? = nil, hapticsEnabled: Bool = true,
-        defaultMode: DictationMode? = nil, error: Failure? = nil
+        defaultMode: DictationMode? = nil, hapticStrength: KeyboardOptions.HapticStrength? = nil,
+        appearance: KeyboardOptions.Appearance? = nil, error: Failure? = nil
     ) {
         v = IPCVersion.current
         self.hostLaunchId = hostLaunchId
@@ -126,6 +132,8 @@ public struct StatusRecord: IPCRecord {
         self.sessionExpiresAt = sessionExpiresAt
         self.hapticsEnabled = hapticsEnabled
         self.defaultMode = defaultMode
+        self.hapticStrength = hapticStrength
+        self.appearance = appearance
         self.error = error
     }
 

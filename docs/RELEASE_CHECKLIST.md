@@ -59,7 +59,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] `scripts/verify.sh` and `scripts/ui-tests.sh` pass on the release commit.
 - [ ] The app also runs on iOS 18 and iOS 26.
-- [ ] There is an app icon. The project has none yet, and an upload without one is rejected.
+- [ ] The app icon looks right on the Home Screen, in Settings and in the App Store.
 - [ ] `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml` are raised. Each upload needs a new build number.
 - [ ] `Config/LocalSigning.xcconfig` holds the release team. It is not committed.
 - [ ] The three bundle IDs and the App Group exist in the developer account.

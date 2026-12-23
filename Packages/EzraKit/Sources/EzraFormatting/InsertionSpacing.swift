@@ -10,6 +10,34 @@ public enum InsertionSpacing {
         return leading + text + trailing
     }
 
+    /// Makes the first letter a capital where a sentence starts: in an empty field, on a new line, and after
+    /// ".", "!" or "?".
+    ///
+    /// Only a plain lowercase word changes, so "iPhone" and "parseDate()" stay as they are.
+    public static func capitalizingSentenceStart(_ text: String, before: String?) -> String {
+        guard startsSentence(after: before ?? ""), let first = text.first else { return text }
+        var word = text.prefix { !$0.isWhitespace }
+        while let last = word.last, last.isPunctuation { word.removeLast() }
+        guard !word.isEmpty, word.allSatisfy({ $0.isLowercase || $0 == "'" || $0 == "’" || $0 == "-" }) else {
+            return text
+        }
+        return first.uppercased() + text.dropFirst()
+    }
+
+    private static func startsSentence(after before: String) -> Bool {
+        var rest = Substring(before)
+        while let last = rest.last, last.isWhitespace {
+            if last.isNewline { return true }
+            rest.removeLast()
+        }
+        // The full stop may be inside a quotation or a bracket.
+        while let last = rest.last, ["\"", "'", "”", "’", ")", "]"].contains(last) { rest.removeLast() }
+        guard let last = rest.last else { return true }
+        if last == "!" || last == "?" { return true }
+        // "e.g." and "3 p.m." are no ends of sentences more often than they are.
+        return last == "." && !rest.dropLast().reversed().prefix { !$0.isWhitespace }.contains(".")
+    }
+
     /// Replaces line breaks with spaces, for a field where Return would send or search.
     public static func onOneLine(_ text: String) -> String {
         text.split(whereSeparator: \.isNewline).joined(separator: " ")

@@ -137,6 +137,26 @@ final class ModelLibrary {
         installs[model.id]?.cancel()
     }
 
+    /// Stops the first download of a model and deletes what has arrived.
+    func cancelDownload(_ model: ModelCatalog.Model) {
+        guard let install = installs[model.id] else { return }
+        install.cancel()
+        Task {
+            await install.value
+            // Not if the user started it again, or if it was done just before.
+            guard installs[model.id] == nil, case .partial = states[model.id] else { return }
+            delete(model)
+        }
+    }
+
+    /// False for a repair, where there is an older download that must not be lost.
+    func canCancelDownload(_ model: ModelCatalog.Model) -> Bool {
+        switch states[model.id] {
+        case .notInstalled, .partial, nil: true
+        case .damaged, .installed: false
+        }
+    }
+
     private func finished(_ model: ModelCatalog.Model) {
         refresh()
         let isWanted =

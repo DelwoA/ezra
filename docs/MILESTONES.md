@@ -130,7 +130,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - The keyboard opens the app from the Settings app, and the text is inserted once. iOS gives the field a new identifier during the handoff, so the text arrives through "Insert last dictation" and not by itself. Whether a phone does the same decides how good the handoff feels.
 - The SDK declares `documentIdentifier` as never nil, but it was nil for a moment while text changed, and that crashed the keyboard. The keyboard now treats it as an unknown field.
 - `HandoffFlagTests` covers the flag. A build with the flag off was not tried by hand.
-- A phone without a home button was not checked.
+- On an iPhone 18 Pro Simulator, where iOS draws its own globe under the keyboard, Ezra shows no second one. No UI test covers this: `scripts/ui-tests.sh` uses a phone with a home button.
 - The UI tests do not run in CI yet.
 
 **Device checklist (iPhone 12)**
@@ -162,7 +162,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - `SpeechChunkerTests` and `DictationProcessorTests` show that chunks are transcribed while the recording goes on, that no sample is lost or used twice, and that memory holds at most 28 seconds of audio waiting for a cut.
 - `SessionStatusTests` and the random sequences in `NoDuplicateTests` cover sessions that end by time, by Stop, by an interruption and with the process.
 - In the iOS 27.2 Simulator, with made-up audio and a made-up transcript, one session held several dictations, and one of them was started, transcribed and delivered while another app was on screen. The app also stopped answering there for many seconds. A likely reason is that made-up audio does not count as recording, so iOS pauses the app, but this was not proven. The Simulator cannot answer the question of background recording.
-- iOS accepted the Live Activity in the Simulator. Nobody has seen it drawn or pressed its Stop button yet.
+- iOS accepted the Live Activity in the Simulator, and its small form was seen in the Dynamic Island. Nobody has seen the large forms or pressed its Stop button yet.
 
 **Device checklist (iPhone 12)**
 
@@ -186,10 +186,12 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [x] String catalogs for all three targets. English is the only language so far.
 - [x] Low storage, restart and iOS update handling.
 - [x] Privacy manifests, [privacy policy](PRIVACY.md) and [release checklist](RELEASE_CHECKLIST.md).
-- [x] Keyboard first: the keyboard opens with QWERTY and dictates on a listening sheet. The app has the pages Keyboard, Models and Settings, and no recorder of its own.
+- [x] Keyboard first: the keyboard opens with QWERTY and dictates on a listening sheet. The app has the pages Setup, Models and Customize, and no recorder of its own.
+- [x] Hold to talk, a change of mode during a recording, the space bar as a trackpad, a swipe on delete for a word, and a full stop with two spaces.
+- [x] Colours, haptic strength and shorter sessions as choices in the app.
 - [x] One set of dark and orange colours for the app, the keyboard and the Live Activity.
-- [ ] Onboarding. The Keyboard page has a setup guide in three steps, but there is no first-run flow.
-- [ ] App icon.
+- [ ] Onboarding. The Setup page lists what is missing and how to solve it, but there is no first-run flow.
+- [x] App icon.
 - [ ] TestFlight build and App Review submission.
 
 **Acceptance criteria**
@@ -208,9 +210,10 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - `StoreTests` and `HostRelaunchTests`: a new process repairs a damaged status, ends the old session, and deletes damaged results and text that was still being written.
 - `scripts/check-privacy.sh` and `scripts/update-strings.sh --check` run in `scripts/verify.sh`.
 - In the iOS 27.2 Simulator the app opened, and its first screen could be read at the largest text size. Nobody has checked the other screens or the keyboard at that size, or used VoiceOver or Reduce Motion with it.
-- All 11 UI tests passed in one run on an iPhone SE Simulator that was already set up, in light mode, after the change to keyboard first. `scripts/ui-tests.sh`, which makes a new Simulator, has not had a complete run yet.
-- The keyboard and the listening sheet were looked at in light and dark mode, and in landscape in dark mode. The new look of the Live Activity has not been seen.
-- `leaks` found the same 40 small blocks (1,280 bytes) in the keyboard before and after the listening sheet was opened and closed 12 times under a UI test, so the sheet leaks nothing. Who allocates the 40 blocks was not found.
+- All 16 UI tests passed on an iPhone SE Simulator that was already set up. `scripts/ui-tests.sh`, which makes a new Simulator, has not had a complete run yet.
+- The three pages, the keyboard, a pressed key and the listening sheet were looked at in light and dark mode on an iPhone 18 Pro Simulator, and the keyboard and the sheet also in landscape in dark mode. The large forms of the Live Activity have not been seen.
+- `leaks` found the same blocks in the keyboard (about 70, under 4 KB) before and after the listening sheet was opened and closed 12 times under a UI test, so the sheet leaks nothing. With allocation stacks on, every block but one of 32 bytes came from iOS: the Objective-C runtime loading Apple's accessibility code, and a closed UIKit session.
+- The keyboard used about 29 MB, and 31 MB at peak, in the Simulator in a Debug build. The Simulator counts memory differently from a phone, so the device check stays open.
 - Reading the settings and glossary again after an unlock has no automated test, because that code is in the app target.
 
 **Device checklist:** Part 1 of the [release checklist](RELEASE_CHECKLIST.md).

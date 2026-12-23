@@ -30,6 +30,37 @@ import Testing
     }
 }
 
+@Suite struct SentenceStartTests {
+    @Test(
+        arguments: [
+            ("hello there", nil, "Hello there"),
+            ("hello", "", "Hello"),
+            ("hello", "Done. ", "Hello"),
+            ("hello", "Done.", "Hello"),
+            ("hello", "Really?", "Hello"),
+            ("hello", "He said \"no.\" ", "Hello"),
+            ("hello", "A line\n", "Hello"),
+            ("don't", nil, "Don't"),
+            ("well, yes", nil, "Well, yes"),
+            ("über", nil, "Über"),
+            // In the middle of a sentence nothing changes.
+            ("hello", "and ", "hello"),
+            ("Hello", "and ", "Hello"),
+            ("hello", "Yes, ", "hello"),
+            ("cats", "Animals, e.g. ", "cats"),
+            // Names and code keep their form.
+            ("iPhone sales", nil, "iPhone sales"),
+            ("parseDate() is slow", nil, "parseDate() is slow"),
+            ("user_id", nil, "user_id"),
+            ("3 apples", nil, "3 apples"),
+            ("", nil, ""),
+            ("\n", nil, "\n"),
+        ] as [(String, String?, String)])
+    func startsWithACapitalOnlyWhereASentenceDoes(text: String, before: String?, expected: String) {
+        #expect(InsertionSpacing.capitalizingSentenceStart(text, before: before) == expected)
+    }
+}
+
 @Suite struct OneLineTests {
     @Test(arguments: [("One.\n\nTwo.", "One. Two."), ("One.\n", "One."), ("\n", ""), ("One", "One")])
     func aLineBreakCannotPressReturn(text: String, expected: String) {

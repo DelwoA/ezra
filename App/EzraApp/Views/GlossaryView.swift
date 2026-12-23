@@ -21,9 +21,15 @@ struct GlossaryView: View {
                     Button {
                         draft = Draft(index: index, spoken: entry.spoken, replacement: entry.replacement)
                     } label: {
-                        LabeledContent(entry.spoken, value: entry.replacement)
+                        AdaptiveRow {
+                            Text(entry.spoken).foregroundStyle(EzraTheme.muted)
+                            Image(systemName: "arrow.right").font(.footnote).foregroundStyle(EzraTheme.accent)
+                            Text(entry.replacement).fontWeight(.semibold)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
                     }
-                    .tint(.primary)
+                    .foregroundStyle(EzraTheme.text)
                     .accessibilityLabel("\(entry.spoken) becomes \(entry.replacement)")
                     .accessibilityHint("Opens the entry to change it")
                 }
@@ -45,9 +51,17 @@ struct GlossaryView: View {
                     "The glossary cannot be read", systemImage: "exclamationmark.triangle",
                     description: Text("It may come from a newer version of the app. Nothing was changed."))
             } else if library.entries.isEmpty {
-                ContentUnavailableView(
-                    "No entries", systemImage: "character.book.closed",
-                    description: Text("For example, \"whisper kit\" can become \"WhisperKit\"."))
+                ContentUnavailableView {
+                    Label {
+                        Text("No entries yet")
+                    } icon: {
+                        Image(systemName: "text.book.closed").foregroundStyle(EzraTheme.accent)
+                    }
+                } description: {
+                    Text("For example, \"whisper kit\" can become \"WhisperKit\".")
+                } actions: {
+                    Button("Add entry", systemImage: "plus") { draft = Draft() }.buttonStyle(.accent)
+                }
             }
         }
         .navigationTitle("Glossary")
@@ -93,13 +107,14 @@ private struct EntryEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Transcription writes", text: $spoken)
+                    TextField("When the transcription writes", text: $spoken)
                         .accessibilityIdentifier("glossary-spoken")
-                    TextField("It should be", text: $replacement)
+                    TextField("Replace it with", text: $replacement)
                         .accessibilityIdentifier("glossary-replacement")
                 } footer: {
                     if let problem {
-                        Text(problem).foregroundStyle(.red).accessibilityIdentifier("glossary-problem")
+                        Text(problem).foregroundStyle(EzraTheme.destructive).accessibilityIdentifier(
+                            "glossary-problem")
                     }
                 }
                 .autocorrectionDisabled()

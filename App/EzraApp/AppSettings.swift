@@ -5,6 +5,8 @@ import Observation
 /// How long the microphone stays ready after a dictation.
 enum SessionTimeout: Int, CaseIterable, Identifiable {
     case off = 0
+    case oneMinute = 1
+    case threeMinutes = 3
     case fiveMinutes = 5
     case fifteenMinutes = 15
     case oneHour = 60
@@ -15,6 +17,8 @@ enum SessionTimeout: Int, CaseIterable, Identifiable {
     var title: LocalizedStringResource {
         switch self {
         case .off: "Off"
+        case .oneMinute: "1 minute"
+        case .threeMinutes: "3 minutes"
         case .fiveMinutes: "5 minutes"
         case .fifteenMinutes: "15 minutes"
         case .oneHour: "1 hour"
@@ -31,6 +35,8 @@ final class AppSettings {
         static let removesFillers = "removesFillers"
         static let sessionTimeout = "sessionTimeoutMinutes"
         static let haptics = "hapticsEnabled"
+        static let hapticStrength = "hapticStrength"
+        static let appearance = "appearance"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -44,28 +50,48 @@ final class AppSettings {
         didSet { defaults.set(sessionTimeout.rawValue, forKey: Key.sessionTimeout) }
     }
     var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Key.haptics) } }
+    var hapticStrength: KeyboardOptions.HapticStrength {
+        didSet { defaults.set(hapticStrength.rawValue, forKey: Key.hapticStrength) }
+    }
+    /// The colours of the app and the keyboard.
+    var appearance: KeyboardOptions.Appearance {
+        didSet { defaults.set(appearance.rawValue, forKey: Key.appearance) }
+    }
+
+    /// The choices that the keyboard follows too.
+    var keyboardOptions: KeyboardOptions {
+        KeyboardOptions(
+            hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength, defaultMode: defaultMode,
+            appearance: appearance)
+    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         activeModelID = defaults.string(forKey: Key.activeModel)
-        defaultMode = Self.defaultMode(in: defaults)
+        defaultMode = Self.choice(Key.defaultMode, in: defaults) ?? .prompt
         removesFillers = Self.isOn(Key.removesFillers, in: defaults)
         sessionTimeout = Self.sessionTimeout(in: defaults)
         hapticsEnabled = Self.isOn(Key.haptics, in: defaults)
+        hapticStrength = Self.choice(Key.hapticStrength, in: defaults) ?? .standard
+        appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
     }
 
     /// Reads the saved choices again. Needed if the app started before the first unlock after a restart: iOS
     /// then answers as if nothing had been saved.
     func reload() {
         activeModelID = defaults.string(forKey: Key.activeModel)
-        defaultMode = Self.defaultMode(in: defaults)
+        defaultMode = Self.choice(Key.defaultMode, in: defaults) ?? .prompt
         removesFillers = Self.isOn(Key.removesFillers, in: defaults)
         sessionTimeout = Self.sessionTimeout(in: defaults)
         hapticsEnabled = Self.isOn(Key.haptics, in: defaults)
+        hapticStrength = Self.choice(Key.hapticStrength, in: defaults) ?? .standard
+        appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
     }
 
-    private static func defaultMode(in defaults: UserDefaults) -> DictationMode {
-        defaults.string(forKey: Key.defaultMode).flatMap(DictationMode.init) ?? .prompt
+    private static func choice<Choice: RawRepresentable<String>>(
+        _ key: String, in defaults: UserDefaults
+    ) -> Choice? {
+        defaults.string(forKey: key).flatMap { Choice(rawValue: $0) }
     }
 
     private static func sessionTimeout(in defaults: UserDefaults) -> SessionTimeout {

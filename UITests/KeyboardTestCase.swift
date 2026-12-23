@@ -79,16 +79,21 @@ class KeyboardTestCase: XCTestCase {
 
     // MARK: The keyboard
 
-    /// Opens the app, which starts on its Keyboard page, with the keyboard under the sample field.
+    /// Opens the app, which starts on its Setup page, with the keyboard under the test pad.
     @discardableResult
     func openSampleField() -> XCUIElement {
         app.launchArguments = ["--demo"]
         app.launch()
         let field = app.descendants(matching: .any)["sample"].firstMatch
-        XCTAssertTrue(app.tabBars.buttons["Keyboard"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.buttons["Setup"].waitForExistence(timeout: 10))
         for _ in 0..<4 where !(field.exists && field.isHittable) { app.swipeUp() }
         field.tap()
         showKeyboard(in: app)
+        // The keyboard grows once it has loaded, and the page has to follow.
+        let visible = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hittable == true"), object: field)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [visible], timeout: 5), .completed, "the keyboard covers the pad")
         return field
     }
 

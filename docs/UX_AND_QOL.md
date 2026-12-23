@@ -8,6 +8,7 @@ This document defines how Ezra behaves for the person using it. The [architectur
 |---|---|---|
 | Modes | Prompt and Dictation | More presets |
 | Microphone | Tap to start and stop; hold to talk during a warm session | Adjustable hold delay |
+| Editing | Space bar as a trackpad, swipe on delete for a word, two spaces for a full stop | Moving by line |
 | Undo | Last insertion | History |
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
@@ -20,9 +21,9 @@ The keyboard is the product. The app sets it up and holds the models, and has no
 
 | Page | What is there |
 |---|---|
-| Keyboard (opens first) | Setup in three steps with the state of Full Access, the session with Start and End, a field to test the keyboard, and the options: default mode, filler words, haptics |
-| Models | Each model with its relative speed and accuracy and the one recommended for iPhone 12 and newer; Download, Resume, Repair, Use and Delete; storage used |
-| Settings | How long the microphone stays ready, its permission, the glossary, a privacy summary, the version |
+| Setup (opens first) | A list of what is still missing: model, microphone, keyboard with Full Access, and the steps in Settings. Once all is there, one card that also starts and ends a session. Below it, the Quick Test Pad to try the keyboard |
+| Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
+| Customize | Colours, default mode, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, the version |
 
 ## Keyboard views
 
@@ -32,7 +33,7 @@ The extension is UIKit only. It shows the keys, or the listening sheet in front 
 
 ```
 +------------------------------------------------+
-| [Prompt]       status, Undo, Insert last   (mic) |
+| [Prompt]        Undo or a message        (mic) |
 |  q   w   e   r   t   y   u   i   o   p         |
 |    a   s   d   f   g   h   j   k   l           |
 | [shift]  z   x   c   v   b   n   m   [delete]  |
@@ -41,9 +42,15 @@ The extension is UIKit only. It shows the keys, or the listening sheet in front 
 ```
 
 - Letters, numbers (`123`) and symbols (`#+=`), with shift, caps lock (double tap), space, return and repeat delete.
-- Holding delete removes characters, and after about two seconds whole words.
-- Not in v1: automatic capitals, key previews and accents on a long press.
-- The bar above the keys has the mode on the left and the orange microphone on the right. Between them is one line of status, or one button: Undo or Insert last.
+- A pressed letter shows larger above the finger.
+- Holding delete removes characters, and after about two seconds whole words. A quick swipe to the left that starts on delete removes one word.
+- Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. The letters fade meanwhile, and no space is typed.
+- Two quick spaces after a word type a full stop and a space.
+- Return is orange where it sends, searches, goes somewhere or is done.
+- Not in v1: automatic capitals while typing, and accents on a long press.
+- The bar above the keys has the mode on the left and the orange microphone on the right. Between them there is nothing most of the time, so nothing distracts. Undo, Insert last or one short message appears there when there is a reason.
+- A green dot and a ring on the microphone mean that a session is running, so a dictation starts at once and without opening the app.
+- Holding the mode button shows two shortcuts into the app: its settings and the glossary. They are there only while the handoff is allowed. With VoiceOver they are actions on the mode button.
 - The space bar shows the keyboard's name. VoiceOver says "space".
 - The keys must work without Full Access and without a model. App Review guideline 4.4.1 requires this.
 - The globe key appears when `needsInputModeSwitchKey` is true.
@@ -53,36 +60,42 @@ The extension is UIKit only. It shows the keys, or the listening sheet in front 
 
 ```
 +------------------------------------------------+
-| (X)                                        (✓) |
+| (X)               [Prompt]                 (✓) |
+|                                                |
 |               orange waveform                  |
-|                    0:07                        |
-|                 Listening…                     |
-| [globe]                                        |
+|               0:07 · Listening…                |
+|                                                |
+| [globe]      ‹ Swipe left to cancel            |
 +------------------------------------------------+
 ```
 
-- A tap on the microphone brings it up over the whole keyboard, and it leaves when the text is inserted. It also appears when the user comes back from the app in the middle of a recording.
+- It covers the whole keyboard exactly as long as a dictation runs, also when the user comes back from the app in the middle of a recording.
 - X discards the recording. The check mark stops it and inserts the text.
-- If nothing can be recorded, the same sheet says why. X closes it. After a failure, the button on the right is a microphone that tries again.
-- A failure that happened while the keyboard was away is only one line above the keys. It never covers them.
-- `KeyboardPanel` in `EzraIPC` decides which of the two is shown.
+- The mode can still change until the recording ends. The newest choice counts.
+- The time turns amber for the last 10 seconds of the 5 minutes.
+- The hint at the bottom appears only while a finger holds the microphone.
+
+### Messages
+
+If a dictation cannot start or has failed, the bar above the keys says so in a few words. The message leaves after 4 seconds, with a tap, or with the next key, and it never covers the keys. VoiceOver also hears what to do next. If the app can solve the problem, the message has an arrow, and a tap opens the right page. `KeyboardNotice` in `EzraIPC` decides which message is shown and for how long.
 
 ## States
 
-| State | What the user sees | Buttons |
+| State | What the user sees | Microphone |
 |---|---|---|
-| No Full Access | Keys work; "Full Access is off" | Mic is grey. It opens the sheet with the steps. |
-| Unsigned build | Keys work; "Dictation unavailable" | The same |
-| Setup unfinished | Keys, "Finish setup in Ezra" | Mic starts the handoff, if enabled |
-| Session off | Keys, "Tap to open Ezra" | Mic starts the handoff |
-| Ready | Keys, "Ready" | Mic starts recording |
-| Preparing | Sheet, still waveform, "Starting…" | X cancels; the check mark waits |
-| Recording | Sheet, live waveform and elapsed time, "Listening…" | X cancels; the check mark stops and inserts |
-| Transcribing | Sheet, still waveform, progress in the check mark | X cancels |
-| Inserted | Keys, "Undo" | Mic starts recording |
-| Result waiting | Keys, "Insert last", or "Insert again?" if it may already be in the text | Mic starts recording |
-| App stopped answering | "Ezra stopped": open it to finish the text, or start again | Try again |
-| Failed | The reason and the next step | Try again |
+| No Full Access | Keys | Grey. A tap says "Enable Full Access in Settings" |
+| Unsigned build | Keys | Grey. A tap says "Dictation unavailable in this build" |
+| Setup unfinished | Keys | Starts the handoff, if enabled. The app then says what is missing |
+| Session off | Keys | Starts the handoff |
+| Ready | Keys; green dot during a session | Starts recording; during a session it can also be held |
+| Preparing | Sheet, faint dots, "Connecting mic…" | X cancels; the check mark waits |
+| Recording | Sheet, live waveform, elapsed time, "Listening…" | X cancels; the check mark stops and inserts |
+| Transcribing | Sheet, faint dots, "Transcribing…", progress in the check mark | X cancels |
+| Inserted | Keys, "Undo" | Starts recording |
+| Stopped at 5 minutes | The text is inserted, and a message says why it ended | Starts recording |
+| Result waiting | Keys, "Insert last", or "Insert again?" if it may already be in the text | Starts recording |
+| App stopped answering | "Session ended, tap the mic" | Starts again |
+| Failed | The reason in a few words | Tries again |
 
 The waveform moves only when real audio arrives, so a dead microphone never looks alive.
 
@@ -91,26 +104,27 @@ Every failure names its cause: microphone permission missing, model missing, int
 ## Recording
 
 - **Tap:** starts and stops. Works on every route.
-- **Hold (planned):** holding for 0.35 seconds starts push-to-talk, and lifting the finger stops it. It works only during a warm session, because the handoff leaves the app under the finger.
+- **Hold:** holding the microphone for 0.35 seconds starts recording, and lifting the finger stops it and inserts the text. Sliding more than 60 points to the left first throws the recording away instead. It works only during a session, because the handoff would leave the app under the finger. Without a session, a long press is a tap. If iOS takes the touch away, the recording goes on without the finger.
 - **First word:** during a session the app keeps the last 0.4 seconds of audio in memory, so the first word is not cut off. This audio is never written to disk unless a dictation starts.
 - **Length:** one dictation can last 5 minutes. Ezra then stops and transcribes what it has.
+- **Fits in:** the keyboard adds the spaces a dictation needs around it, and a capital at the start of a sentence, unless the field switches capitals off. Names and code such as "iPhone" or "parseDate()" keep their form.
 - **Text arrives once:** the app transcribes while you speak to shorten the wait, but the keyboard inserts only the final text.
 - Ezra never presses Return or Send. In a field where Return sends, searches or goes on, a dictated line break becomes a space.
 
 ## Opening Ezra when no session is active
 
 1. The user taps the mic. The keyboard opens the Ezra app, which starts recording at once.
-2. The app shows one full page: "Listening ready", and an animation to swipe right along the bottom edge. It says so only once audio arrives. X and the check mark work as in the keyboard.
+2. The app shows one full page: "Mic armed", how long it stays ready, and how to go back. It says so only once audio arrives. X throws the recording away, and Stop also turns the microphone off. The page has a window of its own, so an open glossary editor cannot cover it and keeps what was typed. If the model or the permission is missing, the page says so and has the button that solves it. If the user was in Ezra already, for example at the test pad, there is no way back to show, so the page stays away.
 3. The user swipes back, speaks, and taps the check mark on the keyboard's listening sheet. The app's page is gone the next time the app is opened, unless the dictation is still running.
 4. The text is inserted if iOS says that the same field is still active. Otherwise the "Insert last" button appears. In the Simulator that is the case after every handoff.
 
 Since iOS 26.4 an app cannot return the user automatically, so no text in Ezra may promise that.
 
-`EzraFeatureFlags.coldHandoffEnabled` controls this route. When it is off, the mic shows "Open Ezra" with "Open Ezra to start a session, then come back here", and launches nothing. The same text appears if iOS refuses to open the app. That screen must be complete enough to ship.
+`EzraFeatureFlags.coldHandoffEnabled` controls this route. When it is off, the mic says "Open Ezra to arm the mic" and launches nothing, and the shortcuts and arrows are gone. The same message appears if iOS refuses to open the app. The keyboard must be complete enough to ship that way.
 
 ## Modes
 
-The button on the left of the top bar switches modes. The app sets the default mode. The latest choice counts: a new default in the app replaces the keyboard's mode, and the keyboard then remembers its own changes. Both modes use one formatter with different options.
+The button on the left of the top bar switches modes. The one on the listening sheet does the same for the dictation that is running. The app sets the default mode. The latest choice counts: a new default in the app replaces the keyboard's mode, and the keyboard then remembers its own changes. Both modes use one formatter with different options.
 
 | Step | Prompt | Dictation |
 |---|---|---|
@@ -160,34 +174,37 @@ The keyboard's own insertion also triggers the text-changed callbacks, sometimes
 
 | Event | Feedback |
 |---|---|
-| Key press | Light impact |
+| Key press | Light impact, at 40%, 65% or 100% for Subtle, Standard and Crisp |
+| Trackpad starts, word deleted, or lifting the finger now cancels | Light impact |
+| Cursor moves by one character | Selection |
 | Mode change | Selection |
 | Recording starts | Medium impact, before capture opens |
 | Recording stops | Rigid impact |
 | Text inserted | Success |
+| Undo | Soft impact |
 | Cancelled | Light impact |
 | Failed | Error |
 
 - Call `prepare()` when the keyboard appears and after each event.
 - The app calls `setAllowHapticsAndSystemSoundsDuringRecording(true)`, because iOS mutes haptics during recording by default. Apple documents this for the recording app. M0.5 tests whether it also covers the keyboard, which is a separate process.
 - Sources disagree on whether keyboard haptics need Full Access. M0.5 tests both.
-- A setting turns haptics off. No state may depend on haptics alone.
+- A setting turns haptics off, and another sets the strength of the keys. No state may depend on haptics alone.
 
 ## Session and Live Activity
 
-- The user can choose Off, 5 minutes, 15 minutes (default) or 1 hour. The time counts from the last use, and each dictation restarts it. With Off, the microphone stops after each dictation.
+- The user can choose Off, 1, 3, 5 or 15 minutes (default), or 1 hour. The time counts from the last use, and each dictation restarts it. With Off, the microphone stops after each dictation.
 - A session always ends 60 minutes after it started. If a dictation is running at that moment, it finishes first.
-- A session starts with a dictation, or with Start on the app's Keyboard page. That page shows until when the microphone stays on, and has an End button.
+- A session starts with a dictation, or with Start session on the app's Setup page. That page counts down to the end of the session and has an End button.
 - The Live Activity shows the remaining time and a Stop button. Stop turns off the microphone at once. If a recording is running, what was said so far is still transcribed and inserted.
 - During a dictation the Live Activity counts up and says "Listening". It never shows what was said.
-- If the user has disabled Live Activities, the session still works, and the app and keyboard show its state. Settings says that the Lock Screen does not show the session.
+- If the user has disabled Live Activities, the session still works, and the app and keyboard show its state. Customize says that the Lock Screen does not show the session.
 - If the user swipes the Live Activity away, the session goes on and the activity stays away until the next session.
 - A phone call, Siri or a change of the microphone, such as a headset being connected, ends the session. iOS may not let the app restart the microphone from the background, so Ezra says the session ended.
 - Music in other apps goes on during a session.
 
 ## Onboarding
 
-The Keyboard page covers steps 2 to 6 in three steps that tick themselves off. The promise and a flow of its own for the first launch are not built.
+The Setup page covers these steps in a list that ticks itself off. A flow of its own for the first launch is not built.
 
 1. **Promise:** "Your voice stays on this iPhone. Ezra uses the internet only to download the speech model."
 2. **Microphone:** ask for permission, and explain the orange indicator before the user first sees it.
@@ -202,9 +219,10 @@ After step 3, everything works in airplane mode.
 
 ## Colours
 
-`Design/Palette.swift` holds every colour once, and the app, the keyboard and the Live Activity compile it. The dark set was designed first: near-black pages, charcoal cards, and one warm orange accent. The app and the keyboard follow the phone's light or dark mode. The Live Activity is always dark.
+`Design/Palette.swift` holds every colour once, and the app, the keyboard and the Live Activity compile it. The dark set was designed first: near-black pages, charcoal cards, and one warm orange accent. The app and the keyboard are dark unless the user chooses Light, or System to follow the phone. The Live Activity is always dark.
 
-- The accent marks the one main action, the running microphone and what is chosen. Red is only for errors and deleting.
+- The accent marks the one main action, the running microphone and what is chosen. Green means ready, amber needs attention, and red is only for errors, deleting and the Stop button of the Live Activity.
+- The strip that iOS draws above a keyboard follows the phone and not the keyboard. The light set is made to match it.
 - Text on the accent is dark in the dark set and white in the light set, so that it stays readable.
 
 ## Accessibility
@@ -214,7 +232,7 @@ After step 3, everything works in airplane mode.
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
 - Text follows the chosen text size. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
 - In the app, rows become columns and screens scroll at the largest sizes.
-- Reduce Motion replaces the waveform with a level bar, and stops the swipe hint. The listening sheet then only fades and does not move.
+- Reduce Motion replaces the waveform with a level bar, and stops the ring, the arc and the arrows on the handoff page. The listening sheet then only fades and does not grow.
 - Recording is shown by shape and text as well as colour.
 
 ## Keyboard memory rules
@@ -225,17 +243,17 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 2. Only the view in front exists. The key grid is released once the listening sheet covers it, and drawn again when the sheet leaves.
 3. QWERTY is one view that draws its keys and finds touches itself, not a view per key.
 4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. Backgrounds are plain colours, which need none.
-5. The waveform is one shape layer fed from a small fixed buffer. Core Animation moves it between two levels, not our code.
+5. The waveform is one shape layer fed from a small fixed buffer. It is redrawn for each frame only while the bars move to a new level.
 6. Audio, models, glossary, formatting and history stay in the app.
 7. No images where an SF Symbol works, and no custom fonts.
 8. The process is reused, so leaks add up. The memory test shows and hides the keyboard 50 times.
 
 | Feature | Cost in the keyboard |
 |---|---|
-| Top bar | Three buttons and a label, plus the last inserted text |
+| Top bar | Three buttons, plus the last inserted text. The two shortcuts exist only while they are shown |
 | Listening sheet | A few labels and buttons, in place of the keys |
-| Waveform | One layer and 15 numbers |
-| QWERTY | One view, drawn once per layer change |
-| Haptics | Five system generators |
+| Waveform | One layer and 24 numbers |
+| QWERTY | One view, drawn once per key press or layer change, and one small view for the letter above the finger. It goes when iOS warns about memory |
+| Haptics | Six system generators |
 | Glossary, commands, modes | None; they run in the app |
 | Session countdown | None; the app and Live Activity own it |

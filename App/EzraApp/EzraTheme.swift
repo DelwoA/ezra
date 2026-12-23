@@ -1,3 +1,4 @@
+import EzraIPC
 import SwiftUI
 
 /// The app's colours. The values are in `Palette`, which the keyboard and the Live Activity share.
@@ -6,6 +7,11 @@ enum EzraTheme {
     static let card = Color(Palette.card)
     static let raised = Color(Palette.raised)
     static let hairline = Color(Palette.hairline)
+    /// A field inside a card.
+    static let well = Color(uiColor: UIColor(.init(dark: Palette.panel.dark, light: Palette.page.light)))
+
+    /// In the small pictures of the keyboard, as on the keyboard itself.
+    static let key = Color(uiColor: UIColor(.init(dark: Palette.raised.dark, light: Palette.card.light)))
 
     static let text = Color(Palette.text)
     static let secondary = Color(Palette.secondary)
@@ -13,13 +19,45 @@ enum EzraTheme {
 
     static let accent = Color(Palette.accent)
     static let accentPressed = Color(Palette.accentPressed)
-    static let accentHighlight = Color(Palette.accentHighlight)
-    static let accentSoft = Color(uiColor: UIColor(Palette.accent, opacity: Palette.softOpacity))
     static let onAccent = Color(Palette.onAccent)
+
+    static let destructive = Color(Palette.destructive)
+}
+
+/// What a badge, a note or a banner means.
+enum Tone {
+    case accent
+    case success
+    case warning
+    case error
+    case neutral
+
+    private var shade: Palette.Shade {
+        switch self {
+        case .accent: Palette.accent
+        case .success: Palette.success
+        case .warning: Palette.warning
+        case .error: Palette.destructive
+        case .neutral: Palette.neutral
+        }
+    }
+    var color: Color { Color(shade) }
+    var soft: Color { Color(uiColor: UIColor(soft: shade)) }
 }
 
 extension Color {
     fileprivate init(_ shade: Palette.Shade) { self.init(uiColor: UIColor(shade)) }
+}
+
+extension KeyboardOptions.Appearance {
+    /// Nil follows the phone.
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .dark: .dark
+        case .system: nil
+        case .light: .light
+        }
+    }
 }
 
 extension View {
@@ -36,19 +74,64 @@ extension View {
     func themedRows() -> some View {
         listRowBackground(EzraTheme.card).listRowSeparatorTint(EzraTheme.hairline)
     }
+
+    /// A group of things that belong together, on a page of cards.
+    func card(_ tone: Tone? = nil) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16)
+        return
+            padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(tone?.soft ?? EzraTheme.card, in: shape)
+            .overlay { shape.strokeBorder(tone?.color.opacity(0.35) ?? EzraTheme.hairline) }
+    }
+}
+
+/// A short fact in a capsule.
+struct Badge: View {
+    let title: Text
+    var symbol: String?
+    /// Nil for a plain fact.
+    var tone: Tone?
+
+    init(_ title: LocalizedStringKey, _ symbol: String? = nil, tone: Tone? = nil) {
+        self.init(Text(title), symbol, tone: tone)
+    }
+
+    init(_ title: Text, _ symbol: String? = nil, tone: Tone? = nil) {
+        self.title = title
+        self.symbol = symbol
+        self.tone = tone
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+            title
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(tone?.color ?? EzraTheme.secondary)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(tone?.soft ?? EzraTheme.raised, in: .capsule)
+    }
 }
 
 /// The main action of a card.
 struct AccentButtonStyle: ButtonStyle {
+    /// Fills the width of the card.
+    var isWide = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.semibold))
+            .font(isWide ? .body.weight(.semibold) : .subheadline.weight(.semibold))
             .foregroundStyle(EzraTheme.onAccent)
             .padding(.horizontal, 16)
-            .frame(minHeight: 36)
-            .background(configuration.isPressed ? EzraTheme.accentPressed : EzraTheme.accent, in: .capsule)
+            .frame(maxWidth: isWide ? .infinity : nil, minHeight: isWide ? 50 : 36)
+            .background(
+                configuration.isPressed ? EzraTheme.accentPressed : EzraTheme.accent,
+                in: .rect(cornerRadius: isWide ? 14 : 18)
+            )
             // The colour is a little lower than what a finger needs.
             .frame(minHeight: 44)
             .contentShape(.rect)
@@ -63,7 +146,7 @@ struct QuietButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(configuration.role == .destructive ? Color.red : EzraTheme.text)
+            .foregroundStyle(configuration.role == .destructive ? EzraTheme.destructive : EzraTheme.text)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
             .background(EzraTheme.raised, in: .capsule)
@@ -76,6 +159,7 @@ struct QuietButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == AccentButtonStyle {
     static var accent: AccentButtonStyle { .init() }
+    static var wideAccent: AccentButtonStyle { .init(isWide: true) }
 }
 
 extension ButtonStyle where Self == QuietButtonStyle {

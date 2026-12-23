@@ -51,6 +51,9 @@ public final class DictationClient {
     public private(set) var hapticsEnabled = true
     /// The mode the user chose in the app. Nil until the app has said.
     public private(set) var defaultMode: DictationMode?
+    public private(set) var hapticStrength = KeyboardOptions.HapticStrength.standard
+    /// The colours the user chose in the app. Nil until the app has said.
+    public private(set) var appearance: KeyboardOptions.Appearance?
 
     private let store: KeyboardStore
     private let memory: RequestMemory
@@ -103,6 +106,8 @@ public final class DictationClient {
         status = (try? store.readStatus()) ?? nil
         hapticsEnabled = status?.hapticsEnabled ?? true
         defaultMode = status?.defaultMode
+        hapticStrength = status?.hapticStrength ?? .standard
+        appearance = status?.appearance
 
         try insertIfSafe(field: field, now: now, insert: insert)
         let link = openAppIfUnanswered(now: now)
@@ -128,12 +133,24 @@ public final class DictationClient {
         state = derivedState(now: now)
     }
 
+    /// True while the microphone is on, so that a dictation starts at once and without opening the app.
+    public func isSessionLive(now: Date) -> Bool {
+        guard let expiresAt = status?.sessionExpiresAt else { return false }
+        return now < expiresAt && isHostAnswering
+    }
+
+    /// Nil while nothing may open the app.
+    public func link(to page: AppPage) -> HandoffLink? {
+        HandoffLink(page: page, scheme: urlScheme, isEnabled: isHandoffEnabled)
+    }
+
     // MARK: What the user does
 
+    /// `mode` counts when a recording starts and when it stops.
     public func tapMic(mode: DictationMode, field: UUID?, now: Date) -> MicAction {
         switch state {
         case .preparing: return cancel(now: now) ? .cancelled : .explain
-        case .recording: return send(.finish, now: now) ? .stopped : .explain
+        case .recording: return finish(mode: mode, now: now) ? .stopped : .explain
         case .transcribing: return .explain
         case .needsSetup, .sessionOff: return requestByHandoff(mode: mode, field: field, now: now)
         case .ready, .resultWaiting, .hostSilent, .failed:
@@ -143,6 +160,32 @@ public final class DictationClient {
             }
             unansweredSince = now
             return .started
+        }
+    }
+
+    /// Stops the recording and asks for its text. Unlike a tap, this also works before the first audio has
+    /// arrived, for a finger that lifts early.
+    @discardableResult
+    public func finish(mode: DictationMode, now: Date) -> Bool {
+        guard isRecording else { return false }
+        return send(.finish, mode: mode, now: now)
+    }
+
+    /// Changes how the running dictation will be formatted. Returns false if it is too late.
+    @discardableResult
+    public func setMode(_ mode: DictationMode, now: Date) -> Bool {
+        guard isRecording, let intent, intent.desired == .record, intent.mode != mode else { return false }
+        // The same request with the same deadline. A host that has not seen it yet still starts in time or
+        // not at all, and one that does not answer is still replaced by the handoff.
+        return write(
+            intent.requestId, .record, mode: mode, createdAt: intent.createdAt, expiresAt: intent.expiresAt,
+            now: now)
+    }
+
+    private var isRecording: Bool {
+        switch state {
+        case .preparing, .recording: true
+        default: false
         }
     }
 
@@ -193,19 +236,29 @@ public final class DictationClient {
         return write(requestId, .record, mode: mode, lifetime: lifetime, now: now)
     }
 
-    private func send(_ desired: IntentRecord.Desired, now: Date) -> Bool {
+    private func send(_ desired: IntentRecord.Desired, mode: DictationMode? = nil, now: Date) -> Bool {
         guard let intent else { return false }
         unansweredSince = nil
-        return write(intent.requestId, desired, mode: intent.mode, lifetime: Self.warmLifetime, now: now)
+        return write(
+            intent.requestId, desired, mode: mode ?? intent.mode, lifetime: Self.warmLifetime, now: now)
     }
 
     private func write(
         _ requestId: UUID, _ desired: IntentRecord.Desired, mode: DictationMode, lifetime: TimeInterval,
         now: Date
     ) -> Bool {
+        write(
+            requestId, desired, mode: mode, createdAt: now, expiresAt: now.addingTimeInterval(lifetime),
+            now: now)
+    }
+
+    private func write(
+        _ requestId: UUID, _ desired: IntentRecord.Desired, mode: DictationMode, createdAt: Date,
+        expiresAt: Date, now: Date
+    ) -> Bool {
         let next = IntentRecord(
-            requestId: requestId, seq: (intent?.seq ?? 0) + 1, desired: desired, mode: mode, createdAt: now,
-            expiresAt: now.addingTimeInterval(lifetime))
+            requestId: requestId, seq: (intent?.seq ?? 0) + 1, desired: desired, mode: mode,
+            createdAt: createdAt, expiresAt: expiresAt)
         do {
             try store.writeIntent(next)
         } catch {

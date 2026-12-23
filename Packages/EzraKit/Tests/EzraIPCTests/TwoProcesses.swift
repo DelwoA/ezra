@@ -21,6 +21,8 @@ final class TwoProcesses {
     /// False while iOS would refuse the microphone.
     var canRecord = true
     var losesSignals = false
+    /// What the user chose in the app.
+    var options = KeyboardOptions()
     private(set) var commands: [HostSession.Command] = []
 
     var hostStore: HostStore { HostStore(directory: directory.appending(path: "ipc")) }
@@ -56,7 +58,7 @@ final class TwoProcesses {
 
     func launchHost(setup: StatusRecord.Setup = .ready) {
         let host = HostSession(store: hostStore, now: now, post: { _ in })
-        host.publish(setup: setup, hapticsEnabled: true, defaultMode: .prompt, now: now)
+        host.publish(setup: setup, options: options, now: now)
         host.publish(canRecord: canRecord, sessionExpiresAt: nil, now: now)
         self.host = host
     }
@@ -128,8 +130,8 @@ final class TwoProcesses {
     // MARK: Steps
 
     @discardableResult
-    func tapMic() -> DictationClient.MicAction {
-        let action = client.tapMic(mode: .prompt, field: field, now: now)
+    func tapMic(mode: DictationMode = .prompt) -> DictationClient.MicAction {
+        let action = client.tapMic(mode: mode, field: field, now: now)
         if case .open(let link) = action { opened.append(link) }
         return action
     }

@@ -11,7 +11,8 @@ import UIKit
 final class DictationController {
     struct Request: Equatable {
         let id: UUID
-        let mode: DictationMode
+        /// The user can change it until the recording ends.
+        var mode: DictationMode
     }
 
     /// What the keyboard needs to know about its request.
@@ -30,18 +31,16 @@ final class DictationController {
         case transcribing
         case finished(reachedLimit: Bool)
         case failed(message: String)
+        /// There is no speech model, or iOS still prepares it.
+        case modelMissing
         /// The user refused the microphone. Only the Settings app can change that.
         case microphoneDenied
     }
-
-    static let levelCount = 30
 
     private(set) var phase = Phase.idle
     /// The latest one, also after it ended.
     private(set) var request: Request?
     private(set) var elapsed = Duration.zero
-    /// The newest level is last.
-    private(set) var levels = [Float](repeating: 0, count: levelCount)
 
     @ObservationIgnored private let recorder: DictationRecorder
     @ObservationIgnored private let engine: any SpeechEngine
@@ -65,7 +64,8 @@ final class DictationController {
         session: SessionController, engine: any SpeechEngine, settings: AppSettings, library: ModelLibrary,
         glossary: GlossaryLibrary, needsMicrophone: Bool = true
     ) {
-        recorder = DictationRecorder(source: session.source)
+        recorder = DictationRecorder(
+            source: session.source, maximumDuration: .seconds(DictationLimit.duration))
         self.session = session
         self.engine = engine
         self.settings = settings
@@ -87,7 +87,6 @@ final class DictationController {
         // Nobody should see how the previous one ended.
         phase = .idle
         elapsed = .zero
-        levels = [Float](repeating: 0, count: Self.levelCount)
         let previous = work
         let next = Task {
             await previous?.value
@@ -104,6 +103,11 @@ final class DictationController {
     func stop() {
         isStopRequested = true
         recorder.stop()
+    }
+
+    /// Changes how the text of a running dictation will be formatted.
+    func setMode(_ mode: DictationMode, of id: UUID) {
+        if request?.id == id { request?.mode = mode }
     }
 
     /// Discards the dictation.
@@ -128,10 +132,7 @@ final class DictationController {
         // First, because without a model there is no reason to ask for the microphone. A model that is still
         // loading is fine: the user can speak while it gets ready.
         guard !needsModel || library.hasUsableModel else {
-            phase = .failed(
-                message: String(
-                    localized: "The speech model is not ready yet. Wait until it is prepared, then try again."
-                ))
+            phase = .modelMissing
             return report(.failed(.modelMissing))
         }
         if needsMicrophone, !(await MicrophoneSource.requestPermission()) {
@@ -145,7 +146,6 @@ final class DictationController {
             return report(.failed(.interrupted))
         }
         elapsed = .zero
-        levels = [Float](repeating: 0, count: Self.levelCount)
         phase = .recording
         let processor = DictationProcessor { [weak self] audio in
             guard let self else { throw CancellationError() }
@@ -164,7 +164,9 @@ final class DictationController {
             phase = .transcribing
             wake()
             report(.transcribing)
-            let removesFillers = request.mode == .prompt && settings.removesFillers
+            // The newest choice, unless another request has replaced this one.
+            let mode = self.request?.id == request.id ? self.request?.mode : request.mode
+            let removesFillers = mode == .prompt && settings.removesFillers
             let dictation = try await processor.finish(
                 formatter: TranscriptFormatter(
                     options: .init(removesFillers: removesFillers), glossary: glossary.glossary))
@@ -192,8 +194,6 @@ final class DictationController {
                 if elapsed == .zero { report(.recording) }
                 elapsed = update.duration
                 report(.level(update.level))
-                levels.removeFirst()
-                levels.append(update.level)
             }
         }
         defer {

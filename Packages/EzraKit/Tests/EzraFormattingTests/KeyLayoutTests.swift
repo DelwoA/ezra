@@ -57,6 +57,20 @@ import Testing
         }
     }
 
+    /// Shift and delete are drawn apart from the letters, but there is no dead gap between them.
+    @Test func theThirdRowHasGapsThatStillReact() throws {
+        let slots = KeyLayout.qwerty(.letters, showsGlobe: false)
+            .slots(in: CGSize(width: 393, height: 220), margin: 3)
+        let shift = try #require(slots.first { $0.key == .shift })
+        let z = try #require(slots.first { $0.key == .character("z") })
+        let delete = try #require(slots.first { $0.key == .delete })
+        #expect(z.frame.minX - shift.frame.maxX > 10)
+        #expect(abs(shift.touchFrame.maxX - z.touchFrame.minX) < 0.01)
+        #expect(abs(shift.frame.width - delete.frame.width) < 0.01)
+        #expect(abs(shift.frame.minX - (393 - delete.frame.maxX)) < 0.01, "both sides are the same")
+        #expect(abs(shift.frame.height - 45) < 0.01)
+    }
+
     @Test(arguments: sizes)
     func keysAreInsideTheViewAndLargeEnough(size: CGSize) {
         let bounds = CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01)
@@ -118,18 +132,31 @@ import Testing
 
 @Suite struct DeleteRepeatTests {
     @Test func startsWithCharacters() {
-        #expect((1...18).allSatisfy { DeleteRepeat.count(tick: $0, before: "some words") == 1 })
+        #expect((1...16).allSatisfy { DeleteRepeat.count(tick: $0, before: "some words") == 1 })
     }
 
     @Test(arguments: [("one two", 3), ("one two  ", 5), ("one", 3), ("  ", 2), ("Hi 👩‍💻", 1), ("a\n", 2)])
     func thenDeletesWords(context: String, expected: Int) {
+        #expect(DeleteRepeat.count(tick: 17, before: context) == expected)
+        #expect(DeleteRepeat.count(tick: 18, before: context) == 0, "words are slower than characters")
         #expect(DeleteRepeat.count(tick: 19, before: context) == expected)
-        #expect(DeleteRepeat.count(tick: 20, before: context) == 0, "words are slower than characters")
-        #expect(DeleteRepeat.count(tick: 22, before: context) == expected)
     }
 
     @Test(arguments: [nil, ""] as [String?])
     func deletesOneCharacterWhenNothingIsVisible(context: String?) {
         #expect(DeleteRepeat.count(tick: 30, before: context) == 1)
+    }
+
+    /// The finger already deleted one character when it landed.
+    @Test(
+        arguments: [
+            ("one two", 2), ("one two ", 3), ("a", 0), ("", 0), (nil, 0), ("Hi 👩‍💻", 0),
+        ] as [(String?, Int)])
+    func aSwipeDeletesTheRestOfTheWord(context: String?, expected: Int) {
+        #expect(DeleteRepeat.restOfWord(before: context, hadSelection: false) == expected)
+    }
+
+    @Test func aSwipeOnASelectionLeavesTheWordBeforeIt() {
+        #expect(DeleteRepeat.restOfWord(before: "one two", hadSelection: true) == 0)
     }
 }

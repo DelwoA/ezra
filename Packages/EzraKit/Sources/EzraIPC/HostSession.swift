@@ -8,7 +8,9 @@ public final class HostSession {
     public enum Command: Equatable, Sendable {
         /// Start recording. If another dictation is running, it is replaced.
         case start(requestId: UUID, mode: DictationMode)
-        case finish(requestId: UUID)
+        /// The user chose another mode during the recording.
+        case setMode(requestId: UUID, mode: DictationMode)
+        case finish(requestId: UUID, mode: DictationMode)
         case cancel(requestId: UUID)
     }
 
@@ -38,12 +40,12 @@ public final class HostSession {
         save(at: now)
     }
 
-    public func publish(
-        setup: StatusRecord.Setup, hapticsEnabled: Bool, defaultMode: DictationMode, now: Date
-    ) {
+    public func publish(setup: StatusRecord.Setup, options: KeyboardOptions, now: Date) {
         status.setup = setup
-        status.hapticsEnabled = hapticsEnabled
-        status.defaultMode = defaultMode
+        status.hapticsEnabled = options.hapticsEnabled
+        status.hapticStrength = options.hapticStrength
+        status.defaultMode = options.defaultMode
+        status.appearance = options.appearance
         save(at: now)
     }
 
@@ -78,11 +80,10 @@ public final class HostSession {
         defer { save(at: now) }
         switch intent.desired {
         case .record:
-            // A request records at most once.
-            return nil
+            // A request records at most once, so this can only be about its mode.
+            return isRecording ? .setMode(requestId: intent.requestId, mode: intent.mode) : nil
         case .finish:
-            return status.phase == .preparing || status.phase == .recording
-                ? .finish(requestId: intent.requestId) : nil
+            return isRecording ? .finish(requestId: intent.requestId, mode: intent.mode) : nil
         case .cancel:
             let wasRunning = status.phase.isInProgress
             if status.phase == .ready { try? store.deleteResult(intent.requestId) }
@@ -94,8 +95,15 @@ public final class HostSession {
 
     /// True if the keyboard is waiting for this request, so a link from another app starts nothing.
     public func isExpected(handoff requestId: UUID, now: Date) -> Bool {
-        guard let intent = try? store.readIntent() else { return false }
-        return intent.requestId == requestId && intent.desired == .record && intent.isActionable(at: now)
+        dateOfExpected(handoff: requestId, now: now) != nil
+    }
+
+    /// When the keyboard asked for this request, or nil if it is not waiting for it.
+    public func dateOfExpected(handoff requestId: UUID, now: Date) -> Date? {
+        guard let intent = try? store.readIntent(), intent.requestId == requestId,
+            intent.desired == .record, intent.isActionable(at: now)
+        else { return nil }
+        return intent.createdAt
     }
 
     private func handleNewRequest(_ intent: IntentRecord, canRecord: Bool, now: Date) -> Command? {
@@ -166,6 +174,8 @@ public final class HostSession {
     public func deleteFinishedResults(now: Date) {
         try? store.deleteFinishedResults(now: now)
     }
+
+    private var isRecording: Bool { status.phase == .preparing || status.phase == .recording }
 
     private func isRunning(_ requestId: UUID) -> Bool {
         status.requestId == requestId && status.phase.isInProgress

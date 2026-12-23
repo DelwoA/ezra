@@ -2,11 +2,20 @@ import UIKit
 
 extension UIColor {
     /// Follows light and dark mode. For the app and the keyboard.
-    convenience init(_ shade: Palette.Shade, opacity: Double = 1) {
+    convenience init(_ shade: Palette.Shade) {
+        self.init(shade, opacity: 1, inLight: 1)
+    }
+
+    /// The colour behind text and symbols of the same colour.
+    convenience init(soft shade: Palette.Shade) {
+        self.init(shade, opacity: Palette.softOpacity, inLight: Palette.softOpacityInLight)
+    }
+
+    private convenience init(_ shade: Palette.Shade, opacity: Double, inLight lightOpacity: Double) {
         self.init { traits in
-            let value = traits.userInterfaceStyle == .light ? shade.light : shade.dark
-            let (red, green, blue) = Palette.Shade.components(of: value)
-            return UIColor(red: red, green: green, blue: blue, alpha: opacity)
+            let isLight = traits.userInterfaceStyle == .light
+            let (red, green, blue) = Palette.Shade.components(of: isLight ? shade.light : shade.dark)
+            return UIColor(red: red, green: green, blue: blue, alpha: isLight ? lightOpacity : opacity)
         }
     }
 }

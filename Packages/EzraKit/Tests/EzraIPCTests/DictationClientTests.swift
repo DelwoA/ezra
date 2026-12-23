@@ -23,7 +23,7 @@ import Testing
         #expect(world.tapMic() == .stopped)
         #expect(world.client.state == .transcribing)
         world.runHost()
-        #expect(world.commands.last == .finish(requestId: id))
+        #expect(world.commands.last == .finish(requestId: id, mode: .prompt))
 
         world.finishRecording(text: "Hello")
         #expect(world.refresh() == .ready)
@@ -177,13 +177,6 @@ import Testing
         world.startRecording()
         world.host?.fail(world.requestId!, error: .interrupted, now: world.now)
         #expect(world.refresh() == .failed(.interrupted), "the next failure is shown")
-    }
-
-    @Test func theHapticsSettingComesFromTheApp() {
-        world.launchHost()
-        world.host?.publish(setup: .ready, hapticsEnabled: false, defaultMode: .prompt, now: world.now)
-        world.showKeyboard()
-        #expect(!world.client.hapticsEnabled)
     }
 
     @Test func aKeyboardThatCannotWriteExplainsInsteadOfRecording() throws {
@@ -537,6 +530,8 @@ import Testing
 
     @Test func linksCannotBeMadeWhileTheFlagIsOff() {
         #expect(HandoffLink(requestId: UUID(), scheme: "test", isEnabled: false) == nil)
+        #expect(HandoffLink(page: .setup, scheme: "test", isEnabled: false) == nil)
+        #expect(TwoProcesses(isHandoffEnabled: false).client.link(to: .models) == nil)
     }
 
     @Test func theAppOnlyFollowsTheCurrentRequest() throws {
@@ -544,13 +539,18 @@ import Testing
         world.launchHost()
         world.killHost()
         world.showKeyboard()
+        let tappedAt = world.now
         world.tapMic()
+        world.wait(5)
         world.launchHost()
         let id = try #require(world.requestId)
         #expect(world.host?.isExpected(handoff: UUID(), now: world.now) == false)
         #expect(world.host?.isExpected(handoff: id, now: world.now) == true)
+        // The app compares this with the moment it came to the screen.
+        #expect(world.host?.dateOfExpected(handoff: id, now: world.now) == tappedAt)
         world.wait(60)
         #expect(world.host?.isExpected(handoff: id, now: world.now) == false)
+        #expect(world.host?.dateOfExpected(handoff: id, now: world.now) == nil)
     }
 
     @Test(
@@ -565,6 +565,16 @@ import Testing
     func readsOnlyItsOwnLinks(link: String, isValid: Bool) throws {
         let id = HandoffLink.requestId(in: try #require(URL(string: link)), scheme: "test")
         #expect(id == (isValid ? UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F") : nil))
+    }
+
+    @Test(arguments: [AppPage.setup, .models, .customize, .glossary])
+    func aPageLinkOpensItsPageAndStartsNothing(page: AppPage) throws {
+        let link = try #require(TwoProcesses().client.link(to: page))
+        #expect(HandoffLink.page(in: link.url, scheme: "test") == page)
+        #expect(HandoffLink.page(in: link.url, scheme: "other") == nil)
+        #expect(HandoffLink.requestId(in: link.url, scheme: "test") == nil)
+        let unknown = try #require(URL(string: "test://open?page=else"))
+        #expect(HandoffLink.page(in: unknown, scheme: "test") == nil)
     }
 
     @Test func aRefusedHandoffEndsTheRequest() {

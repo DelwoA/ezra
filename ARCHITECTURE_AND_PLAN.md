@@ -188,11 +188,13 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `mode`, `createdAt`, `expiresAt` |
 | `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `defaultMode` (optional), `error` |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `defaultMode` (optional), `hapticStrength` (optional), `appearance` (optional), `error` |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt` |
 | `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The keyboard compares the file's modification time, so the last level of a dead host does not look like live audio. |
 
-Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. Two small types beside them decide what the keyboard shows (`KeyboardPanel`) and which mode it uses (`ModeChoice`).
+Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. Two small types beside them decide which message the keyboard shows (`KeyboardNotice`) and which mode it uses (`ModeChoice`).
+
+`hapticStrength` and `appearance` are choices made in the app. They are optional, so an older file still counts, and an app that is older than the keyboard simply does not send them.
 
 `defaultMode` is the mode chosen in the app. The keyboard keeps the last value it saw in its private settings, and takes over only a different one. Repeated or lost signals therefore change nothing, and a choice made in the keyboard lasts until the user changes the default.
 
@@ -214,8 +216,11 @@ idle -> preparing -> recording -> transcribing -> ready
 - **Acknowledge:** the host writes `status.json` with that `requestId` and `ackedSeq`. If the keyboard sees no acknowledgement within 400 ms, it treats the host as gone and sends the same request again as a handoff. Only a phone can show whether 400 ms is right **(unproven)**.
 - **Late host:** the host ignores a `record` intent after `expiresAt`, so it can never start recording long after the tap. `expiresAt` is 2 seconds for a warm request and 60 seconds for a handoff.
 - **Quick stop:** `finish` can replace `record` before the host reads it. The host then reports `noSpeech`.
+- **Change of mode:** while it records, the keyboard can write the same `requestId` and `desired: record` again with another `mode` and a higher `seq`. `createdAt` and `expiresAt` stay as they were, so a host that has not seen the request yet starts in time or not at all. `finish` carries the mode too. The host uses the newest one when it formats the text.
 - **New request:** the latest `requestId` wins, and the host cancels the earlier one.
 - **Is the host there?** When the keyboard appears, it reads `status.json`, then posts a probe notification. A running host updates `updatedAt`. The keyboard can then show the right route before the user taps. A host answers only while it could start the microphone, or while a dictation is running. It could start the microphone while it is on screen or has a session. `canRecord` says the same in the file: when a session ends, the host writes `false` at once, so a keyboard on screen does not go on showing "Ready".
+
+**Links:** the keyboard opens the app with `<scheme>://dictate?id=<requestId>` for a handoff, or `<scheme>://open?page=<page>` for a page (`setup`, `models`, `customize`, `glossary`). Any app can open such links. The first starts nothing unless a matching intent waits, and the second only changes what the app shows. Both are a `HandoffLink`, so neither exists while the feature flag is off.
 
 While a request is in progress, the keyboard reads the files every 200 ms and sends a probe every second. After 3.5 seconds without a sign of life it says that the app stopped.
 
@@ -245,6 +250,7 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | Host dies while recording or transcribing | No answer to a probe | Keyboard reports that Ezra stopped |
 | iOS pauses the host because the user went back early | No answer to a probe | The same report. If the user opens Ezra again, it finishes, and the text arrives |
 | Host starts again, also after a restart of the phone | Its own old request with a different `hostLaunchId` | Marked `failed(hostRestarted)`; its audio is deleted. The session is over. Damaged results and unfinished writes are deleted |
+| Keyboard dies after writing a new `mode` | A `record` intent with a higher `seq` | The host takes over the mode, or finds it with the next notification or with `finish`. The recording goes on either way |
 | Keyboard dies before claiming | A result without a receipt | Inserted if the field matches, otherwise the chip |
 | Keyboard dies after claiming | A receipt without `deliveredAt` | Chip only |
 | Receipt cannot be written or read | An error | Chip only; without a receipt the chip inserts nothing |
@@ -271,7 +277,7 @@ The host deletes results, so if iOS kills it first, the text stays until its nex
 
 ### 6.1 Warm session
 
-1. The host starts the microphone in the foreground and starts the Live Activity. A dictation does this, and so does Start on the app's Keyboard page.
+1. The host starts the microphone in the foreground and starts the Live Activity. A dictation does this, and so does Start session on the app's Setup page.
 2. Audio flows all the time. A capture flag decides whether it is kept (`WarmSource`).
 3. The user taps the mic in the keyboard, and the host sets the flag.
 4. The host transcribes finished chunks at pauses while recording continues, so little work is left after stop.
@@ -280,7 +286,7 @@ The host deletes results, so if iOS kills it first, the text stays until its nex
 
 The microphone stays on until transcription ends. If it stopped earlier, iOS could suspend the host in the middle.
 
-**Session end:** `min(lastUse + timeout, start + 60 minutes)`, in `SessionPolicy`. The default timeout is 15 minutes; the user can choose 5 minutes, 1 hour or Off. Off means that the microphone stops with each dictation. A use is the start or the end of a dictation. A dictation running at the cap finishes first, but the microphone is off 10 minutes after the cap whatever happens, so a transcription that hangs cannot keep it on. `WarmSession` takes its clock as a parameter, and the tests move it by hand.
+**Session end:** `min(lastUse + timeout, start + 60 minutes)`, in `SessionPolicy`. The default timeout is 15 minutes; the user can choose 1, 3 or 5 minutes, 1 hour or Off. Off means that the microphone stops with each dictation. A use is the start or the end of a dictation. A dictation running at the cap finishes first, but the microphone is off 10 minutes after the cap whatever happens, so a transcription that hangs cannot keep it on. `WarmSession` takes its clock as a parameter, and the tests move it by hand.
 
 **Chunks:** `SpeechChunker` cuts in the middle of the first half second of quiet after 15 seconds. Without a pause it cuts at 28 seconds, at the quietest place of the last 5, because Whisper hears 30 seconds at a time. "Quiet" is 20 dB below the loudest moment so far. Every sample is in exactly one chunk, so nothing is transcribed twice and joining needs no matching of words. A chunk 30 dB below the loudest moment is skipped, because Whisper invents sentences for silence. The spoken commands, glossary and filler rules run on the joined text. Both thresholds are guesses until someone tests them with real speech in real rooms **(unproven)**. If one chunk fails, the whole dictation fails, because half a text would look complete.
 

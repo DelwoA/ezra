@@ -10,12 +10,15 @@ enum KeyboardStatus: Equatable {
     case dictation(DictationClient.State)
 
     struct Message: Equatable {
-        /// One short line.
+        /// Fits between the mode and the microphone.
         let title: String
-        /// What to do next, shown on the listening sheet.
-        var detail: String?
+        /// What to do next. There is only room to say it, not to show it.
+        var advice: String?
+        var tone = TopBar.Tone.warning
+        /// Where in the app the user can solve it.
+        var page: AppPage?
 
-        var spoken: String { [title, detail].compactMap(\.self).joined(separator: ". ") }
+        var spoken: String { [title, advice].compactMap(\.self).joined(separator: ". ") }
     }
 
     /// Nil without a connection to the app.
@@ -28,54 +31,66 @@ enum KeyboardStatus: Equatable {
         }
     }
 
+    static var limitReached: Message {
+        let limit = Duration.seconds(DictationLimit.duration)
+            .formatted(.units(allowed: [.minutes], width: .abbreviated))
+        return Message(
+            title: String(localized: "\(limit) limit, text inserted"),
+            advice: String(localized: "Tap the microphone to go on."))
+    }
+
     /// - Parameter canOpenApp: false when the handoff is switched off or iOS refused it.
     func message(appName: String, canOpenApp: Bool) -> Message {
         switch self {
         case .noFullAccess:
             Message(
-                title: String(localized: "Full Access is off"),
-                detail:
-                    String(
-                        localized:
-                            "Turn on Full Access to dictate: Settings, General, Keyboard, Keyboards, \(appName). Typing works without it."
-                    )
-            )
+                title: String(localized: "Enable Full Access in Settings"),
+                advice: String(
+                    localized:
+                        "Dictation needs it: Settings, General, Keyboard, Keyboards, \(appName). Typing works without it."
+                ))
         case .noSharedFolder:
             Message(
-                title: String(localized: "Dictation unavailable"),
-                detail: String(localized: "This build is not signed, so it cannot reach the app."))
-        case .dictation(.needsSetup(let setup)):
-            Message(title: String(localized: "Finish setup in \(appName)"), detail: Self.setupStep(setup))
+                title: String(localized: "Dictation unavailable in this build"),
+                advice: String(localized: "It is not signed, so it cannot reach the app."))
+        case .dictation(.needsSetup(let setup)): Self.message(for: setup, appName: appName)
         case .dictation(.sessionOff):
             canOpenApp
                 ? Message(
                     title: String(localized: "Tap to open \(appName)"),
-                    detail: String(localized: "It starts recording. Swipe back and keep speaking."))
+                    advice: String(localized: "It starts recording. Swipe back and keep speaking."))
                 : Message(
-                    title: String(localized: "Open \(appName)"),
-                    detail: String(localized: "Open \(appName) to start a session, then come back here."))
-        case .dictation(.ready): Message(title: String(localized: "Ready"))
-        case .dictation(.preparing): Message(title: String(localized: "Starting…"))
-        case .dictation(.recording): Message(title: String(localized: "Listening…"))
-        case .dictation(.transcribing): Message(title: String(localized: "Transcribing…"))
+                    title: String(localized: "Open \(appName) to arm the mic"),
+                    advice: String(localized: "Start a session there, then come back here."))
+        case .dictation(.ready): Message(title: String(localized: "Ready"), tone: .neutral)
+        case .dictation(.preparing): Message(title: String(localized: "Connecting mic…"), tone: .neutral)
+        case .dictation(.recording): Message(title: String(localized: "Listening…"), tone: .neutral)
+        case .dictation(.transcribing): Message(title: String(localized: "Transcribing…"), tone: .neutral)
         case .dictation(.resultWaiting(let mayBeInserted)):
             Message(
                 title: String(localized: "Text is ready"),
-                detail: mayBeInserted
-                    ? String(localized: "It may already be in your text. Check before you insert it.") : nil)
+                advice: mayBeInserted
+                    ? String(localized: "It may already be in your text. Check before you insert it.") : nil,
+                tone: .neutral)
         case .dictation(.hostSilent):
             Message(
-                title: String(localized: "\(appName) stopped"),
-                detail: String(localized: "Open \(appName) to finish the text, or tap to start again."))
+                title: String(localized: "Session ended, tap the mic"),
+                advice: String(localized: "Open \(appName) to finish the text, or tap to start again."))
         case .dictation(.failed(let failure)): Self.message(for: failure, appName: appName)
         }
     }
 
-    private static func setupStep(_ setup: StatusRecord.Setup?) -> String {
+    private static func message(for setup: StatusRecord.Setup?, appName: String) -> Message {
         switch setup {
-        case .needsMicrophone: String(localized: "Allow the microphone there.")
-        case .needsModel: String(localized: "Download a speech model there, or wait until it is ready.")
-        case .ready, nil: String(localized: "Open it once to set up dictation.")
+        case .needsMicrophone:
+            Message(title: String(localized: "Allow the microphone in \(appName)"), page: .setup)
+        case .needsModel:
+            Message(
+                title: String(localized: "Get a model in \(appName)"),
+                advice: String(localized: "Download a speech model there, or wait until it is ready."),
+                page: .models)
+        case .ready, nil:
+            Message(title: String(localized: "Finish setup in \(appName)"), page: .setup)
         }
     }
 
@@ -83,32 +98,34 @@ enum KeyboardStatus: Equatable {
         switch failure {
         case .microphoneDenied:
             Message(
-                title: String(localized: "Microphone is off"),
-                detail: String(localized: "Allow the microphone for \(appName) in Settings."))
+                title: String(localized: "Allow the microphone in Settings"),
+                advice: String(localized: "Open Settings and allow it for \(appName)."), tone: .error)
         case .modelMissing:
             Message(
-                title: String(localized: "No speech model"),
-                detail: String(localized: "Open \(appName) to download one, or to finish preparing it."))
+                title: String(localized: "Get a model in \(appName)"),
+                advice: String(localized: "Download a speech model there, or wait until it is ready."),
+                page: .models)
         case .interrupted:
             Message(
-                title: String(localized: "Interrupted"),
-                detail: String(localized: "A call or another app took the microphone. Tap to try again."))
+                title: String(localized: "Interrupted, tap to try again"),
+                advice: String(localized: "A call or another app took the microphone."))
         case .noSpeech:
             Message(
                 title: String(localized: "No speech heard"),
-                detail: String(localized: "Tap to try again, closer to the microphone."))
+                advice: String(localized: "Tap to try again, closer to the microphone."), tone: .neutral)
         case .outOfMemory:
             Message(
                 title: String(localized: "Not enough memory"),
-                detail: String(localized: "Close other apps, or use a smaller model."))
+                advice: String(localized: "Close other apps, or use a smaller model."), tone: .error,
+                page: .models)
         case .engineFailed:
             Message(
                 title: String(localized: "Transcription failed"),
-                detail: String(localized: "Tap to try again."))
+                advice: String(localized: "Tap to try again."), tone: .error)
         case .hostRestarted:
             Message(
-                title: String(localized: "\(appName) was closed"),
-                detail: String(localized: "It stopped before the text was ready. Tap to try again."))
+                title: String(localized: "Session ended, tap the mic"),
+                advice: String(localized: "\(appName) was closed before the text was ready."))
         }
     }
 }

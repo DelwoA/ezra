@@ -8,26 +8,21 @@ struct ModelsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if let notice = library.crashNotice { crashBanner(notice) }
-                Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    storage
+                    if let notice = library.crashNotice { CrashBanner(library: library, notice: notice) }
                     ForEach(library.catalog.models, id: \.id) { model in
-                        ModelRow(library: library, settings: settings, model: model) { toDelete = model }
+                        ModelCard(library: library, settings: settings, model: model) { toDelete = model }
                     }
-                } footer: {
-                    Text(
-                        "Speed and accuracy compare these models with each other. Each file is checked against a known SHA-256 fingerprint before it is used. Models come from Hugging Face. The internet is used for nothing else."
-                    )
-                    .themedFooter()
+                    Text("Speed and accuracy compare these models with each other.")
+                        .font(.footnote)
+                        .foregroundStyle(EzraTheme.muted)
+                        .padding(.horizontal, 4)
                 }
-                .themedRows()
-                Section {
-                    LabeledContent(
-                        "Storage used", value: library.footprint.formatted(.byteCount(style: .file)))
-                }
-                .themedRows()
+                .padding(16)
             }
-            .themedPage()
+            .background(EzraTheme.page)
             .navigationTitle("Models")
             .confirmationDialog(
                 "Delete this model?",
@@ -36,39 +31,75 @@ struct ModelsView: View {
             ) { model in
                 Button("Delete \(library.name(of: model.id))", role: .destructive) { library.delete(model) }
             } message: { _ in
-                Text("You can download it again later.")
+                Text("You can download it again at any time.")
             }
         }
     }
 
-    private func crashBanner(_ notice: ModelLibrary.CrashNotice) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Label(
-                    "\(library.name(of: notice.modelID)) may need too much memory", systemImage: "memorychip"
+    private var storage: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            AdaptiveRow {
+                Text("On-device storage").font(.headline)
+                Spacer(minLength: 8)
+                Text(library.footprint, format: .byteCount(style: .file, spellsOutZero: false))
+                    .font(.subheadline.weight(.medium)).monospacedDigit()
+            }
+            Label {
+                Text(
+                    "Each file comes from Hugging Face and is checked against a known SHA-256 fingerprint. After the download, everything works offline."
                 )
+            } icon: {
+                Image(systemName: "checkmark.shield").foregroundStyle(EzraTheme.accent)
+                    .accessibilityHidden(true)
+            }
+            .font(.footnote)
+            .foregroundStyle(EzraTheme.muted)
+        }
+        .card()
+    }
+}
+
+/// A model ended the app while it loaded.
+private struct CrashBanner: View {
+    let library: ModelLibrary
+    let notice: ModelLibrary.CrashNotice
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
+                Label {
+                    Text("\(library.name(of: notice.modelID)) may need too much memory")
+                } icon: {
+                    Image(systemName: "memorychip").foregroundStyle(Tone.warning.color)
+                }
                 .font(.headline)
                 Text("The app closed while it prepared this model, so it was not tried again.")
                 if let id = notice.replacementID {
                     Text("Now using \(library.name(of: id)) instead.")
                 }
             }
+            .font(.subheadline)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("crash-banner")
-            if let id = notice.suggestionID, let model = library.catalog.model(id: id) {
-                Button("Download \(library.name(of: id)) instead") { library.download(model) }
-                    .disabled(library.downloads[id] != nil)
-            }
-            Button("Try \(library.name(of: notice.modelID)) again") { library.retryAfterCrash() }
-            if notice.replacementID != nil {
-                Button("Keep the smaller model") { library.dismissCrashNotice() }
+            AdaptiveRow {
+                if let id = notice.suggestionID, let model = library.catalog.model(id: id) {
+                    Button("Download \(library.name(of: id))") { library.download(model) }
+                        .buttonStyle(.accent)
+                        .disabled(library.downloads[id] != nil)
+                }
+                Button("Try again") { library.retryAfterCrash() }
+                    .buttonStyle(.quiet)
+                    .accessibilityLabel("Try \(library.name(of: notice.modelID)) again")
+                if notice.replacementID != nil {
+                    Button("Keep the smaller model") { library.dismissCrashNotice() }.buttonStyle(.quiet)
+                }
             }
         }
-        .listRowBackground(EzraTheme.accentSoft)
+        .card(.warning)
     }
 }
 
-private struct ModelRow: View {
+private struct ModelCard: View {
     let library: ModelLibrary
     let settings: AppSettings
     let model: ModelCatalog.Model
@@ -77,41 +108,40 @@ private struct ModelRow: View {
     private var state: ModelStorage.State { library.states[model.id] ?? .notInstalled }
     private var isActive: Bool { settings.activeModelID == model.id }
     private var isSupported: Bool { library.device.supports(model) }
+    private var isRecommended: Bool { model.id == library.recommended?.id }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 6) {
-                AdaptiveRow {
-                    Text(model.name).font(.headline)
-                    if isActive { badge("In use", isAccent: true) }
-                }
-                if model.id == Device.iPhone12.recommendedModelID {
-                    badge("Recommended for iPhone 12 and newer", isAccent: true)
-                } else if model.id == library.recommended?.id {
-                    badge("Recommended for this iPhone", isAccent: true)
-                }
-                AdaptiveRow {
-                    badge(speed, "bolt")
-                    badge(accuracy, "scope")
-                }
-                Text("\(languages), \(model.downloadSize.formatted(.byteCount(style: .file)))")
-                    .font(.subheadline)
-                    .foregroundStyle(EzraTheme.muted)
+        VStack(alignment: .leading, spacing: 12) {
+            AdaptiveRow {
+                Text(model.name).font(.headline)
+                if isRecommended { Badge("Recommended", tone: .accent) }
+                if isActive { Badge("In use", tone: .success) }
             }
+            facts
             status
             if isSupported || state != .notInstalled {
                 AdaptiveRow { actions }
             }
         }
-        .padding(.vertical, 4)
-        // Without this the line starts at the title of the button.
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .card()
+        .opacity(isSupported || state != .notInstalled ? 1 : 0.65)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("model-\(model.id)")
     }
 
-    private var languages: String {
-        model.languages == .english ? String(localized: "English") : String(localized: "Many languages")
+    private var facts: some View {
+        // Two rows, because five facts never fit beside each other.
+        VStack(alignment: .leading, spacing: 6) {
+            AdaptiveRow {
+                Badge(speed, "bolt")
+                Badge(accuracy, "scope")
+            }
+            AdaptiveRow {
+                Badge(Text(model.downloadSize, format: .byteCount(style: .file)))
+                Badge(model.languages == .english ? "English" : "Many languages")
+                if model.minimumMemory > 0 { Badge("\(model.minimumMemory) GB memory or more") }
+            }
+        }
     }
 
     /// Compared with the other models. Nobody has measured them on iPhones yet.
@@ -133,111 +163,142 @@ private struct ModelRow: View {
         }
     }
 
-    private func badge(_ title: LocalizedStringKey, _ symbol: String? = nil, isAccent: Bool = false)
-        -> some View
-    {
-        HStack(spacing: 4) {
-            if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
-            Text(title)
-        }
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(isAccent ? EzraTheme.accent : EzraTheme.secondary)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(isAccent ? EzraTheme.accentSoft : EzraTheme.raised, in: .capsule)
-    }
+    // MARK: Status
 
     @ViewBuilder private var status: some View {
         if let progress = library.downloads[model.id] {
             ProgressView(value: progress.fraction) {
-                Text(progress.isVerifying ? "Checking files" : "Downloading")
-            } currentValueLabel: {
-                Text(
-                    "\(progress.completedBytes.formatted(.byteCount(style: .file))) of \(progress.totalBytes.formatted(.byteCount(style: .file)))"
-                ).monospacedDigit()
+                AdaptiveRow {
+                    Text(progress.isVerifying ? "Checking files" : "Downloading")
+                    Spacer(minLength: 8)
+                    Text(
+                        "\(progress.completedBytes.formatted(.byteCount(style: .file))) of \(progress.totalBytes.formatted(.byteCount(style: .file)))"
+                    )
+                    .monospacedDigit()
+                }
+                .font(.footnote)
+                .foregroundStyle(EzraTheme.secondary)
             }
-            .font(.footnote)
+            .progressViewStyle(CapsuleProgressStyle())
         } else {
             switch state {
             case .installed(let date):
                 note(
-                    "Verified with SHA-256 on \(date.formatted(date: .abbreviated, time: .omitted))",
-                    "checkmark.shield", EzraTheme.accent)
+                    "Verified on \(date.formatted(date: .abbreviated, time: .omitted))", "checkmark.shield",
+                    .success)
             case .damaged:
-                note("Files are missing or out of date.", "exclamationmark.triangle", EzraTheme.accent)
-            case .partial(let bytes):
                 note(
-                    "Paused. \(bytes.formatted(.byteCount(style: .file))) saved.", "pause.circle",
-                    EzraTheme.muted)
+                    "Files are missing or out of date. Tap Repair.", "exclamationmark.triangle", .warning)
+            case .partial(let bytes):
+                note("Paused. \(bytes.formatted(.byteCount(style: .file))) saved.", "pause.circle", .neutral)
             case .notInstalled:
                 if !isSupported {
                     note(
                         "Needs an iPhone with \(model.minimumMemory) GB of memory.", "iphone.slash",
-                        EzraTheme.muted)
+                        .neutral)
                 }
             }
-            if isSupported, library.downloads[model.id] == nil, library.downloadErrors[model.id] == nil,
+            if isSupported, library.downloadErrors[model.id] == nil,
                 let shortfall = library.shortfalls[model.id]
             {
                 note(
-                    "Not enough storage. Free up \(shortfall.formatted(.byteCount(style: .file))) first.",
-                    "externaldrive.badge.exclamationmark", EzraTheme.accent)
+                    "Free up \(shortfall.formatted(.byteCount(style: .file))) to download this.",
+                    "externaldrive.badge.exclamationmark", .warning)
             }
-            if let error = library.downloadErrors[model.id] { note(Text(error), "xmark.octagon", .red) }
+            if let error = library.downloadErrors[model.id] { note(Text(error), "xmark.octagon", .error) }
             if isActive {
                 switch library.engineState {
-                case .preparing: note("Preparing. Keep the app open.", "gearshape.2", EzraTheme.muted)
-                case .failed(_, let message): note(Text(message), "xmark.octagon", .red)
+                case .preparing:
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small).tint(EzraTheme.accent)
+                        Text("Preparing it for this iPhone. Keep the app open.").font(.footnote)
+                    }
+                case .failed(_, let message): note(Text(message), "xmark.octagon", .error)
                 case .idle, .ready: EmptyView()
                 }
             }
         }
     }
 
-    private func note(_ text: LocalizedStringKey, _ symbol: String, _ color: Color) -> some View {
-        note(Text(text), symbol, color)
+    private func note(_ text: LocalizedStringKey, _ symbol: String, _ tone: Tone) -> some View {
+        note(Text(text), symbol, tone)
     }
 
-    private func note(_ text: Text, _ symbol: String, _ color: Color) -> some View {
+    private func note(_ text: Text, _ symbol: String, _ tone: Tone) -> some View {
         Label {
             text
         } icon: {
-            Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
+            Image(systemName: symbol).foregroundStyle(tone.color).accessibilityHidden(true)
         }
         .font(.footnote)
     }
 
+    // MARK: Actions
+
     @ViewBuilder private var actions: some View {
         if library.downloads[model.id] != nil {
-            Button("Pause") { library.pauseDownload(model) }.buttonStyle(.quiet)
+            Button("Pause", systemImage: "pause.fill") { library.pauseDownload(model) }.buttonStyle(.quiet)
+            if library.canCancelDownload(model) {
+                Button("Cancel", role: .destructive) { library.cancelDownload(model) }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(EzraTheme.destructive)
+                    .frame(minWidth: 60, minHeight: 44)
+                    .accessibilityHint("Deletes what has been downloaded")
+            }
         } else {
             switch state {
             case .notInstalled:
-                Button("Download", systemImage: "arrow.down.circle") { library.download(model) }
-                    .buttonStyle(.accent)
+                let download = Button("Download", systemImage: "arrow.down.circle") {
+                    library.download(model)
+                }
+                // One orange button on the page tells a new user where to start.
+                if isRecommended, settings.activeModelID == nil {
+                    download.buttonStyle(.accent)
+                } else {
+                    download.buttonStyle(.quiet)
+                }
             case .partial:
                 Button("Resume", systemImage: "arrow.down.circle") { library.download(model) }
                     .buttonStyle(.accent)
                 deleteButton
             case .damaged:
-                Button("Repair", systemImage: "wrench.adjustable") { library.download(model) }
-                    .buttonStyle(.accent)
+                repairButton
                 deleteButton
             case .installed:
                 if !isActive {
-                    Button("Use", systemImage: "checkmark.circle") { library.select(model) }
+                    Button("Use model", systemImage: "checkmark.circle") { library.select(model) }
                         .buttonStyle(.accent)
                 } else if case .failed = library.engineState {
                     // Also covers files that changed without a change in size, which only loading notices.
-                    Button("Repair", systemImage: "wrench.adjustable") { library.download(model) }
-                        .buttonStyle(.accent)
+                    repairButton
                 }
                 deleteButton
             }
         }
     }
 
+    private var repairButton: some View {
+        Button("Repair", systemImage: "wrench.adjustable") { library.download(model) }.buttonStyle(.accent)
+    }
+
     private var deleteButton: some View {
         Button("Delete", systemImage: "trash", role: .destructive, action: delete).buttonStyle(.quiet)
+    }
+}
+
+private struct CapsuleProgressStyle: ProgressViewStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(spacing: 6) {
+            configuration.label
+            Capsule().fill(EzraTheme.raised)
+                .overlay(alignment: .leading) {
+                    GeometryReader { space in
+                        Capsule().fill(EzraTheme.accent)
+                            .frame(width: space.size.width * (configuration.fractionCompleted ?? 0))
+                    }
+                }
+                .frame(height: 6)
+                .clipShape(.capsule)
+        }
     }
 }

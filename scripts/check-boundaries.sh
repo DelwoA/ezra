@@ -83,8 +83,9 @@ found=$(swift_files Keyboard Design | grep -vxF "$launcher" |
     matches 'UIApplication|extensionContext|openURL|[^A-Za-z]URL\(string:|LSApplicationWorkspace|NSSelectorFromString' || true)
 [ -z "$found" ] || report "only $launcher may open anything" "$found"
 
-# 8. Formatting and the glossary run in the app. In the keyboard they would cost memory.
-found=$(swift_files Keyboard Design | matches 'Glossary|TranscriptFormatter' || true)
+# 8. Formatting and the glossary run in the app. In the keyboard they would cost memory. The word itself may stand
+# on a button.
+found=$(swift_files Keyboard Design | matches '(^|[^"])Glossary|TranscriptFormatter' || true)
 [ -z "$found" ] || report "the keyboard must not format text or load the glossary" "$found"
 
 # 9. What the Live Activity shows is stored by iOS and visible on the Lock Screen, so it holds no words.
