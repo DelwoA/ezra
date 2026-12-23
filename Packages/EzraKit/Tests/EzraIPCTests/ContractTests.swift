@@ -7,7 +7,7 @@ import Testing
 
     private func intent(_ desired: IntentRecord.Desired, seq: Int = 1) -> IntentRecord {
         IntentRecord(
-            requestId: UUID(), seq: seq, desired: desired, mode: .prompt, createdAt: created,
+            requestId: UUID(), seq: seq, desired: desired, createdAt: created,
             expiresAt: created.addingTimeInterval(2))
     }
 

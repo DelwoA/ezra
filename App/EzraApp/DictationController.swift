@@ -9,12 +9,6 @@ import UIKit
 /// One dictation: record, transcribe, report. Only the keyboard starts one.
 @Observable
 final class DictationController {
-    struct Request: Equatable {
-        let id: UUID
-        /// The user can change it until the recording ends.
-        var mode: DictationMode
-    }
-
     /// What the keyboard needs to know about its request.
     enum Report {
         case recording
@@ -39,7 +33,7 @@ final class DictationController {
 
     private(set) var phase = Phase.idle
     /// The latest one, also after it ended.
-    private(set) var request: Request?
+    private(set) var requestId: UUID?
     private(set) var elapsed = Duration.zero
 
     @ObservationIgnored private let recorder: DictationRecorder
@@ -79,10 +73,10 @@ final class DictationController {
     var isRunning: Bool { work != nil }
 
     /// The latest request wins, so a running dictation is discarded.
-    func start(_ newRequest: Request) {
+    func start(_ newRequestId: UUID) {
         work?.cancel()
         // Set now and not when the work starts, so that a stop or cancel that follows at once is not lost.
-        request = newRequest
+        requestId = newRequestId
         isStopRequested = false
         // Nobody should see how the previous one ended.
         phase = .idle
@@ -90,7 +84,7 @@ final class DictationController {
         let previous = work
         let next = Task {
             await previous?.value
-            await run(for: newRequest)
+            await run(for: newRequestId)
         }
         work = next
         Task {
@@ -103,11 +97,6 @@ final class DictationController {
     func stop() {
         isStopRequested = true
         recorder.stop()
-    }
-
-    /// Changes how the text of a running dictation will be formatted.
-    func setMode(_ mode: DictationMode, of id: UUID) {
-        if request?.id == id { request?.mode = mode }
     }
 
     /// Discards the dictation.
@@ -124,9 +113,9 @@ final class DictationController {
 
     /// Uses its own request and not the property: a newer one may have replaced it, and must not get this one's
     /// reports.
-    private func run(for request: Request) async {
+    private func run(for requestId: UUID) async {
         let report = { [onReport] (report: Report) -> Void in
-            onReport?(request.id, report)
+            onReport?(requestId, report)
         }
         guard !Task.isCancelled else { return report(.cancelled) }
         // First, because without a model there is no reason to ask for the microphone. A model that is still
@@ -164,12 +153,9 @@ final class DictationController {
             phase = .transcribing
             wake()
             report(.transcribing)
-            // The newest choice, unless another request has replaced this one.
-            let mode = self.request?.id == request.id ? self.request?.mode : request.mode
-            let removesFillers = mode == .prompt && settings.removesFillers
             let dictation = try await processor.finish(
                 formatter: TranscriptFormatter(
-                    options: .init(removesFillers: removesFillers), glossary: glossary.glossary))
+                    removesFillers: settings.removesFillers, glossary: glossary.glossary))
             phase = .finished(reachedLimit: recording.end == .limit)
             report(.finished(text: dictation.text))
         } catch is CancellationError {

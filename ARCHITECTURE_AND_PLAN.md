@@ -33,7 +33,7 @@ Capturing audio inside the keyboard through a hidden web view works in some apps
 | R1 | Open-source iOS keyboard in Swift | Sections 4 and 8 |
 | R2 | Whisper runs on the phone and is stored there | Section 7 |
 | R3 | Works offline after setup | Section 7.3 |
-| R4 | Good for AI prompts and for general dictation | [UX: modes](docs/UX_AND_QOL.md#modes) |
+| R4 | Good for AI prompts and for general dictation | [UX: formatting](docs/UX_AND_QOL.md#formatting) |
 | R5 | Clear haptics | [UX: haptics](docs/UX_AND_QOL.md#haptics) |
 | R6 | iPhone 12 is the oldest phone we design and test for | Section 7.1 |
 | R7 | iOS 18.0 or later | Section 4 |
@@ -167,7 +167,7 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 1. Each file has one writer. Only the writer changes or deletes it.
 2. Files describe the wanted or current state, not events. Reading one twice does no harm.
 3. Writes are atomic: write a temporary file, then rename it. `meter.bin` is the exception.
-4. Every JSON file has a version, `v`. A reader ignores versions it does not know.
+4. Every JSON file has a version, `v`. A reader ignores versions it does not know. The version stays the same when an optional field is added, or when a field is removed that no current reader needs, because decoding skips fields it does not know.
 5. A Darwin notification means "read the files again". It carries no data and may be lost.
 6. No file locks and no SQLite in the App Group. iOS can kill an app that is suspended while holding a lock there.
 
@@ -185,18 +185,16 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 
 | File | Fields |
 |---|---|
-| `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `mode`, `createdAt`, `expiresAt` |
+| `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `createdAt`, `expiresAt` |
 | `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `defaultMode` (optional), `hapticStrength` (optional), `appearance` (optional), `error` |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `appearance` (optional), `error` |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt` |
 | `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The keyboard compares the file's modification time, so the last level of a dead host does not look like live audio. |
 
-Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. Two small types beside them decide which message the keyboard shows (`KeyboardNotice`) and which mode it uses (`ModeChoice`).
+Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. A small type beside them, `KeyboardNotice`, decides which message the keyboard shows.
 
 `hapticStrength` and `appearance` are choices made in the app. They are optional, so an older file still counts, and an app that is older than the keyboard simply does not send them.
-
-`defaultMode` is the mode chosen in the app. The keyboard keeps the last value it saw in its private settings, and takes over only a different one. Repeated or lost signals therefore change nothing, and a choice made in the keyboard lasts until the user changes the default.
 
 `glossary.json` is in the App Group too, next to this folder and not in it. Only the host reads or writes it, because replacement runs in the host after transcription. It has its own version number: the words were typed by the user, and an update of the IPC files must not lose them. The keyboard never loads it, and `check-boundaries.sh` enforces that.
 
@@ -216,7 +214,7 @@ idle -> preparing -> recording -> transcribing -> ready
 - **Acknowledge:** the host writes `status.json` with that `requestId` and `ackedSeq`. If the keyboard sees no acknowledgement within 400 ms, it treats the host as gone and sends the same request again as a handoff. Only a phone can show whether 400 ms is right **(unproven)**.
 - **Late host:** the host ignores a `record` intent after `expiresAt`, so it can never start recording long after the tap. `expiresAt` is 2 seconds for a warm request and 60 seconds for a handoff.
 - **Quick stop:** `finish` can replace `record` before the host reads it. The host then reports `noSpeech`.
-- **Change of mode:** while it records, the keyboard can write the same `requestId` and `desired: record` again with another `mode` and a higher `seq`. `createdAt` and `expiresAt` stay as they were, so a host that has not seen the request yet starts in time or not at all. `finish` carries the mode too. The host uses the newest one when it formats the text.
+- **Repeated start:** the handoff sends the same `requestId` and `desired: record` again with a higher `seq`. A host that has seen the request acknowledges the new `seq` and starts nothing, because a request records at most once. A host that has not seen it starts now.
 - **New request:** the latest `requestId` wins, and the host cancels the earlier one.
 - **Is the host there?** When the keyboard appears, it reads `status.json`, then posts a probe notification. A running host updates `updatedAt`. The keyboard can then show the right route before the user taps. A host answers only while it could start the microphone, or while a dictation is running. It could start the microphone while it is on screen or has a session. `canRecord` says the same in the file: when a session ends, the host writes `false` at once, so a keyboard on screen does not go on showing "Ready".
 
@@ -250,7 +248,7 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | Host dies while recording or transcribing | No answer to a probe | Keyboard reports that Ezra stopped |
 | iOS pauses the host because the user went back early | No answer to a probe | The same report. If the user opens Ezra again, it finishes, and the text arrives |
 | Host starts again, also after a restart of the phone | Its own old request with a different `hostLaunchId` | Marked `failed(hostRestarted)`; its audio is deleted. The session is over. Damaged results and unfinished writes are deleted |
-| Keyboard dies after writing a new `mode` | A `record` intent with a higher `seq` | The host takes over the mode, or finds it with the next notification or with `finish`. The recording goes on either way |
+| The host's answer comes after the keyboard has sent the request again | The same `record` with a higher `seq` | The host acknowledges it, and the recording that runs goes on |
 | Keyboard dies before claiming | A result without a receipt | Inserted if the field matches, otherwise the chip |
 | Keyboard dies after claiming | A receipt without `deliveredAt` | Chip only |
 | Receipt cannot be written or read | An error | Chip only; without a receipt the chip inserts nothing |

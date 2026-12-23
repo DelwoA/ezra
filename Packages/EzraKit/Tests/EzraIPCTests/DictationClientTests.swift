@@ -15,7 +15,7 @@ import Testing
         #expect(world.client.state == .preparing, "the keyboard reacts before the host does")
         world.runHost()
         let id = try #require(world.requestId)
-        #expect(world.commands == [.start(requestId: id, mode: .prompt)])
+        #expect(world.commands == [.start(requestId: id)])
 
         world.host?.startedRecording(id, now: world.now)
         #expect(world.refresh() == .recording(since: world.now))
@@ -23,7 +23,7 @@ import Testing
         #expect(world.tapMic() == .stopped)
         #expect(world.client.state == .transcribing)
         world.runHost()
-        #expect(world.commands.last == .finish(requestId: id, mode: .prompt))
+        #expect(world.commands.last == .finish(requestId: id))
 
         world.finishRecording(text: "Hello")
         #expect(world.refresh() == .ready)
@@ -60,7 +60,7 @@ import Testing
         world.launchHost()
         #expect(world.host?.isExpected(handoff: id, now: world.now) == true)
         world.readIntent()
-        #expect(world.commands == [.start(requestId: id, mode: .prompt)])
+        #expect(world.commands == [.start(requestId: id)])
         world.finishRecording()
         world.restartKeyboard()
         #expect(world.document == ["Hello"])
@@ -99,6 +99,47 @@ import Testing
         world.refresh()
         #expect(world.commands.count == 1)
         #expect(world.opened.isEmpty)
+    }
+
+    /// The host records, but the keyboard misses its answer and sends the same request again.
+    private func repeatARequestThatIsRecorded() throws -> IntentRecord {
+        world.launchHost()
+        world.showKeyboard()
+        let beforeTheAnswer = try #require(try world.hostStore.readStatus())
+        world.tapMic()
+        world.runHost()
+        world.host?.startedRecording(try #require(world.requestId), now: world.now)
+        let answer = try #require(world.host?.status)
+        try world.hostStore.writeStatus(beforeTheAnswer)
+        world.wait(0.45)
+        world.refresh()
+        try world.hostStore.writeStatus(answer)
+        #expect(world.opened.count == 1)
+        let repeated = try #require(try world.keyboardStore.readIntent())
+        #expect(repeated.requestId == answer.requestId)
+        #expect(repeated.desired == .record)
+        #expect(repeated.seq == 2)
+        return repeated
+    }
+
+    @Test func aRepeatedRequestDoesNotRecordTwice() throws {
+        let repeated = try repeatARequestThatIsRecorded()
+        world.runHost()
+        world.readIntent()
+        #expect(world.commands == [.start(requestId: repeated.requestId)], "the recording goes on")
+        #expect(world.host?.status.acknowledges(repeated) == true)
+        world.finishRecording()
+        world.refresh()
+        #expect(world.document == ["Hello"])
+    }
+
+    @Test func aRepeatedRequestDoesNotRecordAfterACrash() throws {
+        let repeated = try repeatARequestThatIsRecorded()
+        world.killHost()
+        world.launchHost()
+        world.readIntent()
+        #expect(world.commands == [.start(requestId: repeated.requestId)], "only the start before the crash")
+        #expect(world.refresh() == .failed(.hostRestarted))
     }
 
     @Test func cancellingDiscardsTheDictation() throws {
@@ -431,7 +472,7 @@ import Testing
         world.tapMic()
         world.runHost()
         let second = try #require(world.requestId)
-        #expect(world.commands.last == .start(requestId: second, mode: .prompt))
+        #expect(world.commands.last == .start(requestId: second))
         world.host?.complete(first, text: "Old", now: world.now)
         world.refresh()
         #expect(world.document.isEmpty, "the first dictation has no result any more")
@@ -446,7 +487,7 @@ import Testing
         let id = UUID()
         try world.keyboardStore.writeIntent(
             IntentRecord(
-                requestId: id, seq: 2, desired: .finish, mode: .prompt, createdAt: world.now,
+                requestId: id, seq: 2, desired: .finish, createdAt: world.now,
                 expiresAt: world.now))
         world.readIntent()
         #expect(world.commands.isEmpty)

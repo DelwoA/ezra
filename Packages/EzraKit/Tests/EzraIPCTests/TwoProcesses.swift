@@ -130,8 +130,8 @@ final class TwoProcesses {
     // MARK: Steps
 
     @discardableResult
-    func tapMic(mode: DictationMode = .prompt) -> DictationClient.MicAction {
-        let action = client.tapMic(mode: mode, field: field, now: now)
+    func tapMic() -> DictationClient.MicAction {
+        let action = client.tapMic(field: field, now: now)
         if case .open(let link) = action { opened.append(link) }
         return action
     }

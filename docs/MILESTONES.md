@@ -112,7 +112,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - The IPC contract, with every crash case in the architecture document covered by a test.
 - QWERTY, and a view for dictation. The Dictation Pad of M2 was replaced in M4 by the listening sheet.
 - Handoff behind `EzraFeatureFlags.coldHandoffEnabled`.
-- Formatter, modes, spoken commands and glossary.
+- Formatter, filler words, spoken commands and glossary.
 - Insertion, spacing, undo and the "Insert last dictation" chip.
 - Haptics and the missing-Full-Access state.
 - The `ipc-change` skill.
@@ -126,7 +126,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 
 **Shown so far, without an iPhone**
 
-- `scripts/ui-tests.sh` creates a new Simulator (iPhone SE, 3rd generation, iOS 27.2) and checks the inserted text for typing, both modes, undo, cancel, the glossary, the handoff and missing Full Access. The app uses a fake speech engine and recorded levels there, so these tests say nothing about the microphone or Whisper.
+- `scripts/ui-tests.sh` creates a new Simulator (iPhone SE, 3rd generation, iOS 27.2) and checks the inserted text for typing, filler words on and off, undo, cancel, the glossary, the handoff and missing Full Access. The app uses a fake speech engine and recorded levels there, so these tests say nothing about the microphone or Whisper.
 - The keyboard opens the app from the Settings app, and the text is inserted once. iOS gives the field a new identifier during the handoff, so the text arrives through "Insert last dictation" and not by itself. Whether a phone does the same decides how good the handoff feels.
 - The SDK declares `documentIdentifier` as never nil, but it was nil for a moment while text changed, and that crashed the keyboard. The keyboard now treats it as an unknown field.
 - `HandoffFlagTests` covers the flag. A build with the flag off was not tried by hand.
@@ -187,7 +187,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [x] Low storage, restart and iOS update handling.
 - [x] Privacy manifests, [privacy policy](PRIVACY.md) and [release checklist](RELEASE_CHECKLIST.md).
 - [x] Keyboard first: the keyboard opens with QWERTY and dictates on a listening sheet. The app has the pages Setup, Models and Customize, and no recorder of its own.
-- [x] Hold to talk, a change of mode during a recording, the space bar as a trackpad, a swipe on delete for a word, and a full stop with two spaces.
+- [x] Hold to talk, the space bar as a trackpad, a swipe on delete for a word, and a full stop with two spaces.
 - [x] Colours, haptic strength and shorter sessions as choices in the app.
 - [x] One set of dark and orange colours for the app, the keyboard and the Live Activity.
 - [ ] Onboarding. The Setup page lists what is missing and how to solve it, but there is no first-run flow.

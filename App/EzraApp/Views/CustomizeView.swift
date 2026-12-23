@@ -15,26 +15,10 @@ struct CustomizeView: View {
                 }
                 .themedRows()
 
-                Section {
-                    Picker("Default mode", selection: $settings.defaultMode) {
-                        Text("Prompt").tag(DictationMode.prompt)
-                        Text("Dictation").tag(DictationMode.dictation)
-                    }
-                    .accessibilityIdentifier("default-mode")
-                    Toggle("Remove \"um\" and \"uh\" in Prompt mode", isOn: $settings.removesFillers)
+                Section("Dictation") {
+                    Toggle("Remove \"um\" and \"uh\"", isOn: $settings.removesFillers)
                         .accessibilityIdentifier("fillers")
                     glossary
-                } header: {
-                    Text("Dictation")
-                } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(
-                            "**Prompt** removes filler words, if that is on. For AI chats, messages and quick notes."
-                        )
-                        Text("**Dictation** keeps your wording. For emails, prose and quotes.")
-                        Text("Both use spoken commands and the glossary.")
-                    }
-                    .themedFooter()
                 }
                 .themedRows()
 

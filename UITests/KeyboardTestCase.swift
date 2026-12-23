@@ -7,7 +7,7 @@ import XCTest
 class KeyboardTestCase: XCTestCase {
     /// Made-up speech and a made-up transcript, so the tests need no microphone and no model.
     static let rawTranscript = "Um, write a function that parses the date, uh, and add a test for it."
-    static let promptTranscript = "Write a function that parses the date and add a test for it."
+    static let cleanTranscript = "Write a function that parses the date and add a test for it."
 
     let app = XCUIApplication()
     let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
@@ -65,8 +65,7 @@ class KeyboardTestCase: XCTestCase {
         let toggle = settings.switches.firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))
         if (toggle.value as? String == "1") != isOn {
-            let knob = toggle.switches.firstMatch
-            (knob.exists ? knob : toggle).tap()
+            flip(toggle)
             let allow = settings.alerts.buttons["Allow"]
             if isOn, allow.waitForExistence(timeout: 5) { allow.tap() }
             let changed = NSPredicate(format: "value == %@", isOn ? "1" : "0")
@@ -75,6 +74,12 @@ class KeyboardTestCase: XCTestCase {
         }
         settings.terminate()
         Self.fullAccess = isOn
+    }
+
+    /// The middle of a row with a switch does not react everywhere, but the switch inside it does.
+    func flip(_ toggle: XCUIElement) {
+        let knob = toggle.switches.firstMatch
+        (knob.exists ? knob : toggle).tap()
     }
 
     // MARK: The keyboard
@@ -99,8 +104,8 @@ class KeyboardTestCase: XCTestCase {
 
     /// Switches from whatever keyboard iOS shows.
     func showKeyboard(in host: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let mode = host.buttons["mode"]
-        for _ in 0..<4 where !mode.waitForExistence(timeout: 4) {
+        let mic = host.buttons["mic-button"]
+        for _ in 0..<4 where !mic.waitForExistence(timeout: 4) {
             let tip = host.buttons["Continue"]
             if tip.exists { tip.tap() }
             for name in ["Next keyboard", "Next Keyboard", "Emoji"] where host.buttons[name].exists {
@@ -111,8 +116,8 @@ class KeyboardTestCase: XCTestCase {
                 break
             }
         }
-        if !mode.exists { screenshot("no-keyboard") }
-        XCTAssertTrue(mode.exists, "the keyboard did not appear", file: file, line: line)
+        if !mic.exists { screenshot("no-keyboard") }
+        XCTAssertTrue(mic.exists, "the keyboard did not appear", file: file, line: line)
     }
 
     func key(_ name: String, in host: XCUIApplication? = nil) -> XCUIElement {
@@ -121,13 +126,6 @@ class KeyboardTestCase: XCTestCase {
 
     func type(_ keys: String...) {
         for name in keys { key(name).tap() }
-    }
-
-    func selectMode(_ name: String, in host: XCUIApplication? = nil) {
-        let mode = (host ?? app).buttons["mode"]
-        XCTAssertTrue(mode.waitForExistence(timeout: 5))
-        if mode.value as? String != name { mode.tap() }
-        waitForValue(name, of: mode)
     }
 
     /// Taps the microphone and waits for the listening sheet to show a recording.

@@ -32,10 +32,10 @@ import Testing
 
     @Test func hostReadsTheLatestIntent() throws {
         let start = IntentRecord(
-            requestId: UUID(), seq: 1, desired: .record, mode: .prompt, createdAt: now,
+            requestId: UUID(), seq: 1, desired: .record, createdAt: now,
             expiresAt: now.addingTimeInterval(2))
         let finish = IntentRecord(
-            requestId: start.requestId, seq: 2, desired: .finish, mode: .prompt, createdAt: now,
+            requestId: start.requestId, seq: 2, desired: .finish, createdAt: now,
             expiresAt: now.addingTimeInterval(2))
         try keyboard.writeIntent(start)
         #expect(try host.readIntent() == start)
@@ -142,6 +142,40 @@ import Testing
         // The other fields are missing on purpose: a newer version may not have them.
         try Data(#"{"v": 2}"#.utf8).write(to: directory.appending(path: "intent.json"))
         #expect(try host.readIntent() == nil)
+    }
+
+    /// Earlier builds also wrote `mode` and `defaultMode`. After an update their files are still there, and the
+    /// first dictation must not fail because of them.
+    @Test func filesWithFieldsThatWereRemovedAreStillRead() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let id = try #require(UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"))
+        try Data(
+            #"""
+            {"v": 1, "requestId": "E621E1F8-C36C-495A-93FC-0C247A3E6E5F", "seq": 7, "desired": "record",
+             "mode": "dictation", "createdAt": 800000000, "expiresAt": 800000002}
+            """#.utf8
+        ).write(to: directory.appending(path: "intent.json"))
+        try Data(
+            #"""
+            {"v": 1, "hostLaunchId": "0F8FAD5B-D9CB-469F-A165-70867728950E", "updatedAt": 800000000,
+             "requestId": "E621E1F8-C36C-495A-93FC-0C247A3E6E5F", "ackedSeq": 7, "phase": "ready",
+             "setup": "ready", "canRecord": true, "hapticsEnabled": false, "defaultMode": "prompt",
+             "hapticStrength": "crisp", "appearance": "light"}
+            """#.utf8
+        ).write(to: directory.appending(path: "status.json"))
+
+        let created = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let intent = try #require(try host.readIntent())
+        #expect(
+            intent
+                == IntentRecord(
+                    requestId: id, seq: 7, desired: .record, createdAt: created, expiresAt: created + 2))
+        let status = try #require(try keyboard.readStatus())
+        #expect(status.acknowledges(intent))
+        #expect(status.setup == .ready)
+        #expect(!status.hapticsEnabled)
+        #expect(status.hapticStrength == .crisp)
+        #expect(status.appearance == .light)
     }
 
     @Test func aResultFromAnotherVersionIsDeleted() throws {

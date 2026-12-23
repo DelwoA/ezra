@@ -2,7 +2,7 @@ import EzraFormatting
 import EzraIPC
 import UIKit
 
-/// The row above the keys: the mode, room for one message or action, and the microphone.
+/// The row above the keys: shortcuts into the app, room for one message or action, and the microphone.
 final class TopBar: UIView, UIGestureRecognizerDelegate {
     /// What stands in the middle. Nothing most of the time.
     enum Middle: Equatable {
@@ -27,7 +27,6 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         case lost
     }
 
-    var onMode: (() -> Void)?
     var onMic: (() -> Void)?
     var onMiddle: ((Middle) -> Void)?
     /// Whether holding the microphone would record at once. If not, the touch stays a tap.
@@ -37,12 +36,13 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     var onPage: ((AppPage) -> Void)? { didSet { updateShortcuts() } }
 
     private let appName: String
-    private let mode = ModeButton(.bar)
+    /// Opens the shortcuts. Gone while nothing may open the app.
+    private let more = UIButton(configuration: .plain())
     private let middle = UIButton(configuration: .plain())
     private let mic = MicButton()
     private let line = UIView()
     private let row = UIStackView()
-    /// Made when the user holds the mode button, and gone afterwards.
+    /// Made when the user taps the button on the left, and gone afterwards.
     private var shortcuts: UIStackView?
     private var shown: Middle?
     private var holdStart: CGFloat = 0
@@ -53,11 +53,14 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         // One row of 44 points. Longer text would push the microphone out.
         maximumContentSizeCategory = .extraExtraLarge
         line.backgroundColor = Theme.hairline
-        mode.onTap = { [weak self] in self?.onMode?() }
-        let modeHold = UILongPressGestureRecognizer(target: self, action: #selector(holdMode))
-        modeHold.minimumPressDuration = 0.35
-        modeHold.delegate = self
-        mode.addGestureRecognizer(modeHold)
+        more.configuration?.image = .symbol("ellipsis", size: 14, weight: .semibold)
+        more.configuration?.baseForegroundColor = Theme.text
+        more.configuration?.contentInsets = .init(top: 0, leading: 14, bottom: 0, trailing: 14)
+        more.setFill(Theme.functionKey, pressed: Theme.functionKeyPressed)
+        more.accessibilityIdentifier = "shortcuts"
+        more.accessibilityLabel = String(localized: "Settings and glossary")
+        more.isHidden = true
+        more.addAction(UIAction { [weak self] _ in self?.openShortcuts() }, for: .touchUpInside)
 
         middle.configuration?.imagePadding = 5
         middle.configuration?.contentInsets = .init(top: 0, leading: 11, bottom: 0, trailing: 11)
@@ -75,14 +78,14 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         hold.delegate = self
         mic.addGestureRecognizer(hold)
 
-        for button in [mode, mic] {
+        for button in [more, mic] {
             button.setContentCompressionResistancePriority(.required, for: .horizontal)
             button.setContentHuggingPriority(.required, for: .horizontal)
         }
         let space = UIStackView(arrangedSubviews: [middle])
         space.axis = .vertical
         space.alignment = .center
-        for view in [mode, space, mic] { row.addArrangedSubview(view) }
+        for view in [more, space, mic] { row.addArrangedSubview(view) }
         row.spacing = 6
         row.alignment = .fill
         for view in [line, row] {
@@ -109,12 +112,8 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
 
     func use(_ metrics: KeyboardMetrics) {
         mic.diameter = metrics.micButton
-        mode.setCapsule(inset: (metrics.topBar - 30) / 2, stroke: Theme.hairline)
+        more.setCapsule(inset: (metrics.topBar - 30) / 2, stroke: Theme.hairline)
         middle.setCapsule(inset: (metrics.topBar - 28) / 2)
-    }
-
-    func show(mode newMode: DictationMode) {
-        mode.show(newMode)
     }
 
     func show(_ status: KeyboardStatus, isLive: Bool, message: KeyboardStatus.Message) {
@@ -162,7 +161,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
 
     /// A touch that is not worth holding stays with its button, which then sees a slow tap.
     override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-        recognizer.view === mic ? canHold?() ?? false : onPage != nil
+        canHold?() ?? false
     }
 
     @objc private func holdMic(_ recognizer: UILongPressGestureRecognizer) {
@@ -178,10 +177,6 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         }
     }
 
-    @objc private func holdMode(_ recognizer: UILongPressGestureRecognizer) {
-        if recognizer.state == .began { openShortcuts() }
-    }
-
     // MARK: Shortcuts into the app
 
     private var pages: [(AppPage, String, String)] {
@@ -191,24 +186,17 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         ]
     }
 
-    /// VoiceOver offers them on the mode button, because holding is not its way.
     private func updateShortcuts() {
-        guard let onPage else {
-            closeShortcuts()
-            mode.accessibilityCustomActions = nil
-            return
-        }
-        mode.accessibilityCustomActions = pages.map { page, title, _ in
-            UIAccessibilityCustomAction(name: title) { _ in
-                onPage(page)
-                return true
-            }
-        }
+        if onPage == nil { closeShortcuts() }
+        more.isHidden = onPage == nil || shortcuts != nil
     }
 
     private func openShortcuts() {
         guard shortcuts == nil else { return }
-        let close = makeShortcut(String(localized: "Close"), "xmark", showsTitle: false) {}
+        let close = makeShortcut(String(localized: "Close"), "xmark", showsTitle: false) { [weak self] in
+            // VoiceOver goes back to where it came from.
+            UIAccessibility.post(notification: .layoutChanged, argument: self?.more)
+        }
         close.accessibilityIdentifier = "shortcuts-close"
         let buttons = pages.map { page, title, symbol in
             let button = makeShortcut(title, symbol, showsTitle: true) { [weak self] in self?.onPage?(page) }
@@ -219,7 +207,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         stack.spacing = 6
         row.insertArrangedSubview(stack, at: 0)
         shortcuts = stack
-        mode.isHidden = true
+        more.isHidden = true
         middle.isHidden = true
         UIAccessibility.post(notification: .layoutChanged, argument: buttons.first)
     }
@@ -228,7 +216,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         guard let shortcuts else { return }
         shortcuts.removeFromSuperview()
         self.shortcuts = nil
-        mode.isHidden = false
+        more.isHidden = onPage == nil
         middle.isHidden = shown == nil
     }
 

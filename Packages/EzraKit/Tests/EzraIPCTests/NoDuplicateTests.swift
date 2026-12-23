@@ -30,7 +30,7 @@ import Testing
             var trace: [Int] = []
             var dictation = 0
             for _ in 0..<100 {
-                let step = Int.random(in: 0..<19, using: &random)
+                let step = Int.random(in: 0..<18, using: &random)
                 trace.append(step)
                 switch step {
                 case 0: world.launchHost()
@@ -55,9 +55,7 @@ import Testing
                 case 15:
                     let ends = Int.random(in: 0..<4, using: &random) == 0
                     world.setSession(expiresAt: ends ? nil : world.now.addingTimeInterval(900))
-                case 16:
-                    world.client.setMode(Bool.random(using: &random) ? .prompt : .dictation, now: world.now)
-                case 17: world.client.finish(mode: .dictation, now: world.now)
+                case 16: world.client.finish(now: world.now)
                 default:
                     world.wait([0.1, 0.5, 5, 700].randomElement(using: &random)!)
                     if Int.random(in: 0..<4, using: &random) == 0 { world.field = UUID() }
@@ -84,7 +82,7 @@ import Testing
             let inserted = Counter()
             try KeyboardStore(directory: directory).writeIntent(
                 IntentRecord(
-                    requestId: id, seq: 1, desired: .record, mode: .prompt, createdAt: now, expiresAt: now))
+                    requestId: id, seq: 1, desired: .record, createdAt: now, expiresAt: now))
             await withTaskGroup(of: Void.self) { group in
                 for _ in 0..<4 {
                     group.addTask {

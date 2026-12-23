@@ -15,6 +15,7 @@ final class TypingUITests: KeyboardTestCase {
         XCTAssertTrue(key("q").exists, "typing comes first")
         let notice = app.buttons["notice"]
         XCTAssertFalse(notice.exists)
+        XCTAssertFalse(app.buttons["shortcuts"].exists, "the keyboard cannot open the app")
         screenshot("no-full-access")
 
         // The microphone explains, and does nothing else.
@@ -81,19 +82,13 @@ final class TypingUITests: KeyboardTestCase {
         waitForValue("ab ", of: field)
     }
 
-    func testModeIsRememberedAndTheGlobeLeaves() {
+    func testTheGlobeLeaves() {
         openSampleField()
-        selectMode("Dictation")
-        app.terminate()
-        openSampleField()
-        waitForValue("Dictation", of: app.buttons["mode"])
-        selectMode("Prompt")
-
         // iPhones without a home button show Apple's globe below the keyboard, and then ours must be gone.
         let globe = app.buttons["globe-key"]
         if globe.exists {
             globe.tap()
-            XCTAssertTrue(app.buttons["mode"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["mic-button"].waitForNonExistence(timeout: 5))
         } else {
             XCTAssertTrue(app.buttons["Next keyboard"].exists)
         }
@@ -105,18 +100,18 @@ final class TypingUITests: KeyboardTestCase {
         let field = openSampleField()
         XCUIDevice.shared.orientation = .landscapeLeft
         let title = app.navigationBars[keyboardName]
-        let mode = app.buttons["mode"]
+        let mic = app.buttons["mic-button"]
         for text in ["", "hi"] {
             for letter in text { type(String(letter)) }
             let isClear = NSPredicate { _, _ in
                 MainActor.assumeIsolated {
-                    field.frame.minY >= title.frame.maxY + 12 && field.frame.maxY <= mode.frame.minY
+                    field.frame.minY >= title.frame.maxY + 12 && field.frame.maxY <= mic.frame.minY
                 }
             }
             let done = XCTNSPredicateExpectation(predicate: isClear, object: nil)
             XCTAssertEqual(
                 XCTWaiter().wait(for: [done], timeout: 10), .completed,
-                "title \(title.frame), field \(field.frame), keyboard \(mode.frame)")
+                "title \(title.frame), field \(field.frame), keyboard \(mic.frame)")
         }
         waitForValue("hi", of: field)
         screenshot("landscape")

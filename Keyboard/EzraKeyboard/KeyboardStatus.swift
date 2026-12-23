@@ -10,7 +10,7 @@ enum KeyboardStatus: Equatable {
     case dictation(DictationClient.State)
 
     struct Message: Equatable {
-        /// Fits between the mode and the microphone.
+        /// Fits between the button on the left and the microphone.
         let title: String
         /// What to do next. There is only room to say it, not to show it.
         var advice: String?

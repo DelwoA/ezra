@@ -9,15 +9,14 @@ final class DictationUITests: KeyboardTestCase {
         setFullAccess(true)
     }
 
-    func testDictatesInBothModesAndUndoesOnlyItsOwnText() {
+    func testDictatesAndUndoesOnlyItsOwnText() {
         let field = openSampleField()
         waitUntilReady()
         type("h", "i")
-        selectMode("Prompt")
         startListening()
         screenshot("listening")
         app.buttons["done"].tap()
-        waitForValue("hi " + Self.promptTranscript, of: field)
+        waitForValue("hi " + Self.cleanTranscript, of: field)
         waitForKeys()
         screenshot("inserted")
 
@@ -26,19 +25,17 @@ final class DictationUITests: KeyboardTestCase {
         waitForValue("hi", of: field)
         XCTAssertFalse(app.buttons["undo"].exists, "it works once")
 
-        selectMode("Dictation")
         dictate()
-        waitForValue("hi " + Self.rawTranscript, of: field)
+        waitForValue("hi " + Self.cleanTranscript, of: field)
 
         // After any key, undo is gone, so it cannot remove what the user typed.
         XCTAssertTrue(app.buttons["undo"].waitForExistence(timeout: 5))
         type("space")
-        waitForValue("hi " + Self.rawTranscript + " ", of: field)
+        waitForValue("hi " + Self.cleanTranscript + " ", of: field)
         XCTAssertTrue(app.buttons["undo"].waitForNonExistence(timeout: 5))
         type("delete")
-        waitForValue("hi " + Self.rawTranscript, of: field)
+        waitForValue("hi " + Self.cleanTranscript, of: field)
         XCTAssertFalse(app.buttons["undo"].exists, "it does not come back when the text looks the same")
-        selectMode("Prompt")
     }
 
     func testCancelInsertsNothing() {
@@ -53,22 +50,21 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertEqual(field.value as? String, "x")
     }
 
-    /// The options in the app reach the keyboard while it is on screen.
-    func testTheOptionsInTheAppChangeTheKeyboard() {
+    func testFillersStayWhileTheSwitchIsOff() {
+        setRemovesFillers(false)
         let field = openSampleField()
         waitUntilReady()
-        selectMode("Prompt")
-        app.terminate()
-
-        openSampleField()
-        chooseDefaultMode("Dictation")
-        openKeyboardAgain(on: field)
-        waitForValue("Dictation", of: app.buttons["mode"])
+        dictate()
+        waitForValue(Self.rawTranscript, of: field)
+        waitForKeys()
 
         // Leave it as it was for the other tests.
-        chooseDefaultMode("Prompt")
-        openKeyboardAgain(on: field)
-        waitForValue("Prompt", of: app.buttons["mode"])
+        setRemovesFillers(true)
+        openSampleField()
+        waitUntilReady()
+        dictate()
+        waitForValue(Self.cleanTranscript, of: field)
+        waitForKeys()
     }
 
     func testTheGlossaryChangesDictatedText() {
@@ -88,7 +84,6 @@ final class DictationUITests: KeyboardTestCase {
 
         let field = openSampleField()
         waitUntilReady()
-        selectMode("Prompt")
         dictate()
         waitForValue("Write parseDate() that parses the date and add a test for it.", of: field)
 
@@ -111,7 +106,6 @@ final class DictationUITests: KeyboardTestCase {
         let search = openSearchInAnotherApp()
         waitForStatus(beginningWith: "Tap to open", in: settings)
         screenshot("session-off")
-        selectMode("Prompt", in: settings)
 
         settings.buttons["mic-button"].tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "the keyboard must open the app")
@@ -132,10 +126,10 @@ final class DictationUITests: KeyboardTestCase {
         let chip = settings.buttons["insert-last"]
         if chip.waitForExistence(timeout: 4) {
             screenshot("chip")
-            XCTAssertNotEqual(search.value as? String, Self.promptTranscript)
+            XCTAssertNotEqual(search.value as? String, Self.cleanTranscript)
             chip.tap()
         }
-        waitForValue(Self.promptTranscript, of: search)
+        waitForValue(Self.cleanTranscript, of: search)
         XCTAssertFalse(chip.exists)
         screenshot("back")
 
@@ -146,7 +140,7 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertTrue(app.tabBars.buttons["Setup"].isHittable)
         settings.activate()
         XCTAssertFalse(chip.waitForExistence(timeout: 3))
-        XCTAssertEqual(search.value as? String, Self.promptTranscript)
+        XCTAssertEqual(search.value as? String, Self.cleanTranscript)
     }
 
     /// A cover would wait behind the open editor, and the user would see no reason to go back.
@@ -179,11 +173,10 @@ final class DictationUITests: KeyboardTestCase {
     func testHoldToTalkInsertsOnReleaseAndCancelsToTheLeft() {
         let field = openSampleField()
         waitUntilReady()
-        selectMode("Prompt")
         // Without a session, a long press is a slow tap: the sheet stays until the user is done.
         // The first dictation starts the session.
         dictate()
-        waitForValue(Self.promptTranscript, of: field)
+        waitForValue(Self.cleanTranscript, of: field)
         waitForKeys()
         type("space")
         waitUntilReady()
@@ -196,25 +189,11 @@ final class DictationUITests: KeyboardTestCase {
             thenHoldForDuration: 0.3)
         waitForKeys()
         XCTAssertFalse(app.buttons["undo"].waitForExistence(timeout: 3), "it was thrown away")
-        waitForValue(Self.promptTranscript + " ", of: field)
+        waitForValue(Self.cleanTranscript + " ", of: field)
 
         mic.press(forDuration: 2)
-        waitForValue(Self.promptTranscript + " " + Self.promptTranscript, of: field)
+        waitForValue(Self.cleanTranscript + " " + Self.cleanTranscript, of: field)
         waitForKeys()
-    }
-
-    func testTheModeCanChangeDuringARecording() {
-        let field = openSampleField()
-        waitUntilReady()
-        selectMode("Prompt")
-        startListening()
-        selectMode("Dictation")
-        XCTAssertTrue(app.staticTexts["elapsed"].exists, "the recording goes on")
-        screenshot("mode-while-listening")
-        app.buttons["done"].tap()
-        waitForValue(Self.rawTranscript, of: field)
-        waitForKeys()
-        selectMode("Prompt")
     }
 
     /// The Setup page once nothing is missing, and the shortcuts from the keyboard into the app.
@@ -222,7 +201,7 @@ final class DictationUITests: KeyboardTestCase {
         let field = openSampleField()
         waitUntilReady()
         dictate()
-        waitForValue(Self.promptTranscript, of: field)
+        waitForValue(Self.cleanTranscript, of: field)
         XCTAssertTrue(app.staticTexts["The keyboard is connected and works"].waitForExistence(timeout: 5))
         app.terminate()
         app.launch()
@@ -237,10 +216,17 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 5))
 
         openKeyboardAgain(on: field)
-        app.buttons["mode"].press(forDuration: 0.8)
+        let shortcuts = app.buttons["shortcuts"]
+        shortcuts.tap()
         let glossary = app.buttons["shortcut-glossary"]
         XCTAssertTrue(glossary.waitForExistence(timeout: 5))
+        XCTAssertFalse(shortcuts.exists, "they take its place")
         screenshot("shortcuts")
+        app.buttons["shortcuts-close"].tap()
+        XCTAssertTrue(shortcuts.waitForExistence(timeout: 5))
+        XCTAssertFalse(glossary.exists)
+        shortcuts.tap()
+        XCTAssertTrue(glossary.waitForExistence(timeout: 5))
         glossary.tap()
         XCTAssertTrue(app.navigationBars["Glossary"].waitForExistence(timeout: 10))
     }
@@ -281,18 +267,18 @@ final class DictationUITests: KeyboardTestCase {
             line: line)
     }
 
-    private func chooseDefaultMode(_ name: String) {
-        // The keyboard covers the tabs, and scrolling closes it.
-        app.swipeDown()
+    private func setRemovesFillers(_ isOn: Bool) {
+        app.launchArguments = ["--demo"]
+        app.launch()
         app.tabBars.buttons["Customize"].tap()
-        let picker = app.buttons["default-mode"].firstMatch
-        XCTAssertTrue(picker.waitForExistence(timeout: 5))
-        picker.tap()
-        app.buttons[name].firstMatch.tap()
-        app.tabBars.buttons["Setup"].tap()
+        let toggle = app.switches["fillers"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        let value = isOn ? "1" : "0"
+        if toggle.value as? String != value { flip(toggle) }
+        waitForValue(value, of: toggle)
     }
 
-    /// Scrolling and the menu close the keyboard.
+    /// The keyboard is gone after a new start or after scrolling.
     private func openKeyboardAgain(on field: XCUIElement) {
         for _ in 0..<3 where !field.isHittable { app.swipeDown() }
         field.tap()
