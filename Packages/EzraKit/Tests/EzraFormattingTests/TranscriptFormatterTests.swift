@@ -2,7 +2,7 @@ import EzraFormatting
 import Testing
 
 @Suite struct TranscriptFormatterTests {
-    private let prompt = TranscriptFormatter(options: .prompt)
+    private let formatter = TranscriptFormatter(removesFillers: true)
 
     @Test(arguments: [
         ("Um, create a SwiftUI view.", "Create a SwiftUI view."),
@@ -20,8 +20,8 @@ import Testing
         ("Is it done, um?", "Is it done?"),
         ("Um.", ""),
     ])
-    func promptModeRemovesFillers(raw: String, expected: String) {
-        #expect(prompt.format(raw) == expected)
+    func removesFillers(raw: String, expected: String) {
+        #expect(formatter.format(raw) == expected)
     }
 
     @Test(arguments: [
@@ -32,26 +32,26 @@ import Testing
         "Rename um_count to total.",
         "A plain sentence, with a comma.",
     ])
-    func promptModeKeepsRealWords(text: String) {
-        #expect(prompt.format(text) == text)
+    func keepsRealWords(text: String) {
+        #expect(formatter.format(text) == text)
     }
 
-    @Test func dictationModeKeepsTheWording() {
-        let formatter = TranscriptFormatter(options: .dictation)
+    @Test func keepsTheWordingWithTheSwitchOff() {
+        let formatter = TranscriptFormatter(removesFillers: false)
         #expect(formatter.format("  Um, I think, uh, yes. \n") == "Um, I think, uh, yes.")
     }
 
-    @Test func bothModesUseTheGlossary() throws {
+    @Test func theGlossaryWorksWithAndWithoutFillers() throws {
         let glossary = try Glossary(entries: [.init(spoken: "whisper kit", replacement: "WhisperKit")])
         let raw = "Um, use whisper um kit"
-        #expect(TranscriptFormatter(options: .prompt, glossary: glossary).format(raw) == "Use WhisperKit")
+        #expect(TranscriptFormatter(removesFillers: true, glossary: glossary).format(raw) == "Use WhisperKit")
         #expect(
-            TranscriptFormatter(options: .dictation, glossary: glossary).format("Um, use whisper kit")
+            TranscriptFormatter(removesFillers: false, glossary: glossary).format("Um, use whisper kit")
                 == "Um, use WhisperKit")
     }
 
     @Test(arguments: ["", "   \n "])
     func silenceGivesNoText(raw: String) {
-        #expect(prompt.format(raw).isEmpty)
+        #expect(formatter.format(raw).isEmpty)
     }
 }

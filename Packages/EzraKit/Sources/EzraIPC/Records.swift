@@ -1,7 +1,8 @@
 import Foundation
 
 // The files the host app and the keyboard exchange. Section 5 of ARCHITECTURE_AND_PLAN.md is the contract.
-// Changing or removing a field means raising `IPCVersion.current`. Adding an optional field does not.
+// Changing a field, or removing one that a reader still needs, means raising `IPCVersion.current`. Adding an
+// optional field does not, and neither does removing one that nobody reads: decoding skips what it does not know.
 
 public enum IPCVersion {
     public static let current = 1
@@ -10,11 +11,6 @@ public enum IPCVersion {
 /// A record that is stored as one JSON file. Readers ignore versions they do not know.
 public protocol IPCRecord: Codable, Equatable, Sendable {
     var v: Int { get }
-}
-
-public enum DictationMode: String, Codable, CaseIterable, Sendable {
-    case prompt
-    case dictation
 }
 
 /// `intent.json`, written by the keyboard: what the user wants now.
@@ -29,19 +25,14 @@ public struct IntentRecord: IPCRecord {
     public let requestId: UUID
     public let seq: Int
     public let desired: Desired
-    /// How to format the text. It may change while the request is recorded, and the newest one counts.
-    public let mode: DictationMode
     public let createdAt: Date
     public let expiresAt: Date
 
-    public init(
-        requestId: UUID, seq: Int, desired: Desired, mode: DictationMode, createdAt: Date, expiresAt: Date
-    ) {
+    public init(requestId: UUID, seq: Int, desired: Desired, createdAt: Date, expiresAt: Date) {
         v = IPCVersion.current
         self.requestId = requestId
         self.seq = seq
         self.desired = desired
-        self.mode = mode
         self.createdAt = createdAt
         self.expiresAt = expiresAt
     }
@@ -105,8 +96,6 @@ public struct StatusRecord: IPCRecord {
     /// When the session ends without another use. Nil without a session.
     public var sessionExpiresAt: Date?
     public var hapticsEnabled: Bool
-    /// The mode the user chose in the app. Nil from a host without this field, and the keyboard then keeps its own.
-    public var defaultMode: DictationMode?
     /// Nil from a host without this field means `standard`.
     public var hapticStrength: KeyboardOptions.HapticStrength?
     /// Nil from a host without this field, and the keyboard then keeps the colours it has.
@@ -117,7 +106,7 @@ public struct StatusRecord: IPCRecord {
         hostLaunchId: UUID, updatedAt: Date, requestId: UUID? = nil, ackedSeq: Int? = nil,
         phase: Phase = .idle, recordingStartedAt: Date? = nil,
         setup: Setup, canRecord: Bool? = nil, sessionExpiresAt: Date? = nil, hapticsEnabled: Bool = true,
-        defaultMode: DictationMode? = nil, hapticStrength: KeyboardOptions.HapticStrength? = nil,
+        hapticStrength: KeyboardOptions.HapticStrength? = nil,
         appearance: KeyboardOptions.Appearance? = nil, error: Failure? = nil
     ) {
         v = IPCVersion.current
@@ -131,7 +120,6 @@ public struct StatusRecord: IPCRecord {
         self.canRecord = canRecord
         self.sessionExpiresAt = sessionExpiresAt
         self.hapticsEnabled = hapticsEnabled
-        self.defaultMode = defaultMode
         self.hapticStrength = hapticStrength
         self.appearance = appearance
         self.error = error

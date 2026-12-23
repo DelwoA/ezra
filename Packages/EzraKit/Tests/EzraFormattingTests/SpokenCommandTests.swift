@@ -2,7 +2,7 @@ import EzraFormatting
 import Testing
 
 @Suite struct SpokenCommandTests {
-    private let formatter = TranscriptFormatter(options: .dictation)
+    private let formatter = TranscriptFormatter(removesFillers: false)
 
     @Test(arguments: [
         ("First point. New line. Second point.", "First point.\nSecond point."),
@@ -41,13 +41,13 @@ import Testing
 
     @Test func aFillerBeforeACommandDoesNotHideIt() {
         let raw = "First. Um new line. Second."
-        #expect(TranscriptFormatter(options: .prompt).format(raw) == "First.\nSecond.")
-        #expect(formatter.format(raw) == raw, "Dictation mode keeps the wording")
+        #expect(TranscriptFormatter(removesFillers: true).format(raw) == "First.\nSecond.")
+        #expect(formatter.format(raw) == raw, "with the switch off the wording stays")
     }
 
     @Test func theGlossaryWorksNextToABreak() throws {
         let glossary = try Glossary(entries: [.init(spoken: "swift ui", replacement: "SwiftUI")])
-        let formatter = TranscriptFormatter(options: .prompt, glossary: glossary)
+        let formatter = TranscriptFormatter(removesFillers: true, glossary: glossary)
         #expect(formatter.format("Use swift ui. New line. Swift UI rocks.") == "Use SwiftUI.\nSwiftUI rocks.")
     }
 }

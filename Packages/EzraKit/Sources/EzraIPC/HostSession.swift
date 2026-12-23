@@ -7,10 +7,8 @@ import Foundation
 public final class HostSession {
     public enum Command: Equatable, Sendable {
         /// Start recording. If another dictation is running, it is replaced.
-        case start(requestId: UUID, mode: DictationMode)
-        /// The user chose another mode during the recording.
-        case setMode(requestId: UUID, mode: DictationMode)
-        case finish(requestId: UUID, mode: DictationMode)
+        case start(requestId: UUID)
+        case finish(requestId: UUID)
         case cancel(requestId: UUID)
     }
 
@@ -44,7 +42,6 @@ public final class HostSession {
         status.setup = setup
         status.hapticsEnabled = options.hapticsEnabled
         status.hapticStrength = options.hapticStrength
-        status.defaultMode = options.defaultMode
         status.appearance = options.appearance
         save(at: now)
     }
@@ -80,10 +77,10 @@ public final class HostSession {
         defer { save(at: now) }
         switch intent.desired {
         case .record:
-            // A request records at most once, so this can only be about its mode.
-            return isRecording ? .setMode(requestId: intent.requestId, mode: intent.mode) : nil
+            // A request records at most once. The keyboard asks again when it missed the first answer.
+            return nil
         case .finish:
-            return isRecording ? .finish(requestId: intent.requestId, mode: intent.mode) : nil
+            return isRecording ? .finish(requestId: intent.requestId) : nil
         case .cancel:
             let wasRunning = status.phase.isInProgress
             if status.phase == .ready { try? store.deleteResult(intent.requestId) }
@@ -119,7 +116,7 @@ public final class HostSession {
         switch intent.desired {
         case .record:
             status.phase = .preparing
-            return .start(requestId: intent.requestId, mode: intent.mode)
+            return .start(requestId: intent.requestId)
         case .finish:
             // Stopped before this host heard about the start.
             status.phase = .failed

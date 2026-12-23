@@ -6,7 +6,6 @@ This document defines how Ezra behaves for the person using it. The [architectur
 
 | Feature | v1 | v1.1 or later |
 |---|---|---|
-| Modes | Prompt and Dictation | More presets |
 | Microphone | Tap to start and stop; hold to talk during a warm session | Adjustable hold delay |
 | Editing | Space bar as a trackpad, swipe on delete for a word, two spaces for a full stop | Moving by line |
 | Undo | Last insertion | History |
@@ -23,7 +22,7 @@ The keyboard is the product. The app sets it up and holds the models, and has no
 |---|---|
 | Setup (opens first) | A list of what is still missing: model, microphone, keyboard with Full Access, and the steps in Settings. Once all is there, one card that also starts and ends a session. Below it, the Quick Test Pad to try the keyboard |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
-| Customize | Colours, default mode, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, the version |
+| Customize | Colours, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, the version |
 
 Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the Setup page shows only the test pad with two lines, because the title and the keyboard leave less than 100 points between them.
 
@@ -35,7 +34,7 @@ The extension is UIKit only. It shows the keys, or the listening sheet in front 
 
 ```
 +------------------------------------------------+
-| [Prompt]        Undo or a message        (mic) |
+| [...]           Undo or a message        (mic) |
 |  q   w   e   r   t   y   u   i   o   p         |
 |    a   s   d   f   g   h   j   k   l           |
 | [shift]  z   x   c   v   b   n   m   [delete]  |
@@ -50,9 +49,9 @@ The extension is UIKit only. It shows the keys, or the listening sheet in front 
 - Two quick spaces after a word type a full stop and a space.
 - Return is orange where it sends, searches, goes somewhere or is done.
 - Not in v1: automatic capitals while typing, and accents on a long press.
-- The bar above the keys has the mode on the left and the orange microphone on the right. Between them there is nothing most of the time, so nothing distracts. Undo, Insert last or one short message appears there when there is a reason.
+- The bar above the keys has a small button on the left and the orange microphone on the right. Between them there is nothing most of the time, so nothing distracts. Undo, Insert last or one short message appears there when there is a reason.
 - A green dot and a ring on the microphone mean that a session is running, so a dictation starts at once and without opening the app.
-- Holding the mode button shows two shortcuts into the app: its settings and the glossary. They are there only while the handoff is allowed. With VoiceOver they are actions on the mode button.
+- The button on the left shows two shortcuts into the app: its settings and the glossary. X closes them, and so does the next key. The button is there only while the keyboard may open the app, so not without Full Access and not with the handoff turned off.
 - The space bar shows the keyboard's name. VoiceOver says "space".
 - The keys must work without Full Access and without a model. App Review guideline 4.4.1 requires this.
 - The globe key appears when `needsInputModeSwitchKey` is true.
@@ -62,7 +61,7 @@ The extension is UIKit only. It shows the keys, or the listening sheet in front 
 
 ```
 +------------------------------------------------+
-| (X)               [Prompt]                 (✓) |
+| (X)                                        (✓) |
 |                                                |
 |               orange waveform                  |
 |               0:07 · Listening…                |
@@ -73,7 +72,6 @@ The extension is UIKit only. It shows the keys, or the listening sheet in front 
 
 - It covers the whole keyboard exactly as long as a dictation runs, also when the user comes back from the app in the middle of a recording.
 - X discards the recording. The check mark stops it and inserts the text.
-- The mode can still change until the recording ends. The newest choice counts.
 - The time turns amber for the last 10 seconds of the 5 minutes.
 - The hint at the bottom appears only while a finger holds the microphone.
 
@@ -122,21 +120,18 @@ Every failure names its cause: microphone permission missing, model missing, int
 
 Since iOS 26.4 an app cannot return the user automatically, so no text in Ezra may promise that.
 
-`EzraFeatureFlags.coldHandoffEnabled` controls this route. When it is off, the mic says "Open Ezra to arm the mic" and launches nothing, and the shortcuts and arrows are gone. The same message appears if iOS refuses to open the app. The keyboard must be complete enough to ship that way.
+`EzraFeatureFlags.coldHandoffEnabled` controls this route. When it is off, the mic says "Open Ezra to arm the mic" and launches nothing, and the arrows and the button for the shortcuts are gone. The same message appears if iOS refuses to open the app. The keyboard must be complete enough to ship that way.
 
-## Modes
+## Formatting
 
-The button on the left of the top bar switches modes. The one on the listening sheet does the same for the dictation that is running. The app sets the default mode. The latest choice counts: a new default in the app replaces the keyboard's mode, and the keyboard then remembers its own changes. Both modes use one formatter with different options.
+There is one way to dictate: tap the microphone, speak, and the text is inserted. The app formats every dictation in this order:
 
-| Step | Prompt | Dictation |
-|---|---|---|
-| Trim outer whitespace | Yes | Yes |
-| Remove "um", "uh", "erm" | Yes, unless turned off in the app | No |
-| Spoken commands | Yes | Yes |
-| Glossary | Yes | Yes |
-| Spacing around the cursor | Yes | Yes |
+1. Trim the whitespace around the text.
+2. Remove "um", "uh" and "erm". This is on by default, and a switch in Customize turns it off.
+3. Carry out spoken commands.
+4. Apply the glossary.
 
-The steps run in this order, so "um, new line" still works in Prompt mode. Words such as "like" and "you know" stay, because they are often meant. Filler removal and spoken commands apply to English only in v1.
+The keyboard then adds the spaces that fit the cursor. Because of the order, "um, new line" still works while fillers are removed. Words such as "like" and "you know" stay, because they are often meant. Filler removal and spoken commands apply to English only in v1.
 
 ## Spoken commands
 
@@ -179,7 +174,6 @@ The keyboard's own insertion also triggers the text-changed callbacks, sometimes
 | Key press | Light impact, at 40%, 65% or 100% for Subtle, Standard and Crisp |
 | Trackpad starts, word deleted, or lifting the finger now cancels | Light impact |
 | Cursor moves by one character | Selection |
-| Mode change | Selection |
 | Recording starts | Medium impact, before capture opens |
 | Recording stops | Rigid impact |
 | Text inserted | Success |
@@ -257,5 +251,5 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Waveform | One layer and 24 numbers |
 | QWERTY | One view, drawn once per key press or layer change, and one small view for the letter above the finger. It goes when iOS warns about memory |
 | Haptics | Six system generators |
-| Glossary, commands, modes | None; they run in the app |
+| Glossary, commands, filler words | None; they run in the app |
 | Session countdown | None; the app and Live Activity own it |

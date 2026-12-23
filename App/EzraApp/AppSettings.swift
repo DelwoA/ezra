@@ -31,20 +31,18 @@ enum SessionTimeout: Int, CaseIterable, Identifiable {
 final class AppSettings {
     private enum Key {
         static let activeModel = "activeModelID"
-        static let defaultMode = "dictationMode"
         static let removesFillers = "removesFillers"
         static let sessionTimeout = "sessionTimeoutMinutes"
         static let haptics = "hapticsEnabled"
         static let hapticStrength = "hapticStrength"
         static let appearance = "appearance"
+        /// Written by earlier builds, and read by nobody now.
+        static let unused = "dictationMode"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
 
     var activeModelID: String? { didSet { defaults.set(activeModelID, forKey: Key.activeModel) } }
-    /// The keyboard starts with this mode. The user can switch it there.
-    var defaultMode: DictationMode { didSet { defaults.set(defaultMode.rawValue, forKey: Key.defaultMode) } }
-    /// Applies to Prompt mode. Dictation mode always keeps the wording.
     var removesFillers: Bool { didSet { defaults.set(removesFillers, forKey: Key.removesFillers) } }
     var sessionTimeout: SessionTimeout {
         didSet { defaults.set(sessionTimeout.rawValue, forKey: Key.sessionTimeout) }
@@ -61,14 +59,13 @@ final class AppSettings {
     /// The choices that the keyboard follows too.
     var keyboardOptions: KeyboardOptions {
         KeyboardOptions(
-            hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength, defaultMode: defaultMode,
-            appearance: appearance)
+            hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength, appearance: appearance)
     }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        defaults.removeObject(forKey: Key.unused)
         activeModelID = defaults.string(forKey: Key.activeModel)
-        defaultMode = Self.choice(Key.defaultMode, in: defaults) ?? .prompt
         removesFillers = Self.isOn(Key.removesFillers, in: defaults)
         sessionTimeout = Self.sessionTimeout(in: defaults)
         hapticsEnabled = Self.isOn(Key.haptics, in: defaults)
@@ -80,7 +77,6 @@ final class AppSettings {
     /// then answers as if nothing had been saved.
     func reload() {
         activeModelID = defaults.string(forKey: Key.activeModel)
-        defaultMode = Self.choice(Key.defaultMode, in: defaults) ?? .prompt
         removesFillers = Self.isOn(Key.removesFillers, in: defaults)
         sessionTimeout = Self.sessionTimeout(in: defaults)
         hapticsEnabled = Self.isOn(Key.haptics, in: defaults)

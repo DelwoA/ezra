@@ -8,7 +8,6 @@ final class Haptics {
         /// The space bar became a trackpad, a word was deleted, or lifting the finger now cancels.
         case threshold
         case cursorStep
-        case modeChange
         case recordingStart
         case recordingStop
         case inserted
@@ -44,7 +43,7 @@ final class Haptics {
         case .threshold, .cancelled:
             light.impactOccurred()
             light.prepare()
-        case .modeChange, .cursorStep:
+        case .cursorStep:
             selection.selectionChanged()
             selection.prepare()
         case .recordingStart:

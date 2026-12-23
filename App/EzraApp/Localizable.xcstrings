@@ -58,12 +58,6 @@
     "%lld entries" : {
 
     },
-    "**Dictation** keeps your wording. For emails, prose and quotes." : {
-
-    },
-    "**Prompt** removes filler words, if that is on. For AI chats, messages and quick notes." : {
-
-    },
     "1 hour" : {
 
     },
@@ -124,9 +118,6 @@
     "Best accuracy" : {
 
     },
-    "Both use spoken commands and the glossary." : {
-
-    },
     "Cancel" : {
 
     },
@@ -155,9 +146,6 @@
 
     },
     "Dark" : {
-
-    },
-    "Default mode" : {
 
     },
     "Delete" : {
@@ -397,9 +385,6 @@
     "Private Whisper dictation inside any app. Your voice never leaves this iPhone." : {
 
     },
-    "Prompt" : {
-
-    },
     "Quick Test Pad" : {
 
     },
@@ -415,7 +400,7 @@
     "Recordings are kept in memory only until they are transcribed." : {
 
     },
-    "Remove \"um\" and \"uh\" in Prompt mode" : {
+    "Remove \"um\" and \"uh\"" : {
 
     },
     "Repair" : {

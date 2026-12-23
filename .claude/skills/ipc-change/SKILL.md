@@ -20,7 +20,8 @@ The keyboard and the app are two processes. Either can stop between any two line
 ## Versions
 
 - Adding an optional field: keep `IPCVersion.current`. Say in a comment what nil means, because an older process leaves it out.
-- Removing or renaming a field, or changing its meaning: raise `IPCVersion.current`. The other side then ignores the file, so check that both sides recover from that.
+- Removing a field that no current reader needs: keep `IPCVersion.current`. Decoding skips it in files from an older build, and the app and the keyboard always ship together. Add a test that reads an old file.
+- Renaming a field, changing its meaning, or removing one that a reader still needs: raise `IPCVersion.current`. The other side then ignores the file, so check that both sides recover from that. It also drops a dictation that still waits, and Setup forgets that it saw the keyboard.
 - Things the user typed, such as the glossary, do not belong in versioned IPC files. An update would lose them.
 
 ## Steps

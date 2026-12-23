@@ -61,7 +61,7 @@ Copy this section into "Notes" in App Store Connect.
 
 | API category | App | Keyboard | Live Activity |
 |---|---|---|---|
-| User defaults | `CA92.1`: settings | `CA92.1`: the chosen mode | Not used |
+| User defaults | `CA92.1`: settings | `CA92.1`: the chosen colours | Not used |
 | File timestamps | `C617.1`: our own files | `C617.1`: age of the level file | Not used |
 | Disk space | `E174.1`, `85F4.1`: check and show space before a download | Not used | Not used |
 | System boot time | Not used | `35F9.1`: double tap on Shift | Not used |

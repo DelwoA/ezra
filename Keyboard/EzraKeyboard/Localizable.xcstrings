@@ -46,9 +46,6 @@
     "Dictate" : {
 
     },
-    "Dictation" : {
-
-    },
     "Dictation needs it: Settings, General, Keyboard, Keyboards, %@. Typing works without it." : {
 
     },
@@ -112,9 +109,6 @@
     "Microphone level" : {
 
     },
-    "Mode" : {
-
-    },
     "Next keyboard" : {
 
     },
@@ -145,9 +139,6 @@
     "Opens the app and starts recording" : {
 
     },
-    "Prompt" : {
-
-    },
     "Ready" : {
 
     },
@@ -161,6 +152,9 @@
 
     },
     "Session ended, tap the mic" : {
+
+    },
+    "Settings and glossary" : {
 
     },
     "Shift" : {
@@ -179,12 +173,6 @@
 
     },
     "Swipe left to cancel" : {
-
-    },
-    "Switches to Dictation, which keeps your wording" : {
-
-    },
-    "Switches to Prompt, which is made for AI prompts" : {
 
     },
     "Symbols" : {

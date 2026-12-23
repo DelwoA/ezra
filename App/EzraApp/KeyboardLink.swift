@@ -65,7 +65,7 @@ final class KeyboardLink {
         answerProbe()
         // The user opened the app during a dictation, for example because iOS refused to transcribe in the
         // background. It must be clear that it goes on.
-        if isComingBack, handoff == nil, dictation.isRunning { handoff = dictation.request?.id }
+        if isComingBack, handoff == nil, dictation.isRunning { handoff = dictation.requestId }
         startPendingHandoff()
     }
 
@@ -149,21 +149,18 @@ final class KeyboardLink {
 
     /// The user closed the page that says to go back. A dictation that is still running is discarded.
     func closeHandoff() {
-        if dictation.isRunning, dictation.request?.id == handoff { dictation.cancel() }
+        if dictation.isRunning, dictation.requestId == handoff { dictation.cancel() }
         handoff = nil
     }
 
     private func readIntent() {
         switch session?.handleIntent(canRecord: canRecord, now: .now) {
-        case .start(let id, let mode):
+        case .start(let id):
             // A newer request from the keyboard in the app itself, whose own sheet shows it.
             if handoff != id { handoff = nil }
-            dictation.start(.init(id: id, mode: mode))
-        case .setMode(let id, let mode): dictation.setMode(mode, of: id)
-        case .finish(let id, let mode):
-            dictation.setMode(mode, of: id)
-            if dictation.request?.id == id { dictation.stop() }
-        case .cancel(let id): if dictation.request?.id == id { dictation.cancel() }
+            dictation.start(id)
+        case .finish(let id): if dictation.requestId == id { dictation.stop() }
+        case .cancel(let id): if dictation.requestId == id { dictation.cancel() }
         case nil: break
         }
     }

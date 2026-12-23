@@ -1,7 +1,7 @@
 import EzraIPC
 import UIKit
 
-/// The sheet in front of the keys during a dictation: cancel, the mode, done, and what the microphone hears.
+/// The sheet in front of the keys during a dictation: cancel, done, and what the microphone hears.
 final class ListeningSheetView: UIView {
     enum Content: Equatable {
         case starting
@@ -18,12 +18,10 @@ final class ListeningSheetView: UIView {
 
     var onCancel: (() -> Void)?
     var onDone: (() -> Void)?
-    var onMode: (() -> Void)?
 
     let waveform = WaveformView()
     private let cancelButton = UIButton(configuration: .plain())
     private let doneButton = UIButton(configuration: .plain())
-    private let mode = ModeButton(.sheet)
     private let time = UILabel()
     private let dot = UILabel()
     private let title = UILabel()
@@ -53,8 +51,6 @@ final class ListeningSheetView: UIView {
         doneButton.accessibilityLabel = String(localized: "Done")
         doneButton.accessibilityHint = String(localized: "Stops recording and inserts the text")
         doneButton.addAction(UIAction { [weak self] _ in self?.onDone?() }, for: .touchUpInside)
-        mode.setCapsule(inset: 8)
-        mode.onTap = { [weak self] in self?.onMode?() }
 
         time.font = .label(.monospacedSystemFont(ofSize: 14, weight: .medium), max: 22)
         time.accessibilityTraits.insert(.updatesFrequently)
@@ -78,7 +74,7 @@ final class ListeningSheetView: UIView {
         stage.spacing = 12
         let line = UIView()
         line.backgroundColor = Theme.hairline
-        for view in [cancelButton, doneButton, mode, stage, hint, line, globe].compactMap(\.self) {
+        for view in [cancelButton, doneButton, stage, hint, line, globe].compactMap(\.self) {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -107,9 +103,6 @@ final class ListeningSheetView: UIView {
             line.heightAnchor.constraint(equalToConstant: 0.5),
             cancelButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             doneButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
-            mode.centerXAnchor.constraint(equalTo: centerXAnchor),
-            mode.centerYAnchor.constraint(equalTo: cancelButton.centerYAnchor),
-            mode.heightAnchor.constraint(equalToConstant: 44),
             middle.topAnchor.constraint(equalTo: topAnchor, constant: 48),
             middle.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -46),
             stage.centerXAnchor.constraint(equalTo: centerXAnchor),
@@ -137,10 +130,6 @@ final class ListeningSheetView: UIView {
 
     func use(_ metrics: KeyboardMetrics) {
         waveformHeight?.constant = metrics.waveform
-    }
-
-    func show(mode newMode: DictationMode) {
-        mode.show(newMode)
     }
 
     func show(hint newHint: HoldHint?) {
@@ -175,8 +164,6 @@ final class ListeningSheetView: UIView {
         for view in [time, dot] { view.isHidden = elapsed == nil }
         if let elapsed { show(elapsed: elapsed) }
 
-        // The mode can change until the recording ends.
-        mode.isEnabled = !isWorking
         doneButton.isEnabled = elapsed != nil
         doneButton.alpha = elapsed != nil || isWorking ? 1 : 0.5
         doneButton.configuration?.showsActivityIndicator = isWorking

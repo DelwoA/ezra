@@ -5,9 +5,9 @@ import UIKit
 /// Connects the views, the text field and the dictation client. The rules are in the packages.
 final class KeyboardViewController: UIInputViewController {
     private enum DefaultsKey {
-        static let mode = "dictationMode"
-        static let appDefaultMode = "appDefaultMode"
         static let appearance = "appearance"
+        /// Written by earlier builds, and read by nobody now.
+        static let unused = ["dictationMode", "appDefaultMode"]
     }
     /// Fast enough for a smooth waveform.
     private static let tickInterval: TimeInterval = 0.1
@@ -24,10 +24,6 @@ final class KeyboardViewController: UIInputViewController {
     private var heightConstraint: NSLayoutConstraint?
     private var topBarHeight: NSLayoutConstraint?
 
-    private var modeChoice = ModeChoice(
-        mode: UserDefaults.standard.string(forKey: DefaultsKey.mode).flatMap(DictationMode.init),
-        appDefault: UserDefaults.standard.string(forKey: DefaultsKey.appDefaultMode)
-            .flatMap(DictationMode.init))
     private var layer = KeyLayer.letters
     private var shift = ShiftState()
     private var lastInsertion = LastInsertion()
@@ -54,11 +50,10 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        for key in DefaultsKey.unused { UserDefaults.standard.removeObject(forKey: key) }
         view.backgroundColor = Theme.background
         view.tintColor = Theme.accent
         topBar.translatesAutoresizingMaskIntoConstraints = false
-        topBar.show(mode: modeChoice.mode)
-        topBar.onMode = { [weak self] in self?.toggleMode() }
         topBar.onMic = { [weak self] in self?.tapMic() }
         topBar.onMiddle = { [weak self] in self?.perform($0) }
         topBar.canHold = { [weak self] in self?.canHoldToTalk ?? false }
@@ -166,7 +161,6 @@ final class KeyboardViewController: UIInputViewController {
             haptics.isEnabled = client.hapticsEnabled
             haptics.strength = client.hapticStrength
             if let appearance = client.appearance { apply(appearance) }
-            followDefaultMode(client.defaultMode)
             if let link { open(link) }
         }
         updateStatus()
@@ -176,7 +170,7 @@ final class KeyboardViewController: UIInputViewController {
         guard let client else { return explain() }
         lastInsertion.clear()
         isOpeningRefused = false
-        switch client.tapMic(mode: modeChoice.mode, field: fieldID, now: .now) {
+        switch client.tapMic(field: fieldID, now: .now) {
         case .started: haptics.play(.recordingStart)
         case .stopped: haptics.play(.recordingStop)
         case .cancelled: haptics.play(.cancelled)
@@ -259,7 +253,7 @@ final class KeyboardViewController: UIInputViewController {
             endHold()
             if hold.isCancelling {
                 cancel()
-            } else if client?.finish(mode: modeChoice.mode, now: .now) == true {
+            } else if client?.finish(now: .now) == true {
                 haptics.play(.recordingStop)
             }
             updateStatus()
@@ -428,27 +422,6 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Views
 
-    private func toggleMode() {
-        modeChoice.toggle()
-        saveMode()
-        client?.setMode(modeChoice.mode, now: .now)
-        haptics.play(.modeChange)
-    }
-
-    /// The user can also choose the mode in the app.
-    private func followDefaultMode(_ mode: DictationMode?) {
-        let previous = modeChoice
-        modeChoice.follow(appDefault: mode)
-        if modeChoice != previous { saveMode() }
-    }
-
-    private func saveMode() {
-        UserDefaults.standard.set(modeChoice.mode.rawValue, forKey: DefaultsKey.mode)
-        UserDefaults.standard.set(modeChoice.appDefault?.rawValue, forKey: DefaultsKey.appDefaultMode)
-        topBar.show(mode: modeChoice.mode)
-        sheet?.show(mode: modeChoice.mode)
-    }
-
     private func apply(_ appearance: KeyboardOptions.Appearance) {
         let style: UIUserInterfaceStyle =
             switch appearance {
@@ -473,9 +446,7 @@ final class KeyboardViewController: UIInputViewController {
             globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText, hasCircle: true) : nil)
         sheet.onCancel = { [weak self] in self?.cancel() }
         sheet.onDone = { [weak self] in self?.tapMic() }
-        sheet.onMode = { [weak self] in self?.toggleMode() }
         sheet.use(metrics)
-        sheet.show(mode: modeChoice.mode)
         self.sheet = sheet
         topBar.closeShortcuts()
         updateHoldHint()

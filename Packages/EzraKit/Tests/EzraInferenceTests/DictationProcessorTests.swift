@@ -26,16 +26,16 @@ import Testing
         await engine.prepare(TestModel.installed())
         let glossary = try Glossary(entries: [.init(spoken: "whisper kit", replacement: "WhisperKit")])
 
-        let prompt = try await dictate(
-            speech, engine: engine, formatter: TranscriptFormatter(options: .prompt, glossary: glossary))
-        #expect(prompt.text == "Ask WhisperKit to write a test.")
-        #expect(prompt.transcript.text == "Um, ask whisper kit to write a test.")
-        #expect(prompt.audioDuration == .seconds(1))
-        #expect(prompt.latency > .zero)
+        let clean = try await dictate(
+            speech, engine: engine, formatter: TranscriptFormatter(removesFillers: true, glossary: glossary))
+        #expect(clean.text == "Ask WhisperKit to write a test.")
+        #expect(clean.transcript.text == "Um, ask whisper kit to write a test.")
+        #expect(clean.audioDuration == .seconds(1))
+        #expect(clean.latency > .zero)
 
-        let dictation = try await dictate(
-            speech, engine: engine, formatter: TranscriptFormatter(options: .dictation))
-        #expect(dictation.text == "Um, ask whisper kit to write a test.")
+        let verbatim = try await dictate(
+            speech, engine: engine, formatter: TranscriptFormatter(removesFillers: false))
+        #expect(verbatim.text == "Um, ask whisper kit to write a test.")
         #expect(await engine.receivedAudio == [speech, speech], "the engine gets every sample")
     }
 
@@ -46,7 +46,7 @@ import Testing
         let engine = FakeSpeechEngine(responses: [.text(raw)])
         await engine.prepare(TestModel.installed())
         await #expect(throws: DictationError.noSpeech) {
-            try await dictate(speech, engine: engine, formatter: TranscriptFormatter(options: .prompt))
+            try await dictate(speech, engine: engine, formatter: TranscriptFormatter(removesFillers: true))
         }
     }
 
@@ -58,7 +58,7 @@ import Testing
         let engine = FakeSpeechEngine(responses: [.text(raw)])
         await engine.prepare(TestModel.installed())
         let result = try await dictate(
-            speech, engine: engine, formatter: TranscriptFormatter(options: .dictation))
+            speech, engine: engine, formatter: TranscriptFormatter(removesFillers: false))
         #expect(result.text == expected)
     }
 
@@ -69,7 +69,7 @@ import Testing
         await #expect(throws: DictationError.noSpeech) {
             try await dictate(
                 PCM16kMono(samples: Array(repeating: 0, count: samples)), engine: engine,
-                formatter: TranscriptFormatter(options: .dictation))
+                formatter: TranscriptFormatter(removesFillers: false))
         }
         #expect(await engine.receivedAudio.isEmpty)
     }
@@ -78,7 +78,7 @@ import Testing
         let engine = FakeSpeechEngine(responses: [.failure(EngineBroke())])
         await engine.prepare(TestModel.installed())
         await #expect(throws: EngineBroke.self) {
-            try await dictate(speech, engine: engine, formatter: TranscriptFormatter(options: .dictation))
+            try await dictate(speech, engine: engine, formatter: TranscriptFormatter(removesFillers: false))
         }
     }
 
@@ -121,7 +121,7 @@ import Testing
         await transcriber.untilReceived(1)
         processor.append(speech(seconds: 3))
         let glossary = try Glossary(entries: [.init(spoken: "on whisper kit", replacement: "on WhisperKit")])
-        let result = try await processor.finish(formatter: .init(options: .prompt, glossary: glossary))
+        let result = try await processor.finish(formatter: .init(removesFillers: true, glossary: glossary))
         #expect(result.text == "We ship on WhisperKit today.", "formatting sees across the seam")
         #expect(result.audioDuration == .seconds(20))
         #expect(result.transcript.segments.map(\.start) == [1, 16.8], "times count from the start")
@@ -134,7 +134,7 @@ import Testing
         ])
         let processor = DictationProcessor { await transcriber.transcribe($0) }
         processor.append(speech(seconds: 16) + pause + pause + pause)
-        #expect(try await processor.finish(formatter: .init(options: .prompt)).text == "Done.")
+        #expect(try await processor.finish(formatter: .init(removesFillers: true)).text == "Done.")
         #expect(await transcriber.received.count == 1)
     }
 
@@ -142,7 +142,7 @@ import Testing
         let transcriber = Transcriber([Transcript(text: "One."), Transcript(text: "(door closes)")])
         let processor = DictationProcessor { await transcriber.transcribe($0) }
         processor.append(speech(seconds: 16) + pause + speech(seconds: 1))
-        #expect(try await processor.finish(formatter: .init(options: .prompt)).text == "One.")
+        #expect(try await processor.finish(formatter: .init(removesFillers: true)).text == "One.")
         #expect(await transcriber.received.count == 2)
     }
 
@@ -153,7 +153,7 @@ import Testing
         let processor = DictationProcessor { try await engine.transcribe($0, options: .init()) }
         processor.append(speech(seconds: 16) + pause + speech(seconds: 3))
         await #expect(throws: EngineBroke.self) {
-            try await processor.finish(formatter: .init(options: .prompt))
+            try await processor.finish(formatter: .init(removesFillers: true))
         }
     }
 
@@ -161,7 +161,7 @@ import Testing
         let engine = FakeSpeechEngine(responses: [.text("Late")], delay: .seconds(600), isPrepared: true)
         let processor = DictationProcessor { try await engine.transcribe($0, options: .init()) }
         processor.append(speech(seconds: 1))
-        let work = Task { try await processor.finish(formatter: .init(options: .prompt)) }
+        let work = Task { try await processor.finish(formatter: .init(removesFillers: true)) }
         while await engine.receivedAudio.isEmpty { await Task.yield() }
         work.cancel()
         await #expect(throws: CancellationError.self) { try await work.value }

@@ -112,7 +112,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - The IPC contract, with every crash case in the architecture document covered by a test.
 - QWERTY, and a view for dictation. The Dictation Pad of M2 was replaced in M4 by the listening sheet.
 - Handoff behind `EzraFeatureFlags.coldHandoffEnabled`.
-- Formatter, modes, spoken commands and glossary.
+- Formatter, filler words, spoken commands and glossary.
 - Insertion, spacing, undo and the "Insert last dictation" chip.
 - Haptics and the missing-Full-Access state.
 - The `ipc-change` skill.
@@ -126,7 +126,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 
 **Shown so far, without an iPhone**
 
-- `scripts/ui-tests.sh` creates a new Simulator (iPhone SE, 3rd generation, iOS 27.2) and checks the inserted text for typing, both modes, undo, cancel, the glossary, the handoff and missing Full Access. The app uses a fake speech engine and recorded levels there, so these tests say nothing about the microphone or Whisper.
+- `scripts/ui-tests.sh` creates a new Simulator (iPhone SE, 3rd generation, iOS 27.2) and checks the inserted text for typing, filler words on and off, undo, cancel, the glossary, the handoff and missing Full Access. The app uses a fake speech engine and recorded levels there, so these tests say nothing about the microphone or Whisper.
 - The keyboard opens the app from the Settings app, and the text is inserted once. iOS gives the field a new identifier during the handoff, so the text arrives through "Insert last dictation" and not by itself. Whether a phone does the same decides how good the handoff feels.
 - The SDK declares `documentIdentifier` as never nil, but it was nil for a moment while text changed, and that crashed the keyboard. The keyboard now treats it as an unknown field.
 - `HandoffFlagTests` covers the flag. A build with the flag off was not tried by hand.
@@ -187,7 +187,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [x] Low storage, restart and iOS update handling.
 - [x] Privacy manifests, [privacy policy](PRIVACY.md) and [release checklist](RELEASE_CHECKLIST.md).
 - [x] Keyboard first: the keyboard opens with QWERTY and dictates on a listening sheet. The app has the pages Setup, Models and Customize, and no recorder of its own.
-- [x] Hold to talk, a change of mode during a recording, the space bar as a trackpad, a swipe on delete for a word, and a full stop with two spaces.
+- [x] Hold to talk, the space bar as a trackpad, a swipe on delete for a word, and a full stop with two spaces.
 - [x] Colours, haptic strength and shorter sessions as choices in the app.
 - [x] One set of dark and orange colours for the app, the keyboard and the Live Activity.
 - [ ] Onboarding. The Setup page lists what is missing and how to solve it, but there is no first-run flow.
@@ -210,7 +210,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - `StoreTests` and `HostRelaunchTests`: a new process repairs a damaged status, ends the old session, and deletes damaged results and text that was still being written.
 - `scripts/check-privacy.sh` and `scripts/update-strings.sh --check` run in `scripts/verify.sh`.
 - In the iOS 27.2 Simulator the app opened, and its first screen could be read at the largest text size. Nobody has checked the other screens or the keyboard at that size, or used VoiceOver or Reduce Motion with it.
-- All 18 UI tests passed in one run of `scripts/ui-tests.sh`, on a new iPhone SE Simulator with iOS 27.2. The test for the pad in landscape also passed on an iPhone 18 Pro Simulator, which has less room.
+- In the last full run of `scripts/ui-tests.sh`, on a new iPhone SE Simulator with iOS 27.2, 16 of 17 UI tests passed. The one for the shortcuts found that their button was too narrow for a finger. It has not run again since the fix. The test for the pad in landscape also passed on an iPhone 18 Pro Simulator, which has less room.
 - The three pages, the keyboard, a pressed key and the listening sheet were looked at in light and dark mode on an iPhone 18 Pro Simulator, and the keyboard and the sheet also in landscape in dark mode. The large forms of the Live Activity have not been seen.
 - `leaks` found the same blocks in the keyboard (about 70, under 4 KB) before and after the listening sheet was opened and closed 12 times under a UI test, so the sheet leaks nothing. With allocation stacks on, every block but one of 32 bytes came from iOS: the Objective-C runtime loading Apple's accessibility code, and a closed UIKit session.
 - The keyboard used about 29 MB, and 31 MB at peak, in the Simulator in a Debug build. The Simulator counts memory differently from a phone, so the device check stays open.
