@@ -37,11 +37,10 @@ public struct InstallProgress: Equatable, Sendable {
 /// a damaged model by fetching only its bad files.
 public struct ModelInstaller: Sendable {
     private struct Item: Sendable {
-        let part: ModelCatalog.Part
-        let source: ModelCatalog.Source
+        let part: ModelPart
         let file: ModelCatalog.File
 
-        var name: String { "\(part.rawValue)/\(file.path)" }
+        var name: String { "\(part.folder)/\(file.path)" }
     }
 
     private let storage: ModelStorage
@@ -52,17 +51,14 @@ public struct ModelInstaller: Sendable {
         self.transport = transport
     }
 
-    @discardableResult
     public func install(
-        _ model: ModelCatalog.Model, progress: @escaping @Sendable (InstallProgress) -> Void = { _ in }
-    ) async throws -> InstalledModel {
+        _ model: some DownloadableModel, progress: @escaping @Sendable (InstallProgress) -> Void = { _ in }
+    ) async throws {
         // Before anything is written, so that a full phone is not left with an empty, "paused" download.
         if storage.state(of: model) == .notInstalled { try storage.requireSpace(for: model.downloadSize) }
         try storage.beginInstall(of: model)
         let staging = storage.stagingFolder(model.id)
-        let items = ModelCatalog.Part.allCases.flatMap { part in
-            model[part].files.map { Item(part: part, source: model[part], file: $0) }
-        }
+        let items = model.parts.flatMap { part in part.source.files.map { Item(part: part, file: $0) } }
 
         var missing: [Item] = []
         for item in items where try await !Self.keepIfGood(item, in: staging) { missing.append(item) }
@@ -93,7 +89,7 @@ public struct ModelInstaller: Sendable {
             try await group.waitForAll()
         }
         try Task.checkCancellation()
-        return try storage.finishInstall(of: model)
+        try storage.finishInstall(of: model)
     }
 
     /// Checks a file from an earlier attempt, and deletes it if it is bad.
@@ -112,7 +108,7 @@ public struct ModelInstaller: Sendable {
     }
 
     private static func request(for item: Item, model: String) -> FileRequest {
-        let source = item.source
+        let source = item.part.source
         let path = [source.folder, item.file.path].filter { !$0.isEmpty }.joined(separator: "/")
         return FileRequest(
             remotePath: "\(source.repository)/resolve/\(source.commit)/\(path)",

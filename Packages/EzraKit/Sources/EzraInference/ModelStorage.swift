@@ -2,8 +2,8 @@ import Foundation
 
 /// The models on this phone, in the app's private container. The keyboard cannot see them.
 ///
-///     <root>/installed/<model>/weights, tokenizer, installed.json
-///     <root>/staging/<model>/weights, tokenizer, resume
+///     <root>/installed/<model>/<folder of each part>, installed.json
+///     <root>/staging/<model>/<folder of each part>, resume
 ///
 /// A model reaches `installed` in one rename, after every file was verified.
 public struct ModelStorage: Sendable {
@@ -20,13 +20,53 @@ public struct ModelStorage: Sendable {
         case notEnoughSpace(needed: Int64, available: Int64)
     }
 
+    /// What was installed, as a flat object such as `{"weightsCommit": "...", "tokenizerCommit": "...",
+    /// "verifiedAt": 1}`. The keys must stay: a receipt that cannot be read makes people download again.
     struct Receipt: Codable, Equatable {
-        let weightsCommit: String
-        let tokenizerCommit: String
+        /// By the folder of each part.
+        let commits: [String: String]
         let verifiedAt: Date
 
-        func matches(_ model: ModelCatalog.Model) -> Bool {
-            weightsCommit == model.weights.commit && tokenizerCommit == model.tokenizer.commit
+        init(of model: some DownloadableModel, verifiedAt: Date) {
+            commits = Self.commits(of: model)
+            self.verifiedAt = verifiedAt
+        }
+
+        func matches(_ model: some DownloadableModel) -> Bool { commits == Self.commits(of: model) }
+
+        private static func commits(of model: some DownloadableModel) -> [String: String] {
+            Dictionary(uniqueKeysWithValues: model.parts.map { ($0.folder, $0.source.commit) })
+        }
+
+        private struct Key: CodingKey {
+            static let verifiedAt = Key(stringValue: "verifiedAt")
+            private static let suffix = "Commit"
+
+            let stringValue: String
+            var intValue: Int? { nil }
+            var folder: String? {
+                stringValue.hasSuffix(Self.suffix) ? String(stringValue.dropLast(Self.suffix.count)) : nil
+            }
+
+            init(stringValue: String) { self.stringValue = stringValue }
+            init?(intValue: Int) { nil }
+            init(folder: String) { stringValue = folder + Self.suffix }
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: Key.self)
+            verifiedAt = try container.decode(Date.self, forKey: .verifiedAt)
+            commits = try container.allKeys.reduce(into: [:]) { commits, key in
+                if let folder = key.folder {
+                    commits[folder] = try container.decode(String.self, forKey: key)
+                }
+            }
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: Key.self)
+            try container.encode(verifiedAt, forKey: .verifiedAt)
+            for (folder, commit) in commits { try container.encode(commit, forKey: Key(folder: folder)) }
         }
     }
 
@@ -63,11 +103,11 @@ public struct ModelStorage: Sendable {
 
     // MARK: Reading
 
-    public func state(of model: ModelCatalog.Model) -> State {
+    public func state(of model: some DownloadableModel) -> State {
         let folder = installedFolder(model.id)
         if FileManager.default.fileExists(atPath: folder.path) {
             guard let receipt = receipt(in: folder), receipt.matches(model),
-                InstalledModel(model: model, folder: folder).hasAllFiles
+                model.hasAllFiles(in: folder)
             else { return .damaged }
             return .installed(verifiedAt: receipt.verifiedAt)
         }
@@ -77,9 +117,14 @@ public struct ModelStorage: Sendable {
         return .partial(bytes: Self.size(of: stagingFolder(model.id)))
     }
 
-    public func installedModel(_ model: ModelCatalog.Model) -> InstalledModel? {
+    /// The folder of a complete model, or nil.
+    public func folder(of model: some DownloadableModel) -> URL? {
         guard case .installed = state(of: model) else { return nil }
-        return InstalledModel(model: model, folder: installedFolder(model.id))
+        return installedFolder(model.id)
+    }
+
+    public func installedModel(_ model: ModelCatalog.Model) -> InstalledModel? {
+        folder(of: model).map { InstalledModel(model: model, folder: $0) }
     }
 
     /// Everything the models take up, unfinished downloads included.
@@ -90,14 +135,14 @@ public struct ModelStorage: Sendable {
     // MARK: Changing
 
     /// Deletes the model and any unfinished download of it.
-    public func delete(_ model: ModelCatalog.Model) throws {
+    public func delete(_ model: some DownloadableModel) throws {
         try Self.remove(installedFolder(model.id))
         try Self.remove(stagingFolder(model.id))
     }
 
     /// Makes the staging folder. An installed model that needs repair moves there, so that the files that
     /// are still good do not have to be downloaded again.
-    func beginInstall(of model: ModelCatalog.Model) throws {
+    func beginInstall(of model: some DownloadableModel) throws {
         let staging = stagingFolder(model.id)
         let installed = installedFolder(model.id)
         if !FileManager.default.fileExists(atPath: staging.path),
@@ -120,7 +165,7 @@ public struct ModelStorage: Sendable {
 
     /// How much the user has to free before this model can be downloaded, or nil if there is enough space.
     /// Counts what an unfinished download already has.
-    public func shortfall(for model: ModelCatalog.Model) -> Int64? {
+    public func shortfall(for model: some DownloadableModel) -> Int64? {
         let saved: Int64 = if case .partial(let bytes) = state(of: model) { bytes } else { 0 }
         do {
             try requireSpace(for: max(model.downloadSize - saved, 0))
@@ -145,19 +190,16 @@ public struct ModelStorage: Sendable {
     }
 
     /// Moves a complete and verified download into place.
-    func finishInstall(of model: ModelCatalog.Model, now: Date = .now) throws -> InstalledModel {
+    func finishInstall(of model: some DownloadableModel, now: Date = .now) throws {
         let staging = stagingFolder(model.id)
         let installed = installedFolder(model.id)
         try Self.remove(staging.appending(path: Self.resumeFolder))
-        let receipt = Receipt(
-            weightsCommit: model.weights.commit, tokenizerCommit: model.tokenizer.commit, verifiedAt: now)
-        try JSONEncoder().encode(receipt).write(
+        try JSONEncoder().encode(Receipt(of: model, verifiedAt: now)).write(
             to: staging.appending(path: Self.receiptName), options: .atomic)
         try FileManager.default.createDirectory(
             at: installed.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Self.remove(installed)
         try FileManager.default.moveItem(at: staging, to: installed)
-        return InstalledModel(model: model, folder: installed)
     }
 
     // MARK: Paths
@@ -191,23 +233,22 @@ public struct ModelStorage: Sendable {
     }
 }
 
-extension InstalledModel {
-    /// Compares every byte with the manifest. Takes seconds. Concurrent, so that it never blocks the caller's
-    /// actor.
-    @concurrent func verifyAllFiles() async throws {
-        for part in ModelCatalog.Part.allCases {
-            for file in model[part].files {
-                try FileVerifier.verify(
-                    folder.appending(path: "\(part.rawValue)/\(file.path)"), against: file)
+extension DownloadableModel {
+    /// Compares every byte in the model's folder with the manifest. Takes seconds. Concurrent, so that it never
+    /// blocks the caller's actor.
+    @concurrent public func verifyAllFiles(in folder: URL) async throws {
+        for part in parts {
+            for file in part.source.files {
+                try FileVerifier.verify(folder.appending(path: "\(part.folder)/\(file.path)"), against: file)
             }
         }
     }
 
-    /// A quick look at names and sizes. `preflight` is the check to trust before loading.
-    var hasAllFiles: Bool {
-        ModelCatalog.Part.allCases.allSatisfy { part in
-            model[part].files.allSatisfy { file in
-                let url = folder.appending(path: "\(part.rawValue)/\(file.path)")
+    /// A quick look at names and sizes. For a speech model, `preflight` is the check to trust before loading.
+    func hasAllFiles(in folder: URL) -> Bool {
+        parts.allSatisfy { part in
+            part.source.files.allSatisfy { file in
+                let url = folder.appending(path: "\(part.folder)/\(file.path)")
                 return (try? FileVerifier.verifySize(of: url, against: file)) != nil
             }
         }

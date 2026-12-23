@@ -1,3 +1,4 @@
+import EzraFormatting
 import Foundation
 
 /// What matters about this phone when choosing a model.
@@ -13,15 +14,7 @@ public struct Device: Equatable, Sendable {
     }
 
     public static var current: Device {
-        var info = utsname()
-        uname(&info)
-        let machine = withUnsafeBytes(of: info.machine) {
-            String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
-        }
-        return Device(
-            // The Simulator reports the Mac's processor, and puts the iPhone's identifier here.
-            identifier: ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine,
-            physicalMemory: ProcessInfo.processInfo.physicalMemory)
+        Device(identifier: Hardware.identifier, physicalMemory: ProcessInfo.processInfo.physicalMemory)
     }
 
     /// The oldest phone Ezra is made for, which is also the one the recommendation is about.

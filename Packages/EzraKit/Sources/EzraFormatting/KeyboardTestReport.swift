@@ -46,30 +46,10 @@ public struct KeyboardTestReport: Equatable, Sendable {
         /// The loudest sample, from 0 to 1.
         public var peak: Float = 0
         /// While the microphone was open. Nil if it never was.
-        public var memory: Memory?
+        public var memory: ProcessMemory?
 
         public init(permission: Permission) {
             self.permission = permission
-        }
-    }
-
-    public struct Memory: Equatable, Sendable {
-        /// Bytes that count against the limit of the process. Nil if iOS does not say.
-        public var used: UInt64?
-        /// Bytes until iOS ends the process. iOS reports 0 when it does not know.
-        public var left: UInt64
-
-        public init(used: UInt64?, left: UInt64) {
-            self.used = used
-            self.left = left
-        }
-
-        fileprivate var text: String {
-            "\(used.map(Self.megabytes) ?? "unknown") used, \(left == 0 ? "unknown" : Self.megabytes(left)) left"
-        }
-
-        private static func megabytes(_ bytes: UInt64) -> String {
-            String(format: "%.1f MB", Double(bytes) / 1_048_576)
         }
     }
 
@@ -85,7 +65,7 @@ public struct KeyboardTestReport: Equatable, Sendable {
 
     public let recording: Recording
     /// Before the test touched the microphone.
-    public let memory: Memory
+    public let memory: ProcessMemory
     /// Whether the app had the microphone on at that moment, which can change the result.
     public let isAppSessionLive: Bool
     /// Such as "iPhone13,2".
@@ -93,7 +73,7 @@ public struct KeyboardTestReport: Equatable, Sendable {
     public let system: String
 
     public init(
-        recording: Recording, memory: Memory, isAppSessionLive: Bool, device: String, system: String
+        recording: Recording, memory: ProcessMemory, isAppSessionLive: Bool, device: String, system: String
     ) {
         self.recording = recording
         self.memory = memory

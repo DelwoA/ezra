@@ -288,7 +288,7 @@ final class KeyboardViewController: UIInputViewController {
     private func openTest() {
         guard testView == nil, sheet == nil else { return }
         // Before anything changes, so that this is the keyboard as it is while typing.
-        let memory = MicrophoneTest.memory
+        let memory = ProcessMemory.current
         let isAppSessionLive = client?.isSessionLive(now: .now) ?? false
         let testView = KeyboardTestView()
         testView.onClose = { [weak self] in self?.closeTest() }
@@ -313,7 +313,7 @@ final class KeyboardViewController: UIInputViewController {
             testView?.show(
                 KeyboardTestReport(
                     recording: recording, memory: memory, isAppSessionLive: isAppSessionLive,
-                    device: MicrophoneTest.device, system: UIDevice.current.systemVersion))
+                    device: Hardware.identifier, system: UIDevice.current.systemVersion))
         }
     }
 

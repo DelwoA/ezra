@@ -78,9 +78,10 @@ import Testing
     /// A model whose files are really there.
     private func installModel() async throws -> InstalledModel {
         let root = folder.url.appending(path: "models")
-        return try await ModelInstaller(
-            storage: ModelStorage(root: root), transport: FakeTransport(root: root)
-        ).install(TestModel.model())
+        let storage = try ModelStorage(root: root)
+        let model = try TestModel.model()
+        try await ModelInstaller(storage: storage, transport: FakeTransport(root: root)).install(model)
+        return try #require(storage.installedModel(model))
     }
 
     @Test func anIOSUpdateMeansALongPreparationOnce() async throws {
@@ -159,6 +160,29 @@ import Testing
         let loadGuard = try makeGuard()
         try loadGuard.recoverAtLaunch()
         #expect(loadGuard.interruptedModelIDs() == ["test"])
+    }
+
+    /// Catches one folder for both kinds of model: a language model that ended the app would then block speech
+    /// at the next launch.
+    @Test func aLanguageModelThatEndedTheAppDoesNotBlockSpeech() async throws {
+        #expect(Set(ModelLoadGuard.Folder.allCases.map(\.rawValue)).count == 2)
+        #expect(
+            ModelLoadGuard.Folder.speech.rawValue == "LoadGuard", "earlier builds keep their markers there")
+        func makeGuard(_ kind: ModelLoadGuard.Folder) throws -> ModelLoadGuard {
+            try ModelLoadGuard(directory: folder.url.appending(path: kind.rawValue), appBuild: "1")
+        }
+        let language = try makeGuard(.language)
+        let copy = folder.url.appending(path: "copy")
+        let marker = language.markerFile
+        try await language.load(model.model, in: model.folder, needing: 1) {
+            // iOS ends the app here: the marker stays on the disk.
+            try FileManager.default.copyItem(at: marker, to: copy)
+        }
+        try FileManager.default.moveItem(at: copy, to: marker)
+
+        for kind in ModelLoadGuard.Folder.allCases { try makeGuard(kind).recoverAtLaunch() }
+        #expect(try makeGuard(.language).interruptedModelIDs() == ["test"])
+        #expect(try makeGuard(.speech).interruptedModelIDs().isEmpty)
     }
 
     @Test func tooLittleMemoryStopsTheLoad() async throws {

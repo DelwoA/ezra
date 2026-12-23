@@ -35,7 +35,7 @@ final class AppServices {
             store: GlossaryStore(url: (shared ?? support).appending(path: "glossary.json")))
         let storage = try ModelStorage(root: support.appending(path: "Models"))
         let loadGuard = try ModelLoadGuard(
-            directory: support.appending(path: "LoadGuard"),
+            directory: support.appending(path: ModelLoadGuard.Folder.speech.rawValue),
             appBuild: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")
         try loadGuard.recoverAtLaunch()
         let engine = WhisperKitSpeechEngine()
