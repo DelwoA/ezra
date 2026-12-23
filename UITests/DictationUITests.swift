@@ -217,6 +217,7 @@ final class DictationUITests: KeyboardTestCase {
 
         openKeyboardAgain(on: field)
         let shortcuts = app.buttons["shortcuts"]
+        XCTAssertGreaterThanOrEqual(shortcuts.frame.width, 44, "wide enough for a finger")
         shortcuts.tap()
         let glossary = app.buttons["shortcut-glossary"]
         XCTAssertTrue(glossary.waitForExistence(timeout: 5))

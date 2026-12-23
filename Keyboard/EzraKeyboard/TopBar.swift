@@ -55,11 +55,11 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         line.backgroundColor = Theme.hairline
         more.configuration?.image = .symbol("ellipsis", size: 14, weight: .semibold)
         more.configuration?.baseForegroundColor = Theme.text
-        more.configuration?.contentInsets = .init(top: 0, leading: 14, bottom: 0, trailing: 14)
         more.setFill(Theme.functionKey, pressed: Theme.functionKeyPressed)
         more.accessibilityIdentifier = "shortcuts"
         more.accessibilityLabel = String(localized: "Settings and glossary")
         more.isHidden = true
+        setFingerWidth(of: more)
         more.addAction(UIAction { [weak self] _ in self?.openShortcuts() }, for: .touchUpInside)
 
         middle.configuration?.imagePadding = 5
@@ -78,10 +78,8 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         hold.delegate = self
         mic.addGestureRecognizer(hold)
 
-        for button in [more, mic] {
-            button.setContentCompressionResistancePriority(.required, for: .horizontal)
-            button.setContentHuggingPriority(.required, for: .horizontal)
-        }
+        mic.setContentCompressionResistancePriority(.required, for: .horizontal)
+        mic.setContentHuggingPriority(.required, for: .horizontal)
         let space = UIStackView(arrangedSubviews: [middle])
         space.axis = .vertical
         space.alignment = .center
@@ -198,6 +196,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
             UIAccessibility.post(notification: .layoutChanged, argument: self?.more)
         }
         close.accessibilityIdentifier = "shortcuts-close"
+        setFingerWidth(of: close)
         let buttons = pages.map { page, title, symbol in
             let button = makeShortcut(title, symbol, showsTitle: true) { [weak self] in self?.onPage?(page) }
             button.accessibilityIdentifier = "shortcut-\(page.rawValue)"
@@ -218,6 +217,14 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         self.shortcuts = nil
         more.isHidden = onPage == nil
         middle.isHidden = shown == nil
+    }
+
+    /// A button with only a symbol would be 20 points wide. Not required, because the row makes a hidden button
+    /// 0 points wide.
+    private func setFingerWidth(of button: UIButton) {
+        let width = button.widthAnchor.constraint(equalToConstant: 44)
+        width.priority = .required - 1
+        width.isActive = true
     }
 
     private func makeShortcut(
