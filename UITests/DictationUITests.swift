@@ -217,6 +217,8 @@ final class DictationUITests: KeyboardTestCase {
 
         openKeyboardAgain(on: field)
         let shortcuts = app.buttons["shortcuts"]
+        // It appears a moment after the keys, once the keyboard knows that it may open the app.
+        XCTAssertTrue(shortcuts.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(shortcuts.frame.width, 44, "wide enough for a finger")
         shortcuts.tap()
         let glossary = app.buttons["shortcut-glossary"]
