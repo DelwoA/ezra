@@ -43,6 +43,7 @@ public final class HostSession {
         status.hapticsEnabled = options.hapticsEnabled
         status.hapticStrength = options.hapticStrength
         status.appearance = options.appearance
+        status.showsKeyboardTest = options.showsKeyboardTest
         save(at: now)
     }
 

@@ -100,6 +100,8 @@ public struct StatusRecord: IPCRecord {
     public var hapticStrength: KeyboardOptions.HapticStrength?
     /// Nil from a host without this field, and the keyboard then keeps the colours it has.
     public var appearance: KeyboardOptions.Appearance?
+    /// Nil from a host without this field means false.
+    public var showsKeyboardTest: Bool?
     public var error: Failure?
 
     public init(
@@ -107,7 +109,7 @@ public struct StatusRecord: IPCRecord {
         phase: Phase = .idle, recordingStartedAt: Date? = nil,
         setup: Setup, canRecord: Bool? = nil, sessionExpiresAt: Date? = nil, hapticsEnabled: Bool = true,
         hapticStrength: KeyboardOptions.HapticStrength? = nil,
-        appearance: KeyboardOptions.Appearance? = nil, error: Failure? = nil
+        appearance: KeyboardOptions.Appearance? = nil, showsKeyboardTest: Bool? = nil, error: Failure? = nil
     ) {
         v = IPCVersion.current
         self.hostLaunchId = hostLaunchId
@@ -122,6 +124,7 @@ public struct StatusRecord: IPCRecord {
         self.hapticsEnabled = hapticsEnabled
         self.hapticStrength = hapticStrength
         self.appearance = appearance
+        self.showsKeyboardTest = showsKeyboardTest
         self.error = error
     }
 
