@@ -21,7 +21,7 @@ Copy this section into "Notes" in App Store Connect.
 >
 > **What happens to the audio.** During a session but outside a dictation, the app keeps only the last 0.4 seconds, in memory, so that the first word is not cut off. During a dictation the audio is in memory until it is transcribed. Audio is never written to storage and never leaves the iPhone.
 >
-> **The keyboard test.** Customize has a switch, "Show the keyboard test", which is off by default. It adds a Test button behind the "…" button of the keyboard. A tap on Test tries to listen for about two seconds inside the keyboard, to find out whether iOS allows that, and shows the result and the keyboard's memory use on screen. The sound is measured in memory and dropped at once. It is never written, logged or sent, and dictation does not use this path. The keyboard has a microphone permission text for this test only.
+> **The keyboard test.** Customize has a switch, "Show the keyboard test", which is off by default. It adds a Test button behind the "…" button of the keyboard. A tap on Test tries to listen for about two seconds inside the keyboard, to find out whether iOS allows that, and shows the result and the keyboard's memory use on screen. The sound is measured in memory and dropped at once. It is never written, logged or sent, and dictation does not use this path. It has no Live Activity, because it ends by itself after about two seconds. The keyboard has a microphone permission text for this test only.
 >
 > **Network.** The app uses the network for one thing: downloading the speech model that the user chooses. The keyboard makes no network requests. There is no account, no analytics and no advertising.
 >

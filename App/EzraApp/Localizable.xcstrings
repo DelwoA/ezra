@@ -589,7 +589,7 @@
     "Use model" : {
 
     },
-    "Used only for a dictation or a session. iOS shows an orange dot while it is on." : {
+    "Used only for a dictation, a session or the keyboard test. iOS shows an orange dot while it is on." : {
 
     },
     "Verified on %@" : {

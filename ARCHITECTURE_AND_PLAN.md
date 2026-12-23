@@ -268,6 +268,7 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 |---|---|
 | Glossary | When the user deletes an entry, or the app |
 | Audio of a dictation | Chunk by chunk, once each is transcribed. All of it when the dictation is cancelled or fails |
+| Audio of the keyboard test | Each buffer is measured where it arrives and dropped. Only a count and the loudest sample remain, until the panel closes |
 | Audio outside a dictation | Never written to disk; only the last 0.4 seconds are in memory |
 | Result text | When the receipt shows delivery, or after 10 minutes |
 | Receipt | By the keyboard, once its result is gone |
@@ -509,7 +510,7 @@ M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IP
 | 5 | UIKit only in the keyboard | Protects the memory budget |
 | 6 | One writer per IPC file, with receipts | No lost or repeated insertions from shared writes |
 | 7 | Handoff behind one flag | A review rejection does not force a redesign |
-| 8 | 1 minute since last use, 60-minute cap | A forgotten session always ends. The default was 15 minutes until the first run on an iPhone: the orange dot stayed on long after the dictation, and looked like a fault |
+| 8 | 1 minute since last use, 60-minute cap | A forgotten session always ends. The default was 15 minutes at first. In a test on an iPhone the orange dot then stayed on long after the dictation, and looked like a fault |
 | 9 | English first, multilingual optional | Better accuracy per megabyte for the main use |
 | 10 | Models from Hugging Face at pinned commits | No hosting cost, and files can be verified |
 | 11 | Glossary by replacement | Predictable; avoids prompt bugs in WhisperKit |

@@ -42,7 +42,7 @@ tester=Keyboard/EzraKeyboard/MicrophoneTest.swift
 [ -f "$tester" ] || report "$tester is gone; update this check"
 allow_imports Keyboard/EzraKeyboard 'UIKit|Foundation|os|EzraIPC|EzraFormatting' "$tester: AVFAudio"
 # It may measure sound, but not keep it, and nothing it hears may reach a log.
-found=$(matches 'AVAudioFile|AVAudioRecorder|FileManager|FileHandle|UserDefaults|\.write\(|Logger|os_log|print\(' \
+found=$(matches 'AVAudioFile|AVAudioRecorder|FileManager|FileHandle|UserDefaults|\.write\(|Logger|os_log|NSLog|[pP]rint *\(|dump\(|fputs' \
     <<<"$tester")
 [ -z "$found" ] || report "$tester must not store or log anything" "$found"
 # The colours, which the keyboard also compiles.

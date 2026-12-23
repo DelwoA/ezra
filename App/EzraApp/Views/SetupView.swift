@@ -95,7 +95,11 @@ struct SetupView: View {
             .accessibilityIdentifier("step-model")
             Divider().overlay(EzraTheme.hairline)
             CheckRow(title: "Microphone", symbol: "mic") {
-                Text("Used only for a dictation or a session. iOS shows an orange dot while it is on.")
+                Text(
+                    """
+                    Used only for a dictation, a session or the keyboard test. \
+                    iOS shows an orange dot while it is on.
+                    """)
             } trailing: {
                 switch services.microphone {
                 case .granted: Badge("Allowed", "checkmark", tone: .success)
