@@ -86,10 +86,10 @@ public struct ModelLoadGuard: Sendable {
 
     /// The same for a model of any kind. `work` is the load, and whatever else could take too much memory.
     /// - Parameter needed: the most memory that `work` takes, in bytes.
-    public func load(
+    public func load<Result: Sendable>(
         _ model: some DownloadableModel, in folder: URL, needing needed: Int64,
-        work: @Sendable () async throws -> Void
-    ) async throws {
+        work: @Sendable () async throws -> Result
+    ) async throws -> Result {
         let id = model.id
         guard !interruptedModelIDs().contains(id) else { throw ModelLoadError.endedTheAppBefore(modelID: id) }
         if let available = availableMemory(), available < needed {
@@ -101,10 +101,11 @@ public struct ModelLoadGuard: Sendable {
             modelID: id, osVersion: osVersion, appBuild: appBuild, startedAt: .now)
         try JSONEncoder().encode(marker).write(to: markerFile, options: .atomic)
         defer { try? FileManager.default.removeItem(at: markerFile) }
-        try await work()
+        let result = try await work()
         // Best effort: without it, the next load only counts as a slow one again.
         try? JSONEncoder().encode(Prepared(modelID: id, osVersion: osVersion))
             .write(to: preparedFile, options: .atomic)
+        return result
     }
 
     /// True if Core ML still has to prepare this model for the phone's chip, which can take minutes and a lot

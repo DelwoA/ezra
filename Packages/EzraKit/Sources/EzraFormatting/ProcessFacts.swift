@@ -35,7 +35,7 @@ public struct ProcessMemory: Equatable, Sendable {
         "\(used.map(Self.megabytes) ?? "unknown") used, \(left == 0 ? "unknown" : Self.megabytes(left)) left"
     }
 
-    private static func megabytes(_ bytes: UInt64) -> String {
+    public static func megabytes(_ bytes: UInt64) -> String {
         String(format: "%.1f MB", Double(bytes) / 1_048_576)
     }
 }

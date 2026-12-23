@@ -28,7 +28,13 @@ let package = Package(
             name: "EzraLlama",
             dependencies: [.product(name: "EzraInference", package: "EzraKit")]
                 + (isForSimulator ? [] : ["llama"])),
-        .testTarget(name: "EzraLlamaTests", dependencies: ["EzraLlama"]),
+        .testTarget(
+            name: "EzraLlamaTests",
+            dependencies: [
+                "EzraLlama",
+                .product(name: "EzraFormatting", package: "EzraKit"),
+                .product(name: "EzraInference", package: "EzraKit"),
+            ]),
     ] + (isForSimulator ? [] : [framework]),
     swiftLanguageModes: [.v6]
 )
