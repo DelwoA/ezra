@@ -23,11 +23,12 @@ imports() {
         sed -E 's/^([^:]+):[0-9]+:.*import[[:space:]]+((struct|class|enum|protocol|typealias|func|let|var|actor)[[:space:]]+)?([A-Za-z_0-9]+).*/\1: \4/'
 }
 
-# Reports imports in a folder that are not on its list.
+# Reports imports in a folder that are not on its list. A third argument, "file: module", allows one more import in
+# one file.
 allow_imports() {
-    local folder=$1 allowed=$2 found
+    local folder=$1 allowed=$2 exception=${3:-none} found
     [ -n "$(swift_files "$folder")" ] || report "no Swift files in $folder; is the path right?"
-    found=$(swift_files "$folder" | imports | grep -vE ": ($allowed)$" || true)
+    found=$(swift_files "$folder" | imports | grep -vxF "$exception" | grep -vE ": ($allowed)$" || true)
     [ -z "$found" ] || report "$folder may import only ${allowed//|/, }" "$found"
 }
 
@@ -36,7 +37,14 @@ found=$(grep -nE '\.package\(|\.binaryTarget\(|\.plugin\(' Packages/EzraKit/Pack
 [ -z "$found" ] || report "EzraKit must not depend on other packages" "$found"
 
 # 2. The keyboard, and the packages it links, use only what they need.
-allow_imports Keyboard/EzraKeyboard 'UIKit|Foundation|os|EzraIPC|EzraFormatting'
+# The hidden keyboard test is the one place that may open the microphone.
+tester=Keyboard/EzraKeyboard/MicrophoneTest.swift
+[ -f "$tester" ] || report "$tester is gone; update this check"
+allow_imports Keyboard/EzraKeyboard 'UIKit|Foundation|os|EzraIPC|EzraFormatting' "$tester: AVFAudio"
+# It may measure sound, but not keep it, and nothing it hears may reach a log.
+found=$(matches 'AVAudioFile|AVAudioRecorder|FileManager|FileHandle|UserDefaults|\.write\(|Logger|os_log|NSLog|[pP]rint *\(|dump\(|fputs' \
+    <<<"$tester")
+[ -z "$found" ] || report "$tester must not store or log anything" "$found"
 # The colours, which the keyboard also compiles.
 allow_imports Design 'UIKit'
 # The Live Activity only draws. Its Stop button runs in the app.

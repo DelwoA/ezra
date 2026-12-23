@@ -15,11 +15,13 @@ Copy this section into "Notes" in App Store Connect.
 > **How the user stays in control.**
 > - Only the user starts a session, by tapping the microphone in the keyboard or Start session on the app's Setup page. It always starts while Ezra is on screen.
 > - While the microphone is on, iOS shows its orange indicator, and a Live Activity shows the remaining time with a Stop button. Stop turns the microphone off at once.
-> - A session ends by itself 15 minutes after the last dictation. The user can choose 1, 3 or 5 minutes, 1 hour, or Off, which turns the microphone off after each dictation. After 60 minutes the session always ends; a dictation that is running at that moment may finish first.
+> - A session ends by itself 1 minute after the last dictation. The user can choose 3, 5 or 15 minutes, 1 hour, or Off, which turns the microphone off after each dictation. After 60 minutes the session always ends; a dictation that is running at that moment may finish first.
 > - A phone call, Siri or a change of the microphone ends the session.
 > - If the user has turned Live Activities off, the app's Setup page shows the state and an End session button.
 >
 > **What happens to the audio.** During a session but outside a dictation, the app keeps only the last 0.4 seconds, in memory, so that the first word is not cut off. During a dictation the audio is in memory until it is transcribed. Audio is never written to storage and never leaves the iPhone.
+>
+> **The keyboard test.** Customize has a switch, "Show the keyboard test", which is off by default. It adds a Test button behind the "…" button of the keyboard. A tap on Test tries to listen for about two seconds inside the keyboard, to find out whether iOS allows that, and shows the result and the keyboard's memory use on screen. The sound is measured in memory and dropped at once. It is never written, logged or sent, and dictation does not use this path. It has no Live Activity, because it ends by itself after about two seconds. The keyboard has a microphone permission text for this test only.
 >
 > **Network.** The app uses the network for one thing: downloading the speech model that the user chooses. The keyboard makes no network requests. There is no account, no analytics and no advertising.
 >
@@ -35,8 +37,8 @@ Copy this section into "Notes" in App Store Connect.
 > 4. Open Notes, start a note, and switch to Ezra. It opens as a normal QWERTY keyboard.
 > 5. Tap the orange microphone. If no session is active, Ezra opens and starts recording. Swipe right along the bottom edge to go back to Notes, and speak.
 > 6. Tap the check mark. The text is inserted. If iOS reports a different text field, tap "Insert last".
-> 7. Tap the microphone again. This time the recording starts without leaving Notes.
-> 8. Lock the iPhone. The Live Activity shows the remaining time. Tap Stop. The orange indicator goes away.
+> 7. Tap the microphone again within a minute. This time the recording starts without leaving Notes.
+> 8. Finish that dictation, and lock the iPhone right after it. The Live Activity shows the remaining time. Tap Stop. The orange indicator goes away.
 > 9. Turn on airplane mode and repeat steps 5 to 7. Everything still works.
 
 ## Guidelines that matter here
@@ -44,7 +46,7 @@ Copy this section into "Notes" in App Store Connect.
 | Guideline | Question a reviewer may ask | Answer in the app |
 |---|---|---|
 | 2.5.4 Background modes | Is audio in the background used as intended? | Recording that the user started, visible the whole time, with time limits. The guideline names audio playback and not recording, so the notes must explain this. |
-| 2.3.1 Accurate notes | Are new features described specifically? | The text above; generic notes are rejected |
+| 2.3.1 Accurate notes | Are new features described specifically, and none of them hidden? | The text above, which names the keyboard test and its switch; generic notes are rejected |
 | 2.5.14 Recording | Is there consent and a clear indication? | Permission text, orange indicator, Live Activity, waveform |
 | 4.4.1 Keyboards | Does it work without Full Access and without a network? | QWERTY does; dictation explains what it needs |
 | 4.4.1 Keyboards | Does the keyboard launch other apps? | It opens only its own app: to start the microphone, or to show the page that solves a problem. See below. |
@@ -55,7 +57,7 @@ Copy this section into "Notes" in App Store Connect.
 ## Privacy answers
 
 - App privacy in App Store Connect: "Data Not Collected".
-- Microphone permission text: `NSMicrophoneUsageDescription` in `App/EzraApp/Info.plist`.
+- Microphone permission text: `NSMicrophoneUsageDescription` in `App/EzraApp/Info.plist`, and in `Keyboard/EzraKeyboard/Info.plist` for the keyboard test.
 - Privacy policy: [PRIVACY.md](PRIVACY.md).
 - Privacy manifests: the app and both extensions each have a `PrivacyInfo.xcprivacy` with no tracking and no collected data. `scripts/check-privacy.sh` compares them with the APIs in the built binaries.
 
@@ -74,6 +76,7 @@ The whole process is in the [release checklist](RELEASE_CHECKLIST.md). For these
 - [ ] A physical iPhone has done all nine test steps with the build that is submitted.
 - [ ] On that iPhone, Stop in the Live Activity turned off the orange indicator, and the session worked with Live Activities off.
 - [ ] The build uses `coldHandoffEnabled` as these notes describe.
+- [ ] For the App Store: a maintainer decided whether the keyboard test stays. If it goes, its text above goes too.
 - [ ] Someone checked the wording of the guidelines above against [Apple's current text](https://developer.apple.com/app-store/review/guidelines/).
 
 No iPhone has done these steps yet. Do not submit before one has.

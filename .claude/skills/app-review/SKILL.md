@@ -11,7 +11,8 @@ description: Use when preparing a TestFlight or App Store submission, answering 
 
 | Promise | Where it is kept | What proves it |
 |---|---|---|
-| The microphone starts only while the app is on screen, after a tap | `DictationController`, `HostSession.isExpected` | `CrashTests`, `HandoffFlagTests` |
+| For a dictation, the microphone starts only while the app is on screen, after a tap | `DictationController`, `HostSession.isExpected` | `CrashTests`, `HandoffFlagTests` |
+| The keyboard opens the microphone only for the keyboard test, after a tap on Test, and stores and logs nothing | `MicrophoneTest`, `KeyboardShortcut` | `check-boundaries.sh`, `KeyboardOptionsTests` |
 | A session ends after the timeout, and after 60 minutes at the latest | `SessionPolicy`, `WarmSession` | `WarmSessionTests` |
 | Outside a dictation only 0.4 seconds of audio are kept, in memory | `WarmSource` | `WarmSourceTests` |
 | Stop turns the microphone off at once | `StopSessionIntent`, `WarmSession.end` | `WarmSessionTests`, and an iPhone |

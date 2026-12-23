@@ -51,7 +51,7 @@ final class DictationUITests: KeyboardTestCase {
     }
 
     func testFillersStayWhileTheSwitchIsOff() {
-        setRemovesFillers(false)
+        setSwitch("fillers", isOn: false)
         let field = openSampleField()
         waitUntilReady()
         dictate()
@@ -59,7 +59,7 @@ final class DictationUITests: KeyboardTestCase {
         waitForKeys()
 
         // Leave it as it was for the other tests.
-        setRemovesFillers(true)
+        setSwitch("fillers", isOn: true)
         openSampleField()
         waitUntilReady()
         dictate()
@@ -234,6 +234,32 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertTrue(app.navigationBars["Glossary"].waitForExistence(timeout: 10))
     }
 
+    /// The hidden test is offered only while its switch is on, and leaves every button wide enough for a finger.
+    /// It is not started here, because the Simulator would ask for the real microphone.
+    func testTheKeyboardTestIsOfferedOnlyWhileItsSwitchIsOn() {
+        setSwitch("keyboard-test", isOn: false)
+        openSampleField()
+        waitUntilReady()
+        app.buttons["shortcuts"].tap()
+        XCTAssertTrue(app.buttons["shortcut-glossary"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["shortcut-test"].exists)
+
+        setSwitch("keyboard-test", isOn: true)
+        openSampleField()
+        waitUntilReady()
+        app.buttons["shortcuts"].tap()
+        XCTAssertTrue(app.buttons["shortcut-test"].waitForExistence(timeout: 5))
+        for name in ["shortcuts-close", "shortcut-customize", "shortcut-glossary", "shortcut-test"] {
+            XCTAssertGreaterThanOrEqual(app.buttons[name].frame.width, 44, name)
+        }
+        XCTAssertLessThanOrEqual(
+            app.buttons["shortcut-test"].frame.maxX, app.buttons["mic-button"].frame.minX)
+        screenshot("shortcuts-with-test")
+
+        // Leave it as it was for the other tests.
+        setSwitch("keyboard-test", isOn: false)
+    }
+
     /// The app is not running at all.
     func testAColdStartFromTheKeyboard() {
         app.terminate()
@@ -270,12 +296,14 @@ final class DictationUITests: KeyboardTestCase {
             line: line)
     }
 
-    private func setRemovesFillers(_ isOn: Bool) {
+    /// A switch on the Customize page.
+    private func setSwitch(_ identifier: String, isOn: Bool) {
         app.launchArguments = ["--demo"]
         app.launch()
         app.tabBars.buttons["Customize"].tap()
-        let toggle = app.switches["fillers"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        let toggle = app.switches[identifier].firstMatch
+        for _ in 0..<4 where !(toggle.waitForExistence(timeout: 2) && toggle.isHittable) { app.swipeUp() }
+        XCTAssertTrue(toggle.exists)
         let value = isOn ? "1" : "0"
         if toggle.value as? String != value { flip(toggle) }
         waitForValue(value, of: toggle)

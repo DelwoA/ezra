@@ -20,6 +20,9 @@ final class KeyboardViewController: UIInputViewController {
     /// Only the one in front exists, apart from the moment when one replaces the other.
     private var grid: KeyGridView?
     private var sheet: ListeningSheetView?
+    private var testView: KeyboardTestView?
+    /// The latest keyboard test. It may still be letting go of the microphone after its view has closed.
+    private var test: Task<Void, Never>?
     private var metrics = KeyboardMetrics.upright
     private var heightConstraint: NSLayoutConstraint?
     private var topBarHeight: NSLayoutConstraint?
@@ -58,6 +61,12 @@ final class KeyboardViewController: UIInputViewController {
         topBar.onMiddle = { [weak self] in self?.perform($0) }
         topBar.canHold = { [weak self] in self?.canHoldToTalk ?? false }
         topBar.onHold = { [weak self] in self?.follow($0) }
+        topBar.onShortcut = { [weak self] in
+            switch $0 {
+            case .page(let page): self?.open(page)
+            case .keyboardTest: self?.openTest()
+            }
+        }
         view.addSubview(topBar)
         apply(
             UserDefaults.standard.string(forKey: DefaultsKey.appearance)
@@ -114,6 +123,7 @@ final class KeyboardViewController: UIInputViewController {
         // A running dictation keeps its sheet, and goes on without the finger.
         endHold()
         topBar.closeShortcuts()
+        closeTest()
         dismissNotice()
         hostSignals?.cancel()
         hostSignals = nil
@@ -161,6 +171,7 @@ final class KeyboardViewController: UIInputViewController {
             haptics.isEnabled = client.hapticsEnabled
             haptics.strength = client.hapticStrength
             if let appearance = client.appearance { apply(appearance) }
+            updateShortcuts()
             if let link { open(link) }
         }
         updateStatus()
@@ -270,6 +281,51 @@ final class KeyboardViewController: UIInputViewController {
 
     private func updateHoldHint() {
         sheet?.show(hint: hold.map { $0.isCancelling ? .releaseToCancel : .swipeToCancel })
+    }
+
+    // MARK: The hidden keyboard test
+
+    private func openTest() {
+        guard testView == nil, sheet == nil else { return }
+        // Before anything changes, so that this is the keyboard as it is while typing.
+        let memory = MicrophoneTest.memory
+        let isAppSessionLive = client?.isSessionLive(now: .now) ?? false
+        let testView = KeyboardTestView()
+        testView.onClose = { [weak self] in self?.closeTest() }
+        testView.onInsert = { [weak self] in
+            self?.closeTest()
+            self?.insertDictation($0)
+            self?.updateStatus()
+        }
+        self.testView = testView
+        place(testView, below: view.topAnchor)
+        grid?.removeFromSuperview()
+        grid = nil
+        topBar.isHidden = true
+        UIAccessibility.post(notification: .screenChanged, argument: nil)
+
+        let previous = test
+        test = Task { [weak testView] in
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            let recording = await MicrophoneTest.record()
+            guard !Task.isCancelled else { return }
+            testView?.show(
+                KeyboardTestReport(
+                    recording: recording, memory: memory, isAppSessionLive: isAppSessionLive,
+                    device: MicrophoneTest.device, system: UIDevice.current.systemVersion))
+        }
+    }
+
+    /// Also turns the microphone off if the test still runs.
+    private func closeTest() {
+        guard let testView else { return }
+        test?.cancel()
+        testView.removeFromSuperview()
+        self.testView = nil
+        topBar.isHidden = false
+        showKeys()
+        if isOnScreen { UIAccessibility.post(notification: .screenChanged, argument: nil) }
     }
 
     // MARK: Following the recording
@@ -442,6 +498,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func openSheet() {
+        closeTest()
         let sheet = ListeningSheetView(
             globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText, hasCircle: true) : nil)
         sheet.onCancel = { [weak self] in self?.cancel() }
@@ -583,10 +640,11 @@ final class KeyboardViewController: UIInputViewController {
         grid?.isReturnAccented = type.isAccented
     }
 
-    /// Nil while nothing may open the app.
+    private var canOpenApp: Bool { !isOpeningRefused && client?.link(to: .customize) != nil }
+
     private func updateShortcuts() {
-        let isPossible = !isOpeningRefused && client?.link(to: .customize) != nil
-        topBar.onPage = isPossible ? { [weak self] in self?.open($0) } : nil
+        topBar.offered = KeyboardShortcut.offered(
+            canOpenApp: canOpenApp, showsKeyboardTest: client?.showsKeyboardTest ?? false)
     }
 
     private func updateStatus() {
@@ -619,7 +677,7 @@ final class KeyboardViewController: UIInputViewController {
         if notice.reason != nil {
             return .notice(
                 message.title, spoken: message.spoken, tone: message.tone,
-                opensApp: message.page != nil && topBar.onPage != nil)
+                opensApp: message.page != nil && canOpenApp)
         }
         if !lastInsertion.isEmpty { return .undo }
         if case .dictation(.resultWaiting(let mayBeInserted)) = status {

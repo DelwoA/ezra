@@ -62,6 +62,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Ready dot during a session | M4 | `EzraIPC/DictationClient.swift`, `Keyboard/EzraKeyboard/MicButton.swift` | `KeyboardOptionsTests` for the state; the look is checked by eye | | Built |
 | Space bar as a trackpad, full stop with two spaces, swipe on delete | M4 | `EzraFormatting/Gestures.swift`, `EzraFormatting/KeyLayout.swift`, `Keyboard/EzraKeyboard/KeyGridView.swift` | `SpaceCursorTests`, `DoubleSpaceTests`, `DeleteRepeatTests`, `TypingUITests` | | Built |
 | Shortcuts from the keyboard to a page of the app | M4 | `EzraIPC/HandoffLink.swift`, `Keyboard/EzraKeyboard/TopBar.swift`, `App/EzraApp/Views/RootView.swift` | `HandoffFlagTests`, `DictationUITests` | | Built |
+| Keyboard test: can the keyboard record by itself, and its memory | M0.5 | `EzraFormatting/KeyboardTestReport.swift`, `EzraIPC/KeyboardShortcut.swift`, `EzraIPC/KeyboardOptions.swift`, `Keyboard/EzraKeyboard/MicrophoneTest.swift`, `Keyboard/EzraKeyboard/KeyboardTestView.swift`, `App/EzraApp/Views/CustomizeView.swift` | `KeyboardTestReportTests` for the text and the verdict, `KeyboardOptionsTests` and `DictationUITests` for the switch, `scripts/check-boundaries.sh`; nothing here can show what iOS allows | | Built |
 | Insert into the right field | M2 | `EzraIPC/DictationClient.swift`, `EzraFormatting/InsertionSpacing.swift` | `DeliveryTests`, `CrashTests`, `InsertionSpacingTests`, `SentenceStartTests`, `OneLineTests`, `DictationUITests` | | Built |
 | Undo last insertion | M2 | `EzraFormatting/LastInsertion.swift`, `Keyboard/EzraKeyboard/KeyboardViewController.swift` | `LastInsertionTests`, `DictationUITests` | | Built |
 | Haptics | M2 | `Keyboard/EzraKeyboard/Haptics.swift` | None possible in the Simulator | | Built |
@@ -80,7 +81,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| 15-minute sliding timeout, 60-minute cap | M3 | `EzraAudio/WarmSession.swift`, `App/EzraApp/SessionController.swift` | `WarmSessionTests` | | Built |
+| Sliding timeout of 1 minute by default, 60-minute cap | M3 | `EzraAudio/WarmSession.swift`, `EzraAudio/SessionTimeout.swift`, `App/EzraApp/AppSettings.swift`, `App/EzraApp/SessionController.swift` | `WarmSessionTests`, `SessionTimeoutTests` | | Built |
 | Warm recording with capture flag | M3 | `EzraAudio/WarmSource.swift` | `WarmSourceTests` | | Built |
 | Live Activity with Stop | M3 | `Widgets/EzraLiveActivity/`, `Widgets/Shared/`, `App/EzraApp/SessionActivity.swift` | `scripts/check-live-activity-binary.sh`, `scripts/check-identity.sh`; no test presses Stop | | Built |
 | Interruption or termination ends the session | M3 | `EzraAudio/MicrophoneSource.swift`, `App/EzraApp/SessionController.swift`, `App/EzraApp/AppDelegate.swift` | `WarmSourceTests`, `WarmSessionTests`, `SessionStatusTests` | | Built |

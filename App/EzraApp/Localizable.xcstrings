@@ -91,6 +91,9 @@
     "Add entry" : {
 
     },
+    "Adds Test to the \"…\" button of the keyboard. The test listens for about two seconds to find out whether the keyboard can record without this app, and shows how much memory the keyboard uses. No sound is kept or sent." : {
+
+    },
     "After a dictation the microphone stays on for this long, but never for more than an hour. Live Activities are off, so the Lock Screen does not show it. You can end the session on the Setup page." : {
 
     },
@@ -224,6 +227,9 @@
 
     },
     "For example, \"whisper kit\" can become \"WhisperKit\"." : {
+
+    },
+    "For testing" : {
 
     },
     "Free up %@ to download this." : {
@@ -433,6 +439,9 @@
     "Setup needed" : {
 
     },
+    "Show the keyboard test" : {
+
+    },
     "Slowest" : {
 
     },
@@ -580,7 +589,7 @@
     "Use model" : {
 
     },
-    "Used only for a dictation or a session. iOS shows an orange dot while it is on." : {
+    "Used only for a dictation, a session or the keyboard test. iOS shows an orange dot while it is on." : {
 
     },
     "Verified on %@" : {

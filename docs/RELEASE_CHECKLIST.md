@@ -12,13 +12,17 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] The build is signed with App Groups. If the entitlement for background inference is needed, it is approved, added to `EzraApp.entitlements` and signed too. It is not in the project today.
 - [ ] 10 dictations of 10 seconds finish while another app is on screen, each within twice the foreground time.
-- [ ] The session survives 15 minutes behind other apps, and the microphone still delivers audio.
+- [ ] With Keep microphone ready at 15 minutes, the session survives 15 minutes behind other apps, and the microphone still delivers audio.
 
 **Memory on 4 GB (questions 3, 4 and 9)**
 
 - [ ] The first load of `small.en` stays under 75% of the launch value of `os_proc_available_memory()`. Use a model that this phone has never loaded.
 - [ ] After a forced kill during loading, the next launch does not repeat the load, and offers a smaller model.
 - [ ] The keyboard uses under 30 MB in steady use and under 45 MB at peak, also at the largest text size and with VoiceOver on.
+
+**Keyboard test**
+
+- [ ] The [keyboard test](#how-to-run-the-keyboard-test) ran once with the app's microphone off and once with it on, and both results are in `docs/device-runs/`.
 
 **Real microphone**
 
@@ -91,3 +95,19 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] Update the status in the README and the device cells in the [feature map](FEATURE_MAP.md).
 
 If something serious goes wrong: pause the phased release, and submit a fix. An installed version cannot be taken back.
+
+## How to run the keyboard test
+
+The test shows whether the keyboard can record by itself on this iPhone, and how much memory it has. The Simulator cannot answer either. Use a TestFlight build, and turn on Allow Full Access.
+
+1. Open Ezra, tap Customize, and set Keep microphone ready to 1 minute.
+2. Further down, under For testing, turn on Show the keyboard test.
+3. Wait until the orange dot is gone. End session on the Setup page does it at once.
+4. Open Notes, start a new note, and switch to the Ezra keyboard with the globe key.
+5. Tap "…" at the top left of the keyboard, then Test. Say a few words until the result appears, after about two seconds.
+6. Tap Insert result. The text is now in the note.
+7. Open Ezra, and on the Setup page tap Start session. Go back to the note within a minute, and repeat steps 5 and 6. This result says "App's microphone session: on".
+8. Check that the orange dot goes away after the session ends, and that a dictation still works.
+9. Send the note. It holds numbers, error codes, the iPhone model and the iOS version, and nothing that you said.
+
+If the keyboard disappears during the test, note that too: iOS may have ended it. Record the results with the `device-proof` skill, and turn the switch off again.

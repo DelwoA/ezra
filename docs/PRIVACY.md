@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 23 December 2026. It covers the Ezra app, its keyboard and its Live Activity.
+Last updated: 24 December 2026. It covers the Ezra app, its keyboard and its Live Activity.
 
 **Ezra collects no data.** Your voice is turned into text on your iPhone. There is no account, no analytics, no advertising and no tracking, and we run no server that could receive your data.
 
@@ -10,6 +10,7 @@ Last updated: 23 December 2026. It covers the Ezra app, its keyboard and its Liv
 |---|---|
 | Your voice | Held in memory while you dictate, and dropped once it is transcribed. It is never written to storage. |
 | The microphone between dictations | While a session is active, the microphone stays on and iOS shows its orange indicator. Outside a dictation, Ezra keeps only the last 0.4 seconds, in memory, so that your first word is not cut off. |
+| The keyboard test | Off unless you turn it on in Customize. When you tap Test, the keyboard listens for about two seconds, measures how loud it is, and drops the sound at once. The result stays on screen until you close it, and goes nowhere unless you insert it. |
 | Dictated text | Kept in a private folder that only the app and its keyboard can open, until it is inserted. If it is not inserted, it expires after 10 minutes, and the app deletes it the next time it runs. |
 | Text around the cursor | The keyboard reads it to add spaces correctly and to undo an insertion. It is not stored or sent. |
 | What you type | Goes to the app you type in. The keyboard does not store or send it. |
@@ -24,7 +25,7 @@ The keyboard makes no network requests.
 
 ## Permissions
 
-- **Microphone:** to hear what you dictate. Recording starts only after you tap, while Ezra is on screen or during a session you started.
+- **Microphone:** to hear what you dictate. Recording starts only after you tap, while Ezra is on screen or during a session you started. The keyboard itself listens only when you tap Test in the keyboard test.
 - **Allow Full Access:** iOS requires it before a keyboard may share files with its app, which is how the text reaches the keyboard. iOS warns that such a keyboard could send what you type. Ezra's keyboard does not. Without Full Access you can still type, but not dictate.
 
 You can withdraw both at any time in the Settings app.

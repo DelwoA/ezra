@@ -54,7 +54,7 @@ Prove the assumptions the Simulator cannot show. M1 to M4 are being built before
 | 7 | Do keyboard haptics fire while the app records? | Every event in the haptics table is felt, with Full Access on | Rely on visual feedback |
 | 8 | Does `documentIdentifier` survive hiding the keyboard, switching apps and the handoff? | Same value for the same field, different value for another field | Always show the chip after a handoff |
 | 9 | What does an empty UIKit keyboard cost? | Under 15 MB | Revise the budget from the measured number |
-| 10 | Does the session survive 15 minutes behind other apps? | The microphone still delivers audio, and the app was not suspended | Shorten the default session |
+| 10 | Does the session survive 15 minutes behind other apps, with Keep microphone ready at 15 minutes? | The microphone still delivers audio, and the app was not suspended | Remove the choices that are too long |
 
 For question 5, test these in order and record each result:
 
@@ -210,7 +210,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - `StoreTests` and `HostRelaunchTests`: a new process repairs a damaged status, ends the old session, and deletes damaged results and text that was still being written.
 - `scripts/check-privacy.sh` and `scripts/update-strings.sh --check` run in `scripts/verify.sh`.
 - In the iOS 27.2 Simulator the app opened, and its first screen could be read at the largest text size. Nobody has checked the other screens or the keyboard at that size, or used VoiceOver or Reduce Motion with it.
-- In the last full run of `scripts/ui-tests.sh`, on a new iPhone SE Simulator with iOS 27.2, 16 of 17 UI tests passed. The one for the shortcuts found that their button was too narrow for a finger. It has not run again since the fix. The test for the pad in landscape also passed on an iPhone 18 Pro Simulator, which has less room.
+- In the last full run of `scripts/ui-tests.sh`, on a new iPhone SE Simulator with iOS 27.2, all 18 UI tests passed, among them the one that measures the shortcuts button and the one for the keyboard test switch. The test for the pad in landscape also passed on an iPhone 18 Pro Simulator, which has less room.
 - The three pages, the keyboard, a pressed key and the listening sheet were looked at in light and dark mode on an iPhone 18 Pro Simulator, and the keyboard and the sheet also in landscape in dark mode. The large forms of the Live Activity have not been seen.
 - `leaks` found the same blocks in the keyboard (about 70, under 4 KB) before and after the listening sheet was opened and closed 12 times under a UI test, so the sheet leaks nothing. With allocation stacks on, every block but one of 32 bytes came from iOS: the Objective-C runtime loading Apple's accessibility code, and a closed UIKit session.
 - The keyboard used about 29 MB, and 31 MB at peak, in the Simulator in a Debug build. The Simulator counts memory differently from a phone, so the device check stays open.

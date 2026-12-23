@@ -16,13 +16,16 @@ public struct KeyboardOptions: Equatable, Sendable {
     public var hapticsEnabled: Bool
     public var hapticStrength: HapticStrength
     public var appearance: Appearance
+    /// Whether the keyboard offers its hidden test.
+    public var showsKeyboardTest: Bool
 
     public init(
         hapticsEnabled: Bool = true, hapticStrength: HapticStrength = .standard,
-        appearance: Appearance = .dark
+        appearance: Appearance = .dark, showsKeyboardTest: Bool = false
     ) {
         self.hapticsEnabled = hapticsEnabled
         self.hapticStrength = hapticStrength
         self.appearance = appearance
+        self.showsKeyboardTest = showsKeyboardTest
     }
 }

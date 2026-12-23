@@ -36,7 +36,7 @@ An iOS keyboard gets too little memory for a Whisper model and cannot reliably r
 
 The files live in a shared App Group folder, and each file has exactly one writer. Darwin notifications only tell the other side to look again. The first dictation of a session has to open the Ezra app, because iOS does not let an app start the microphone from the background. You then swipe back to where you were typing.
 
-While a session is active, the microphone stays on and iOS shows its orange indicator. Ezra discards the audio unless you are dictating. A session ends 15 minutes after its last use by default, and never lasts longer than 60 minutes. A Live Activity shows the time that is left and has a Stop button.
+While a session is active, the microphone stays on and iOS shows its orange indicator. Ezra discards the audio unless you are dictating. A session ends 1 minute after its last use by default, and never lasts longer than 60 minutes. A Live Activity shows the time that is left and has a Stop button.
 
 Read the [architecture document](ARCHITECTURE_AND_PLAN.md) for the full design and the evidence behind it.
 

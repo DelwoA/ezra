@@ -1,19 +1,9 @@
+import EzraAudio
 import EzraIPC
 import Foundation
 import Observation
 
-/// How long the microphone stays ready after a dictation.
-enum SessionTimeout: Int, CaseIterable, Identifiable {
-    case off = 0
-    case oneMinute = 1
-    case threeMinutes = 3
-    case fiveMinutes = 5
-    case fifteenMinutes = 15
-    case oneHour = 60
-
-    var id: Int { rawValue }
-    var duration: Duration { .seconds(rawValue * 60) }
-
+extension SessionTimeout {
     var title: LocalizedStringResource {
         switch self {
         case .off: "Off"
@@ -36,6 +26,7 @@ final class AppSettings {
         static let haptics = "hapticsEnabled"
         static let hapticStrength = "hapticStrength"
         static let appearance = "appearance"
+        static let showsKeyboardTest = "showsKeyboardTest"
         /// Written by earlier builds, and read by nobody now.
         static let unused = "dictationMode"
     }
@@ -45,7 +36,12 @@ final class AppSettings {
     var activeModelID: String? { didSet { defaults.set(activeModelID, forKey: Key.activeModel) } }
     var removesFillers: Bool { didSet { defaults.set(removesFillers, forKey: Key.removesFillers) } }
     var sessionTimeout: SessionTimeout {
-        didSet { defaults.set(sessionTimeout.rawValue, forKey: Key.sessionTimeout) }
+        didSet {
+            // `reload` also sets this. Storing the default there would look like a choice, and a later change of
+            // the default would not reach this user.
+            guard sessionTimeout != oldValue else { return }
+            defaults.set(sessionTimeout.rawValue, forKey: Key.sessionTimeout)
+        }
     }
     var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Key.haptics) } }
     var hapticStrength: KeyboardOptions.HapticStrength {
@@ -55,11 +51,16 @@ final class AppSettings {
     var appearance: KeyboardOptions.Appearance {
         didSet { defaults.set(appearance.rawValue, forKey: Key.appearance) }
     }
+    /// Off until the user turns it on.
+    var showsKeyboardTest: Bool {
+        didSet { defaults.set(showsKeyboardTest, forKey: Key.showsKeyboardTest) }
+    }
 
     /// The choices that the keyboard follows too.
     var keyboardOptions: KeyboardOptions {
         KeyboardOptions(
-            hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength, appearance: appearance)
+            hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength, appearance: appearance,
+            showsKeyboardTest: showsKeyboardTest)
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -71,6 +72,7 @@ final class AppSettings {
         hapticsEnabled = Self.isOn(Key.haptics, in: defaults)
         hapticStrength = Self.choice(Key.hapticStrength, in: defaults) ?? .standard
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
+        showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
     }
 
     /// Reads the saved choices again. Needed if the app started before the first unlock after a restart: iOS
@@ -82,6 +84,7 @@ final class AppSettings {
         hapticsEnabled = Self.isOn(Key.haptics, in: defaults)
         hapticStrength = Self.choice(Key.hapticStrength, in: defaults) ?? .standard
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
+        showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
     }
 
     private static func choice<Choice: RawRepresentable<String>>(
@@ -92,7 +95,7 @@ final class AppSettings {
 
     private static func sessionTimeout(in defaults: UserDefaults) -> SessionTimeout {
         // `object`, because a missing number would read as 0, which means Off.
-        (defaults.object(forKey: Key.sessionTimeout) as? Int).flatMap(SessionTimeout.init) ?? .fifteenMinutes
+        SessionTimeout(storedMinutes: defaults.object(forKey: Key.sessionTimeout) as? Int)
     }
 
     /// These switches are on until the user turns them off.
