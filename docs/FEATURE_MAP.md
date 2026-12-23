@@ -8,23 +8,27 @@ One row per feature: where the code is, which test covers it, and what a physica
 - Paths in *italics* are planned and do not exist yet. Remove the italics when the file lands.
 - **Automated test** names a test that would fail if the feature broke.
 - **Device proof** links to a file in `docs/device-runs/`. An empty cell means unproven. "n/a" means the Simulator or a unit test is enough.
-- Status is Planned, Built (code and tests exist) or Proven (device proof exists too, or is n/a).
+- Status is one of:
+  - Planned: no code yet.
+  - Started: the logic and its tests exist, but the app or keyboard does not use it yet.
+  - Built: it works in the app or keyboard, and tests cover it.
+  - Proven: built, and device proof exists or is n/a.
 
 ## Foundation
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| Rename from one file | M0 | *`Config/AppIdentity.xcconfig`* | *`scripts/check-identity.sh`* | n/a | Planned |
-| Keyboard cannot reach inference code | M0 | *`Packages/EzraKit/Package.swift`* | *`scripts/check-boundaries.sh`, `scripts/check-keyboard-binary.sh`* | n/a | Planned |
-| Build without signing | M0 | *`project.yml`* | *`.github/workflows/ci.yml`* | n/a | Planned |
+| Rename from one file | M0 | `Config/AppIdentity.xcconfig`, `EzraIPC/AppIdentity.swift` | `scripts/check-identity.sh`, `AppIdentityTests` | n/a | Proven |
+| Keyboard cannot reach inference code | M0 | `Packages/EzraKit/Package.swift`, `project.yml` | `scripts/check-boundaries.sh`, `scripts/check-keyboard-binary.sh` | n/a | Proven |
+| Build without signing | M0 | `project.yml`, `scripts/build-simulator.sh` | `scripts/verify.sh` | n/a | Proven |
 
 ## Models and speech
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| Model catalogue and tier choice | M1 | *`EzraInference/ModelCatalog.swift`* | *`ModelCatalogTests`* | | Planned |
+| Model catalogue and tier choice | M1 | `EzraInference/ModelCatalog.swift`; tier choice in M1 | `ModelCatalogTests` | | Started |
 | Download, resume and verify | M1 | *`App/EzraApp/ModelDownloader.swift`* | *`ModelVerificationTests`* | | Planned |
-| Offline load, tokenizer included | M1 | *`EzraWhisperKit/WhisperKitEngine.swift`* | *`TokenizerPreflightTests`* | | Planned |
+| Offline load, tokenizer included | M1 | `EzraWhisperKit/OfflineConfiguration.swift`, *`EzraWhisperKit/WhisperKitEngine.swift`* | `OfflineConfigurationTests`, *`TokenizerPreflightTests`* | | Started |
 | Loading guard and crash marker | M1 | *`EzraInference/ModelLoadGuard.swift`* | *`ModelLoadGuardTests`* | | Planned |
 | Background inference | M3 | *`EzraWhisperKit/WhisperKitEngine.swift`* | None possible in the Simulator | | Planned |
 | Transcription during recording | M3 | *`App/EzraApp/DictationController.swift`* | *`ChunkedTranscriptionTests`* | | Planned |
@@ -33,10 +37,10 @@ One row per feature: where the code is, which test covers it, and what a physica
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| Intent, status and acknowledgement | M2 | *`EzraIPC/IPCStore.swift`* | *`IPCContractTests`* | | Planned |
-| No double insertion | M2 | *`EzraIPC/ReceiptStore.swift`* | *`DeliveryCrashTests`* | | Planned |
-| Host restart recovery | M2 | *`EzraIPC/HostRecovery.swift`* | *`HostRecoveryTests`* | | Planned |
-| Results deleted on time | M2 | *`EzraIPC/ResultStore.swift`* | *`RetentionTests`* | n/a | Planned |
+| Intent, status and acknowledgement | M2 | `EzraIPC/Records.swift`, `EzraIPC/HostStore.swift`, `EzraIPC/KeyboardStore.swift`, `EzraIPC/DarwinNotifications.swift` | `StoreTests`, `IntentTests`, `DarwinNotificationTests` | | Started |
+| No double insertion | M2 | `EzraIPC/KeyboardStore.swift`, `EzraIPC/Delivery.swift` | `StoreTests`, `DeliveryTests` | | Started |
+| Host restart recovery | M2 | `EzraIPC/Records.swift` | `HostRelaunchTests` | | Started |
+| Results deleted on time | M2 | `EzraIPC/HostStore.swift` | `StoreTests` | n/a | Started |
 
 ## Keyboard
 
@@ -46,8 +50,8 @@ One row per feature: where the code is, which test covers it, and what a physica
 | QWERTY without Full Access | M2 | *`Keyboard/EzraKeyboard/QwertyView.swift`* | *`KeyLayoutTests`* | | Planned |
 | Handoff and feature flag | M2 | *`Keyboard/EzraKeyboard/HostLauncher.swift`* | *`RouteDecisionTests`* | | Planned |
 | Tap and push-to-talk | M2, M3 | *`Keyboard/EzraKeyboard/MicButton.swift`* | *`MicGestureTests`* | | Planned |
-| Insert into the right field | M2 | *`EzraFormatting/InsertionPlanner.swift`* | *`InsertionPlannerTests`* | | Planned |
-| Undo last insertion | M2 | *`EzraFormatting/UndoPlanner.swift`* | *`UndoPlannerTests`* | | Planned |
+| Insert into the right field | M2 | `EzraIPC/Delivery.swift`, `EzraFormatting/InsertionSpacing.swift` | `DeliveryTests`, `InsertionSpacingTests` | | Started |
+| Undo last insertion | M2 | `EzraFormatting/LastInsertion.swift` | `LastInsertionTests` | | Started |
 | Haptics | M2 | *`Keyboard/EzraKeyboard/Haptics.swift`* | None possible in the Simulator | | Planned |
 | Memory under 30 MB steady, 45 MB peak | M2 | All keyboard code | None possible in the Simulator | | Planned |
 
@@ -55,9 +59,9 @@ One row per feature: where the code is, which test covers it, and what a physica
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| Prompt and Dictation modes | M2 | *`EzraFormatting/TranscriptFormatter.swift`* | *`TranscriptFormatterTests`* | n/a | Planned |
+| Prompt and Dictation modes | M2 | `EzraFormatting/TranscriptFormatter.swift`, `EzraFormatting/FillerRemover.swift` | `TranscriptFormatterTests` | n/a | Started |
 | Spoken commands | M2 | *`EzraFormatting/SpokenCommands.swift`* | *`SpokenCommandTests`* | n/a | Planned |
-| Personal glossary | M2 | *`EzraFormatting/Glossary.swift`* | *`GlossaryTests`* | n/a | Planned |
+| Personal glossary | M2 | `EzraFormatting/Glossary.swift` | `GlossaryTests` | n/a | Started |
 
 ## Session and setup
 

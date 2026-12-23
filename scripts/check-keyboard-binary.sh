@@ -1,0 +1,39 @@
+#!/bin/bash
+# Checks what the built keyboard contains and links.
+# Usage: scripts/check-keyboard-binary.sh <path to EzraApp.app>
+# Needs a Release build: Debug builds move the code into a separate library.
+set -euo pipefail
+
+app=$1
+keyboard="$app/PlugIns/EzraKeyboard.appex"
+binary="$keyboard/EzraKeyboard"
+failed=0
+report() {
+    echo "error: $1" >&2
+    [ -z "${2:-}" ] || echo "$2" | sed 's/^/    /' >&2
+    failed=1
+}
+
+[ -f "$binary" ] || { echo "error: no keyboard at $binary" >&2; exit 1; }
+
+# Frameworks are linked dynamically and show in `otool`.
+frameworks=$(otool -L "$binary" | tail -n +2)
+found=$(echo "$frameworks" |
+    grep -E '/(CoreML|AVFAudio|AVFoundation|Speech|SwiftUI|SwiftUICore|WebKit|Network|CFNetwork)\.framework/' || true)
+[ -z "$found" ] || report "the keyboard links a framework it must not use" "$found"
+found=$(echo "$frameworks" | grep -E '@rpath|@executable_path|@loader_path' || true)
+[ -z "$found" ] || report "the keyboard links a bundled library" "$found"
+found=$(find "$keyboard" \( -name '*.dylib' -o -name '*.framework' -o -name '*.mlmodelc' \) -print)
+[ -z "$found" ] || report "the keyboard contains a library or model" "$found"
+
+# Swift packages are linked statically and show only as symbols.
+symbols=$(nm "$binary" 2>/dev/null || true)
+# Without this, a stripped binary would pass every check below.
+grep -q 'EzraIPC' <<<"$symbols" || report "no EzraIPC symbols; the binary is stripped or is not the keyboard"
+for module in WhisperKit ArgmaxCore EzraInference EzraAudio; do
+    found=$(grep -m 3 "$module" <<<"$symbols" || true)
+    [ -z "$found" ] || report "the keyboard contains code from $module" "$found"
+done
+
+[ "$failed" = 0 ] || exit 1
+echo "Keyboard binary: ok ($(du -k "$binary" | cut -f 1) KB)"

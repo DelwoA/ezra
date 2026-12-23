@@ -1,0 +1,119 @@
+import EzraIPC
+import Foundation
+import Testing
+
+@Suite struct IntentTests {
+    private let created = Date(timeIntervalSinceReferenceDate: 0)
+
+    private func intent(_ desired: IntentRecord.Desired, seq: Int = 1) -> IntentRecord {
+        IntentRecord(
+            requestId: UUID(), seq: seq, desired: desired, mode: .prompt, createdAt: created,
+            expiresAt: created.addingTimeInterval(2))
+    }
+
+    @Test func aLateHostMustNotStartRecording() {
+        #expect(intent(.record).isActionable(at: created.addingTimeInterval(1.9)))
+        #expect(!intent(.record).isActionable(at: created.addingTimeInterval(2)))
+    }
+
+    @Test(arguments: [IntentRecord.Desired.finish, .cancel])
+    func stoppingNeverExpires(desired: IntentRecord.Desired) {
+        #expect(intent(desired).isActionable(at: created.addingTimeInterval(3_600)))
+    }
+
+    @Test func acknowledgementNeedsTheSameRequestAndStep() {
+        let intent = intent(.finish, seq: 2)
+        var status = StatusRecord(hostLaunchId: UUID(), updatedAt: created, setup: .ready)
+        #expect(!status.acknowledges(intent))
+        status.requestId = intent.requestId
+        status.ackedSeq = 1
+        #expect(!status.acknowledges(intent), "the host has only seen the start")
+        status.ackedSeq = 2
+        #expect(status.acknowledges(intent))
+        status.requestId = UUID()
+        #expect(!status.acknowledges(intent))
+    }
+}
+
+@Suite struct HostRelaunchTests {
+    private let now = Date(timeIntervalSinceReferenceDate: 100)
+
+    private func status(_ phase: StatusRecord.Phase) -> StatusRecord {
+        StatusRecord(
+            hostLaunchId: UUID(), updatedAt: .distantPast, requestId: UUID(), ackedSeq: 1, phase: phase,
+            setup: .ready, sessionExpiresAt: .distantFuture)
+    }
+
+    @Test(arguments: [StatusRecord.Phase.preparing, .recording, .transcribing])
+    func unfinishedWorkFails(phase: StatusRecord.Phase) {
+        let old = status(phase)
+        let launch = UUID()
+        let new = old.afterRelaunch(hostLaunchId: launch, at: now)
+        #expect(new.phase == .failed)
+        #expect(new.error == .hostRestarted)
+        #expect(new.requestId == old.requestId, "the keyboard must see which request failed")
+        #expect(new.hostLaunchId == launch)
+        #expect(new.updatedAt == now)
+        #expect(new.sessionExpiresAt == nil, "the microphone stopped with the old process")
+    }
+
+    @Test(arguments: [StatusRecord.Phase.idle, .ready, .cancelled, .failed])
+    func finishedWorkKeepsItsOutcome(phase: StatusRecord.Phase) {
+        let new = status(phase).afterRelaunch(hostLaunchId: UUID(), at: now)
+        #expect(new.phase == phase)
+        #expect(new.error == nil)
+        #expect(new.sessionExpiresAt == nil)
+    }
+
+    @Test func theSameProcessKeepsItsWork() {
+        let old = status(.recording)
+        #expect(old.afterRelaunch(hostLaunchId: old.hostLaunchId, at: now) == old)
+    }
+}
+
+@Suite struct DeliveryTests {
+    private let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+    private let id = UUID()
+
+    private func decide(
+        age: TimeInterval = 1, receipt: ReceiptRecord? = nil, isSameField: Bool = true
+    ) -> DeliveryDecision {
+        let result = ResultRecord(requestId: id, text: "Hi", completedAt: now.addingTimeInterval(-age))
+        return .decide(result: result, receipt: receipt, isSameField: isSameField, now: now)
+    }
+
+    @Test func insertsAFreshResultInTheSameField() {
+        #expect(decide() == .insertAutomatically)
+    }
+
+    @Test func offersInAnotherField() {
+        #expect(decide(isSameField: false) == .offer)
+    }
+
+    @Test(arguments: [true, false])
+    func neverRepeatsAnInsertionThatMayHaveHappened(isSameField: Bool) {
+        let claimed = ReceiptRecord(requestId: id, claimedAt: now)
+        #expect(decide(receipt: claimed, isSameField: isSameField) == .offer)
+    }
+
+    @Test(arguments: [true, false])
+    func doesNothingAfterDelivery(isSameField: Bool) {
+        let delivered = ReceiptRecord(requestId: id, claimedAt: now, deliveredAt: now)
+        #expect(decide(receipt: delivered, isSameField: isSameField) == .nothing)
+    }
+
+    @Test func expiresAfterTenMinutes() {
+        #expect(decide(age: 599) == .insertAutomatically)
+        #expect(decide(age: 600) == .nothing)
+        #expect(decide(age: 600, receipt: ReceiptRecord(requestId: id, claimedAt: now)) == .nothing)
+    }
+
+    @Test func aClockThatMovedBackDoesNotKeepAResultForever() {
+        #expect(decide(age: -30) == .insertAutomatically)
+        #expect(decide(age: -600) == .nothing)
+    }
+
+    @Test func doesNothingWithoutAResult() {
+        #expect(DeliveryDecision.decide(result: nil, receipt: nil, isSameField: true, now: now) == .nothing)
+    }
+}

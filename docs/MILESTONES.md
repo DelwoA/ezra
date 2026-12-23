@@ -26,11 +26,11 @@ Build the project so that anyone can clone it, generate it and test it without a
 
 **Acceptance criteria**
 
-- [ ] On a clean clone with no signing file, `xcodegen generate` and `scripts/verify.sh` pass.
+- [x] On a clean clone with no signing file, `xcodegen generate` and `scripts/verify.sh` pass.
 - [ ] CI passes with `CODE_SIGNING_ALLOWED=NO` and no secrets.
-- [ ] The app and keyboard run in the iOS 27.2 Simulator, and the keyboard types its character.
-- [ ] Building with a different `APP_BUNDLE_ID_BASE` changes both bundle IDs, the App Group and the URL scheme owner in the built products, with no other edit.
-- [ ] Each static check has been seen to fail: import WhisperKit in the keyboard, add a dependency to `EzraKit`, and hard-code the App Group. Undo each one afterwards.
+- [x] The app and keyboard run in the iOS 27.2 Simulator, and the keyboard types its character.
+- [x] Building with a different `APP_BUNDLE_ID_BASE` changes both bundle IDs, the App Group and the URL scheme owner in the built products, with no other edit. `scripts/check-identity.sh` repeats this on every run.
+- [x] Each static check has been seen to fail: import WhisperKit in the keyboard, add a dependency to `EzraKit`, and hard-code the App Group. Undo each one afterwards.
 
 The Live Activity extension is not part of M0. Its bundle ID suffix, `.liveactivity`, is reserved.
 

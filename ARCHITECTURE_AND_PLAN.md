@@ -2,7 +2,7 @@
 
 Ezra is an offline dictation keyboard for iOS that runs Whisper on the phone. This document records the design, the evidence behind it and the decisions taken.
 
-- **Status:** design agreed; no application code yet. M0 is next.
+- **Status:** M0 (scaffold) is built. M0.5 (hardware validation) is next.
 - **Last updated:** 23 December 2026.
 - **Related:** [UX](docs/UX_AND_QOL.md), [milestones](docs/MILESTONES.md), [feature map](docs/FEATURE_MAP.md).
 
@@ -138,13 +138,16 @@ Because `.xcodeproj` is not committed, neither is its `Package.resolved`. Extern
 APP_DISPLAY_NAME = Ezra
 KEYBOARD_DISPLAY_NAME = Ezra
 APP_BUNDLE_ID_BASE = io.github.delwoa.ezra
-APP_GROUP_ID = group.$(APP_BUNDLE_ID_BASE)
 APP_URL_SCHEME = ezra
+
+APP_BUNDLE_ID = $(APP_BUNDLE_ID_BASE)
+KEYBOARD_BUNDLE_ID = $(APP_BUNDLE_ID_BASE).keyboard
+LIVE_ACTIVITY_BUNDLE_ID = $(APP_BUNDLE_ID_BASE).liveactivity
+APP_GROUP_ID = group.$(APP_BUNDLE_ID_BASE)
 
 #include? "LocalSigning.xcconfig"
 ```
 
-- The app uses the base bundle ID. Extensions add `.keyboard` and `.liveactivity`.
 - Info.plist and entitlement files refer to these settings. Swift reads the values from Info.plist through one type in `EzraIPC`.
 - Product and module names stay fixed. Only the display name changes in a rename, so a name with a space cannot break the build.
 - Markdown files may mention these values. Source, project and script files may not.
@@ -390,8 +393,8 @@ Trust is built in four layers: architecture, static checks, real verification, t
 | Step | Fails when |
 |---|---|
 | `swift format lint --strict` | Code is not formatted. The tool comes with Xcode 27.2; nothing to install. |
-| `swift test` in `EzraKit` | A unit test fails |
-| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting`. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside the downloader and manifests. |
+| `swift test` in `EzraKit` and `EzraWhisperKit` | A unit test fails |
+| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting`. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside the downloader and manifests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
 | `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |
 | `xcodegen generate` and a Release Simulator build | The project does not build without signing |
 | `check-keyboard-binary.sh` | The keyboard links Core ML, AVFAudio, Speech, SwiftUI or WebKit, or contains WhisperKit symbols |

@@ -1,0 +1,17 @@
+// The app's identity. To rename or fork the app, change this file and run `xcodegen generate`.
+// No source, project or script file may repeat these values. scripts/check-identity.sh enforces it.
+
+APP_DISPLAY_NAME = Ezra
+KEYBOARD_DISPLAY_NAME = Ezra
+APP_BUNDLE_ID_BASE = io.github.delwoa.ezra
+APP_URL_SCHEME = ezra
+
+// Derived from the values above.
+APP_BUNDLE_ID = $(APP_BUNDLE_ID_BASE)
+KEYBOARD_BUNDLE_ID = $(APP_BUNDLE_ID_BASE).keyboard
+LIVE_ACTIVITY_BUNDLE_ID = $(APP_BUNDLE_ID_BASE).liveactivity
+APP_GROUP_ID = group.$(APP_BUNDLE_ID_BASE)
+
+// Your team ID and your own bundle ID base, for running on an iPhone. Git ignores this file.
+// It comes last so that its values win. See "Run on your iPhone" in README.md.
+#include? "LocalSigning.xcconfig"

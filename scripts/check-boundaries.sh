@@ -1,0 +1,65 @@
+#!/bin/bash
+# Checks the source for code that crosses a package or process boundary.
+# See section 9.1 of ARCHITECTURE_AND_PLAN.md.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+failed=0
+report() {
+    echo "error: $1" >&2
+    [ -z "${2:-}" ] || echo "$2" | sed 's/^/    /' >&2
+    failed=1
+}
+
+# Tracked and new Swift files under the given folders, without build output.
+swift_files() { git ls-files -co --exclude-standard -- "$@" | grep '\.swift$' || true; }
+
+# Prints "file:line:text" for matches of the regular expression in the files on standard input.
+matches() { tr '\n' '\0' | xargs -0 grep -nHE "$1" 2>/dev/null || true; }
+
+# Prints "file: module" for each import. Handles attributes, access levels and `import struct A.B`.
+imports() {
+    matches '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*((public|package|internal|fileprivate|private)[[:space:]]+)?import[[:space:]]' |
+        sed -E 's/^([^:]+):[0-9]+:.*import[[:space:]]+((struct|class|enum|protocol|typealias|func|let|var|actor)[[:space:]]+)?([A-Za-z_0-9]+).*/\1: \4/'
+}
+
+# Reports imports in a folder that are not on its list.
+allow_imports() {
+    local folder=$1 allowed=$2 found
+    [ -n "$(swift_files "$folder")" ] || report "no Swift files in $folder; is the path right?"
+    found=$(swift_files "$folder" | imports | grep -vE ": ($allowed)$" || true)
+    [ -z "$found" ] || report "$folder may import only ${allowed//|/, }" "$found"
+}
+
+# 1. EzraKit has no external dependencies.
+found=$(grep -nE '\.package\(|\.binaryTarget\(|\.plugin\(' Packages/EzraKit/Package.swift || true)
+[ -z "$found" ] || report "EzraKit must not depend on other packages" "$found"
+
+# 2. The keyboard, and the packages it links, use only what they need.
+allow_imports Keyboard/EzraKeyboard 'UIKit|Foundation|os|EzraIPC|EzraFormatting'
+allow_imports Packages/EzraKit/Sources/EzraIPC 'Foundation|Dispatch|notify|os'
+allow_imports Packages/EzraKit/Sources/EzraFormatting 'Foundation'
+
+# 3. project.yml gives the keyboard no other package product.
+found=$(awk '/^  [A-Za-z]/ { target = $1 } target == "EzraKeyboard:" && /product:|target:|framework:|sdk:/ { print $NF }' \
+    project.yml | grep -vxE 'EzraIPC|EzraFormatting' || true)
+[ -z "$found" ] || report "EzraKeyboard may link only EzraIPC and EzraFormatting in project.yml" "$found"
+
+# 4. Only EzraWhisperKit imports WhisperKit.
+found=$(swift_files App Keyboard Widgets Packages | grep -v '^Packages/EzraWhisperKit/' | imports |
+    grep -E ': (WhisperKit|ArgmaxCore|ArgmaxOSS)$' || true)
+[ -z "$found" ] || report "only EzraWhisperKit may import WhisperKit" "$found"
+
+# 5. Only the model downloader uses the network.
+found=$(swift_files App Keyboard Widgets Packages | grep -v '^App/EzraApp/ModelDownloader\.swift$' |
+    matches 'URLSession|NWConnection|CFNetwork|import Network|https?://' |
+    grep -v '^Packages/EzraWhisperKit/Package.swift:' || true)
+[ -z "$found" ] || report "only App/EzraApp/ModelDownloader.swift may use the network" "$found"
+
+# 6. No escape from the concurrency checks.
+found=$(swift_files App Keyboard Widgets Packages | grep -v '^Packages/EzraWhisperKit/' |
+    matches '@unchecked Sendable|nonisolated\(unsafe\)|@preconcurrency' || true)
+[ -z "$found" ] || report "concurrency checks may be relaxed only in EzraWhisperKit" "$found"
+
+[ "$failed" = 0 ] || exit 1
+echo "Boundaries: ok"

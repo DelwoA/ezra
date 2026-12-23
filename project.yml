@@ -1,0 +1,64 @@
+name: Ezra
+
+options:
+  minimumXcodeGenVersion: 2.49.1
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+
+configFiles:
+  Debug: Config/AppIdentity.xcconfig
+  Release: Config/AppIdentity.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: true
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    TARGETED_DEVICE_FAMILY: 1
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: true
+
+packages:
+  EzraKit:
+    path: Packages/EzraKit
+
+targets:
+  EzraApp:
+    type: application
+    platform: iOS
+    sources: App/EzraApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        INFOPLIST_FILE: App/EzraApp/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/EzraApp/EzraApp.entitlements
+    dependencies:
+      - target: EzraKeyboard
+      - package: EzraKit
+        product: EzraIPC
+
+  # The keyboard may link EzraIPC and EzraFormatting only. scripts/check-boundaries.sh enforces it.
+  EzraKeyboard:
+    type: app-extension
+    platform: iOS
+    sources: Keyboard/EzraKeyboard
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(KEYBOARD_BUNDLE_ID)
+        INFOPLIST_FILE: Keyboard/EzraKeyboard/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Keyboard/EzraKeyboard/EzraKeyboard.entitlements
+    dependencies:
+      - package: EzraKit
+        product: EzraIPC
+      - package: EzraKit
+        product: EzraFormatting
+
+schemes:
+  EzraApp:
+    build:
+      targets:
+        EzraApp: all
