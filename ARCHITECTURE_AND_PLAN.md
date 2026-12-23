@@ -439,6 +439,7 @@ Trust is built in four layers: architecture, static checks, real verification, t
 | `xcodegen generate` and a Release Simulator build | The project does not build without signing |
 | `check-live-activity-binary.sh` | The Live Activity links an audio, Core ML or network framework or contains code of our packages, or the app does not declare Live Activities and exactly the `audio` background mode |
 | `check-privacy.sh` | The app or an extension has no privacy manifest, the manifest declares tracking or collected data, or it does not match the required-reason APIs in the binary |
+| `check-iphone-only.sh` | The app or an extension also claims to run on iPad |
 | `update-strings.sh --check` | A text in the code is missing from its `Localizable.xcstrings`. Run it without `--check` to update them |
 | `check-keyboard-binary.sh` | The keyboard links Core ML, AVFAudio, Speech, SwiftUI or WebKit, or contains WhisperKit symbols |
 

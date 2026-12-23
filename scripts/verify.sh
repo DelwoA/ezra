@@ -19,6 +19,7 @@ build_lane() {
     scripts/check-keyboard-binary.sh "$app"
     scripts/check-live-activity-binary.sh "$app"
     scripts/check-privacy.sh "$app"
+    scripts/check-iphone-only.sh "$app"
     scripts/update-strings.sh --check
     scripts/check-identity.sh build/identity
 }

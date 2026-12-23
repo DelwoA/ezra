@@ -63,7 +63,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml` are raised. Each upload needs a new build number.
 - [ ] `Config/LocalSigning.xcconfig` holds the release team. It is not committed.
 - [ ] The three bundle IDs and the App Group exist in the developer account.
-- [ ] `ITSAppUsesNonExemptEncryption` is decided. The app uses only HTTPS from iOS and SHA-256.
+- [ ] `ITSAppUsesNonExemptEncryption` is `false` in `Info.plist`. That is still right if the app uses only HTTPS from iOS and SHA-256.
 - [ ] Archive for a device, then in the Organizer: Validate App. Generate the privacy report there, and compare it with the three `PrivacyInfo.xcprivacy` files.
 - [ ] Run `scripts/check-privacy.sh` on the app inside the archive.
 

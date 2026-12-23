@@ -18,11 +18,15 @@ settings:
     SWIFT_TREAT_WARNINGS_AS_ERRORS: true
     MARKETING_VERSION: 0.1.0
     CURRENT_PROJECT_VERSION: 1
-    TARGETED_DEVICE_FAMILY: 1
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: true
     # Lets scripts/update-strings.sh find every text the user sees.
     SWIFT_EMIT_LOC_STRINGS: true
+
+# XcodeGen gives every target its own value for iPhone and iPad, which wins over the project's settings above.
+settingGroups:
+  iPhoneOnly:
+    TARGETED_DEVICE_FAMILY: 1
 
 packages:
   EzraKit:
@@ -38,6 +42,7 @@ targets:
     platform: iOS
     sources: [App/EzraApp, Widgets/Shared, Design]
     settings:
+      groups: [iPhoneOnly]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
         INFOPLIST_FILE: App/EzraApp/Info.plist
@@ -63,6 +68,7 @@ targets:
     platform: iOS
     sources: [Keyboard/EzraKeyboard, Design]
     settings:
+      groups: [iPhoneOnly]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(KEYBOARD_BUNDLE_ID)
         INFOPLIST_FILE: Keyboard/EzraKeyboard/Info.plist
@@ -79,6 +85,7 @@ targets:
     platform: iOS
     sources: [Widgets/EzraLiveActivity, Widgets/Shared, Design/Palette.swift]
     settings:
+      groups: [iPhoneOnly]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(LIVE_ACTIVITY_BUNDLE_ID)
         INFOPLIST_FILE: Widgets/EzraLiveActivity/Info.plist
@@ -89,6 +96,7 @@ targets:
     platform: iOS
     sources: UITests
     settings:
+      groups: [iPhoneOnly]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID_BASE).uitests
         INFOPLIST_FILE: UITests/Info.plist
