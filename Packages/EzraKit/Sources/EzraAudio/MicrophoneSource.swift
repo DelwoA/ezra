@@ -14,8 +14,20 @@
 
         public init() {}
 
-        public static var isPermissionGranted: Bool {
-            AVAudioApplication.shared.recordPermission == .granted
+        public enum Permission: Equatable, Sendable {
+            case notAsked
+            case granted
+            /// Only the Settings app can change this.
+            case denied
+        }
+
+        public static var permission: Permission {
+            switch AVAudioApplication.shared.recordPermission {
+            case .granted: .granted
+            case .undetermined: .notAsked
+            case .denied: .denied
+            @unknown default: .denied
+            }
         }
 
         /// Asks the user the first time. After that, iOS answers without asking.

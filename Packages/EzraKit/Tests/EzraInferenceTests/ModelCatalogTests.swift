@@ -25,7 +25,8 @@ import Testing
         _ id: String = "small", weights: Object? = nil, tokenizer: Object? = nil, fallback: String? = nil
     ) -> Object {
         [
-            "id": id, "name": "Test", "languages": "english", "minimumMemory": 4, "fallback": fallback as Any,
+            "id": id, "name": "Test", "size": "small", "languages": "english", "minimumMemory": 4,
+            "fallback": fallback as Any,
             "weights": weights
                 ?? source([file("Encoder.mlmodelc/weights/weight.bin", size: 100)], folder: "small"),
             "tokenizer": tokenizer ?? self.tokenizer,
@@ -146,6 +147,20 @@ import Testing
     @Test func sizesAreTheKnownOnes() {
         let megabytes = catalog.models.map { Int((Double($0.downloadSize) / 1_000_000).rounded()) }
         #expect(megabytes == [79, 149, 489, 629, 489])
+    }
+
+    /// The app rates speed and accuracy by this size, so a wrong one would mislead.
+    @Test func aLargerSizeIsALargerDownload() {
+        let bySize = Dictionary(grouping: catalog.models, by: \.size)
+        let downloads = ModelCatalog.Model.Size.allCases.map { bySize[$0]?.map(\.downloadSize).max() ?? 0 }
+        #expect(downloads == downloads.sorted())
+        #expect(!downloads.contains(0), "every size is in use")
+    }
+
+    @Test func theModelForTheIPhone12RunsOnIt() throws {
+        let model = try #require(catalog.model(id: Device.iPhone12.recommendedModelID))
+        #expect(model.id == "small.en")
+        #expect(Device.iPhone12.supports(model))
     }
 
     @Test func everyModelButTheSmallestHasAFallback() {

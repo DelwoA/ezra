@@ -33,16 +33,6 @@
         }
       }
     },
-    "%@ of speech, ready in %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ of speech, ready in %2$@"
-          }
-        }
-      }
-    },
     "%@, %@" : {
       "localizations" : {
         "en" : {
@@ -71,16 +61,37 @@
     "Add" : {
 
     },
-    "After a dictation the microphone stays on for this long, but never for more than an hour. Live Activities are off, so the Lock Screen does not show it. You can end the session in Dictate." : {
+    "Add the keyboard" : {
+
+    },
+    "After a dictation the microphone stays on for this long, but never for more than an hour. Live Activities are off, so the Lock Screen does not show it. You can end the session on the Keyboard page." : {
 
     },
     "After a dictation the microphone stays on for this long, so that you can dictate again without opening this app. It never stays on for more than an hour. Only what you dictate is kept." : {
 
     },
+    "Allow" : {
+
+    },
+    "Allow the microphone" : {
+
+    },
     "Allow the microphone in Settings to dictate. Your voice stays on this iPhone." : {
 
     },
+    "Allow the microphone in Settings to start a session." : {
+
+    },
     "Allowed" : {
+
+    },
+    "App" : {
+
+    },
+    "Basic accuracy" : {
+
+    },
+    "Best accuracy" : {
 
     },
     "Cancel" : {
@@ -89,13 +100,10 @@
     "Checking files" : {
 
     },
-    "Choose a speech model" : {
+    "Close" : {
 
     },
-    "Copied" : {
-
-    },
-    "Copy" : {
+    "Default mode" : {
 
     },
     "Delete" : {
@@ -107,10 +115,10 @@
     "Delete this model?" : {
 
     },
-    "Dictate" : {
+    "Dictation" : {
 
     },
-    "Dictation" : {
+    "Done" : {
 
     },
     "Download" : {
@@ -125,10 +133,13 @@
     "Downloading" : {
 
     },
-    "Downloading the speech model" : {
+    "Downloading. You can leave the app." : {
 
     },
-    "Each file is checked against a known SHA-256 fingerprint before it is used. Models come from Hugging Face. The internet is used for nothing else." : {
+    "During a session the microphone stays ready, so the keyboard can dictate without opening this app." : {
+
+    },
+    "End" : {
 
     },
     "End session" : {
@@ -146,6 +157,15 @@
     "Entry" : {
 
     },
+    "Fair accuracy" : {
+
+    },
+    "Fast" : {
+
+    },
+    "Fastest" : {
+
+    },
     "Files are missing or out of date." : {
 
     },
@@ -155,10 +175,22 @@
     "For example, \"whisper kit\" can become \"WhisperKit\"." : {
 
     },
+    "Full Access" : {
+
+    },
+    "Get a speech model" : {
+
+    },
     "Glossary" : {
 
     },
+    "Good accuracy" : {
+
+    },
     "Haptics" : {
+
+    },
+    "In Settings, tap Keyboards. Turn on %@, then Allow Full Access." : {
 
     },
     "In use" : {
@@ -173,25 +205,22 @@
     "Keep microphone ready" : {
 
     },
-    "Keep the microphone ready" : {
-
-    },
     "Keep the smaller model" : {
-
-    },
-    "Keeps your wording as you said it." : {
 
     },
     "Keyboard" : {
 
     },
-    "Last seen" : {
+    "Listening" : {
 
     },
-    "Listening. Stops after 5 minutes." : {
+    "Listening ready" : {
 
     },
     "Many languages" : {
+
+    },
+    "Medium speed" : {
 
     },
     "Microphone" : {
@@ -200,13 +229,7 @@
     "Microphone level" : {
 
     },
-    "Microphone on" : {
-
-    },
-    "Microphone ready until %@" : {
-
-    },
-    "Mode" : {
+    "Microphone off" : {
 
     },
     "Models" : {
@@ -221,7 +244,10 @@
     "No speech was heard. Try again closer to the microphone." : {
 
     },
-    "Not allowed yet" : {
+    "Not allowed" : {
+
+    },
+    "Not asked yet" : {
 
     },
     "Not available in this build" : {
@@ -236,7 +262,7 @@
     "Not enough storage. Free up %@ first." : {
 
     },
-    "Not seen with Full Access yet" : {
+    "Not seen yet" : {
 
     },
     "Nothing was transcribed" : {
@@ -251,13 +277,16 @@
     "Off" : {
 
     },
+    "On, %@" : {
+
+    },
     "Open Settings" : {
 
     },
-    "Open Settings, then Keyboards." : {
+    "Opens the entry to change it" : {
 
     },
-    "Opens the entry to change it" : {
+    "Options" : {
 
     },
     "Pause" : {
@@ -266,28 +295,40 @@
     "Paused. %@ saved." : {
 
     },
-    "Preparing %@" : {
+    "Permission" : {
+
+    },
+    "Preparing %@. Keep the app open." : {
 
     },
     "Preparing. Keep the app open." : {
 
     },
+    "Privacy" : {
+
+    },
     "Prompt" : {
 
     },
-    "Ready" : {
+    "Prompt mode is made for AI prompts and removes filler words, if that is on. Dictation mode keeps your wording. You can also switch the mode in the keyboard." : {
 
     },
-    "Recommended" : {
+    "Ready to dictate" : {
 
     },
-    "Record" : {
+    "Ready until %@" : {
 
     },
-    "Recording time" : {
+    "Recommended for iPhone 12 and newer" : {
 
     },
-    "Removes \"um\" and \"uh\". Made for AI prompts." : {
+    "Recommended for this iPhone" : {
+
+    },
+    "Recordings are kept in memory only until they are transcribed." : {
+
+    },
+    "Remove \"um\" and \"uh\"" : {
 
     },
     "Repair" : {
@@ -299,7 +340,16 @@
     "Save" : {
 
     },
+    "Session" : {
+
+    },
+    "Sessions are off in Settings, so each dictation opens this app." : {
+
+    },
     "Settings" : {
+
+    },
+    "Setup" : {
 
     },
     "Shared file cannot be read" : {
@@ -308,25 +358,31 @@
     "Show models" : {
 
     },
+    "Slowest" : {
+
+    },
+    "Speech becomes text on this iPhone, and never leaves it." : {
+
+    },
+    "Speed and accuracy compare these models with each other. Each file is checked against a known SHA-256 fingerprint before it is used. Models come from Hugging Face. The internet is used for nothing else." : {
+
+    },
+    "Start" : {
+
+    },
+    "Start session" : {
+
+    },
     "Starting the microphone" : {
-
-    },
-    "Starts recording" : {
-
-    },
-    "Status" : {
 
     },
     "Step %lld" : {
 
     },
-    "Stop" : {
-
-    },
     "Stop the microphone" : {
 
     },
-    "Stopped at the 5 minute limit." : {
+    "Stopped at the 5 minute limit. Swipe back to insert the text." : {
 
     },
     "Stops and transcribes the recording" : {
@@ -335,13 +391,22 @@
     "Storage used" : {
 
     },
-    "Swipe right along the bottom edge to go back, and keep speaking." : {
+    "Swipe back to your app to dictate." : {
 
     },
-    "Swipe right along the bottom edge to go back. Your text is waiting in the keyboard." : {
+    "Swipe back to your app to insert it." : {
 
     },
-    "Tap the button and speak. This works without internet." : {
+    "Swipe right along the bottom edge." : {
+
+    },
+    "Tap here, then hold the globe key" : {
+
+    },
+    "Test the keyboard" : {
+
+    },
+    "Text" : {
 
     },
     "The app cannot start" : {
@@ -350,19 +415,25 @@
     "The app closed while it prepared this model, so it was not tried again." : {
 
     },
+    "The app listens only during a dictation or a session." : {
+
+    },
     "The download server answered with error %lld. Try again later." : {
 
     },
     "The download was interrupted. Tap Resume to continue." : {
 
     },
-    "The first time can take a minute or two. Keep the app open." : {
-
-    },
     "The glossary cannot be read" : {
 
     },
     "The iPhone is full. Free up some space and tap Resume to continue." : {
+
+    },
+    "The internet is used only to download models." : {
+
+    },
+    "The keyboard needs Full Access to talk to this app, and never uses the internet. Without it you can still type, but not dictate." : {
 
     },
     "The microphone is not available. Close other apps that use it and try again." : {
@@ -398,6 +469,9 @@
     "This model closed the app the last time it was prepared." : {
 
     },
+    "Throws the recording away" : {
+
+    },
     "Transcribing on this iPhone" : {
 
     },
@@ -407,19 +481,13 @@
     "Try %@ again" : {
 
     },
-    "Try the keyboard here" : {
-
-    },
-    "Turn on %@." : {
-
-    },
-    "Turn on Allow Full Access. The keyboard needs it to talk to this app, and never uses the internet." : {
-
-    },
     "Turns the microphone off" : {
 
     },
     "Turns the microphone off and ends the session." : {
+
+    },
+    "Turns the microphone on" : {
 
     },
     "Use" : {
@@ -431,7 +499,7 @@
     "Version" : {
 
     },
-    "Without Full Access the keyboard still types, but it cannot dictate." : {
+    "When the keyboard was last used with Full Access" : {
 
     },
     "Words that are corrected after transcription" : {
@@ -440,16 +508,10 @@
     "You can download it again later." : {
 
     },
-    "You can leave the app. The download continues." : {
-
-    },
-    "Your voice stays on this iPhone. Recordings are kept in memory only until they are transcribed." : {
+    "Your text is ready" : {
 
     },
     "iOS did not allow transcription in the background." : {
-
-    },
-    "iOS was updated, so the model has to be prepared again. This can take a minute or two. Keep the app open." : {
 
     }
   },

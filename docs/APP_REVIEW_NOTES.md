@@ -13,11 +13,11 @@ Copy this section into "Notes" in App Store Connect.
 > **Why the app uses the audio background mode.** The user dictates while another app is on screen, so the microphone has to keep working after they leave Ezra. The background mode records speech for this and does nothing else. The app plays no audio, and does not use the mode to stay alive for other work.
 >
 > **How the user stays in control.**
-> - Only the user starts a session, by tapping the microphone or "Keep the microphone ready". It always starts while Ezra is on screen.
+> - Only the user starts a session, by tapping the microphone in the keyboard or Start on the app's Keyboard page. It always starts while Ezra is on screen.
 > - While the microphone is on, iOS shows its orange indicator, and a Live Activity shows the remaining time with a Stop button. Stop turns the microphone off at once.
 > - A session ends by itself 15 minutes after the last dictation. The user can choose 5 minutes, 1 hour, or Off, which turns the microphone off after each dictation. After 60 minutes the session always ends; a dictation that is running at that moment may finish first.
 > - A phone call, Siri or a change of the microphone ends the session.
-> - If the user has turned Live Activities off, the app shows the state and an "End session" button.
+> - If the user has turned Live Activities off, the app's Keyboard page shows the state and an End button.
 >
 > **What happens to the audio.** During a session but outside a dictation, the app keeps only the last 0.4 seconds, in memory, so that the first word is not cut off. During a dictation the audio is in memory until it is transcribed. Audio is never written to storage and never leaves the iPhone.
 >
@@ -30,11 +30,11 @@ Copy this section into "Notes" in App Store Connect.
 > You need an iPhone and an internet connection for step 1 only. No account is needed.
 >
 > 1. Open Ezra. In Models, download the recommended model and wait until it is ready. The first preparation can take a minute or two.
-> 2. In Dictate, tap the record button, allow the microphone, say a sentence and tap Stop. The text appears.
-> 3. In Settings on the iPhone: General, Keyboard, Keyboards, Add New Keyboard, Ezra. Then tap Ezra and turn on Allow Full Access.
-> 4. Open Notes, start a note, and switch to Ezra with the globe key. "ABC" shows the QWERTY keyboard.
-> 5. Tap the microphone. If no session is active, Ezra opens and starts recording. Swipe right along the bottom edge to go back to Notes and keep speaking.
-> 6. Tap the button again to stop. The text is inserted. If iOS reports a different text field, tap "Insert last dictation".
+> 2. In Settings on the iPhone: General, Keyboard, Keyboards, Add New Keyboard, Ezra. Then tap Ezra and turn on Allow Full Access.
+> 3. On Ezra's Keyboard page, tap Allow to allow the microphone. The three setup steps are now done.
+> 4. Open Notes, start a note, and switch to Ezra with the globe key. It opens as a normal QWERTY keyboard.
+> 5. Tap the orange microphone. If no session is active, Ezra opens and starts recording. Swipe right along the bottom edge to go back to Notes, and speak.
+> 6. Tap the check mark. The text is inserted. If iOS reports a different text field, tap "Insert last".
 > 7. Tap the microphone again. This time the recording starts without leaving Notes.
 > 8. Lock the iPhone. The Live Activity shows the remaining time. Tap Stop. The orange indicator goes away.
 > 9. Turn on airplane mode and repeat steps 5 to 7. Everything still works.
@@ -50,7 +50,7 @@ Copy this section into "Notes" in App Store Connect.
 | 4.4.1 Keyboards | Does the keyboard launch other apps? | It opens only its own app, to start the microphone. See below. |
 | 5.1.1, 5.1.2 Privacy | What is collected? | Nothing |
 
-**The risk in 4.4.1.** The guideline says that keyboards must not launch apps other than Settings. The handoff opens Ezra itself, and a reviewer may reject that. `EzraFeatureFlags.coldHandoffEnabled` turns it off without other changes: the keyboard then asks the user to open Ezra and start a session there. If the build is submitted with the flag off, replace steps 5 to 7 with: "Open Ezra, tap 'Keep the microphone ready', go back to Notes and tap the microphone."
+**The risk in 4.4.1.** The guideline says that keyboards must not launch apps other than Settings. The handoff opens Ezra itself, and a reviewer may reject that. `EzraFeatureFlags.coldHandoffEnabled` turns it off without other changes: the keyboard then asks the user to open Ezra and start a session there. If the build is submitted with the flag off, replace steps 5 to 7 with: "Open Ezra, tap Start under Session, go back to Notes and tap the microphone."
 
 ## Privacy answers
 

@@ -49,6 +49,8 @@ public final class DictationClient {
 
     public private(set) var state = State.sessionOff
     public private(set) var hapticsEnabled = true
+    /// The mode the user chose in the app. Nil until the app has said.
+    public private(set) var defaultMode: DictationMode?
 
     private let store: KeyboardStore
     private let memory: RequestMemory
@@ -100,6 +102,7 @@ public final class DictationClient {
         intent = (try? store.readIntent()) ?? nil
         status = (try? store.readStatus()) ?? nil
         hapticsEnabled = status?.hapticsEnabled ?? true
+        defaultMode = status?.defaultMode
 
         try insertIfSafe(field: field, now: now, insert: insert)
         let link = openAppIfUnanswered(now: now)

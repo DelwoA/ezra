@@ -6,10 +6,9 @@ import Foundation
 import Observation
 import UIKit
 
-/// One dictation: record, transcribe, show. The app's own button and the keyboard both start it here.
+/// One dictation: record, transcribe, report. Only the keyboard starts one.
 @Observable
 final class DictationController {
-    /// A dictation that the keyboard asked for.
     struct Request: Equatable {
         let id: UUID
         let mode: DictationMode
@@ -29,16 +28,16 @@ final class DictationController {
         case idle
         case recording
         case transcribing
-        case finished(Dictation, reachedLimit: Bool)
+        case finished(reachedLimit: Bool)
         case failed(message: String)
         /// The user refused the microphone. Only the Settings app can change that.
         case microphoneDenied
     }
 
-    static let levelCount = 40
+    static let levelCount = 30
 
     private(set) var phase = Phase.idle
-    /// The latest dictation's request. Nil if it was started in the app.
+    /// The latest one, also after it ended.
     private(set) var request: Request?
     private(set) var elapsed = Duration.zero
     /// The newest level is last.
@@ -51,7 +50,7 @@ final class DictationController {
     @ObservationIgnored private let glossary: GlossaryLibrary
     @ObservationIgnored private let session: SessionController
     @ObservationIgnored var onReport: ((UUID, Report) -> Void)?
-    @ObservationIgnored private var work: Task<Void, Never>?
+    private var work: Task<Void, Never>?
     @ObservationIgnored private var isStopRequested = false
     @ObservationIgnored private var isActive = true
     @ObservationIgnored private var leftDuringTranscription = false
@@ -76,24 +75,19 @@ final class DictationController {
         needsModel = !(engine is FakeSpeechEngine)
     }
 
-    var isBusy: Bool { phase == .recording || phase == .transcribing }
-
-    /// The app's own button.
-    func start() {
-        guard work == nil else { return }
-        run(nil)
-    }
+    /// From the request until its text is ready, or it failed or was cancelled.
+    var isRunning: Bool { work != nil }
 
     /// The latest request wins, so a running dictation is discarded.
-    func start(_ request: Request) {
+    func start(_ newRequest: Request) {
         work?.cancel()
-        run(request)
-    }
-
-    private func run(_ newRequest: Request?) {
         // Set now and not when the work starts, so that a stop or cancel that follows at once is not lost.
         request = newRequest
         isStopRequested = false
+        // Nobody should see how the previous one ended.
+        phase = .idle
+        elapsed = .zero
+        levels = [Float](repeating: 0, count: Self.levelCount)
         let previous = work
         let next = Task {
             await previous?.value
@@ -124,10 +118,11 @@ final class DictationController {
         wake()
     }
 
-    private func run(for request: Request?) async {
-        // Not the property: a newer request may have replaced it, and must not get this one's reports.
-        let report = { [onReport] (report: Report) in
-            if let request { onReport?(request.id, report) }
+    /// Uses its own request and not the property: a newer one may have replaced it, and must not get this one's
+    /// reports.
+    private func run(for request: Request) async {
+        let report = { [onReport] (report: Report) -> Void in
+            onReport?(request.id, report)
         }
         guard !Task.isCancelled else { return report(.cancelled) }
         // First, because without a model there is no reason to ask for the microphone. A model that is still
@@ -169,11 +164,11 @@ final class DictationController {
             phase = .transcribing
             wake()
             report(.transcribing)
-            let mode = request?.mode ?? settings.mode
+            let removesFillers = request.mode == .prompt && settings.removesFillers
             let dictation = try await processor.finish(
                 formatter: TranscriptFormatter(
-                    options: mode == .prompt ? .prompt : .dictation, glossary: glossary.glossary))
-            phase = .finished(dictation, reachedLimit: recording.end == .limit)
+                    options: .init(removesFillers: removesFillers), glossary: glossary.glossary))
+            phase = .finished(reachedLimit: recording.end == .limit)
             report(.finished(text: dictation.text))
         } catch is CancellationError {
             phase = .idle

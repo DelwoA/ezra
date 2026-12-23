@@ -8,9 +8,14 @@ struct SessionLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SessionAttributes.self) { context in
             HStack(spacing: 12) {
-                SessionSymbol(context: context).font(.title2)
+                SessionSymbol(context: context)
+                    .font(.title3)
+                    .frame(width: 40, height: 40)
+                    .background(
+                        context.isStale ? LiveActivityTheme.raised : LiveActivityTheme.accentSoft, in: .circle
+                    )
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(appName).font(.caption).foregroundStyle(.secondary)
+                    Text(appName).font(.caption).foregroundStyle(LiveActivityTheme.muted)
                     SessionTitle(context: context).font(.headline)
                 }
                 Spacer()
@@ -18,6 +23,9 @@ struct SessionLiveActivity: Widget {
                 if !context.isStale { StopButton() }
             }
             .padding()
+            .foregroundStyle(LiveActivityTheme.text)
+            .activityBackgroundTint(LiveActivityTheme.page)
+            .activitySystemActionForegroundColor(LiveActivityTheme.text)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { SessionSymbol(context: context).font(.title2) }
@@ -31,6 +39,7 @@ struct SessionLiveActivity: Widget {
             } minimal: {
                 SessionSymbol(context: context)
             }
+            .keylineTint(LiveActivityTheme.accent)
         }
     }
 
@@ -46,7 +55,7 @@ private struct SessionSymbol: View {
 
     var body: some View {
         Image(systemName: context.isStale ? "mic.slash" : context.state.isListening ? "waveform" : "mic.fill")
-            .foregroundStyle(context.isStale ? Color.secondary : context.state.isListening ? .red : .orange)
+            .foregroundStyle(context.isStale ? LiveActivityTheme.muted : LiveActivityTheme.accent)
             .accessibilityLabel(context.isStale ? "Microphone off" : "Microphone on")
     }
 }
@@ -59,7 +68,7 @@ private struct SessionTitle: View {
         if context.isStale {
             Text("Session ended")
         } else {
-            Text(context.state.isListening ? "Dictating" : "Microphone ready")
+            Text(context.state.isListening ? "Listening" : "Microphone ready")
         }
     }
 }
@@ -76,6 +85,7 @@ private struct SessionTime: View {
             )
             .monospacedDigit()
             .multilineTextAlignment(.trailing)
+            .foregroundStyle(context.state.isListening ? LiveActivityTheme.accent : LiveActivityTheme.text)
             .accessibilityLabel(context.state.isListening ? "Dictation time" : "Time left")
         }
     }
@@ -83,8 +93,14 @@ private struct SessionTime: View {
 
 private struct StopButton: View {
     var body: some View {
-        Button(intent: StopSessionIntent()) { Label("Stop", systemImage: "stop.fill") }
-            .tint(.red)
-            .accessibilityHint("Turns the microphone off")
+        Button(intent: StopSessionIntent()) {
+            Label("Stop", systemImage: "stop.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(LiveActivityTheme.onAccent)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .tint(LiveActivityTheme.accent)
+        .accessibilityHint("Turns the microphone off")
     }
 }

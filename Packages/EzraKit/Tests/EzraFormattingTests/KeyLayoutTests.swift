@@ -13,7 +13,6 @@ import Testing
 
     private static var layouts: [KeyLayout] {
         layers.flatMap { [.qwerty($0, showsGlobe: true), .qwerty($0, showsGlobe: false)] }
-            + [.pad(showsGlobe: true), .pad(showsGlobe: false)]
     }
 
     @Test func everyASCIICharacterCanBeTyped() {
@@ -42,8 +41,6 @@ import Testing
             #expect(KeyLayout.qwerty(layer, showsGlobe: true).keys.contains(.globe))
             #expect(!KeyLayout.qwerty(layer, showsGlobe: false).keys.contains(.globe))
         }
-        #expect(KeyLayout.pad(showsGlobe: true).keys.first == .globe)
-        #expect(!KeyLayout.pad(showsGlobe: false).keys.contains(.globe))
     }
 
     @Test(arguments: sizes)

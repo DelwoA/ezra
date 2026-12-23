@@ -104,13 +104,15 @@ public struct StatusRecord: IPCRecord {
     /// When the session ends without another use. Nil without a session.
     public var sessionExpiresAt: Date?
     public var hapticsEnabled: Bool
+    /// The mode the user chose in the app. Nil from a host without this field, and the keyboard then keeps its own.
+    public var defaultMode: DictationMode?
     public var error: Failure?
 
     public init(
         hostLaunchId: UUID, updatedAt: Date, requestId: UUID? = nil, ackedSeq: Int? = nil,
         phase: Phase = .idle, recordingStartedAt: Date? = nil,
         setup: Setup, canRecord: Bool? = nil, sessionExpiresAt: Date? = nil, hapticsEnabled: Bool = true,
-        error: Failure? = nil
+        defaultMode: DictationMode? = nil, error: Failure? = nil
     ) {
         v = IPCVersion.current
         self.hostLaunchId = hostLaunchId
@@ -123,6 +125,7 @@ public struct StatusRecord: IPCRecord {
         self.canRecord = canRecord
         self.sessionExpiresAt = sessionExpiresAt
         self.hapticsEnabled = hapticsEnabled
+        self.defaultMode = defaultMode
         self.error = error
     }
 

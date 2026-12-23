@@ -36,7 +36,7 @@ targets:
   EzraApp:
     type: application
     platform: iOS
-    sources: [App/EzraApp, Widgets/Shared]
+    sources: [App/EzraApp, Widgets/Shared, Design]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
@@ -60,7 +60,7 @@ targets:
   EzraKeyboard:
     type: app-extension
     platform: iOS
-    sources: Keyboard/EzraKeyboard
+    sources: [Keyboard/EzraKeyboard, Design]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(KEYBOARD_BUNDLE_ID)
@@ -76,7 +76,7 @@ targets:
   EzraLiveActivity:
     type: app-extension
     platform: iOS
-    sources: [Widgets/EzraLiveActivity, Widgets/Shared]
+    sources: [Widgets/EzraLiveActivity, Widgets/Shared, Design/Palette.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(LIVE_ACTIVITY_BUNDLE_ID)

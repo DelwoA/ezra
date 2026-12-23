@@ -11,13 +11,17 @@ struct WaveformView: View {
                 ProgressView(value: levels.last ?? 0).frame(maxHeight: .infinity)
             } else {
                 Canvas { context, size in
-                    let step = size.width / CGFloat(levels.count)
-                    let width = step * 0.55
-                    for (index, level) in levels.enumerated() {
-                        let height = max(CGFloat(level) * size.height, width)
+                    let middle = levels.count / 2
+                    let step = size.width / CGFloat(2 * middle + 1)
+                    let width = step * 0.5
+                    for index in -middle...middle {
+                        // The newest in the middle, and lower towards the edges, as in the keyboard.
+                        let level = CGFloat(levels[levels.count - 1 - abs(index)])
+                        let fade = 1 - 0.75 * CGFloat(abs(index)) / CGFloat(middle)
+                        let height = max(level * fade * size.height, width)
                         let bar = CGRect(
-                            x: CGFloat(index) * step + (step - width) / 2, y: (size.height - height) / 2,
-                            width: width, height: height)
+                            x: size.width / 2 + CGFloat(index) * step - width / 2,
+                            y: (size.height - height) / 2, width: width, height: height)
                         context.fill(Path(roundedRect: bar, cornerRadius: width / 2), with: .style(.tint))
                     }
                 }

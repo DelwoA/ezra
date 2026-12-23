@@ -24,6 +24,9 @@ public struct Device: Equatable, Sendable {
             physicalMemory: ProcessInfo.processInfo.physicalMemory)
     }
 
+    /// The oldest phone Ezra is made for, which is also the one the recommendation is about.
+    public static let iPhone12 = Device(identifier: "iPhone13,2", physicalMemory: 4 << 30)
+
     /// The advertised memory in GB, as one of the sizes that decide between models.
     public var memoryClass: Int {
         switch Double(physicalMemory) / 1_073_741_824 {

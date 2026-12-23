@@ -10,15 +10,17 @@ enum KeyboardStatus: Equatable {
     case dictation(DictationClient.State)
 
     struct Message: Equatable {
-        /// One short line for the top bar.
+        /// One short line.
         let title: String
-        /// What to do next, shown under the microphone.
+        /// What to do next, shown on the listening sheet.
         var detail: String?
 
         var spoken: String { [title, detail].compactMap(\.self).joined(separator: ". ") }
     }
 
-    var isInProgress: Bool { if case .dictation(let state) = self { state.isInProgress } else { false } }
+    /// Nil without a connection to the app.
+    var state: DictationClient.State? { if case .dictation(let state) = self { state } else { nil } }
+    var isInProgress: Bool { state?.isInProgress ?? false }
     var isFailure: Bool {
         switch self {
         case .dictation(.failed), .dictation(.hostSilent): true
@@ -35,7 +37,7 @@ enum KeyboardStatus: Equatable {
                 detail:
                     String(
                         localized:
-                            "Turn on Full Access to dictate: Settings, General, Keyboard, Keyboards, \(appName). Typing with ABC works without it."
+                            "Turn on Full Access to dictate: Settings, General, Keyboard, Keyboards, \(appName). Typing works without it."
                     )
             )
         case .noSharedFolder:
@@ -53,9 +55,9 @@ enum KeyboardStatus: Equatable {
                     title: String(localized: "Open \(appName)"),
                     detail: String(localized: "Open \(appName) to start a session, then come back here."))
         case .dictation(.ready): Message(title: String(localized: "Ready"))
-        case .dictation(.preparing): Message(title: String(localized: "Starting"))
-        case .dictation(.recording): Message(title: String(localized: "Recording"))
-        case .dictation(.transcribing): Message(title: String(localized: "Transcribing"))
+        case .dictation(.preparing): Message(title: String(localized: "Starting…"))
+        case .dictation(.recording): Message(title: String(localized: "Listening…"))
+        case .dictation(.transcribing): Message(title: String(localized: "Transcribing…"))
         case .dictation(.resultWaiting(let mayBeInserted)):
             Message(
                 title: String(localized: "Text is ready"),

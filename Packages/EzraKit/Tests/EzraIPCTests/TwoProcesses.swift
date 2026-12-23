@@ -56,7 +56,7 @@ final class TwoProcesses {
 
     func launchHost(setup: StatusRecord.Setup = .ready) {
         let host = HostSession(store: hostStore, now: now, post: { _ in })
-        host.publish(setup: setup, hapticsEnabled: true, now: now)
+        host.publish(setup: setup, hapticsEnabled: true, defaultMode: .prompt, now: now)
         host.publish(canRecord: canRecord, sessionExpiresAt: nil, now: now)
         self.host = host
     }

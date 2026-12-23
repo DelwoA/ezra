@@ -34,8 +34,11 @@ struct GlossaryView: View {
                 Text(
                     "Fixes names and terms after transcription. Whole words only, and capitals do not matter. The list stays on this iPhone."
                 )
+                .themedFooter()
             }
+            .themedRows()
         }
+        .themedPage()
         .overlay {
             if library.isUnreadable {
                 ContentUnavailableView(
@@ -101,7 +104,9 @@ private struct EntryEditor: View {
                 }
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
+                .themedRows()
             }
+            .themedPage()
             .navigationTitle("Entry")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

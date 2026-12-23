@@ -16,14 +16,18 @@ struct ModelsView: View {
                     }
                 } footer: {
                     Text(
-                        "Each file is checked against a known SHA-256 fingerprint before it is used. Models come from Hugging Face. The internet is used for nothing else."
+                        "Speed and accuracy compare these models with each other. Each file is checked against a known SHA-256 fingerprint before it is used. Models come from Hugging Face. The internet is used for nothing else."
                     )
+                    .themedFooter()
                 }
+                .themedRows()
                 Section {
                     LabeledContent(
                         "Storage used", value: library.footprint.formatted(.byteCount(style: .file)))
                 }
+                .themedRows()
             }
+            .themedPage()
             .navigationTitle("Models")
             .confirmationDialog(
                 "Delete this model?",
@@ -60,7 +64,7 @@ struct ModelsView: View {
                 Button("Keep the smaller model") { library.dismissCrashNotice() }
             }
         }
-        .listRowBackground(Color.orange.opacity(0.15))
+        .listRowBackground(EzraTheme.accentSoft)
     }
 }
 
@@ -76,22 +80,32 @@ private struct ModelRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 AdaptiveRow {
                     Text(model.name).font(.headline)
-                    if model.id == library.recommended?.id { badge("Recommended", .accentColor) }
-                    if isActive { badge("In use", .green) }
+                    if isActive { badge("In use", isAccent: true) }
+                }
+                if model.id == Device.iPhone12.recommendedModelID {
+                    badge("Recommended for iPhone 12 and newer", isAccent: true)
+                } else if model.id == library.recommended?.id {
+                    badge("Recommended for this iPhone", isAccent: true)
+                }
+                AdaptiveRow {
+                    badge(speed, "bolt")
+                    badge(accuracy, "scope")
                 }
                 Text("\(languages), \(model.downloadSize.formatted(.byteCount(style: .file)))")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(EzraTheme.muted)
             }
             status
             if isSupported || state != .notInstalled {
-                AdaptiveRow { actions }.buttonStyle(.bordered).font(.subheadline)
+                AdaptiveRow { actions }
             }
         }
         .padding(.vertical, 4)
+        // Without this the line starts at the title of the button.
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("model-\(model.id)")
     }
@@ -100,12 +114,37 @@ private struct ModelRow: View {
         model.languages == .english ? String(localized: "English") : String(localized: "Many languages")
     }
 
-    private func badge(_ title: LocalizedStringKey, _ color: Color) -> some View {
-        Text(title)
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .background(color.opacity(0.18), in: .capsule)
+    /// Compared with the other models. Nobody has measured them on iPhones yet.
+    private var speed: LocalizedStringKey {
+        switch model.size {
+        case .tiny: "Fastest"
+        case .base: "Fast"
+        case .small: "Medium speed"
+        case .turbo: "Slowest"
+        }
+    }
+
+    private var accuracy: LocalizedStringKey {
+        switch model.size {
+        case .tiny: "Basic accuracy"
+        case .base: "Fair accuracy"
+        case .small: "Good accuracy"
+        case .turbo: "Best accuracy"
+        }
+    }
+
+    private func badge(_ title: LocalizedStringKey, _ symbol: String? = nil, isAccent: Bool = false)
+        -> some View
+    {
+        HStack(spacing: 4) {
+            if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(title)
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(isAccent ? EzraTheme.accent : EzraTheme.secondary)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(isAccent ? EzraTheme.accentSoft : EzraTheme.raised, in: .capsule)
     }
 
     @ViewBuilder private var status: some View {
@@ -123,16 +162,18 @@ private struct ModelRow: View {
             case .installed(let date):
                 note(
                     "Verified with SHA-256 on \(date.formatted(date: .abbreviated, time: .omitted))",
-                    "checkmark.shield", .green)
-            case .damaged: note("Files are missing or out of date.", "exclamationmark.triangle", .orange)
+                    "checkmark.shield", EzraTheme.accent)
+            case .damaged:
+                note("Files are missing or out of date.", "exclamationmark.triangle", EzraTheme.accent)
             case .partial(let bytes):
                 note(
-                    "Paused. \(bytes.formatted(.byteCount(style: .file))) saved.", "pause.circle", .secondary)
+                    "Paused. \(bytes.formatted(.byteCount(style: .file))) saved.", "pause.circle",
+                    EzraTheme.muted)
             case .notInstalled:
                 if !isSupported {
                     note(
                         "Needs an iPhone with \(model.minimumMemory) GB of memory.", "iphone.slash",
-                        .secondary)
+                        EzraTheme.muted)
                 }
             }
             if isSupported, library.downloads[model.id] == nil, library.downloadErrors[model.id] == nil,
@@ -140,12 +181,12 @@ private struct ModelRow: View {
             {
                 note(
                     "Not enough storage. Free up \(shortfall.formatted(.byteCount(style: .file))) first.",
-                    "externaldrive.badge.exclamationmark", .orange)
+                    "externaldrive.badge.exclamationmark", EzraTheme.accent)
             }
             if let error = library.downloadErrors[model.id] { note(Text(error), "xmark.octagon", .red) }
             if isActive {
                 switch library.engineState {
-                case .preparing: note("Preparing. Keep the app open.", "gearshape.2", .secondary)
+                case .preparing: note("Preparing. Keep the app open.", "gearshape.2", EzraTheme.muted)
                 case .failed(_, let message): note(Text(message), "xmark.octagon", .red)
                 case .idle, .ready: EmptyView()
                 }
@@ -168,23 +209,28 @@ private struct ModelRow: View {
 
     @ViewBuilder private var actions: some View {
         if library.downloads[model.id] != nil {
-            Button("Pause") { library.pauseDownload(model) }
+            Button("Pause") { library.pauseDownload(model) }.buttonStyle(.quiet)
         } else {
             switch state {
             case .notInstalled:
                 Button("Download", systemImage: "arrow.down.circle") { library.download(model) }
+                    .buttonStyle(.accent)
             case .partial:
                 Button("Resume", systemImage: "arrow.down.circle") { library.download(model) }
+                    .buttonStyle(.accent)
                 deleteButton
             case .damaged:
                 Button("Repair", systemImage: "wrench.adjustable") { library.download(model) }
+                    .buttonStyle(.accent)
                 deleteButton
             case .installed:
                 if !isActive {
                     Button("Use", systemImage: "checkmark.circle") { library.select(model) }
+                        .buttonStyle(.accent)
                 } else if case .failed = library.engineState {
                     // Also covers files that changed without a change in size, which only loading notices.
                     Button("Repair", systemImage: "wrench.adjustable") { library.download(model) }
+                        .buttonStyle(.accent)
                 }
                 deleteButton
             }
@@ -192,6 +238,6 @@ private struct ModelRow: View {
     }
 
     private var deleteButton: some View {
-        Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+        Button("Delete", systemImage: "trash", role: .destructive, action: delete).buttonStyle(.quiet)
     }
 }

@@ -27,7 +27,8 @@ enum SessionTimeout: Int, CaseIterable, Identifiable {
 final class AppSettings {
     private enum Key {
         static let activeModel = "activeModelID"
-        static let mode = "dictationMode"
+        static let defaultMode = "dictationMode"
+        static let removesFillers = "removesFillers"
         static let sessionTimeout = "sessionTimeoutMinutes"
         static let haptics = "hapticsEnabled"
     }
@@ -35,7 +36,10 @@ final class AppSettings {
     @ObservationIgnored private let defaults: UserDefaults
 
     var activeModelID: String? { didSet { defaults.set(activeModelID, forKey: Key.activeModel) } }
-    var mode: DictationMode { didSet { defaults.set(mode.rawValue, forKey: Key.mode) } }
+    /// The keyboard starts with this mode. The user can switch it there.
+    var defaultMode: DictationMode { didSet { defaults.set(defaultMode.rawValue, forKey: Key.defaultMode) } }
+    /// Applies to Prompt mode. Dictation mode always keeps the wording.
+    var removesFillers: Bool { didSet { defaults.set(removesFillers, forKey: Key.removesFillers) } }
     var sessionTimeout: SessionTimeout {
         didSet { defaults.set(sessionTimeout.rawValue, forKey: Key.sessionTimeout) }
     }
@@ -44,22 +48,24 @@ final class AppSettings {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         activeModelID = defaults.string(forKey: Key.activeModel)
-        mode = Self.mode(in: defaults)
+        defaultMode = Self.defaultMode(in: defaults)
+        removesFillers = Self.isOn(Key.removesFillers, in: defaults)
         sessionTimeout = Self.sessionTimeout(in: defaults)
-        hapticsEnabled = Self.hapticsEnabled(in: defaults)
+        hapticsEnabled = Self.isOn(Key.haptics, in: defaults)
     }
 
     /// Reads the saved choices again. Needed if the app started before the first unlock after a restart: iOS
     /// then answers as if nothing had been saved.
     func reload() {
         activeModelID = defaults.string(forKey: Key.activeModel)
-        mode = Self.mode(in: defaults)
+        defaultMode = Self.defaultMode(in: defaults)
+        removesFillers = Self.isOn(Key.removesFillers, in: defaults)
         sessionTimeout = Self.sessionTimeout(in: defaults)
-        hapticsEnabled = Self.hapticsEnabled(in: defaults)
+        hapticsEnabled = Self.isOn(Key.haptics, in: defaults)
     }
 
-    private static func mode(in defaults: UserDefaults) -> DictationMode {
-        defaults.string(forKey: Key.mode).flatMap(DictationMode.init) ?? .prompt
+    private static func defaultMode(in defaults: UserDefaults) -> DictationMode {
+        defaults.string(forKey: Key.defaultMode).flatMap(DictationMode.init) ?? .prompt
     }
 
     private static func sessionTimeout(in defaults: UserDefaults) -> SessionTimeout {
@@ -67,7 +73,8 @@ final class AppSettings {
         (defaults.object(forKey: Key.sessionTimeout) as? Int).flatMap(SessionTimeout.init) ?? .fifteenMinutes
     }
 
-    private static func hapticsEnabled(in defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: Key.haptics) as? Bool ?? true
+    /// These switches are on until the user turns them off.
+    private static func isOn(_ key: String, in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: key) as? Bool ?? true
     }
 }

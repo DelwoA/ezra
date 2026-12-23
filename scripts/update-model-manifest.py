@@ -22,6 +22,7 @@ MODELS = [
     {
         "id": "tiny.en",
         "name": "Tiny",
+        "size": "tiny",
         "languages": "english",
         "minimumMemory": 0,
         "fallback": None,
@@ -31,6 +32,7 @@ MODELS = [
     {
         "id": "base.en",
         "name": "Base",
+        "size": "base",
         "languages": "english",
         "minimumMemory": 0,
         "fallback": "tiny.en",
@@ -40,6 +42,7 @@ MODELS = [
     {
         "id": "small.en",
         "name": "Small",
+        "size": "small",
         "languages": "english",
         "minimumMemory": 4,
         "fallback": "base.en",
@@ -50,6 +53,7 @@ MODELS = [
         # OpenAI's v20240930 release of large-v3 is the one it calls "turbo".
         "id": "large-v3-v20240930_626MB",
         "name": "Large v3 Turbo",
+        "size": "turbo",
         "languages": "multilingual",
         "minimumMemory": 8,
         "fallback": "small.en",
@@ -59,6 +63,7 @@ MODELS = [
     {
         "id": "small",
         "name": "Small",
+        "size": "small",
         "languages": "multilingual",
         "minimumMemory": 4,
         "fallback": "base.en",

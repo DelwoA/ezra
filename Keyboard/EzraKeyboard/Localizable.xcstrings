@@ -25,6 +25,9 @@
     "Caps lock" : {
 
     },
+    "Close" : {
+
+    },
     "Close other apps, or use a smaller model." : {
 
     },
@@ -43,6 +46,9 @@
     "Dictation unavailable" : {
 
     },
+    "Done" : {
+
+    },
     "Download a speech model there, or wait until it is ready." : {
 
     },
@@ -52,10 +58,16 @@
     "Full Access is off" : {
 
     },
-    "Insert last dictation" : {
+    "Goes back to the keys" : {
 
     },
-    "Inserted" : {
+    "Insert again?" : {
+
+    },
+    "Insert last" : {
+
+    },
+    "Insert last dictation" : {
 
     },
     "Inserted: %@" : {
@@ -74,6 +86,9 @@
 
     },
     "Letters" : {
+
+    },
+    "Listening…" : {
 
     },
     "Makes the next letter a capital" : {
@@ -97,7 +112,7 @@
     "No speech model" : {
 
     },
-    "Not available yet" : {
+    "Not available yet. Says what is missing." : {
 
     },
     "Not enough memory" : {
@@ -130,9 +145,6 @@
     "Ready" : {
 
     },
-    "Recording" : {
-
-    },
     "Recording, %@" : {
 
     },
@@ -145,22 +157,19 @@
     "Shows other keys" : {
 
     },
-    "Shows the letter keys" : {
-
-    },
-    "Shows the microphone" : {
-
-    },
-    "Starting" : {
+    "Starting…" : {
 
     },
     "Starts recording" : {
 
     },
-    "Stop" : {
+    "Stops recording and inserts the text" : {
 
     },
-    "Stops recording and inserts the text" : {
+    "Switches to Dictation, which keeps your wording" : {
+
+    },
+    "Switches to Prompt, which is made for AI prompts" : {
 
     },
     "Symbols" : {
@@ -184,19 +193,25 @@
     "Throws the recording away" : {
 
     },
-    "Transcribing" : {
+    "Transcribing…" : {
 
     },
     "Transcription failed" : {
 
     },
-    "Turn on Full Access to dictate: Settings, General, Keyboard, Keyboards, %@. Typing with ABC works without it." : {
+    "Try again" : {
+
+    },
+    "Turn on Full Access to dictate: Settings, General, Keyboard, Keyboards, %@. Typing works without it." : {
 
     },
     "Turns capitals off" : {
 
     },
     "Types the waiting text at the cursor" : {
+
+    },
+    "Undo" : {
 
     },
     "Undo last insertion" : {

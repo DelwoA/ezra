@@ -4,9 +4,11 @@ import EzraIPC
 import EzraInference
 import EzraWhisperKit
 import Foundation
+import Observation
 import UIKit
 
 /// Everything that lives as long as the app.
+@Observable
 final class AppServices {
     let identity: AppIdentity
     let settings: AppSettings
@@ -15,9 +17,11 @@ final class AppServices {
     let dictation: DictationController
     let glossary: GlossaryLibrary
     let keyboard: KeyboardLink
+    /// iOS does not report a change, so this is read again whenever the app comes to the screen.
+    private(set) var microphone = MicrophoneSource.permission
 
     /// False if iOS started the app while its files were still closed, as after a restart.
-    private var hasReadSavedData = UIApplication.shared.isProtectedDataAvailable
+    @ObservationIgnored private var hasReadSavedData = UIApplication.shared.isProtectedDataAvailable
 
     init() throws {
         identity = try AppIdentity()
@@ -74,17 +78,31 @@ final class AppServices {
         SessionActivity.endAllBeforeTermination()
     }
 
+    /// iOS asks the user once. After that it answers without asking.
+    func requestMicrophone() async {
+        if dictation.needsMicrophone { _ = await MicrophoneSource.requestPermission() }
+        publishStatus()
+    }
+
+    /// Turns the microphone on without a dictation.
+    func startSession() async {
+        await requestMicrophone()
+        if microphone == .granted { session.start() }
+    }
+
     /// Tells the keyboard whether the app is set up, and which settings concern it.
     func publishStatus() {
+        microphone = dictation.needsMicrophone ? MicrophoneSource.permission : .granted
         let setup: StatusRecord.Setup =
-            if dictation.needsMicrophone, !MicrophoneSource.isPermissionGranted {
+            if microphone != .granted {
                 .needsMicrophone
             } else if dictation.needsModel, !library.hasUsableModel {
                 .needsModel
             } else {
                 .ready
             }
-        keyboard.publish(setup: setup, hapticsEnabled: settings.hapticsEnabled)
+        keyboard.publish(
+            setup: setup, hapticsEnabled: settings.hapticsEnabled, defaultMode: settings.defaultMode)
     }
 }
 

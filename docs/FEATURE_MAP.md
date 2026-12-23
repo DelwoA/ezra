@@ -35,7 +35,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Loading guard and crash marker | M1 | `EzraInference/ModelLoadGuard.swift` | `ModelLoadGuardTests`, `LoadPlanTests` | | Built |
 | Microphone capture | M1 | `EzraAudio/MicrophoneSource.swift` | None: the Simulator could not open an audio input. Conversion is covered by `SampleConverterTests`. | | Started |
 | Recording, level and 5-minute limit | M1 | `EzraAudio/DictationRecorder.swift`, `EzraAudio/AudioLevel.swift` | `DictationRecorderTests`, `AudioLevelTests` | | Built |
-| Dictation inside the app | M1 | `App/EzraApp/DictationController.swift`, `EzraInference/DictationProcessor.swift` | `DictationProcessorTests` | | Built |
+| Dictation run by the app | M1 | `App/EzraApp/DictationController.swift`, `EzraInference/DictationProcessor.swift` | `DictationProcessorTests`, `DictationUITests` | | Built |
 | Background inference | M3 | `EzraWhisperKit/WhisperKitSpeechEngine.swift`, `App/EzraApp/DictationController.swift` | None possible in the Simulator | | Started |
 | Transcription during recording | M3 | `EzraAudio/SpeechChunker.swift`, `EzraInference/DictationProcessor.swift`, `App/EzraApp/DictationController.swift` | `SpeechChunkerTests`, `DictationProcessorTests` | | Built |
 
@@ -54,10 +54,10 @@ One row per feature: where the code is, which test covers it, and what a physica
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| Dictation Pad and states | M2 | `Keyboard/EzraKeyboard/DictationPadView.swift`, `Keyboard/EzraKeyboard/TopBar.swift`, `Keyboard/EzraKeyboard/KeyboardStatus.swift` | `DictationFlowTests`, `DictationUITests` | | Built |
+| Keys first, listening sheet and states | M2 | `EzraIPC/KeyboardPanel.swift`, `Keyboard/EzraKeyboard/ListeningView.swift`, `Keyboard/EzraKeyboard/TopBar.swift`, `Keyboard/EzraKeyboard/KeyboardStatus.swift` | `KeyboardPanelTests`, `DictationFlowTests`, `DictationUITests`, `TypingUITests` | | Built |
 | QWERTY without Full Access | M2 | `Keyboard/EzraKeyboard/KeyGridView.swift`, `EzraFormatting/KeyLayout.swift` | `KeyLayoutTests`, `ShiftStateTests`, `DeleteRepeatTests`, `TypingUITests` | | Built |
-| Handoff and feature flag | M2 | `EzraIPC/EzraFeatureFlags.swift`, `EzraIPC/HandoffLink.swift`, `Keyboard/EzraKeyboard/HostLauncher.swift` | `HandoffFlagTests`, `scripts/check-boundaries.sh`, `DictationUITests` | | Built |
-| Tap to start and stop | M2 | `Keyboard/EzraKeyboard/DictationPadView.swift` | `DictationFlowTests`, `DictationUITests` | | Built |
+| Handoff and feature flag | M2 | `EzraIPC/EzraFeatureFlags.swift`, `EzraIPC/HandoffLink.swift`, `Keyboard/EzraKeyboard/HostLauncher.swift`, `App/EzraApp/Views/HandoffView.swift` | `HandoffFlagTests`, `scripts/check-boundaries.sh`, `DictationUITests` | | Built |
+| Tap to start and stop | M2 | `Keyboard/EzraKeyboard/TopBar.swift`, `Keyboard/EzraKeyboard/ListeningView.swift` | `DictationFlowTests`, `DictationUITests` | | Built |
 | Push-to-talk | M3 | *`Keyboard/EzraKeyboard/MicButton.swift`* | *`MicGestureTests`* | | Planned |
 | Insert into the right field | M2 | `EzraIPC/DictationClient.swift`, `EzraFormatting/InsertionSpacing.swift` | `DeliveryTests`, `CrashTests`, `InsertionSpacingTests`, `OneLineTests`, `DictationUITests` | | Built |
 | Undo last insertion | M2 | `EzraFormatting/LastInsertion.swift`, `Keyboard/EzraKeyboard/KeyboardViewController.swift` | `LastInsertionTests`, `DictationUITests` | | Built |
@@ -69,6 +69,8 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
 | Prompt and Dictation modes | M2 | `EzraFormatting/TranscriptFormatter.swift`, `EzraFormatting/FillerRemover.swift` | `TranscriptFormatterTests`, `DictationUITests` | n/a | Proven |
+| Default mode set in the app | M4 | `EzraIPC/ModeChoice.swift`, `EzraIPC/Records.swift`, `App/EzraApp/Views/KeyboardView.swift` | `ModeChoiceTests`, `DictationUITests` | n/a | Built |
+| Filler words switched off in the app | M4 | `App/EzraApp/AppSettings.swift`, `App/EzraApp/DictationController.swift` | None for the switch: app target only | n/a | Started |
 | Spoken commands | M2 | `EzraFormatting/SpokenCommands.swift` | `SpokenCommandTests` | n/a | Proven |
 | Personal glossary | M2 | `EzraFormatting/Glossary.swift`, `EzraFormatting/GlossaryStore.swift`, `App/EzraApp/GlossaryLibrary.swift`, `App/EzraApp/Views/GlossaryView.swift` | `GlossaryTests`, `GlossaryStoreTests`, `DictationUITests` | n/a | Proven |
 
@@ -80,7 +82,8 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Warm recording with capture flag | M3 | `EzraAudio/WarmSource.swift` | `WarmSourceTests` | | Built |
 | Live Activity with Stop | M3 | `Widgets/EzraLiveActivity/`, `Widgets/Shared/`, `App/EzraApp/SessionActivity.swift` | `scripts/check-live-activity-binary.sh`, `scripts/check-identity.sh`; no test presses Stop | | Built |
 | Interruption or termination ends the session | M3 | `EzraAudio/MicrophoneSource.swift`, `App/EzraApp/SessionController.swift`, `App/EzraApp/AppDelegate.swift` | `WarmSourceTests`, `WarmSessionTests`, `SessionStatusTests` | | Built |
-| Settings and keyboard setup guide | M1 | `App/EzraApp/Views/SettingsView.swift`, `App/EzraApp/AppSettings.swift` | `DictationUITests` covers the glossary and the sample field; the rest was checked by hand in the Simulator. | n/a | Started |
+| Setup guide, options and settings | M1 | `App/EzraApp/Views/KeyboardView.swift`, `App/EzraApp/Views/SettingsView.swift`, `App/EzraApp/AppSettings.swift` | `AppUITests` covers the pages, the open setup steps and the session switch; `DictationUITests` covers the glossary, the test field and the default mode | n/a | Built |
+| One set of colours | M4 | `Design/`, `App/EzraApp/EzraTheme.swift`, `Keyboard/EzraKeyboard/Theme.swift`, `Widgets/EzraLiveActivity/LiveActivityTheme.swift` | None: looks are checked by eye | n/a | Built |
 | Settings and glossary after a restart | M4 | `App/EzraApp/AppServices.swift`, `App/EzraApp/AppSettings.swift`, `App/EzraApp/GlossaryLibrary.swift` | None: app target only | | Started |
 | Onboarding | M2 | *`App/EzraApp/Onboarding/`* | *`OnboardingUITests`* | | Planned |
 
@@ -88,9 +91,9 @@ One row per feature: where the code is, which test covers it, and what a physica
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| VoiceOver labels, hints and announcements | M4 | `Keyboard/EzraKeyboard/KeyGridView.swift`, `Keyboard/EzraKeyboard/DictationPadView.swift`, `Keyboard/EzraKeyboard/TopBar.swift`, `App/EzraApp/Views/` | `ShiftStateTests` for caps lock; nothing checks the labels as a whole | | Started |
-| Dynamic Type | M4 | `Keyboard/EzraKeyboard/Theme.swift`, `App/EzraApp/Views/AdaptiveRow.swift`, `App/EzraApp/Views/DictateView.swift` | None yet | | Started |
-| Reduce Motion | M4 | `Keyboard/EzraKeyboard/WaveformView.swift`, `App/EzraApp/Views/WaveformView.swift`, `App/EzraApp/Views/DictateView.swift` | None yet | | Started |
+| VoiceOver labels, hints and announcements | M4 | `Keyboard/EzraKeyboard/KeyGridView.swift`, `Keyboard/EzraKeyboard/ListeningView.swift`, `Keyboard/EzraKeyboard/TopBar.swift`, `App/EzraApp/Views/` | `ShiftStateTests` for caps lock; nothing checks the labels as a whole | | Started |
+| Dynamic Type | M4 | `Keyboard/EzraKeyboard/Theme.swift`, `App/EzraApp/Views/AdaptiveRow.swift`, `App/EzraApp/Views/HandoffView.swift` | None yet | | Started |
+| Reduce Motion | M4 | `Keyboard/EzraKeyboard/WaveformView.swift`, `App/EzraApp/Views/WaveformView.swift`, `App/EzraApp/Views/HandoffView.swift` | None yet | | Started |
 | Strings ready for translation | M4 | `Localizable.xcstrings` in each target | `scripts/update-strings.sh --check` | n/a | Proven |
 | Privacy manifests | M4 | `PrivacyInfo.xcprivacy` in each target | `scripts/check-privacy.sh` | n/a | Proven |
 

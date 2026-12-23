@@ -64,21 +64,11 @@ public struct KeyLayout: Sendable {
             Row(keys: characters[1].map { (.character(String($0)), 1) }),
             Row(
                 keys: [(left, 1.5)] + third.map { (.character(String($0)), width) } + [(.delete, 1.5)]),
-            bottomRow(
-                [(.layer(layer == .letters ? .numbers : .letters), 1.5)], showsGlobe: showsGlobe),
+            Row(
+                keys: (showsGlobe ? [(.globe, 1.25)] : [])
+                    + [(.layer(layer == .letters ? .numbers : .letters), 1.5), (.space, 1), (.enter, 2)],
+                fills: true),
         ])
-    }
-
-    /// The row under the microphone.
-    public static func pad(showsGlobe: Bool) -> KeyLayout {
-        var row = bottomRow(
-            [(",", 1), (".", 1), ("?", 1)].map { (.character($0), $1) }, showsGlobe: showsGlobe)
-        row.keys.insert((.delete, 1.5), at: row.keys.count - 1)
-        return KeyLayout(rows: [row])
-    }
-
-    private static func bottomRow(_ first: [(Key, CGFloat)], showsGlobe: Bool) -> Row {
-        Row(keys: (showsGlobe ? [(.globe, 1.25)] : []) + first + [(.space, 1), (.enter, 2)], fills: true)
     }
 
     public var keys: [Key] { rows.flatMap { $0.keys.map(\.key) } }

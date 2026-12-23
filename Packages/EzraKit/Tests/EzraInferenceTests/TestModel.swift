@@ -33,7 +33,7 @@ enum TestModel {
         }
         let models = ids.map { id in
             [
-                "id": id, "name": "Test", "languages": "english", "minimumMemory": 0,
+                "id": id, "name": "Test", "size": "tiny", "languages": "english", "minimumMemory": 0,
                 "weights": source("weights"), "tokenizer": source("tokenizer"),
             ] as [String: Any]
         }

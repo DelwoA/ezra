@@ -37,6 +37,8 @@ found=$(grep -nE '\.package\(|\.binaryTarget\(|\.plugin\(' Packages/EzraKit/Pack
 
 # 2. The keyboard, and the packages it links, use only what they need.
 allow_imports Keyboard/EzraKeyboard 'UIKit|Foundation|os|EzraIPC|EzraFormatting'
+# The colours, which the keyboard also compiles.
+allow_imports Design 'UIKit'
 # The Live Activity only draws. Its Stop button runs in the app.
 allow_imports Widgets 'ActivityKit|AppIntents|Foundation|SwiftUI|WidgetKit'
 allow_imports Packages/EzraKit/Sources/EzraIPC 'Foundation|Dispatch|notify|os'
@@ -54,14 +56,14 @@ found=$(linked EzraKeyboard | grep -vxE 'EzraIPC|EzraFormatting' || true)
 [ -z "$found" ] || report "EzraKeyboard may link only EzraIPC and EzraFormatting in project.yml" "$found"
 
 # 4. Only EzraWhisperKit imports WhisperKit.
-found=$(swift_files App Keyboard Widgets UITests Packages | grep -v '^Packages/EzraWhisperKit/' | imports |
+found=$(swift_files App Design Keyboard Widgets UITests Packages | grep -v '^Packages/EzraWhisperKit/' | imports |
     grep -E ': (WhisperKit|ArgmaxCore|ArgmaxOSS)$' || true)
 [ -z "$found" ] || report "only EzraWhisperKit may import WhisperKit" "$found"
 
 # 5. Only the model downloader uses the network. Its tests run a server on this Mac.
 downloader=Packages/EzraKit/Sources/EzraInference/ModelDownloader.swift
 [ -f "$downloader" ] || report "$downloader is gone; update this check"
-found=$(swift_files App Keyboard Widgets UITests Packages | grep -vxF "$downloader" |
+found=$(swift_files App Design Keyboard Widgets UITests Packages | grep -vxF "$downloader" |
     grep -vE '^Packages/EzraKit/Tests/EzraInferenceTests/(LocalServer|ModelDownloaderTests)\.swift$' |
     matches 'URLSession|NWConnection|NWListener|CFNetwork|import Network|https?://' |
     # The name of the system's "downloads finished" event, which the app passes on.
@@ -70,19 +72,19 @@ found=$(swift_files App Keyboard Widgets UITests Packages | grep -vxF "$download
 [ -z "$found" ] || report "only $downloader may use the network" "$found"
 
 # 6. No escape from the concurrency checks.
-found=$(swift_files App Keyboard Widgets UITests Packages | grep -v '^Packages/EzraWhisperKit/' |
+found=$(swift_files App Design Keyboard Widgets UITests Packages | grep -v '^Packages/EzraWhisperKit/' |
     matches '@unchecked Sendable|nonisolated\(unsafe\)|@preconcurrency' || true)
 [ -z "$found" ] || report "concurrency checks may be relaxed only in EzraWhisperKit" "$found"
 
 # 7. One place in the keyboard opens the app, and it needs a HandoffLink. The feature flag depends on this.
 launcher=Keyboard/EzraKeyboard/HostLauncher.swift
 [ -f "$launcher" ] || report "$launcher is gone; update this check"
-found=$(swift_files Keyboard | grep -vxF "$launcher" |
+found=$(swift_files Keyboard Design | grep -vxF "$launcher" |
     matches 'UIApplication|extensionContext|openURL|[^A-Za-z]URL\(string:|LSApplicationWorkspace|NSSelectorFromString' || true)
 [ -z "$found" ] || report "only $launcher may open anything" "$found"
 
 # 8. Formatting and the glossary run in the app. In the keyboard they would cost memory.
-found=$(swift_files Keyboard | matches 'Glossary|TranscriptFormatter' || true)
+found=$(swift_files Keyboard Design | matches 'Glossary|TranscriptFormatter' || true)
 [ -z "$found" ] || report "the keyboard must not format text or load the glossary" "$found"
 
 # 9. What the Live Activity shows is stored by iOS and visible on the Lock Screen, so it holds no words.

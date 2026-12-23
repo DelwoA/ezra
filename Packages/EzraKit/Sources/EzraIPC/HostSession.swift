@@ -38,9 +38,12 @@ public final class HostSession {
         save(at: now)
     }
 
-    public func publish(setup: StatusRecord.Setup, hapticsEnabled: Bool, now: Date) {
+    public func publish(
+        setup: StatusRecord.Setup, hapticsEnabled: Bool, defaultMode: DictationMode, now: Date
+    ) {
         status.setup = setup
         status.hapticsEnabled = hapticsEnabled
+        status.defaultMode = defaultMode
         save(at: now)
     }
 

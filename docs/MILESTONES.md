@@ -110,7 +110,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 **Deliverables**
 
 - The IPC contract, with every crash case in the architecture document covered by a test.
-- Dictation Pad and QWERTY.
+- QWERTY, and a view for dictation. The Dictation Pad of M2 was replaced in M4 by the listening sheet.
 - Handoff behind `EzraFeatureFlags.coldHandoffEnabled`.
 - Formatter, modes, spoken commands and glossary.
 - Insertion, spacing, undo and the "Insert last dictation" chip.
@@ -130,8 +130,8 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - The keyboard opens the app from the Settings app, and the text is inserted once. iOS gives the field a new identifier during the handoff, so the text arrives through "Insert last dictation" and not by itself. Whether a phone does the same decides how good the handoff feels.
 - The SDK declares `documentIdentifier` as never nil, but it was nil for a moment while text changed, and that crashed the keyboard. The keyboard now treats it as an unknown field.
 - `HandoffFlagTests` covers the flag. A build with the flag off was not tried by hand.
-- Landscape, dark mode and a phone without a home button were not checked.
-- The UI tests do not run in CI yet. Each of the seven passed on a Simulator that was already set up. The one complete run of the script ended before the first test, when the test runner stopped on a very busy Mac.
+- A phone without a home button was not checked.
+- The UI tests do not run in CI yet.
 
 **Device checklist (iPhone 12)**
 
@@ -163,7 +163,6 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - `SessionStatusTests` and the random sequences in `NoDuplicateTests` cover sessions that end by time, by Stop, by an interruption and with the process.
 - In the iOS 27.2 Simulator, with made-up audio and a made-up transcript, one session held several dictations, and one of them was started, transcribed and delivered while another app was on screen. The app also stopped answering there for many seconds. A likely reason is that made-up audio does not count as recording, so iOS pauses the app, but this was not proven. The Simulator cannot answer the question of background recording.
 - iOS accepted the Live Activity in the Simulator. Nobody has seen it drawn or pressed its Stop button yet.
-- The UI tests from M2 were not run again after these changes.
 
 **Device checklist (iPhone 12)**
 
@@ -187,7 +186,10 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [x] String catalogs for all three targets. English is the only language so far.
 - [x] Low storage, restart and iOS update handling.
 - [x] Privacy manifests, [privacy policy](PRIVACY.md) and [release checklist](RELEASE_CHECKLIST.md).
-- [ ] Onboarding. Settings has a short setup guide, but there is no first-run flow.
+- [x] Keyboard first: the keyboard opens with QWERTY and dictates on a listening sheet. The app has the pages Keyboard, Models and Settings, and no recorder of its own.
+- [x] One set of dark and orange colours for the app, the keyboard and the Live Activity.
+- [ ] Onboarding. The Keyboard page has a setup guide in three steps, but there is no first-run flow.
+- [ ] App icon.
 - [ ] TestFlight build and App Review submission.
 
 **Acceptance criteria**
@@ -205,7 +207,10 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - `ModelLoadGuardTests`: with another iOS version, the next load counts as a long one and first compares every file with its hash. A damaged file never reaches the engine. A restart alone changes nothing.
 - `StoreTests` and `HostRelaunchTests`: a new process repairs a damaged status, ends the old session, and deletes damaged results and text that was still being written.
 - `scripts/check-privacy.sh` and `scripts/update-strings.sh --check` run in `scripts/verify.sh`.
-- In the iOS 27.2 Simulator the app opened, and its first screen could be read at the largest text size. Nobody has checked the other screens or the keyboard at that size, or used VoiceOver or Reduce Motion with it. The UI tests were not run again after M2.
+- In the iOS 27.2 Simulator the app opened, and its first screen could be read at the largest text size. Nobody has checked the other screens or the keyboard at that size, or used VoiceOver or Reduce Motion with it.
+- All 11 UI tests passed in one run on an iPhone SE Simulator that was already set up, in light mode, after the change to keyboard first. `scripts/ui-tests.sh`, which makes a new Simulator, has not had a complete run yet.
+- The keyboard and the listening sheet were looked at in light and dark mode, and in landscape in dark mode. The new look of the Live Activity has not been seen.
+- `leaks` found the same 40 small blocks (1,280 bytes) in the keyboard before and after the listening sheet was opened and closed 12 times under a UI test, so the sheet leaks nothing. Who allocates the 40 blocks was not found.
 - Reading the settings and glossary again after an unlock has no automated test, because that code is in the app target.
 
 **Device checklist:** Part 1 of the [release checklist](RELEASE_CHECKLIST.md).

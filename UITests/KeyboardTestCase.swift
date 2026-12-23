@@ -79,13 +79,13 @@ class KeyboardTestCase: XCTestCase {
 
     // MARK: The keyboard
 
-    /// Opens the app on its Settings page, with the keyboard under the sample field.
+    /// Opens the app, which starts on its Keyboard page, with the keyboard under the sample field.
     @discardableResult
     func openSampleField() -> XCUIElement {
         app.launchArguments = ["--demo"]
         app.launch()
-        app.tabBars.buttons["Settings"].tap()
-        let field = app.textFields["sample"]
+        let field = app.descendants(matching: .any)["sample"].firstMatch
+        XCTAssertTrue(app.tabBars.buttons["Keyboard"].waitForExistence(timeout: 10))
         for _ in 0..<4 where !(field.exists && field.isHittable) { app.swipeUp() }
         field.tap()
         showKeyboard(in: app)
@@ -94,7 +94,7 @@ class KeyboardTestCase: XCTestCase {
 
     /// Switches from whatever keyboard iOS shows.
     func showKeyboard(in host: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let mode = host.segmentedControls["mode"]
+        let mode = host.buttons["mode"]
         for _ in 0..<4 where !mode.waitForExistence(timeout: 4) {
             let tip = host.buttons["Continue"]
             if tip.exists { tip.tap() }
@@ -119,27 +119,35 @@ class KeyboardTestCase: XCTestCase {
     }
 
     func selectMode(_ name: String, in host: XCUIApplication? = nil) {
-        (host ?? app).segmentedControls["mode"].buttons[name].tap()
+        let mode = (host ?? app).buttons["mode"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 5))
+        if mode.value as? String != name { mode.tap() }
+        waitForValue(name, of: mode)
     }
 
-    /// Records for a moment and stops. Fails unless the keyboard really shows a recording.
+    /// Taps the microphone and waits for the listening sheet to show a recording.
+    func startListening() {
+        app.buttons["mic-button"].tap()
+        XCTAssertTrue(app.staticTexts["elapsed"].waitForExistence(timeout: 10), "nothing is recorded")
+        XCTAssertTrue(app.buttons["cancel"].exists)
+        XCTAssertTrue(app.buttons["done"].isEnabled)
+        XCTAssertFalse(key("a").exists, "the keys are gone while the sheet is there")
+    }
+
+    /// Records for a moment and stops.
     func dictate() {
-        let mic = app.buttons["mic-button"]
-        mic.tap()
-        waitForLabel("Stop", of: mic)
-        XCTAssertTrue(app.staticTexts["elapsed"].exists)
-        mic.tap()
+        startListening()
+        app.buttons["done"].tap()
+    }
+
+    /// The sheet is gone, and the keys are back.
+    func waitForKeys(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.buttons["mic-button"].waitForExistence(timeout: 10), file: file, line: line)
+        XCTAssertTrue(key("a").waitForExistence(timeout: 5), file: file, line: line)
+        XCTAssertFalse(app.buttons["done"].exists, file: file, line: line)
     }
 
     // MARK: Waiting
-
-    func waitForLabel(
-        _ label: String, of element: XCUIElement, file: StaticString = #filePath, line: UInt = #line
-    ) {
-        wait(for: NSPredicate(format: "label == %@", label), on: element, file: file, line: line) {
-            "label is \"\(element.exists ? element.label : "nothing")\", expected \"\(label)\""
-        }
-    }
 
     func waitForValue(
         _ value: String, of element: XCUIElement, file: StaticString = #filePath, line: UInt = #line

@@ -4,7 +4,10 @@ import UIKit
 
 /// Connects the views, the text field and the dictation client. The rules are in the packages.
 final class KeyboardViewController: UIInputViewController {
-    private static let modeKey = "dictationMode"
+    private enum DefaultsKey {
+        static let mode = "dictationMode"
+        static let appDefaultMode = "appDefaultMode"
+    }
     /// Fast enough for a smooth waveform.
     private static let tickInterval: TimeInterval = 0.1
     /// Reads the files every second tick.
@@ -12,12 +15,17 @@ final class KeyboardViewController: UIInputViewController {
 
     private let haptics = Haptics()
     private let identity = try? AppIdentity()
-    private lazy var topBar = TopBar(mode: mode)
-    private var pad: DictationPadView?
-    private var qwerty: KeyGridView?
+    private let topBar = TopBar()
+    /// Only the one in front exists, apart from the moment when one replaces the other.
+    private var grid: KeyGridView?
+    private var sheet: ListeningView?
+    private var panel = KeyboardPanel()
     private var heightConstraint: NSLayoutConstraint?
 
-    private var mode = UserDefaults.standard.string(forKey: modeKey).flatMap(DictationMode.init) ?? .prompt
+    private var modeChoice = ModeChoice(
+        mode: UserDefaults.standard.string(forKey: DefaultsKey.mode).flatMap(DictationMode.init),
+        appDefault: UserDefaults.standard.string(forKey: DefaultsKey.appDefaultMode)
+            .flatMap(DictationMode.init))
     private var layer = KeyLayer.letters
     private var shift = ShiftState()
     private var lastInsertion = LastInsertion()
@@ -30,14 +38,20 @@ final class KeyboardViewController: UIInputViewController {
     private var tickCount = 0
     private var lastLevelAt = Date.distantPast
     private var isOnScreen = false
+    /// False until the keyboard has caught up with what happened while it was away.
+    private var animatesChanges = false
 
     // MARK: Life cycle
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        view.backgroundColor = Theme.background
+        view.tintColor = Theme.accent
         topBar.translatesAutoresizingMaskIntoConstraints = false
-        topBar.onModeChange = { [weak self] in self?.select($0) }
-        topBar.onSwitchView = { [weak self] in self?.switchView() }
+        topBar.show(mode: modeChoice.mode)
+        topBar.onMode = { [weak self] in self?.toggleMode() }
+        topBar.onMic = { [weak self] in self?.tapMic() }
+        topBar.onAction = { [weak self] in self?.perform($0) }
         view.addSubview(topBar)
         let height = view.heightAnchor.constraint(equalToConstant: 260)
         // iOS adds its own height for a moment while the phone turns.
@@ -50,7 +64,8 @@ final class KeyboardViewController: UIInputViewController {
             topBar.heightAnchor.constraint(equalToConstant: Theme.topBarHeight),
             height,
         ])
-        showPad()
+        showKeys()
+        updateStatus()
         updateHeight()
         registerForTraitChanges([UITraitVerticalSizeClass.self]) { (controller: KeyboardViewController, _) in
             controller.updateHeight()
@@ -71,14 +86,20 @@ final class KeyboardViewController: UIInputViewController {
         connect()
         client?.appear(now: .now)
         refresh()
+        animatesChanges = true
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isOnScreen = false
+        animatesChanges = false
         lastInsertion.clear()
-        // The user has seen it.
+        // The user has seen it. A running dictation keeps its sheet.
         client?.dismissFailure(now: .now)
+        if panel.content == .notice {
+            panel.close()
+            updatePanel()
+        }
         hostSignals?.cancel()
         hostSignals = nil
         updateTicker()
@@ -122,31 +143,46 @@ final class KeyboardViewController: UIInputViewController {
             let link = client.refresh(
                 field: fieldID, now: .now, insert: { insertDictation($0) })
             haptics.isEnabled = client.hapticsEnabled
+            followDefaultMode(client.defaultMode)
             if let link { open(link) }
         }
         updateStatus()
     }
 
     private func tapMic() {
-        guard let client else {
-            haptics.play(.failed)
-            return announce()
-        }
+        guard let client else { return explain() }
         lastInsertion.clear()
         isOpeningRefused = false
-        switch client.tapMic(mode: mode, field: fieldID, now: .now) {
-        case .started:
-            haptics.play(.recordingStart)
-            topBar.waveform.reset()
+        switch client.tapMic(mode: modeChoice.mode, field: fieldID, now: .now) {
+        case .started: haptics.play(.recordingStart)
         case .stopped: haptics.play(.recordingStop)
         case .cancelled: haptics.play(.cancelled)
         case .open(let link):
             haptics.play(.recordingStart)
             open(link)
-        case .explain:
-            haptics.play(.failed)
-            announce()
+        case .explain: return explain()
         }
+        updateStatus()
+    }
+
+    /// Nothing can be recorded now. The sheet says why.
+    private func explain() {
+        haptics.play(.failed)
+        panel.explain()
+        updateStatus()
+        announce()
+    }
+
+    /// The X on the sheet.
+    private func closeSheet() {
+        if status.isInProgress {
+            client?.cancel(now: .now)
+            haptics.play(.cancelled)
+        } else {
+            client?.dismissFailure(now: .now)
+            haptics.play(.keyPress)
+        }
+        panel.close()
         updateStatus()
     }
 
@@ -155,19 +191,15 @@ final class KeyboardViewController: UIInputViewController {
             guard await !HostLauncher.open(link, from: self) else { return }
             isOpeningRefused = true
             client?.handoffFailed(now: .now)
-            haptics.play(.failed)
-            updateStatus()
+            explain()
         }
     }
 
-    private func perform(_ action: DictationPadView.Action) {
+    private func perform(_ action: TopBar.Action) {
         switch action {
         case .undo: undo()
         case .insertLast:
             client?.insertWaitingResult(now: .now, insert: { insertDictation($0) })
-        case .cancel:
-            client?.cancel(now: .now)
-            haptics.play(.cancelled)
         }
         updateStatus()
     }
@@ -176,7 +208,7 @@ final class KeyboardViewController: UIInputViewController {
         tickCount += 1
         if case .dictation(.recording) = status, let reading = client?.level(after: lastLevelAt) {
             lastLevelAt = reading.writtenAt
-            topBar.waveform.add(reading.level)
+            sheet?.waveform.add(reading.level)
         }
         if tickCount.isMultiple(of: Self.ticksPerRefresh) { refresh() }
     }
@@ -261,7 +293,7 @@ final class KeyboardViewController: UIInputViewController {
         case .layer(let layer): show(layer)
         case .globe: break
         }
-        qwerty?.shift = shift.mode
+        grid?.shift = shift.mode
         updateStatus()
     }
 
@@ -290,53 +322,98 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Views
 
-    private func select(_ newMode: DictationMode) {
-        mode = newMode
-        UserDefaults.standard.set(newMode.rawValue, forKey: Self.modeKey)
+    private func toggleMode() {
+        modeChoice.toggle()
+        saveMode()
         haptics.play(.modeChange)
     }
 
-    private func switchView() {
-        haptics.play(.keyPress)
-        guard qwerty != nil else { return showQwerty() }
-        showPad()
-        updateStatus()
-        if !status.isInProgress { tapMic() }
+    /// The user can also choose the mode in the app.
+    private func followDefaultMode(_ mode: DictationMode?) {
+        let previous = modeChoice
+        modeChoice.follow(appDefault: mode)
+        if modeChoice != previous { saveMode() }
     }
 
-    private func showPad() {
-        qwerty?.removeFromSuperview()
-        qwerty = nil
-        let pad = DictationPadView(keys: makeGrid(.pad(showsGlobe: needsInputModeSwitchKey)))
-        pad.onMic = { [weak self] in self?.tapMic() }
-        pad.onAction = { [weak self] in self?.perform($0) }
-        self.pad = pad
-        place(pad)
-        topBar.showsKeys(false)
-        updateReturnKey()
-        updateStatus()
+    private func saveMode() {
+        UserDefaults.standard.set(modeChoice.mode.rawValue, forKey: DefaultsKey.mode)
+        UserDefaults.standard.set(modeChoice.appDefault?.rawValue, forKey: DefaultsKey.appDefaultMode)
+        topBar.show(mode: modeChoice.mode)
     }
 
-    private func showQwerty() {
-        pad?.removeFromSuperview()
-        pad = nil
+    /// Brings the keys or the sheet to the front, whichever `panel` asks for.
+    private func updatePanel() {
+        let showsSheet = panel.content != .keys
+        guard showsSheet != (sheet != nil) else { return }
+        if showsSheet { openSheet() } else { dismissSheet() }
+    }
+
+    private func openSheet() {
+        let sheet = ListeningView(globe: needsInputModeSwitchKey ? makeGlobe() : nil)
+        sheet.onClose = { [weak self] in self?.closeSheet() }
+        sheet.onConfirm = { [weak self] in self?.tapMic() }
+        self.sheet = sheet
+        place(sheet, below: view.topAnchor)
+        fade(sheet, isOpening: true) { [weak self] in
+            // The user may have closed it again already.
+            guard let self, self.sheet != nil else { return }
+            grid?.removeFromSuperview()
+            grid = nil
+            topBar.isHidden = true
+        }
+        if isOnScreen {
+            // The sheet has no content yet. VoiceOver looks for the button after this change.
+            Task { UIAccessibility.post(notification: .screenChanged, argument: sheet.firstElement) }
+        }
+    }
+
+    private func dismissSheet() {
+        guard let sheet else { return }
+        self.sheet = nil
+        topBar.isHidden = false
+        if grid == nil { showKeys() }
+        sheet.isUserInteractionEnabled = false
+        sheet.accessibilityElementsHidden = true
+        view.bringSubviewToFront(sheet)
+        fade(sheet, isOpening: false) { sheet.removeFromSuperview() }
+        if isOnScreen { UIAccessibility.post(notification: .screenChanged, argument: nil) }
+    }
+
+    /// A short fade. The sheet also moves a little, unless the user wants less motion.
+    private func fade(_ sheet: ListeningView, isOpening: Bool, completion: @escaping () -> Void) {
+        guard animatesChanges else { return completion() }
+        let isStill = UIAccessibility.isReduceMotionEnabled
+        let away = isStill ? CGAffineTransform.identity : .init(translationX: 0, y: 18)
+        if isOpening {
+            sheet.alpha = 0
+            sheet.transform = away
+        }
+        UIView.animate(withDuration: 0.22, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            sheet.alpha = isOpening ? 1 : 0
+            sheet.transform = isOpening ? .identity : away
+        } completion: { _ in
+            completion()
+        }
+    }
+
+    private func showKeys() {
         layer = .letters
         shift = ShiftState()
-        let grid = makeGrid(.qwerty(.letters, showsGlobe: needsInputModeSwitchKey))
-        qwerty = grid
-        place(grid)
-        topBar.showsKeys(true)
+        let grid = makeGrid()
+        self.grid = grid
+        place(grid, below: topBar.bottomAnchor)
         updateReturnKey()
-        updateStatus()
     }
 
     private func show(_ newLayer: KeyLayer) {
         layer = newLayer
-        qwerty?.layout = .qwerty(newLayer, showsGlobe: needsInputModeSwitchKey)
+        grid?.layout = .qwerty(newLayer, showsGlobe: needsInputModeSwitchKey)
     }
 
-    private func makeGrid(_ layout: KeyLayout) -> KeyGridView {
-        let grid = KeyGridView(layout: layout, globeControl: makeGlobe())
+    private func makeGrid() -> KeyGridView {
+        let grid = KeyGridView(
+            layout: .qwerty(layer, showsGlobe: needsInputModeSwitchKey),
+            spaceTitle: identity?.displayName ?? String(localized: "space"), globeControl: makeGlobe())
         grid.onTouchDown = { [weak self] in self?.haptics.play(.keyPress) }
         grid.onKey = { [weak self] in self?.press($0) }
         grid.onCapsLock = { [weak self, weak grid] in
@@ -351,7 +428,7 @@ final class KeyboardViewController: UIInputViewController {
     private func makeGlobe() -> UIControl {
         let globe = UIButton(configuration: .plain())
         globe.configuration?.image = UIImage(systemName: "globe")
-        globe.configuration?.baseForegroundColor = .label
+        globe.configuration?.baseForegroundColor = Theme.text
         globe.accessibilityLabel = String(localized: "Next keyboard")
         globe.accessibilityIdentifier = "globe-key"
         globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
@@ -359,22 +436,17 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateGlobe() {
-        for grid in [pad?.keys, qwerty].compactMap(\.self)
-        where grid.layout.keys.contains(.globe) != needsInputModeSwitchKey {
-            grid.layout =
-                grid === qwerty
-                ? .qwerty(layer, showsGlobe: needsInputModeSwitchKey)
-                : .pad(showsGlobe: needsInputModeSwitchKey)
-        }
+        guard let grid, grid.layout.keys.contains(.globe) != needsInputModeSwitchKey else { return }
+        show(layer)
     }
 
-    private func place(_ content: UIView) {
+    private func place(_ content: UIView, below top: NSLayoutYAxisAnchor) {
         content.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(content)
         NSLayoutConstraint.activate([
             content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            content.topAnchor.constraint(equalTo: topBar.bottomAnchor),
+            content.topAnchor.constraint(equalTo: top),
             content.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -2),
         ])
     }
@@ -384,39 +456,42 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateReturnKey() {
-        let title = (textDocumentProxy.returnKeyType ?? .default).title
-        pad?.keys.returnTitle = title
-        qwerty?.returnTitle = title
+        grid?.returnTitle = (textDocumentProxy.returnKeyType ?? .default).title
     }
 
     private func updateStatus() {
         let previous = status
         if let client { status = .dictation(client.state) }
         updateTicker()
+        panel.follow(status.state)
+        updatePanel()
         let message = message
-        var elapsed: TimeInterval?
-        if case .dictation(.recording(let start)) = status { elapsed = Date.now.timeIntervalSince(start) }
+        sheet?.show(sheetContent(detail: message.detail), title: message.title)
+
         let isInserted = !lastInsertion.isEmpty && !status.isInProgress
-        topBar.show(
-            title: isInserted ? String(localized: "Inserted") : message.title,
-            spoken: isInserted ? String(localized: "Inserted") : message.spoken,
-            elapsed: elapsed)
-        let action: DictationPadView.Action? =
-            if status.isInProgress {
-                .cancel
-            } else if isInserted {
+        let action: TopBar.Action? =
+            if isInserted {
                 .undo
-            } else if case .dictation(.resultWaiting) = status {
-                .insertLast
+            } else if case .dictation(.resultWaiting(let mayBeInserted)) = status {
+                .insertLast(mayBeInserted: mayBeInserted)
             } else {
                 nil
             }
-        pad?.show(status, detail: isInserted ? nil : message.detail, action: action)
+        topBar.show(status, title: message.title, spoken: message.spoken, action: action)
 
         // The elapsed time changes ten times a second. Only a new step is worth saying.
         guard previous != status, isOnScreen else { return }
         if status.isFailure { haptics.play(.failed) }
         announce()
+    }
+
+    private func sheetContent(detail: String?) -> ListeningView.Content {
+        switch status {
+        case .dictation(.recording(let start)): .listening(elapsed: Date.now.timeIntervalSince(start))
+        case .dictation(.preparing): .starting
+        case .dictation(.transcribing): .transcribing
+        default: .notice(detail: detail, canRetry: status.isFailure)
+        }
     }
 
     private var message: KeyboardStatus.Message {

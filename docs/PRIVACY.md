@@ -16,8 +16,6 @@ Last updated: 23 December 2026. It covers the Ezra app, its keyboard and its Liv
 | Glossary and settings | Kept until you change them or delete the app. They can be part of your own iPhone backup. |
 | Speech models | Kept until you delete them in Models, or delete the app. They are not backed up. |
 
-Dictated text that you copy goes to the clipboard, where other apps can read it under the rules of iOS.
-
 ## When Ezra uses the internet
 
 Only to download the speech model that you choose. The files come from [Hugging Face](https://huggingface.co/privacy). As with any download, that server sees your IP address and which file was asked for. Ezra sends no name, identifier or dictated content. After the download, dictation works in airplane mode.

@@ -181,7 +181,7 @@ import Testing
 
     @Test func theHapticsSettingComesFromTheApp() {
         world.launchHost()
-        world.host?.publish(setup: .ready, hapticsEnabled: false, now: world.now)
+        world.host?.publish(setup: .ready, hapticsEnabled: false, defaultMode: .prompt, now: world.now)
         world.showKeyboard()
         #expect(!world.client.hapticsEnabled)
     }

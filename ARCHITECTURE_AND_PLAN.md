@@ -101,7 +101,7 @@ We found no published figures for Whisper `small` on an iPhone 12.
 |---|---|---|---|
 | `EzraApp` | App, SwiftUI | M0 | All packages |
 | `EzraKeyboard` | Keyboard extension, UIKit only | M0 | `EzraIPC`, `EzraFormatting` |
-| `EzraLiveActivity` | WidgetKit extension | M3 | No package. It compiles `Widgets/Shared` together with the app. |
+| `EzraLiveActivity` | WidgetKit extension | M3 | No package. It compiles `Widgets/Shared` together with the app, and the colours in `Design` like every target. |
 
 The Stop button of the Live Activity uses `LiveActivityIntent`, which runs in the host process. The extension therefore needs no IPC and has no App Group entitlement.
 
@@ -113,6 +113,7 @@ ezra/
 │   ├── AppIdentity.xcconfig       names, bundle IDs, App Group, URL scheme
 │   └── LocalSigning.xcconfig      git-ignored, optional
 ├── project.yml                    XcodeGen input; .xcodeproj is never committed
+├── Design/                        the colours, compiled into all three targets
 ├── App/EzraApp/
 ├── Keyboard/EzraKeyboard/
 ├── Widgets/
@@ -187,11 +188,13 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `mode`, `createdAt`, `expiresAt` |
 | `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `error` |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `defaultMode` (optional), `error` |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt` |
 | `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The keyboard compares the file's modification time, so the last level of a dead host does not look like live audio. |
 
-Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return.
+Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. Two small types beside them decide what the keyboard shows (`KeyboardPanel`) and which mode it uses (`ModeChoice`).
+
+`defaultMode` is the mode chosen in the app. The keyboard keeps the last value it saw in its private settings, and takes over only a different one. Repeated or lost signals therefore change nothing, and a choice made in the keyboard lasts until the user changes the default.
 
 `glossary.json` is in the App Group too, next to this folder and not in it. Only the host reads or writes it, because replacement runs in the host after transcription. It has its own version number: the words were typed by the user, and an update of the IPC files must not lose them. The keyboard never loads it, and `check-boundaries.sh` enforces that.
 
@@ -268,7 +271,7 @@ The host deletes results, so if iOS kills it first, the text stays until its nex
 
 ### 6.1 Warm session
 
-1. The host starts the microphone in the foreground and starts the Live Activity. A dictation does this, and so does "Keep the microphone ready" in the app.
+1. The host starts the microphone in the foreground and starts the Live Activity. A dictation does this, and so does Start on the app's Keyboard page.
 2. Audio flows all the time. A capture flag decides whether it is kept (`WarmSource`).
 3. The user taps the mic in the keyboard, and the host sets the flag.
 4. The host transcribes finished chunks at pauses while recording continues, so little work is left after stop.

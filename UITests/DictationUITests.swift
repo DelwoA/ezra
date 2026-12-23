@@ -12,17 +12,13 @@ final class DictationUITests: KeyboardTestCase {
     func testDictatesInBothModesAndUndoesOnlyItsOwnText() {
         let field = openSampleField()
         waitUntilReady()
-        app.buttons["show-keys"].tap()
         type("h", "i")
-        // The microphone key goes back and starts at once.
-        app.buttons["show-pad"].tap()
-        let mic = app.buttons["mic-button"]
-        waitForLabel("Stop", of: mic)
-        screenshot("recording")
         selectMode("Prompt")
-        mic.tap()
+        startListening()
+        screenshot("listening")
+        app.buttons["done"].tap()
         waitForValue("hi " + Self.promptTranscript, of: field)
-        waitForLabel("Dictate", of: mic)
+        waitForKeys()
         screenshot("inserted")
 
         // Undo removes the dictation, its space, and nothing else.
@@ -36,8 +32,8 @@ final class DictationUITests: KeyboardTestCase {
 
         // After any key, undo is gone, so it cannot remove what the user typed.
         XCTAssertTrue(app.buttons["undo"].waitForExistence(timeout: 5))
-        type("?")
-        waitForValue("hi " + Self.rawTranscript + "?", of: field)
+        type("space")
+        waitForValue("hi " + Self.rawTranscript + " ", of: field)
         XCTAssertTrue(app.buttons["undo"].waitForNonExistence(timeout: 5))
         type("delete")
         waitForValue("hi " + Self.rawTranscript, of: field)
@@ -48,14 +44,36 @@ final class DictationUITests: KeyboardTestCase {
     func testCancelInsertsNothing() {
         let field = openSampleField()
         waitUntilReady()
-        type(".")
-        app.buttons["mic-button"].tap()
-        waitForLabel("Stop", of: app.buttons["mic-button"])
+        type("x")
+        startListening()
         app.buttons["cancel"].tap()
-        waitForLabel("Dictate", of: app.buttons["mic-button"])
+        waitForKeys()
         // Longer than the made-up engine needs to answer.
         XCTAssertFalse(app.buttons["undo"].waitForExistence(timeout: 3))
-        XCTAssertEqual(field.value as? String, ".")
+        XCTAssertEqual(field.value as? String, "x")
+    }
+
+    /// The options in the app reach the keyboard while it is on screen.
+    func testTheOptionsInTheAppChangeTheKeyboard() {
+        let field = openSampleField()
+        waitUntilReady()
+        selectMode("Prompt")
+        app.terminate()
+
+        openSampleField()
+        let picker = app.buttons["default-mode"].firstMatch
+        if !picker.isHittable { app.swipeUp() }
+        picker.tap()
+        app.buttons["Dictation"].firstMatch.tap()
+        openKeyboardAgain(on: field)
+        waitForValue("Dictation", of: app.buttons["mode"])
+
+        // Leave it as it was for the other tests.
+        if !picker.isHittable { app.swipeUp() }
+        picker.tap()
+        app.buttons["Prompt"].firstMatch.tap()
+        openKeyboardAgain(on: field)
+        waitForValue("Prompt", of: app.buttons["mode"])
     }
 
     func testTheGlossaryChangesDictatedText() {
@@ -102,14 +120,11 @@ final class DictationUITests: KeyboardTestCase {
 
         settings.buttons["mic-button"].tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "the keyboard must open the app")
-        let stop = app.buttons["record"]
-        waitForLabel("Stop", of: stop)
+        let title = app.staticTexts["handoff-title"]
+        waitForTitle("Listening ready", of: title)
         screenshot("handoff")
-        // Let some audio arrive.
-        XCTAssertFalse(app.staticTexts["transcript"].waitForExistence(timeout: 1))
-        stop.tap()
-        XCTAssertTrue(app.staticTexts["transcript"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.staticTexts["transcript"].label, Self.promptTranscript)
+        app.buttons["handoff-done"].tap()
+        waitForTitle("Your text is ready", of: title)
         screenshot("swipe-back")
 
         settings.activate()
@@ -127,9 +142,33 @@ final class DictationUITests: KeyboardTestCase {
         // Showing the keyboard again must not insert it again.
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        XCTAssertFalse(title.exists, "the page is only for the way back")
+        XCTAssertTrue(app.tabBars.buttons["Keyboard"].exists)
         settings.activate()
         XCTAssertFalse(chip.waitForExistence(timeout: 3))
         XCTAssertEqual(search.value as? String, Self.promptTranscript)
+    }
+
+    /// The user goes back at once, speaks there, and finishes on the keyboard's own sheet.
+    func testComesBackToTheListeningSheet() {
+        app.launchArguments = ["--demo"]
+        app.launch()
+        let search = openSearchInAnotherApp()
+        waitForStatus(beginningWith: "Tap to open", in: settings)
+        settings.buttons["mic-button"].tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        waitForTitle("Listening ready", of: app.staticTexts["handoff-title"])
+        settings.activate()
+        let done = settings.buttons["done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        XCTAssertTrue(settings.staticTexts["elapsed"].exists)
+        screenshot("listening-after-handoff")
+        done.tap()
+        XCTAssertTrue(settings.buttons["mic-button"].waitForExistence(timeout: 10))
+        // As above, iOS decides whether the text goes in by itself.
+        let chip = settings.buttons["insert-last"]
+        if chip.waitForExistence(timeout: 2) { chip.tap() }
+        waitForValue(Self.promptTranscript, of: search)
     }
 
     /// The app is not running at all.
@@ -139,7 +178,8 @@ final class DictationUITests: KeyboardTestCase {
         settings.buttons["mic-button"].tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
         // Started by a link, the app has no made-up engine, and this Simulator has no model.
-        XCTAssertTrue(app.staticTexts["Choose a speech model"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["handoff-models"].waitForExistence(timeout: 10))
+        screenshot("handoff-no-model")
         settings.activate()
         let status = settings.staticTexts["status"]
         XCTAssertTrue(status.waitForExistence(timeout: 10))
@@ -151,6 +191,24 @@ final class DictationUITests: KeyboardTestCase {
     }
 
     // MARK: Helpers
+
+    private func waitForTitle(
+        _ text: String, of title: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let done = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", text), object: title)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [done], timeout: 10), .completed,
+            "title is \"\(title.exists ? title.label : "nothing")\", expected \"\(text)\"", file: file,
+            line: line)
+    }
+
+    /// Scrolling and the menu close the keyboard.
+    private func openKeyboardAgain(on field: XCUIElement) {
+        for _ in 0..<3 where !field.isHittable { app.swipeDown() }
+        field.tap()
+        showKeyboard(in: app)
+    }
 
     /// The app answers the keyboard. If an earlier run was cut off in the middle, the keyboard first says so,
     /// and any key dismisses that.
@@ -166,6 +224,12 @@ final class DictationUITests: KeyboardTestCase {
         let predicate = NSPredicate(format: "label BEGINSWITH %@", text)
         let first = XCTNSPredicateExpectation(predicate: predicate, object: status)
         if XCTWaiter().wait(for: [first], timeout: 4) == .completed { return }
+        // Text that an earlier run never inserted is offered in the place of the status for ten minutes.
+        let chip = host.buttons["insert-last"]
+        if chip.exists {
+            chip.tap()
+            host.buttons["undo"].tap()
+        }
         key("delete", in: host).tap()
         let second = XCTNSPredicateExpectation(predicate: predicate, object: status)
         XCTAssertEqual(

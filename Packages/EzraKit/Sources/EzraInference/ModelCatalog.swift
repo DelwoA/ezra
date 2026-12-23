@@ -13,8 +13,17 @@ public struct ModelCatalog: Equatable, Sendable, Decodable {
             case multilingual
         }
 
+        /// Whisper's sizes. A larger one hears better and takes longer.
+        public enum Size: String, Sendable, Decodable, CaseIterable {
+            case tiny
+            case base
+            case small
+            case turbo
+        }
+
         public let id: String
         public let name: String
+        public let size: Size
         public let languages: Languages
         /// The advertised memory, in GB, of the smallest phone this model is meant for.
         public let minimumMemory: Int

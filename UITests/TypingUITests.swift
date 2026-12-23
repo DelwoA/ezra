@@ -11,23 +11,23 @@ final class TypingUITests: KeyboardTestCase {
     func testTypesOnEveryLayerAndExplainsWhatIsMissing() {
         let field = openSampleField()
 
-        // Dictation explains, and does nothing else.
+        // The keyboard opens with its letters, and says in one line what is missing.
+        XCTAssertTrue(key("q").exists, "typing comes first")
         XCTAssertEqual(app.staticTexts["status"].label.prefix(18), "Full Access is off")
-        XCTAssertTrue(app.staticTexts["detail"].label.contains("Turn on Full Access to dictate"))
         screenshot("no-full-access")
+
+        // The microphone explains, and does nothing else.
         app.buttons["mic-button"].tap()
-        XCTAssertFalse(app.staticTexts["elapsed"].waitForExistence(timeout: 1.5), "nothing may record")
+        let detail = app.staticTexts["detail"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertTrue(detail.label.contains("Turn on Full Access to dictate"))
+        XCTAssertFalse(app.staticTexts["elapsed"].exists, "nothing may record")
+        XCTAssertFalse(app.buttons["retry"].exists, "trying again cannot help")
         XCTAssertEqual(app.state, .runningForeground)
-        XCTAssertFalse(app.buttons["cancel"].exists)
+        screenshot("no-full-access-notice")
+        app.buttons["close"].tap()
+        waitForKeys()
 
-        // Keys on the pad.
-        type("?", "delete", ".")
-        waitForValue(".", of: field)
-        type("delete")
-
-        app.buttons["show-keys"].tap()
-        XCTAssertTrue(key("q").waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["mic-button"].exists, "only one view exists at a time")
         type("shift", "h", "e", "y", "space")
         waitForValue("Hey ", of: field)
 
@@ -44,9 +44,8 @@ final class TypingUITests: KeyboardTestCase {
 
         // Holding delete goes on until everything is gone, and then does no harm.
         key("delete").press(forDuration: 3)
-        waitForValue("Try the keyboard here", of: field)
-        type("space", "z")
-        waitForValue(" z", of: field)
+        type("z")
+        waitForValue("z", of: field)
     }
 
     func testModeIsRememberedAndTheGlobeLeaves() {
@@ -54,15 +53,14 @@ final class TypingUITests: KeyboardTestCase {
         selectMode("Dictation")
         app.terminate()
         openSampleField()
-        XCTAssertTrue(app.segmentedControls["mode"].buttons["Dictation"].isSelected)
+        waitForValue("Dictation", of: app.buttons["mode"])
         selectMode("Prompt")
-        XCTAssertTrue(app.segmentedControls["mode"].buttons["Prompt"].isSelected)
 
         // iPhones without a home button show Apple's globe below the keyboard, and then ours must be gone.
         let globe = app.buttons["globe-key"]
         if globe.exists {
             globe.tap()
-            XCTAssertTrue(app.segmentedControls["mode"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["mode"].waitForNonExistence(timeout: 5))
         } else {
             XCTAssertTrue(app.buttons["Next keyboard"].exists)
         }

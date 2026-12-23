@@ -15,6 +15,8 @@ final class KeyboardLink {
     }
 
     private(set) var presence: Presence = .notSeen
+    /// The request that opened the app, until the user goes back or closes it. The app then shows only this.
+    private(set) var handoff: UUID?
 
     @ObservationIgnored private let dictation: DictationController
     @ObservationIgnored private let microphone: SessionController
@@ -48,17 +50,26 @@ final class KeyboardLink {
     private var canRecord: Bool { isActive || microphone.isActive }
 
     func setActive(_ active: Bool) {
+        let isComingBack = active && !isActive
         isActive = active
         publishSession()
-        guard active else { return }
+        guard active else {
+            // The next time, the user opens the app for something else.
+            if !dictation.isRunning { handoff = nil }
+            return
+        }
         refreshPresence()
         session?.deleteFinishedResults(now: .now)
         answerProbe()
+        // The user opened the app during a dictation, for example because iOS refused to transcribe in the
+        // background. It must be clear that it goes on.
+        if isComingBack, handoff == nil, dictation.isRunning { handoff = dictation.request?.id }
         startPendingHandoff()
     }
 
-    func publish(setup: StatusRecord.Setup, hapticsEnabled: Bool) {
-        session?.publish(setup: setup, hapticsEnabled: hapticsEnabled, now: .now)
+    func publish(setup: StatusRecord.Setup, hapticsEnabled: Bool, defaultMode: DictationMode) {
+        session?.publish(
+            setup: setup, hapticsEnabled: hapticsEnabled, defaultMode: defaultMode, now: .now)
     }
 
     /// Call when the session starts, is used or ends.
@@ -74,6 +85,8 @@ final class KeyboardLink {
     }
 
     private func answerProbe() {
+        // The keyboard writes its marker just before it asks, for example in the app's own test field.
+        if isActive { refreshPresence() }
         // A running dictation is worth reporting even while the user is on the way back.
         guard canRecord || session?.status.phase.isInProgress == true else { return }
         session?.answerProbe(now: .now)
@@ -90,6 +103,11 @@ final class KeyboardLink {
             deleteResultsLater()
         case .failed(let failure): session.fail(id, error: failure, now: .now)
         case .cancelled: session.cancelled(id, now: .now)
+        }
+        switch report {
+        // The user went back while it was running, and the keyboard shows how it ended.
+        case .finished, .failed, .cancelled: if !isActive, handoff == id { handoff = nil }
+        case .recording, .level, .transcribing: break
         }
     }
 
@@ -121,12 +139,23 @@ final class KeyboardLink {
         guard let id = pendingHandoff else { return }
         pendingHandoff = nil
         // Time may have passed since the link arrived.
-        if session?.isExpected(handoff: id, now: .now) == true { readIntent() }
+        guard session?.isExpected(handoff: id, now: .now) == true else { return }
+        handoff = id
+        readIntent()
+    }
+
+    /// The user closed the page that says to go back. A dictation that is still running is discarded.
+    func closeHandoff() {
+        if dictation.isRunning, dictation.request?.id == handoff { dictation.cancel() }
+        handoff = nil
     }
 
     private func readIntent() {
         switch session?.handleIntent(canRecord: canRecord, now: .now) {
-        case .start(let id, let mode): dictation.start(.init(id: id, mode: mode))
+        case .start(let id, let mode):
+            // A newer request from the keyboard in the app itself, whose own sheet shows it.
+            if handoff != id { handoff = nil }
+            dictation.start(.init(id: id, mode: mode))
         case .finish(let id): if dictation.request?.id == id { dictation.stop() }
         case .cancel(let id): if dictation.request?.id == id { dictation.cancel() }
         case nil: break

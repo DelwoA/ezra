@@ -13,6 +13,8 @@ final class KeyGridView: UIView {
     var layout: KeyLayout { didSet { rebuild() } }
     var shift = ShiftState.Mode.off { didSet { if shift != oldValue { rebuild() } } }
     var returnTitle = "return" { didSet { if returnTitle != oldValue { rebuild() } } }
+    /// Printed on the space bar. VoiceOver still says "space".
+    private let spaceTitle: String
 
     /// A real control on top of its key, because iOS wants its touches. Nil when iOS shows its own globe.
     private let globeControl: UIControl?
@@ -23,8 +25,9 @@ final class KeyGridView: UIView {
     private var deleteTicks = 0
     private var laidOutSize = CGSize.zero
 
-    init(layout: KeyLayout, globeControl: UIControl?) {
+    init(layout: KeyLayout, spaceTitle: String, globeControl: UIControl?) {
         self.layout = layout
+        self.spaceTitle = spaceTitle
         self.globeControl = globeControl
         super.init(frame: .zero)
         backgroundColor = .clear
@@ -80,12 +83,16 @@ final class KeyGridView: UIView {
 
         if let name = symbolName(for: slot.key) {
             drawSymbol(name, in: slot.frame)
+        } else if slot.key == .space {
+            drawText(
+                spaceTitle, font: .keyboard(14, max: 20, weight: .medium, for: traitCollection),
+                color: Theme.mutedText, in: slot.frame)
         } else {
             let font: UIFont =
                 slot.key.isCharacter
                 ? .keyboard(22, max: 30, for: traitCollection)
                 : .keyboard(16, max: 22, for: traitCollection)
-            drawText(title(for: slot.key), font: font, in: slot.frame)
+            drawText(title(for: slot.key), font: font, color: Theme.text, in: slot.frame)
         }
     }
 
@@ -93,14 +100,14 @@ final class KeyGridView: UIView {
         let configuration = UIImage.SymbolConfiguration(font: .keyboard(17, max: 24, for: traitCollection))
         guard
             let image = UIImage(systemName: name, withConfiguration: configuration)?
-                .withTintColor(.label, renderingMode: .alwaysOriginal)
+                .withTintColor(Theme.text, renderingMode: .alwaysOriginal)
         else { return }
         image.draw(
             at: CGPoint(x: frame.midX - image.size.width / 2, y: frame.midY - image.size.height / 2))
     }
 
-    private func drawText(_ text: String, font: UIFont, in frame: CGRect) {
-        var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.label]
+    private func drawText(_ text: String, font: UIFont, color: UIColor, in frame: CGRect) {
+        var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
         var measured = text.size(withAttributes: attributes)
         // Keys keep their size, so a long word such as "continue" shrinks until it fits.
         let scale = (frame.width - 4) / measured.width
