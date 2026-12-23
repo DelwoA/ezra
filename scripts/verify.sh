@@ -15,17 +15,21 @@ test_package() {
 # The build steps share one lane and the package tests the other, so at most two compilers run at once.
 build_lane() {
     local app
-    app=$(scripts/build-simulator.sh build/release)
+    scripts/build-release.sh simulator build/release
+    scripts/update-strings.sh --check
+    # Builds for a device, with llama.cpp. The checks below look at that app, because it is the one that ships.
+    scripts/check-identity.sh build/identity
+    app=build/identity/Build/Products/Release-iphoneos/EzraApp.app
+    scripts/check-frameworks.sh "$app"
     scripts/check-keyboard-binary.sh "$app"
     scripts/check-live-activity-binary.sh "$app"
     scripts/check-privacy.sh "$app"
     scripts/check-iphone-only.sh "$app"
-    scripts/update-strings.sh --check
-    scripts/check-identity.sh build/identity
 }
 test_lane() {
     test_package EzraKit -Xswiftc -warnings-as-errors
     test_package EzraWhisperKit
+    test_package EzraLlama -Xswiftc -warnings-as-errors
 }
 
 echo "==> Format"

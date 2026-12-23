@@ -20,7 +20,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 |---|---|---|---|---|---|
 | Rename from one file | M0 | `Config/AppIdentity.xcconfig`, `EzraIPC/AppIdentity.swift` | `scripts/check-identity.sh`, `AppIdentityTests` | n/a | Proven |
 | Keyboard cannot reach inference code | M0 | `Packages/EzraKit/Package.swift`, `project.yml` | `scripts/check-boundaries.sh`, `scripts/check-keyboard-binary.sh` | n/a | Proven |
-| Build without signing | M0 | `project.yml`, `scripts/build-simulator.sh` | `scripts/verify.sh` | n/a | Proven |
+| Build without signing | M0 | `project.yml`, `scripts/build-release.sh` | `scripts/verify.sh` | n/a | Proven |
 
 ## Models and speech
 

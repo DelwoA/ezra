@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks what the built Live Activity extension contains and links. It may only draw.
 # Usage: scripts/check-live-activity-binary.sh <path to EzraApp.app>
-# Needs a Release build: Debug builds move the code into a separate library.
+# Needs a Release build for a device, like check-keyboard-binary.sh.
 set -euo pipefail
 
 app=$1
@@ -25,7 +25,7 @@ symbols=$(nm "$binary" 2>/dev/null | xcrun swift-demangle || true)
 # Without this, a stripped binary would pass the check below.
 grep -q 'SessionLiveActivity' <<<"$symbols" ||
     report "no SessionLiveActivity symbols; the binary is stripped or is not the Live Activity"
-for module in WhisperKit ArgmaxCore EzraInference EzraAudio EzraIPC EzraFormatting; do
+for module in WhisperKit ArgmaxCore EzraInference EzraAudio EzraIPC EzraFormatting EzraLlama llama_ ggml_; do
     found=$(grep -m 3 "$module" <<<"$symbols" || true)
     [ -z "$found" ] || report "the Live Activity contains code from $module" "$found"
 done

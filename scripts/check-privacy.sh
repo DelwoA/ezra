@@ -1,6 +1,7 @@
 #!/bin/bash
 # Checks the privacy manifest of the app and of each extension in a build:
 # it exists, promises no tracking and no data collection, and names every kind of required-reason API the code uses.
+# The app's manifest also covers the frameworks in the app, because llama.framework comes without one.
 # Usage: scripts/check-privacy.sh <path to EzraApp.app>
 # Apple's list: https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api
 set -euo pipefail
@@ -26,7 +27,10 @@ for bundle in "$app" "$app"/PlugIns/*.appex; do
 
     declared=$(plutil -extract NSPrivacyAccessedAPITypes json -o - "$manifest")
     # Undefined symbols are the system functions; selectors are plain strings in the binary.
-    used=$(nm -u "$bundle/$name"; strings - "$bundle/$name")
+    used=$(for binary in "$bundle/$name" "$bundle"/Frameworks/*.framework; do
+        [ -d "$binary" ] && binary="$binary/$(basename "$binary" .framework)"
+        [ ! -f "$binary" ] || { nm -u "$binary"; strings - "$binary"; }
+    done)
     while read -r category pattern; do
         isUsed=$(grep -cE "$pattern" <<<"$used" || true)
         isDeclared=$(grep -c "NSPrivacyAccessedAPICategory$category" <<<"$declared" || true)

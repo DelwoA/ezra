@@ -17,6 +17,8 @@ only=()
 for test in "$@"; do only+=("-only-testing:EzraUITests/$test"); done
 
 xcodegen generate --quiet
+# llama.cpp has no code for the Simulator. See Packages/EzraLlama/Package.swift.
+export FOR_SIMULATOR=1
 simulator=$(xcrun simctl create "UI tests $$" "$device")
 trap 'xcrun simctl shutdown "$simulator" 2>/dev/null || true; xcrun simctl delete "$simulator"' EXIT
 xcrun simctl boot "$simulator" &
