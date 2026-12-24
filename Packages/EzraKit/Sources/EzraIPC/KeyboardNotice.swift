@@ -21,6 +21,9 @@ public struct KeyboardNotice: Equatable, Sendable {
     public static let duration: TimeInterval = 4
 
     public private(set) var reason: Reason?
+    /// The keyboard has opened the app. The app can answer before the keyboard is gone, and the user reads the answer
+    /// only after the way back.
+    public private(set) var isWaitingForUser = false
     private var expiresAt = Date.distantPast
     private var lastState: DictationClient.State?
     private var recordingSince: Date?
@@ -60,17 +63,32 @@ public struct KeyboardNotice: Equatable, Sendable {
 
     /// The microphone button cannot start a dictation now.
     public mutating func explain(now: Date) {
+        isWaitingForUser = false
         show(.explanation, now: now)
     }
 
     /// The user moved on.
     public mutating func dismiss() {
+        isWaitingForUser = false
         reason = nil
+    }
+
+    /// The keyboard opens the app. What arrives from now on waits.
+    public mutating func leaveForApp() {
+        isWaitingForUser = true
+        reason = nil
+    }
+
+    /// The keyboard is on screen again. A message that waited gets its full time.
+    public mutating func comeBack(now: Date) {
+        guard isWaitingForUser else { return }
+        isWaitingForUser = false
+        if let reason { show(reason, now: now) }
     }
 
     /// Returns the message whose time is up, if there is one.
     public mutating func expire(now: Date) -> Reason? {
-        guard let reason, now >= expiresAt else { return nil }
+        guard let reason, !isWaitingForUser, now >= expiresAt else { return nil }
         self.reason = nil
         return reason
     }

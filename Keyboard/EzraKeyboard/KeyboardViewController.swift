@@ -117,6 +117,7 @@ final class KeyboardViewController: UIInputViewController {
         updateReturnKey()
         connect()
         client?.appear(now: .now)
+        notice.comeBack(now: .now)
         refresh()
         // After the settings have been read, and before the first finger lands.
         haptics.prepare()
@@ -132,7 +133,8 @@ final class KeyboardViewController: UIInputViewController {
         endHold()
         topBar.closeShortcuts()
         closeTest()
-        dismissNotice()
+        // On the way to the app, the user has not read it yet.
+        if !notice.isWaitingForUser { dismissNotice() }
         hostSignals?.cancel()
         hostSignals = nil
         updateTicker()
@@ -225,6 +227,9 @@ final class KeyboardViewController: UIInputViewController {
     private func open(_ link: HandoffLink) {
         // The app takes over. Lifting the finger must not end the recording it is about to start.
         endHold()
+        noticeExpiry?.cancel()
+        noticeExpiry = nil
+        notice.leaveForApp()
         Task {
             guard await !HostLauncher.open(link, from: self) else { return }
             isOpeningRefused = true
@@ -718,7 +723,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func startNoticeExpiry(since previous: KeyboardNotice) {
-        guard notice.reason != nil, notice != previous || noticeExpiry == nil else { return }
+        guard notice.reason != nil, !notice.isWaitingForUser, notice != previous || noticeExpiry == nil
+        else { return }
         noticeExpiry?.cancel()
         noticeExpiry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(KeyboardNotice.duration))
