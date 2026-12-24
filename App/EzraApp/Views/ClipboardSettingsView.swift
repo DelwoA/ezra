@@ -23,8 +23,8 @@ struct ClipboardSettingsView: View {
         Form {
             explanation
             history
-            stopAsking
             if isOn { clear }
+            stopAsking
         }
         .endsAboveTabBar()
         .themedPage()
@@ -46,7 +46,7 @@ struct ClipboardSettingsView: View {
             )
             .font(.subheadline)
             Text(
-                "It keeps at most 50 copies for 24 hours each, on this iPhone only. If neither the keyboard nor this app is open when a copy is due, it is erased as soon as you open one of them."
+                "It keeps at most 50 copies for 24 hours each, on this iPhone only. If the keyboard is closed when a copy is due, the copy is erased the next time you open the keyboard or this app. Without Full Access, only the app can erase it."
             )
             .font(.subheadline)
         }
@@ -81,7 +81,7 @@ struct ClipboardSettingsView: View {
             } else if services.isClipboardUnfinished {
                 VStack(alignment: .leading, spacing: 4) {
                     Note(Text(problem), "exclamationmark.triangle", .warning)
-                    Button("Try again") { services.publishStatusAndErase() }
+                    Button("Try again") { carryOut { services.publishStatusAndErase() } }
                         .buttonStyle(.quiet)
                         .accessibilityIdentifier("clipboard-retry")
                 }
@@ -103,33 +103,15 @@ struct ClipboardSettingsView: View {
 
     private func change(isOn: Bool) {
         hasCleared = false
-        withAnimation { services.changeClipboard(isOn: isOn) }
+        carryOut { services.changeClipboard(isOn: isOn) }
     }
 
-    // MARK: The question from iOS
-
-    /// The setting appears in Settings only after iOS has asked once, so the way begins outside of Settings.
-    private var stopAsking: some View {
-        let guide = services.guide(to: .paste)
-        let first = [
-            String(
-                localized:
-                    "Copy a word in another app, open the clipboard in the keyboard, and tap Allow Paste"),
-            String(localized: "Come back here and tap Open Settings"),
-        ]
-        return Section {
-            Text(
-                "iOS asks each time \(services.identity.displayName) is about to add something that you copied in another app. You can stop that once it has asked for the first time. With the history on:"
-            )
-            .font(.subheadline)
-            TapList(steps: first + guide.taps.filter { $0.target != .back }.map(\.words))
-            SettingsButton()
-        } header: {
-            Text("Stop iOS from asking")
-        } footer: {
-            Text(guide.wayToApp).themedFooter()
-        }
-        .themedRows()
+    /// The first failure is announced when the warning appears. After another one the page looks the same, so say it
+    /// again.
+    private func carryOut(_ step: () -> Void) {
+        let wasUnfinished = services.isClipboardUnfinished
+        withAnimation { step() }
+        if wasUnfinished, services.isClipboardUnfinished { announce(problem) }
     }
 
     // MARK: Clear all
@@ -157,6 +139,32 @@ struct ClipboardSettingsView: View {
         guard !services.isClipboardUnfinished else { return }
         withAnimation { hasCleared = true }
         announce("Every copy was erased.")
+    }
+
+    // MARK: The question from iOS
+
+    /// The setting appears in Settings only after iOS has asked once, so the way begins outside of Settings.
+    private var stopAsking: some View {
+        let guide = services.guide(to: .paste)
+        let first = [
+            String(
+                localized:
+                    "Copy a word in another app, open the clipboard in the keyboard, and tap Allow Paste"),
+            String(localized: "Come back here and tap Open Settings"),
+        ]
+        return Section {
+            Text(
+                "iOS asks each time \(services.identity.displayName) is about to add something that you copied in another app. You can stop that once it has asked for the first time. With the history on:"
+            )
+            .font(.subheadline)
+            TapList(steps: first + guide.taps.filter { $0.target != .back }.map(\.words))
+            SettingsButton()
+        } header: {
+            Text("Stop iOS from asking")
+        } footer: {
+            Text(guide.wayToApp).themedFooter()
+        }
+        .themedRows()
     }
 
     private func announce(_ text: LocalizedStringResource) {

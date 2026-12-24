@@ -487,7 +487,7 @@
     "It is at the bottom left." : {
 
     },
-    "It keeps at most 50 copies for 24 hours each, on this iPhone only. If neither the keyboard nor this app is open when a copy is due, it is erased as soon as you open one of them." : {
+    "It keeps at most 50 copies for 24 hours each, on this iPhone only. If the keyboard is closed when a copy is due, the copy is erased the next time you open the keyboard or this app. Without Full Access, only the app can erase it." : {
 
     },
     "It may come from a newer version of the app. Nothing was changed." : {
