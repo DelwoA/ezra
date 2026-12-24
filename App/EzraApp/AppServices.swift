@@ -203,6 +203,7 @@ final class AppServices {
     ///   microphone.
     /// - `--late-voice` begins with eight seconds of silence, and no draft finds words in what follows.
     /// - `--drafts-end` lets every draft after the fifth one fail, so that live words end during the dictation.
+    /// - `--cut-off` takes the microphone away after ten seconds, like a call.
     ///
     /// `--audio <file>` plays a recording to the real engine.
     private struct Demo {
@@ -215,12 +216,15 @@ final class AppServices {
                 let isVoiceLate = arguments.contains("--late-voice")
                 let doDraftsEnd = arguments.contains("--drafts-end")
                 // Loudness that rises and falls like speech.
-                let samples = (0..<PCM16kMono.sampleRate * 60).map { index in
+                let isCutOff = arguments.contains("--cut-off")
+                let samples = (0..<PCM16kMono.sampleRate * (isCutOff ? 10 : 60)).map { index in
                     let time = Double(index) / Double(PCM16kMono.sampleRate)
                     guard !isVoiceLate || time > 8 else { return Float(0) }
                     return Float(0.3 * sin(time * 1_400) * abs(sin(time * 2.3) * sin(time * 7.1)))
                 }
-                source = FixtureAudioSource(PCM16kMono(samples: samples), isRealTime: true, repeats: true)
+                source = FixtureAudioSource(
+                    PCM16kMono(samples: samples), isRealTime: true, repeats: !isCutOff,
+                    failure: isCutOff ? AudioError.interrupted : nil)
                 engine = FakeSpeechEngine(
                     responses: Array(
                         repeating: .text(

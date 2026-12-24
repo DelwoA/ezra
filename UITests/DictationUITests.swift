@@ -377,6 +377,22 @@ final class DictationUITests: KeyboardTestCase {
         waitForKeys()
     }
 
+    /// Catches a call that throws away what was said, and half a text that looks like all of it.
+    func testARecordingThatIsCutOffStillGivesItsText() {
+        let field = openSampleField("--cut-off")
+        waitUntilReady()
+        startListening()
+        // Nobody taps the check mark. The message is there for four seconds only, so it comes first.
+        let notice = app.buttons["notice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 30))
+        XCTAssertTrue(notice.label.hasPrefix("Recording stopped early"), notice.label)
+        screenshot("stopped-early")
+        waitForValue(Self.cleanTranscript, of: field)
+        waitForKeys()
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 20), "it stays")
+        waitForValue(Self.cleanTranscript, of: field)
+    }
+
     /// Catches drafts that go on although live words are off, a page that nobody can reach, and one that shows what
     /// was said.
     func testTheLiveWordsTestMeasuresDraftsAndShowsNoWords() {
