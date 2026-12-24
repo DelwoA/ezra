@@ -28,6 +28,9 @@ public enum FingerStep: Equatable, Sendable {
 ///
 /// The view tells it what iOS reports, and does the steps that come back, in their order. The timers for a held key
 /// are the view's. A finger is a touch of iOS there, and any name in a test, which can so put two on the keys.
+///
+/// To iOS, a drop of water on the screen is a finger like any other, and nothing says "wet". So no finger that only
+/// rests may delete on and on, or keep the others from typing.
 public struct Fingers<Finger: Hashable> {
     /// A finger that comes down on a key.
     public struct Landing {
@@ -63,8 +66,8 @@ public struct Fingers<Finger: Hashable> {
     public private(set) var trackpad: Trackpad?
     /// The finger that opened the Row. What it does there is not decided here.
     public private(set) var rowFinger: Finger?
-    /// How often a held delete key has repeated. Nil if none is held.
-    private var deleteTicks: Int?
+    /// The finger that holds delete, and how often that has repeated.
+    private var deleting: (finger: Finger, ticks: Int)?
 
     private static var deleteWordDistance: CGFloat { 28 }
 
@@ -90,8 +93,11 @@ public struct Fingers<Finger: Hashable> {
             KeyLanding.land(
                 on: key, held: held, feel: { steps.append(.feel($0)) }, type: { steps.append(.type($0)) })
             if key == .delete {
-                deleteTicks = 0
+                deleting = (landing.finger, 0)
                 steps.append(.startDeleting)
+            } else {
+                // Nobody holds delete and types. What still rests there is a drop.
+                steps += stopDeleting()
             }
             steps.append(.waitForHold(key, hasLanded: true))
         }
@@ -108,12 +114,16 @@ public struct Fingers<Finger: Hashable> {
         }
         guard let index = presses.firstIndex(where: { $0.finger == finger }) else { return [] }
         let press = presses[index]
-        if press.key == .delete, deleteTicks == 0, point.x < press.start.x - Self.deleteWordDistance {
+        if let deleting, deleting.finger == finger, deleting.ticks == 0,
+            point.x < press.start.x - Self.deleteWordDistance
+        {
             return stopDeleting() + [.deleteWord]
         }
         guard let place, place != press.place else { return [] }
-        // A swipe to the left also leaves the delete key, and is not over yet.
-        if press.key == .delete, point.x >= press.start.x || deleteTicks != 0 { return stopDeleting() }
+        if let deleting, deleting.finger == finger {
+            // A swipe to the left also leaves the delete key, and is not over yet.
+            return point.x < press.start.x && deleting.ticks == 0 ? [] : stopDeleting()
+        }
         // Sliding changes the letter. It never starts shift or delete.
         guard press.key.typesOnRelease, place.key.typesOnRelease else { return [] }
         presses[index].place = place
@@ -133,7 +143,8 @@ public struct Fingers<Finger: Hashable> {
         }
         guard let index = presses.firstIndex(where: { $0.finger == finger }) else { return [] }
         let key = presses.remove(at: index).key
-        if key == .delete { return stopDeleting() }
+        // Not if another finger holds delete by now.
+        if deleting?.finger == finger { return stopDeleting() }
         return key.typesOnRelease ? [.type(key)] : []
     }
 
@@ -157,8 +168,8 @@ public struct Fingers<Finger: Hashable> {
 
     /// Returns the number of this repeat, starting at 1. Nil if delete is not held any more.
     public mutating func repeatDelete() -> Int? {
-        deleteTicks = deleteTicks.map { $0 + 1 }
-        return deleteTicks
+        deleting?.ticks += 1
+        return deleting?.ticks
     }
 
     /// The Row closes under its finger, because the keys change or move. The finger goes on as one on a key.
@@ -171,8 +182,8 @@ public struct Fingers<Finger: Hashable> {
     }
 
     private mutating func stopDeleting() -> [FingerStep] {
-        guard deleteTicks != nil else { return [] }
-        deleteTicks = nil
+        guard deleting != nil else { return [] }
+        deleting = nil
         return [.stopDeleting]
     }
 }

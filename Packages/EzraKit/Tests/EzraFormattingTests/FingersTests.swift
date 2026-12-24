@@ -167,6 +167,42 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
         #expect(!hands.isTimerRunning)
     }
 
+    /// Catches a drop on delete that eats the text while someone types, with any key and not only with letters, and one
+    /// that takes a word when it runs off.
+    @Test(arguments: [a, .space, .shift, .enter])
+    func deleteStopsForGoodWhenAnotherFingerLands(key: Key) throws {
+        var hands = Hands()
+        try hands.land("drop", on: .delete)
+        #expect(hands.fingers.repeatDelete() == 1)
+        try hands.land("thumb", on: key)
+        #expect(!hands.isTimerRunning)
+        #expect(hands.fingers.repeatDelete() == nil)
+        hands.lift("thumb")
+        #expect(!hands.isTimerRunning)
+
+        try hands.land("other drop", on: .delete)
+        try hands.land("thumb", on: b)
+        try hands.slide("other drop", by: -40)
+        hands.lift("thumb")
+        #expect(hands.words == 0)
+        #expect(hands.typed == [.delete, key, .delete, b])
+    }
+
+    /// Catches a drop on delete that keeps a real finger there from deleting on, when the drop goes away.
+    @Test func theNewestFingerOnDeleteIsTheOneThatRepeats() throws {
+        var hands = Hands()
+        try hands.land("drop", on: .delete)
+        #expect(hands.fingers.repeatDelete() == 1)
+        try hands.land("thumb", on: .delete)
+        #expect(hands.fingers.repeatDelete() == 1)
+        hands.lift("drop")
+        #expect(hands.isTimerRunning)
+        #expect(hands.fingers.repeatDelete() == 2)
+        hands.lift("thumb")
+        #expect(!hands.isTimerRunning)
+        #expect(hands.typed == [.delete, .delete])
+    }
+
     /// Catches a space at the end of every cursor movement, and keys that stay dead after it.
     @Test func theTrackpadMovesTheCursorAndTypesNoSpace() throws {
         var hands = Hands()
