@@ -215,8 +215,8 @@ final class AppServices {
             if arguments.contains("--demo") {
                 let isVoiceLate = arguments.contains("--late-voice")
                 let doDraftsEnd = arguments.contains("--drafts-end")
-                // Loudness that rises and falls like speech.
                 let isCutOff = arguments.contains("--cut-off")
+                // Loudness that rises and falls like speech.
                 let samples = (0..<PCM16kMono.sampleRate * (isCutOff ? 10 : 60)).map { index in
                     let time = Double(index) / Double(PCM16kMono.sampleRate)
                     guard !isVoiceLate || time > 8 else { return Float(0) }
