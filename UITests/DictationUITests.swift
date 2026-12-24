@@ -314,7 +314,7 @@ final class DictationUITests: KeyboardTestCase {
         app.launch()
         app.tabBars.buttons["Customize"].tap()
         let toggle = app.switches[identifier].firstMatch
-        for _ in 0..<4 where !(toggle.waitForExistence(timeout: 2) && toggle.isHittable) { app.swipeUp() }
+        scroll(to: toggle)
         XCTAssertTrue(toggle.exists)
         let value = isOn ? "1" : "0"
         if toggle.value as? String != value { flip(toggle) }

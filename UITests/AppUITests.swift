@@ -63,7 +63,7 @@ final class AppUITests: KeyboardTestCase {
         XCTAssertTrue(customize.waitForExistence(timeout: 10))
         customize.tap()
         let row = app.buttons["language-model-test"]
-        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        scroll(to: row)
         row.tap()
         XCTAssertTrue(app.staticTexts["Qwen3.5 0.8B"].waitForExistence(timeout: 5))
         let test = app.buttons["Test here"]
@@ -85,7 +85,7 @@ final class AppUITests: KeyboardTestCase {
         XCTAssertTrue(customize.waitForExistence(timeout: 10))
         customize.tap()
         let row = app.buttons["third-party-notices"]
-        for _ in 0..<5 where !row.isHittable { app.swipeUp() }
+        scroll(to: row)
         row.tap()
         let first = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'llama.cpp and ggml'"))
         XCTAssertTrue(first.firstMatch.waitForExistence(timeout: 5))
