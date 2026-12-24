@@ -194,6 +194,8 @@ private final class WordsPicture: UIView {
     private var base = 0
     private(set) var font = UIFont.systemFont(ofSize: size)
     private(set) var lineHeight: CGFloat = 0
+    /// TextKit puts all the space between two lines above the letters. This half of it belongs below.
+    private var spaceBelow: CGFloat = 0
 
     init() {
         super.init(frame: .zero)
@@ -214,6 +216,7 @@ private final class WordsPicture: UIView {
         // Whole pixels, so that every line is equally sharp and a slide ends on one.
         let scale = max(1, traits.displayScale)
         lineHeight = (font.pointSize * Self.lineSpacing * scale).rounded(.down) / scale
+        spaceBelow = ((lineHeight - font.lineHeight) / 2 * scale).rounded() / scale
     }
 
     /// Breaks the text into lines, and returns what each of them says.
@@ -260,8 +263,6 @@ private final class WordsPicture: UIView {
         guard let first = visible.first, let last = visible.last else { return }
         let characters = NSUnionRange(lines[first].characters, lines[last].characters)
         let glyphs = layout.glyphRange(forCharacterRange: characters, actualCharacterRange: nil)
-        // TextKit puts all the space between two lines above the letters. Half of it belongs below.
-        let space = (lineHeight - font.lineHeight) / 2
-        layout.drawGlyphs(forGlyphRange: glyphs, at: CGPoint(x: 0, y: -lines[base].top - space))
+        layout.drawGlyphs(forGlyphRange: glyphs, at: CGPoint(x: 0, y: -lines[base].top - spaceBelow))
     }
 }
