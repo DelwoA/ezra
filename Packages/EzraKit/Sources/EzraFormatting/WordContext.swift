@@ -1,0 +1,103 @@
+/// What the words above the keys depend on: the word before the cursor, what stands in front of it, and how the next
+/// word is written.
+public struct WordContext: Equatable, Sendable {
+    /// The letters before the cursor that can still become another word, as they were typed. Empty after a space.
+    let typed: String
+    /// All letters before the cursor, also those of a finished word.
+    let atCursor: String
+    /// Up to two words in front of it, in lowercase, or one of the signs that `Vocabulary` has for other places.
+    let before: [String]
+    /// The first letter becomes a capital: at the start of a sentence, or because of shift.
+    let isCapitalised: Bool
+    let isAllCapitals: Bool
+
+    /// Nil where no word can be offered: with a selection, or in the middle of a word. A tap would then have to
+    /// change something after the cursor.
+    ///
+    /// - Parameters:
+    ///   - isFinished: what stands before the cursor was dictated. It is not corrected, and only what comes next is
+    ///     offered.
+    ///   - capitalizesSentences: false in fields that switch capitals off, such as those for code.
+    public init?(
+        _ cursor: CursorContext, isFinished: Bool = false, capitalizesSentences: Bool = true,
+        shift: ShiftState.Mode = .off
+    ) {
+        guard !cursor.hasSelection else { return nil }
+        let (rest, word) = Self.split(cursor.before)
+        guard word.isEmpty || !Self.isInsideWord(cursor.after) else { return nil }
+        // The end of an address, a file name or a number is no word that can be completed.
+        let isPlain = rest.last.map { !Self.marksInNames.contains($0) && !$0.isNumber } ?? true
+        let isNext = isFinished || !isPlain || word.count > Self.longestWord
+        atCursor = String(word)
+        typed = isNext ? "" : atCursor
+        let front = isNext ? cursor.before : String(rest)
+        let startsSentence = InsertionSpacing.startsSentence(after: front)
+        before = startsSentence ? [Self.sentenceStart] : Self.words(before: front)
+        // What is typed already shows what the user wants. In front of it, the field and shift decide.
+        isAllCapitals = word.count > 1 && !isNext ? word == word.uppercased() : shift == .locked
+        isCapitalised =
+            startsSentence && capitalizesSentences || typed.first?.isUppercase ?? (shift == .nextLetter)
+    }
+
+    /// Nobody types a word that is longer.
+    static let longestWord = 24
+    static let sentenceStart = "^"
+    private static let afterMark = ","
+    private static let afterNumber = "0"
+    static let anywhere = "*"
+
+    /// Characters that make the letters after them part of a name, an address or code.
+    private static let marksInNames: Set<Character> = [
+        "@", "#", "_", "/", "\\", ".", "=", "&", "~", "%", "+", "$", "*", "<", ">", "|",
+    ]
+
+    /// Cuts off the letters at the end. An apostrophe belongs to them, but not at the start.
+    static func split(_ text: String) -> (rest: Substring, word: Substring) {
+        var start = text.endIndex
+        while start > text.startIndex {
+            let previous = text.index(before: start)
+            guard isInWord(text[previous]) else { break }
+            start = previous
+        }
+        while start < text.endIndex, !text[start].isLetter { start = text.index(after: start) }
+        return (text[..<start], text[start...])
+    }
+
+    static func isInsideWord(_ after: String) -> Bool {
+        after.first.map { isInWord($0) || $0.isNumber } ?? false
+    }
+
+    private static func isInWord(_ character: Character) -> Bool {
+        character.isLetter || character == "'" || character == "’"
+    }
+
+    /// The last two words of a sentence, or what stands there instead.
+    private static func words(before text: String) -> [String] {
+        let text = text[..<(text.lastIndex { !$0.isWhitespace }.map(text.index(after:)) ?? text.startIndex)]
+        if text.last?.isNumber == true { return [afterNumber] }
+        let (rest, last) = split(String(text))
+        guard !last.isEmpty else { return [text.last == "-" ? anywhere : afterMark] }
+        let (_, second) = split(String(rest.dropLast { $0 == " " }))
+        return (second.isEmpty || !rest.hasSuffix(" ") ? [last] : [second, last]).map(key)
+    }
+
+    /// As the word lists have it.
+    static func key(_ word: some StringProtocol) -> String {
+        word.lowercased().replacing("’", with: "'")
+    }
+
+    var typedKey: String { Self.key(typed) }
+
+    /// Writes a word as this place needs it. A word with a capital of its own, such as "iPhone", keeps it.
+    func written(_ word: String) -> String {
+        if isAllCapitals { return word.uppercased() }
+        guard isCapitalised, word == word.lowercased() else { return word }
+        return word.prefix(1).uppercased() + word.dropFirst()
+    }
+}
+
+extension StringProtocol {
+    fileprivate func dropLast(while isDropped: (Character) -> Bool) -> SubSequence {
+        self[..<(lastIndex { !isDropped($0) }.map(index(after:)) ?? startIndex)]
+    }
+}
