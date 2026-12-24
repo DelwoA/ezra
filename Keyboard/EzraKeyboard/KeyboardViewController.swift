@@ -9,6 +9,8 @@ final class KeyboardViewController: UIInputViewController {
         static let unused = ["dictationMode", "appDefaultMode", "appearance"]
         /// The last emoji and the skin tones. They stay in the keyboard, so they need no Full Access.
         static let emoji = "emoji"
+        /// True if the keys stay in one piece with the phone on its side.
+        static let keepsKeysTogether = "keepsKeysTogether"
         /// How the listening sheet opens the next time.
         static let hadNoWords = "lastDictationHadNoWords"
     }
@@ -227,6 +229,7 @@ final class KeyboardViewController: UIInputViewController {
                     insertResult($0)
                 })
             followHapticSettings(of: client)
+            followKeys(of: client)
             clipboard?.follow(client.clipboard)
             if let link { open(link) }
         }
@@ -702,7 +705,7 @@ final class KeyboardViewController: UIInputViewController {
         topBar.isHidden = false
         if grid == nil {
             showKeys()
-            setAway(true)
+            setAway(true, for: front)
         }
         front.isUserInteractionEnabled = false
         front.accessibilityElementsHidden = true
@@ -715,7 +718,7 @@ final class KeyboardViewController: UIInputViewController {
     /// check mark.
     private func change(to front: UIView, completion: @escaping () -> Void) {
         guard animatesChanges else {
-            setAway(true)
+            setAway(true, for: front)
             return completion()
         }
         front.alpha = 0
@@ -727,13 +730,13 @@ final class KeyboardViewController: UIInputViewController {
         } completion: {
             completion()
         }
-        Motion.ease(0.16) { self.setAway(true) }
+        Motion.ease(0.16) { self.setAway(true, for: front) }
     }
 
     /// The same way back.
     private func changeBack(from front: UIView) {
         guard animatesChanges else {
-            setAway(false)
+            setAway(false, for: front)
             return front.removeFromSuperview()
         }
         if let sheet = front as? ListeningSheetView {
@@ -744,14 +747,15 @@ final class KeyboardViewController: UIInputViewController {
         } else {
             Motion.stepBack(front).addCompletion { _ in front.removeFromSuperview() }
         }
-        Motion.ease(0.25) { self.setAway(false) }
+        Motion.ease(0.25) { self.setAway(false, for: front) }
     }
 
     /// Hides the keys and the bar above them without letting go of a finger that is on them.
-    private func setAway(_ isAway: Bool) {
+    private func setAway(_ isAway: Bool, for front: UIView) {
         topBar.alpha = isAway ? 0 : 1
         grid?.alpha = isAway ? 0 : 1
         grid?.transform = isAway && !Motion.isReduced ? .init(scaleX: 0.965, y: 0.965) : .identity
+        surface.setEven(isAway && front is ListeningSheetView)
     }
 
     /// Behind an open Row, the keys and the bar above them are half as strong. So are the emoji.
@@ -832,8 +836,24 @@ final class KeyboardViewController: UIInputViewController {
         ])
     }
 
+    /// Kept here too: the first keys appear before a file of the app is read, and without Full Access none is read.
+    private var splitsKeys: Bool {
+        get { !UserDefaults.standard.bool(forKey: DefaultsKey.keepsKeysTogether) }
+        set { UserDefaults.standard.set(!newValue, forKey: DefaultsKey.keepsKeysTogether) }
+    }
+
+    private func followKeys(of client: DictationClient) {
+        guard let splits = client.splitsKeys, splits != splitsKeys else { return }
+        splitsKeys = splits
+        updateMetrics()
+    }
+
     private func updateMetrics() {
-        metrics = traitCollection.verticalSizeClass == .compact ? .onItsSide : .upright
+        let onItsSide: KeyboardMetrics = splitsKeys ? .split : .onItsSide
+        let metrics = traitCollection.verticalSizeClass == .compact ? onItsSide : .upright
+        // Everything starts upright.
+        guard metrics != self.metrics else { return }
+        self.metrics = metrics
         heightConstraint?.constant = metrics.height
         topBarHeight?.constant = metrics.topBar
         surface.use(metrics)

@@ -561,19 +561,6 @@ final class DictationUITests: KeyboardTestCase {
             line: line)
     }
 
-    /// A switch on the Customize page.
-    private func setSwitch(_ identifier: String, isOn: Bool) {
-        app.launchArguments = ["--demo"]
-        app.launch()
-        app.tabBars.buttons["Customize"].tap()
-        let toggle = app.switches[identifier].firstMatch
-        scroll(to: toggle)
-        XCTAssertTrue(toggle.exists)
-        let value = isOn ? "1" : "0"
-        if toggle.value as? String != value { flip(toggle) }
-        waitForValue(value, of: toggle)
-    }
-
     /// The top of the clipboard has the "…" with what leads into the app.
     private func openTopOfClipboard(file: StaticString = #filePath, line: UInt = #line) {
         app.buttons["clipboard"].tap()

@@ -202,6 +202,19 @@ class KeyboardTestCase: XCTestCase {
         XCTAssertTrue(app.navigationBars["Setup"].waitForExistence(timeout: 5))
     }
 
+    /// A switch on the Customize page.
+    func setSwitch(_ identifier: String, isOn: Bool) {
+        app.launchArguments = ["--demo"]
+        app.launch()
+        app.tabBars.buttons["Customize"].tap()
+        let toggle = app.switches[identifier].firstMatch
+        scroll(to: toggle)
+        XCTAssertTrue(toggle.exists)
+        let value = isOn ? "1" : "0"
+        if toggle.value as? String != value { flip(toggle) }
+        waitForValue(value, of: toggle)
+    }
+
     /// Switches from whatever keyboard iOS shows.
     func showKeyboard(in host: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let mic = host.buttons["mic-button"]
@@ -232,6 +245,17 @@ class KeyboardTestCase: XCTestCase {
 
     func type(_ keys: String...) {
         for name in keys { key(name).tap() }
+    }
+
+    func middle(of key: XCUIElement) -> XCUICoordinate { point(key.frame.midX, key.frame.midY) }
+
+    /// Holds a key, slides by this much, and lets go.
+    func hold(_ name: String, slide x: CGFloat, _ y: CGFloat = 0) {
+        let start = middle(of: key(name))
+        // Longer than a Row or the trackpad needs to start, also on a slow machine.
+        start.press(
+            forDuration: 0.8, thenDragTo: start.withOffset(CGVector(dx: x, dy: y)), withVelocity: .slow,
+            thenHoldForDuration: 0.1)
     }
 
     /// Taps the microphone and waits for the listening sheet to show a recording.

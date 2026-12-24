@@ -24,8 +24,15 @@ final class KeyGridView: UIView {
     var returnTitle = "return" { didSet { if returnTitle != oldValue { rebuild() } } }
     /// Return sends, searches or goes somewhere, so it stands out.
     var isReturnAccented = false { didSet { if isReturnAccented != oldValue { setNeedsDisplay() } } }
-    var metrics = KeyboardMetrics.upright { didSet { if metrics != oldValue { rebuild() } } }
-    /// Printed on the space bar. VoiceOver still says "space".
+    var metrics = KeyboardMetrics.upright {
+        didSet {
+            guard metrics != oldValue else { return }
+            // Not at once: when the phone turns, the size changes too, and the keys then move once and not twice.
+            laidOutSize = .zero
+            setNeedsLayout()
+        }
+    }
+    /// Printed on the space bar, but not on two of them. VoiceOver still says "space".
     private let spaceTitle: String
 
     /// A real control on top of its key, because iOS wants its touches. Hidden when iOS shows its own globe.
@@ -33,10 +40,20 @@ final class KeyGridView: UIView {
     /// Where a held key shows what else it types.
     private let holdRow: HoldRowView
     private var slots: [KeyLayout.Slot] = []
+    /// Whether the keys are in two halves now, so that there are two space bars.
+    private var isSplit = false
+
+    private struct Press {
+        let touch: UITouch
+        var place: KeyLayout.Place
+        let start: CGPoint
+        var key: Key { place.key }
+    }
+
     /// Fingers that are down, oldest first, with the key under each.
-    private var presses: [(touch: UITouch, key: Key, start: CGPoint)] = []
+    private var presses: [Press] = []
     /// The keys that are drawn as pressed.
-    private var pressedKeys: Set<Key> = []
+    private var pressedPlaces: Set<KeyLayout.Place> = []
     private var deleteTimer: Timer?
     private var deleteTicks = 0
     /// Runs while the newest finger may be about to hold its key.
@@ -44,7 +61,7 @@ final class KeyGridView: UIView {
     /// The finger that opened the Row.
     private var rowFinger: UITouch?
     /// While the space bar is a trackpad. No other key reacts then.
-    private var trackpad: (touch: UITouch, cursor: SpaceCursor)?
+    private var trackpad: (touch: UITouch, place: KeyLayout.Place, cursor: SpaceCursor)?
     /// Made with the first key that needs it, and moved from key to key.
     private var popup: KeyPopup?
     private var laidOutSize = CGSize.zero
@@ -64,9 +81,9 @@ final class KeyGridView: UIView {
             addSubview(globeControl)
             // iOS gets these touches, and the key under the button still has to look pressed.
             globeControl.addAction(
-                UIAction { [weak self] _ in self?.setPressed(.globe, true) }, for: .touchDown)
+                UIAction { [weak self] _ in self?.setPressed(.init(.globe), true) }, for: .touchDown)
             globeControl.addAction(
-                UIAction { [weak self] _ in self?.setPressed(.globe, false) },
+                UIAction { [weak self] _ in self?.setPressed(.init(.globe), false) },
                 for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
         }
         let traits: [UITrait] = [
@@ -98,7 +115,9 @@ final class KeyGridView: UIView {
         guard bounds.width > 0, bounds.height > 0 else { return }
         let hasFinger = closeRow()
         laidOutSize = bounds.size
-        slots = layout.slots(in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin)
+        slots = layout.slots(
+            in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin, isSplit: metrics.isSplit)
+        isSplit = slots.contains { $0.place.isSecond }
         let globeSlot = slots.first { $0.key == .globe }
         // A button draws its symbol even in an empty frame, so without a globe key it has to be hidden.
         globeControl?.isHidden = globeSlot == nil
@@ -124,8 +143,10 @@ final class KeyGridView: UIView {
         slot.frame.insetBy(dx: -Self.shadowReach, dy: -Self.shadowReach)
     }
 
-    private func setNeedsDisplay(_ key: Key) {
-        guard let slot = slots.first(where: { $0.key == key }) else { return }
+    private func slot(at place: KeyLayout.Place) -> KeyLayout.Slot? { slots.first { $0.place == place } }
+
+    private func setNeedsDisplay(_ place: KeyLayout.Place) {
+        guard let slot = slot(at: place) else { return }
         setNeedsDisplay(reach(of: slot))
     }
 
@@ -155,7 +176,7 @@ final class KeyGridView: UIView {
     }
 
     private func draw(_ slot: KeyLayout.Slot, in context: CGContext) {
-        let look = look(of: slot.key, isPressed: pressedKeys.contains(slot.key))
+        let look = look(of: slot.key, isPressed: pressedPlaces.contains(slot.place))
         context.saveGState()
         path([slot.frame]).addClip()
         let colors = look.fill.colors(for: traitCollection)
@@ -174,9 +195,9 @@ final class KeyGridView: UIView {
         if let name = symbolName(for: slot.key) {
             drawSymbol(name, color: ink, in: slot.frame)
         } else if slot.key == .space {
+            guard let title = spaceText(at: slot.place) else { return }
             drawText(
-                isTrackpad ? String(localized: "Slide to move") : spaceTitle,
-                font: .keyboard(13, max: 19, weight: .medium, for: traitCollection),
+                title, font: .keyboard(13, max: 19, weight: .medium, for: traitCollection),
                 color: isTrackpad ? Theme.accentText : Theme.secondaryText, in: slot.frame)
         } else if slot.key != .globe {
             let font: UIFont =
@@ -186,6 +207,13 @@ final class KeyGridView: UIView {
                     16, max: 22, weight: isAccented(slot.key) ? .semibold : .medium, for: traitCollection)
             drawText(title(for: slot.key), font: font, color: ink, in: slot.frame)
         }
+    }
+
+    /// Two space bars are empty, except for the one that is the trackpad.
+    private func spaceText(at place: KeyLayout.Place) -> String? {
+        guard let trackpad else { return isSplit ? nil : spaceTitle }
+        // If the phone has turned meanwhile, the only one that is left says it.
+        return isSplit && trackpad.place != place ? nil : String(localized: "Slide to move")
     }
 
     private func isAccented(_ key: Key) -> Bool { key == .enter && isReturnAccented }
@@ -262,21 +290,22 @@ final class KeyGridView: UIView {
 
     // MARK: Touches
 
-    private func key(at point: CGPoint) -> Key? {
+    private func place(at point: CGPoint) -> KeyLayout.Place? {
         // A finger that slid just outside still counts for the nearest key.
         let inside = CGPoint(
             x: min(max(point.x, 0), bounds.width - 0.5), y: min(max(point.y, 0), bounds.height - 0.5))
-        return slots.first { $0.touchFrame.contains(inside) }?.key
+        return slots.first { $0.touchFrame.contains(inside) }?.place
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches where trackpad == nil {
             let point = touch.location(in: self)
-            guard let key = key(at: point) else { continue }
+            guard let place = place(at: point) else { continue }
+            let key = place.key
             // In fast typing a letter can be held so long that its Row opens. The next finger types it.
             let held = presses.map(\.key) + [takeFromRow()].compactMap(\.self)
             presses.removeAll { $0.key.typesOnRelease }
-            presses.append((touch, key, point))
+            presses.append(Press(touch: touch, place: place, start: point))
             KeyLanding.land(on: key, held: held, feel: { onTouchDown?($0) }, type: { onKey?($0) })
             if key == .delete { startDeleting() }
             waitForHold(on: key, hasLanded: true)
@@ -305,14 +334,15 @@ final class KeyGridView: UIView {
                 onDeleteWord?()
                 continue
             }
-            guard let key = key(at: point), key != press.key else { continue }
+            guard let place = place(at: point), place != press.place else { continue }
             // A swipe to the left also leaves the delete key, and is not over yet.
             if press.key == .delete, point.x >= press.start.x || deleteTicks > 0 { stopDeleting() }
             // Sliding changes the letter. It never starts shift or delete.
-            if press.key.typesOnRelease, key.typesOnRelease {
-                presses[index].key = key
+            if press.key.typesOnRelease, place.key.typesOnRelease {
+                presses[index].place = place
                 pressesChanged()
-                waitForHold(on: key, hasLanded: false)
+                // From one space bar to the other, the finger goes on as on one.
+                if place.key != press.key { waitForHold(on: place.key, hasLanded: false) }
             }
         }
     }
@@ -354,13 +384,11 @@ final class KeyGridView: UIView {
     /// - Parameter hasLanded: false for a finger that slid to another key or lifted.
     private func pressesChanged(hasLanded: Bool = false) {
         if !presses.contains(where: \.key.typesOnRelease) { stopWaiting() }
-        let keys = Set(presses.map(\.key))
-        for key in keys.symmetricDifference(pressedKeys) where key != .globe {
-            setPressed(key, keys.contains(key))
+        let places = Set(presses.map(\.place))
+        for place in places.symmetricDifference(pressedPlaces) where place.key != .globe {
+            setPressed(place, places.contains(place))
         }
-        guard let key = presses.last?.key, key.isCharacter,
-            let slot = slots.first(where: { $0.key == key })
-        else {
+        guard let place = presses.last?.place, place.key.isCharacter, let slot = slot(at: place) else {
             popup?.isHidden = true
             return
         }
@@ -369,26 +397,28 @@ final class KeyGridView: UIView {
             addSubview(popup)
             self.popup = popup
         }
+        let frame = KeyLayout.popupFrame(
+            above: slot.frame, size: CGSize(width: KeyPopup.width, height: metrics.popupHeight),
+            width: bounds.width)
         popup.show(
-            title(for: key), above: slot.frame, height: metrics.popupHeight, in: bounds,
-            font: .keyboard(31, max: 36, for: traitCollection), grows: hasLanded)
+            title(for: place.key), in: frame, font: .keyboard(31, max: 36, for: traitCollection),
+            grows: hasLanded)
     }
 
-    private func setPressed(_ key: Key, _ isPressed: Bool) {
-        guard pressedKeys.contains(key) != isPressed else { return }
+    private func setPressed(_ place: KeyLayout.Place, _ isPressed: Bool) {
+        guard pressedPlaces.contains(place) != isPressed else { return }
         if isPressed {
-            pressedKeys.insert(key)
+            pressedPlaces.insert(place)
         } else {
-            pressedKeys.remove(key)
-            showRelease(of: key)
+            pressedPlaces.remove(place)
+            showRelease(at: place)
         }
-        setNeedsDisplay(key)
+        setNeedsDisplay(place)
     }
 
     /// A key that was let go is a little brighter for a moment. One plain layer, gone right after.
-    private func showRelease(of key: Key) {
-        guard window != nil, !Motion.isReduced else { return }
-        guard let slot = slots.first(where: { $0.key == key }) else { return }
+    private func showRelease(at place: KeyLayout.Place) {
+        guard window != nil, !Motion.isReduced, let slot = slot(at: place) else { return }
         let light = CALayer()
         light.frame = slot.frame
         light.cornerRadius = metrics.cornerRadius
@@ -439,10 +469,8 @@ final class KeyGridView: UIView {
         guard let index = presses.lastIndex(where: \.key.typesOnRelease) else { return }
         let press = presses[index]
         if press.key == .space {
-            startTrackpad(press.touch)
-        } else if let menu = layout.menu(for: press.key),
-            let slot = slots.first(where: { $0.key == press.key })
-        {
+            startTrackpad(with: press)
+        } else if let menu = layout.menu(for: press.key), let slot = slot(at: press.place) {
             // From here on the Row decides what the finger types when it lifts. The key and its popup are done.
             presses.remove(at: index)
             pressesChanged()
@@ -450,14 +478,14 @@ final class KeyGridView: UIView {
         }
     }
 
-    private func startTrackpad(_ touch: UITouch) {
-        let x = touch.location(in: self).x
-        trackpad = (touch, SpaceCursor(at: x))
+    private func startTrackpad(with press: Press) {
+        let x = press.touch.location(in: self).x
+        trackpad = (press.touch, press.place, SpaceCursor(at: x))
         // The finger types no space when it lifts.
         presses = []
         pressesChanged()
         setNeedsDisplay()
-        if !Motion.isReduced, let slot = slots.first(where: { $0.key == .space }) {
+        if !Motion.isReduced, let slot = slot(at: press.place) {
             layer.showPulse(at: CGPoint(x: x, y: slot.frame.midY), for: traitCollection)
         }
         onCursorStart?()
@@ -487,7 +515,7 @@ final class KeyGridView: UIView {
         // It may also stand open without a finger.
         defer { holdRow.close() }
         guard let touch = rowFinger, let key = takeFromRow() else { return false }
-        presses.append((touch, key, touch.location(in: self)))
+        presses.append(Press(touch: touch, place: .init(key), start: touch.location(in: self)))
         return true
     }
 
@@ -529,7 +557,8 @@ final class KeyGridView: UIView {
             element.accessibilityAttributedLabel =
                 slot.key.isCharacter ? .spokenCharacter(label) : NSAttributedString(string: label)
             element.accessibilityHint = hint(for: slot.key)
-            element.accessibilityIdentifier = identifier(for: slot.key)
+            element.accessibilityIdentifier =
+                identifier(for: slot.key) + (slot.place.isSecond ? "-right" : "")
             if slot.key == .shift, shift != .off { element.accessibilityTraits.insert(.selected) }
             element.activate = { [weak self] in
                 self?.onTouchDown?(slot.key)
@@ -603,7 +632,7 @@ final class KeyGridView: UIView {
 
 /// The letter above the finger. One small view for all keys.
 private final class KeyPopup: UIView {
-    private static let width: CGFloat = 50
+    static let width: CGFloat = 50
     private static let cornerRadius: CGFloat = 12
 
     override class var layerClass: AnyClass { CAGradientLayer.self }
@@ -628,13 +657,9 @@ private final class KeyPopup: UIView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    func show(
-        _ text: String, above key: CGRect, height: CGFloat, in bounds: CGRect, font: UIFont, grows: Bool
-    ) {
-        let size = CGSize(width: Self.width, height: height)
-        let x = min(max(key.midX - size.width / 2, 2), bounds.width - size.width - 2)
+    func show(_ text: String, in place: CGRect, font: UIFont, grows: Bool) {
         transform = .identity
-        frame = CGRect(origin: CGPoint(x: x, y: key.minY + 1 - size.height), size: size)
+        frame = place
         label.frame = self.bounds
         label.font = font
         label.text = text

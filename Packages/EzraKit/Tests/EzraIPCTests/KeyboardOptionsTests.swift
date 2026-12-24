@@ -8,12 +8,13 @@ import Testing
 
     @Test func theyReachTheKeyboard() {
         world.options = .init(
-            hapticsEnabled: false, hapticStrength: .crisp, showsKeyboardTest: true)
+            hapticsEnabled: false, hapticStrength: .crisp, showsKeyboardTest: true, splitsKeys: false)
         world.launchHost()
         world.showKeyboard()
         #expect(!world.client.hapticsEnabled)
         #expect(world.client.hapticStrength == .crisp)
         #expect(world.client.showsKeyboardTest)
+        #expect(world.client.splitsKeys == false)
     }
 
     @Test func aChangeInTheAppReachesAKeyboardOnScreen() {
@@ -36,14 +37,63 @@ import Testing
         var status = try #require(try world.hostStore.readStatus())
         status.hapticStrength = nil
         status.showsKeyboardTest = nil
+        status.splitsKeys = nil
         status.ownCopy = nil
         try world.hostStore.writeStatus(status)
         world.showKeyboard()
         #expect(world.client.state != .needsSetup(nil), "the status was read")
         #expect(world.client.hapticStrength == .standard)
         #expect(!world.client.showsKeyboardTest)
+        #expect(world.client.splitsKeys == true, "nobody has switched it off")
         #expect(world.client.ownCopy == 0)
         #expect(world.client.clipboard == nil, "the app has not said anything, which is not the same as off")
+    }
+
+    // MARK: Two halves of keys
+
+    /// Catches a switch that is off again after the app or the keyboard was closed, and one that needs the signal. A
+    /// signal that comes twice changes nothing.
+    @Test func theKeysStayTogetherUntilTheUserSplitsThemAgain() {
+        world.launchHost()
+        world.showKeyboard()
+        #expect(world.client.splitsKeys == true)
+        world.losesSignals = true
+        world.options.splitsKeys = false
+        #expect(world.publishOptions())
+        world.killHost()
+        world.restartKeyboard()
+        #expect(world.client.splitsKeys == false, "the app's last word counts after a crash")
+        world.startHost()
+        world.refresh()
+        world.refresh()
+        #expect(world.client.splitsKeys == false, "a new process of the app has not asked the user again")
+        world.options.splitsKeys = true
+        #expect(world.publishOptions())
+        world.refresh()
+        #expect(world.client.splitsKeys == true)
+    }
+
+    /// Catches keys that jump apart because a file is missing, damaged or from a later build. That is no choice, and
+    /// the keyboard then stays as it is.
+    @Test(arguments: ["missing", "damaged", "later"])
+    func aStatusThatCannotBeReadIsNoChoice(file kind: String) throws {
+        world.showKeyboard()
+        #expect(world.client.splitsKeys == nil, "the app has never run")
+        world.options.splitsKeys = false
+        world.launchHost()
+        world.refresh()
+        #expect(world.client.splitsKeys == false)
+        world.killHost()
+        let file = world.directory.appending(path: "ipc/status.json")
+        let status = try String(contentsOf: file, encoding: .utf8)
+        #expect(status.contains(#""v":1"#))
+        switch kind {
+        case "missing": try FileManager.default.removeItem(at: file)
+        case "damaged": try Data(status.dropLast().utf8).write(to: file)
+        default: try Data(status.replacing(#""v":1"#, with: #""v":2"#).utf8).write(to: file)
+        }
+        world.refresh()
+        #expect(world.client.splitsKeys == nil)
     }
 
     // MARK: The clipboard history
@@ -113,7 +163,9 @@ import Testing
         world.showKeyboard()
         world.startRecording()
         let data = try Data(contentsOf: world.directory.appending(path: "ipc/status.json"))
-        #expect(String(decoding: data, as: UTF8.self).contains("clipboard"))
+        for field in ["clipboard", "splitsKeys"] {
+            #expect(String(decoding: data, as: UTF8.self).contains(field))
+        }
         let status = try JSONDecoder().decode(EarlierStatus.self, from: data)
         #expect(status.v == 1, "another version would drop a dictation that still waits")
         #expect(IPCVersion.current == 1)
