@@ -8,7 +8,8 @@ import Synchronization
 struct DictationAudio: Sendable {
     /// What a draft finds when it looks for audio.
     enum Look: Equatable, Sendable {
-        case speech(PCM16kMono)
+        /// - Parameter isLast: the piece is complete, so its words stay, and newer audio may wait already.
+        case speech(PCM16kMono, isLast: Bool)
         /// Whisper invents text for such audio.
         case quiet
         /// The final text needs the model now, or there are no more drafts in this dictation.
@@ -130,7 +131,7 @@ struct DictationAudio: Sendable {
 
     private mutating func start(with piece: SpeechChunk, isLast: Bool) -> Look {
         drafting = Draft(start: piece.start, end: piece.end, recorded: recorded, isLast: isLast)
-        return .speech(piece.audio)
+        return .speech(piece.audio, isLast: isLast)
     }
 
     mutating func draftIsDone(_ words: String, took: Duration, isInFront: Bool) {
