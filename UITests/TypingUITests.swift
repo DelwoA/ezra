@@ -95,7 +95,7 @@ final class TypingUITests: KeyboardTestCase {
     }
 
     /// In landscape there is little room between the title and the keyboard.
-    func testTheTestPadIsNotCutOffInLandscape() {
+    func testTheTestFieldIsNotCutOffInLandscape() {
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
         let field = openSampleField()
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -117,7 +117,7 @@ final class TypingUITests: KeyboardTestCase {
         screenshot("landscape")
         // Turning back keeps the text, the keyboard and the rest of the page.
         XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(app.staticTexts["Quick Test Pad"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["home-state"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(key("a").exists)
         waitForValue("hi", of: field)
     }

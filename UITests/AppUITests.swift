@@ -1,17 +1,17 @@
 import XCTest
 
-/// The app itself: it sets up the keyboard, and does not record.
+/// The app itself once the introduction is over. It does not record.
 @MainActor
 final class AppUITests: KeyboardTestCase {
-    func testTheAppOpensOnTheSetupPageAndHasNoRecorder() {
+    func testTheAppOpensOnTheHomePageAndHasNoRecorder() {
         app.launchArguments = ["--demo"]
         app.launch()
         XCTAssertTrue(app.navigationBars[keyboardName].waitForExistence(timeout: 10))
         XCTAssertEqual(
-            app.tabBars.buttons.allElementsBoundByIndex.map(\.label), ["Setup", "Models", "Customize"])
-        XCTAssertTrue(app.tabBars.buttons["Setup"].isSelected)
+            app.tabBars.buttons.allElementsBoundByIndex.map(\.label), ["Home", "Models", "Customize"])
+        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
         XCTAssertFalse(app.buttons["record"].exists)
-        screenshot("page-setup")
+        screenshot("page-home")
 
         app.tabBars.buttons["Models"].tap()
         XCTAssertTrue(app.staticTexts["Fastest"].waitForExistence(timeout: 5))
@@ -30,11 +30,24 @@ final class AppUITests: KeyboardTestCase {
         screenshot("page-customize-2")
     }
 
-    /// Without the made-up microphone and model, two steps are open on this Simulator.
-    func testTheSetupShowsWhatIsMissing() {
+    /// Without the made-up microphone and model, there is something left to do on this Simulator.
+    func testTheHomePageSaysWhatIsMissing() {
+        app.resetAuthorizationStatus(for: .microphone)
+        // As after a finished introduction.
+        app.launchArguments = ["-onboardingPage", "finished"]
         app.launch()
+        XCTAssertTrue(app.staticTexts["Microphone is off"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["home-fix"].label, "Continue")
+        for step in ["model", "microphone"] {
+            XCTAssertEqual(
+                app.descendants(matching: .any)["tick-\(step)"].firstMatch.value as? String, "Missing", step)
+        }
+        screenshot("home-missing")
+
+        // Every step in detail, as the first page showed it before there was an introduction.
+        openSetupPage()
         let models = app.buttons["Choose model"]
-        XCTAssertTrue(models.waitForExistence(timeout: 10))
+        XCTAssertTrue(models.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Allow mic"].exists)
         XCTAssertFalse(app.staticTexts["setup-done"].exists)
         screenshot("setup")
@@ -84,11 +97,11 @@ final class AppUITests: KeyboardTestCase {
         app.launchArguments = ["--demo"]
         app.launch()
         let last = [
-            "Setup": app.descendants(matching: .any)["sample"].firstMatch,
+            "Home": app.descendants(matching: .any)["tick-model"].firstMatch,
             "Models": app.staticTexts["Speed and accuracy compare these models with each other."],
             "Customize": app.staticTexts["Version"],
         ]
-        for page in ["Setup", "Models", "Customize"] {
+        for page in ["Home", "Models", "Customize"] {
             let tab = app.tabBars.buttons[page]
             XCTAssertTrue(tab.waitForExistence(timeout: 10))
             tab.tap()

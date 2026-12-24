@@ -33,8 +33,12 @@ class KeyboardTestCase: XCTestCase {
         XCTAssertTrue(settings.buttons["Edit"].waitForExistence(timeout: 10))
     }
 
+    private func settingsCell(_ name: String) -> XCUIElement {
+        settings.cells.containing(NSPredicate(format: "label == %@", name)).firstMatch
+    }
+
     private func tapSettingsRow(_ name: String) {
-        let row = settings.cells.containing(NSPredicate(format: "label == %@", name)).firstMatch
+        let row = settingsCell(name)
         for _ in 0..<5 where !(row.waitForExistence(timeout: 3) && row.isHittable) { settings.swipeUp() }
         XCTAssertTrue(row.exists, "no row \(name)")
         row.tap()
@@ -62,18 +66,50 @@ class KeyboardTestCase: XCTestCase {
             XCTAssertTrue(settings.buttons["Edit"].waitForExistence(timeout: 10))
         }
         keyboardRow.tap()
-        let toggle = settings.switches.firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
-        if (toggle.value as? String == "1") != isOn {
-            flip(toggle)
-            let allow = settings.alerts.buttons["Allow"]
-            if isOn, allow.waitForExistence(timeout: 5) { allow.tap() }
-            let changed = NSPredicate(format: "value == %@", isOn ? "1" : "0")
-            expectation(for: changed, evaluatedWith: toggle)
-            waitForExpectations(timeout: 5)
-        }
+        turn(settings.switches.firstMatch, isOn: isOn)
         settings.terminate()
         Self.fullAccess = isOn
+    }
+
+    /// A switch in Settings. Turning Full Access on brings a warning.
+    private func turn(_ toggle: XCUIElement, isOn: Bool) {
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        guard (toggle.value as? String == "1") != isOn else { return }
+        flip(toggle)
+        let allow = settings.alerts.buttons["Allow"]
+        if isOn, allow.waitForExistence(timeout: 5) { allow.tap() }
+        let changed = NSPredicate(format: "value == %@", isOn ? "1" : "0")
+        expectation(for: changed, evaluatedWith: toggle)
+        waitForExpectations(timeout: 5)
+    }
+
+    /// Does what the introduction says, after its button has opened Settings.
+    func turnOnKeyboardOnAppPage() {
+        let keyboards = settingsCell("Keyboards")
+        if !keyboards.waitForExistence(timeout: 5) {
+            // The Simulator opens the first page of Settings. The introduction names the way from there.
+            tapSettingsRow("Apps")
+            tapSettingsRow(keyboardName)
+        }
+        XCTAssertTrue(keyboards.waitForExistence(timeout: 10), "this is not the page of the app")
+        screenshot("settings-app-page")
+        keyboards.tap()
+        turn(settings.switches[keyboardName].firstMatch, isOn: true)
+        turn(settings.switches["Allow Full Access"].firstMatch, isOn: true)
+        screenshot("settings-keyboards")
+        Self.fullAccess = true
+    }
+
+    /// As on an iPhone where nobody has added it.
+    func removeKeyboard() {
+        openKeyboardSettings()
+        if keyboardRow.waitForExistence(timeout: 2) {
+            keyboardRow.swipeLeft()
+            settings.buttons["Delete"].firstMatch.tap()
+            XCTAssertTrue(keyboardRow.waitForNonExistence(timeout: 5))
+        }
+        settings.terminate()
+        Self.fullAccess = nil
     }
 
     /// The middle of a row with a switch does not react everywhere, but the switch inside it does.
@@ -84,22 +120,35 @@ class KeyboardTestCase: XCTestCase {
 
     // MARK: The keyboard
 
-    /// Opens the app, which starts on its Setup page, with the keyboard under the test pad.
+    /// Opens the app, which starts on its home page, with the keyboard under the test field.
     @discardableResult
     func openSampleField() -> XCUIElement {
         app.launchArguments = ["--demo"]
         app.launch()
         let field = app.descendants(matching: .any)["sample"].firstMatch
-        XCTAssertTrue(app.tabBars.buttons["Setup"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
         for _ in 0..<4 where !(field.exists && field.isHittable) { app.swipeUp() }
         field.tap()
         showKeyboard(in: app)
         // The keyboard grows once it has loaded, and the page has to follow.
-        let visible = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "hittable == true"), object: field)
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [visible], timeout: 5), .completed, "the keyboard covers the pad")
+        waitUntilHittable(field, "the keyboard covers the field")
         return field
+    }
+
+    /// Something may still cover it, or move away with an animation.
+    func waitUntilHittable(
+        _ element: XCUIElement, _ message: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        wait(for: NSPredicate(format: "hittable == true"), on: element, file: file, line: line) { message }
+    }
+
+    /// The page with every step of the setup and the session, from any tab.
+    func openSetupPage() {
+        app.tabBars.buttons["Customize"].tap()
+        let row = app.buttons["setup"].firstMatch
+        for _ in 0..<4 where !(row.waitForExistence(timeout: 2) && row.isHittable) { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Setup"].waitForExistence(timeout: 5))
     }
 
     /// Switches from whatever keyboard iOS shows.
