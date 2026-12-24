@@ -346,6 +346,7 @@ final class KeyboardViewController: UIInputViewController {
         guard testView == nil, sheet == nil else { return }
         // Before anything changes, so that this is the keyboard as it is while typing.
         let memory = ProcessMemory.current
+        let highestMemory = ProcessMemory.highest
         let isAppSessionLive = client?.isSessionLive(now: .now) ?? false
         let testView = KeyboardTestView()
         testView.onTouchDown = { [weak self] in self?.haptics.press($0) }
@@ -370,8 +371,9 @@ final class KeyboardViewController: UIInputViewController {
             guard !Task.isCancelled else { return }
             testView?.show(
                 KeyboardTestReport(
-                    recording: recording, memory: memory, isAppSessionLive: isAppSessionLive,
-                    device: Hardware.identifier, system: UIDevice.current.systemVersion))
+                    recording: recording, memory: memory, highestMemory: highestMemory,
+                    isAppSessionLive: isAppSessionLive, device: Hardware.identifier,
+                    system: UIDevice.current.systemVersion))
         }
     }
 

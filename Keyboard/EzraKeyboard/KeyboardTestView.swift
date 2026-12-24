@@ -47,7 +47,7 @@ final class KeyboardTestView: UIView {
         label.text = String(localized: "Listening for two seconds. Say something.")
         label.accessibilityIdentifier = "test-result"
 
-        // Eleven lines do not fit on a phone that lies on its side.
+        // Twelve lines do not fit on a phone that lies on its side.
         let scroll = UIScrollView()
         scroll.addSubview(label)
         for view in [closeButton, insertButton, scroll] {
