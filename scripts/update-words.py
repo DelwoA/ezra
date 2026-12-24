@@ -82,7 +82,7 @@ NEVER_NEXT = set(
     """kill kills killed killing killer die dies died dying dead death murder murdered murderer hate hates hated drunk sex
     sexy naked fat ugly stupid idiot idiots dumb crazy cancer gun guns shoot shot bomb war hell damn devil blood prison
     jail police thief lie liar lied lying steal stole stolen drugs drug poor fool foolish coward pregnant black white
-    god earth french english japanese australia america""".split())
+    bullying bullies god earth french english japanese australia america""".split())
 
 # What iOS's checker calls a word, but nobody means when they write to somebody.
 NOT_WORDS = set("th st nd rd hie thy thee thou hath doth er em id".split())
@@ -108,6 +108,7 @@ BY_HAND = {
     "talk_to": "you him the", "talk_later": "today I and", "be_there": "in soon at", "i_will": "be send call",
     "running_late": "I sorry but", "you_so": "much many", "i'm_on": "my the it", "call_me": "when back later",
     "send_me": "the a your", "as_soon": "as", "looking_forward": "to", "looking_at": "the it my",
+    "online": "and for is",
 }
 BY_HAND |= {day.lower(): "morning at is" for day in CAPITALISED if day.endswith("day")}
 
