@@ -445,6 +445,33 @@ final class DictationUITests: KeyboardTestCase {
             line: line)
     }
 
+    /// Catches a dark keyboard in a light app, where iOS draws a light grey around it. Ezra itself stays dark here.
+    func testTheKeyboardIsAsLightAsTheAppInFront() {
+        XCUIDevice.shared.appearance = .light
+        openSampleField()
+        screenshot("keyboard-in-a-dark-app")
+        XCTAssertLessThan(brightnessOfTheBar(in: app), 0.35)
+        _ = openSearchInAnotherApp()
+        screenshot("keyboard-in-a-light-app")
+        XCTAssertGreaterThan(brightnessOfTheBar(in: settings), 0.65)
+    }
+
+    /// From 0 to 1, in the gap to the left of the microphone, where the bar never shows anything.
+    private func brightnessOfTheBar(in host: XCUIApplication) -> CGFloat {
+        let mic = host.buttons["mic-button"].frame
+        guard let picture = XCUIScreen.main.screenshot().image.cgImage else { return .nan }
+        let scale = CGFloat(picture.width) / host.frame.width
+        let spot = CGRect(x: (mic.minX - 2) * scale, y: mic.midY * scale, width: 1, height: 1)
+        var grey: UInt8 = 0
+        guard let pixel = picture.cropping(to: spot),
+            let context = CGContext(
+                data: &grey, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+        else { return .nan }
+        context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return CGFloat(grey) / 255
+    }
+
     /// The search field of the Settings app stands for any other app.
     private func openSearchInAnotherApp() -> XCUIElement {
         XCUIDevice.shared.press(.home)

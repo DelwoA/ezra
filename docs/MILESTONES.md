@@ -188,6 +188,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [x] Privacy manifests, [privacy policy](PRIVACY.md) and [release checklist](RELEASE_CHECKLIST.md).
 - [x] Keyboard first: the keyboard opens with QWERTY and dictates on a listening sheet. The app has the pages Home, Models and Customize, and no recorder of its own.
 - [x] Hold to talk, the space bar as a trackpad, a swipe on delete for a word, and a full stop with two spaces.
+- [x] [Holding a key](UX_AND_QOL.md#holding-a-key): accents on letters and symbols on 123, in one bar above the finger.
 - [x] Colours, haptic strength and shorter sessions as choices in the app.
 - [x] One set of dark and orange colours for the app, the keyboard and the Live Activity.
 - [x] A [look](UX_AND_QOL.md#look) for the keyboard that goes with iOS's own: one surface without a step to the grey around it, lit keys, a quiet bar, the buttons of the listening sheet near the thumbs, and movements that follow Reduce Motion.
@@ -216,10 +217,14 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - In the last full run of `scripts/ui-tests.sh`, with the new look, on a new iPhone SE Simulator with iOS 27.3, all 18 UI tests passed, among them the ones that measure the buttons of the keyboard and the one for the keyboard test switch. The test for the pad in landscape also passed on an iPhone 18 Pro Simulator, which has less room.
 - The three pages of the app were looked at in light and dark mode on an iPhone 18 Pro Simulator. The large forms of the Live Activity have not been seen.
 - The new look of the keyboard was compared with the old one on an iPhone 17e Simulator with iOS 27.3: letters, numbers, shift, a pressed key, the shortcuts, Undo and the listening sheet, in light and dark mode, and letters and sheet also in landscape in dark mode. No edge showed between the keyboard and iOS's grey, and iOS's own microphone key was gone. On iOS 18 and 26, iOS draws another grey, and nobody has looked at it there.
-- With the keyboard dark and the phone light, the keyboard is a card on iOS's grey, as described under [Look](UX_AND_QOL.md#look).
+- On an iPhone 12 Pro Max with iOS 27.3.1, the keyboard was light in Settings in light mode and dark in Ezra, which was dark, and no edge showed between it and iOS's grey.
 - On a width of 320 points, tried once with the keyboard made narrower by hand, every button measured at least 44 by 44 points, also with the keyboard test in the shortcuts, and nothing overlapped.
 - `leaks` found the same blocks in the keyboard (about 40, under 2 KB) before and after the listening sheet was opened and closed 12 times under a UI test, so the sheet leaks nothing. In an earlier run with allocation stacks on, every block but one of 32 bytes came from iOS: the Objective-C runtime loading Apple's accessibility code, and a closed UIKit session.
 - The new look costs the keyboard no memory in steady use: the same UI test measured 30 MB with the keys, 31 MB after 12 listening sheets and 28 MB with the sheet open, before and after the change. The peak was 35 MB instead of 34. This was one run each, in the Simulator in a Debug build. The Simulator counts memory differently from a phone, so the device check stays open.
+- `HoldRowTests` and `HoldMenuTests` check the bar above a held key on screens of 320 to 440 points, and on two sizes of a phone on its side. It stays inside the keyboard and above its key. Wherever on the key the finger lands, letting go without a slide types the plain letter. `HoldRowUITests` types with it in the real keyboard.
+- Two fingers at once, a phone that turns and an app that is left under a held key were tried once on an iPhone SE and an iPhone 17e Simulator, with tests that are not kept because they need private API. No letter was lost or typed twice.
+- The bar was looked at on an iPhone 17e Simulator with iOS 27.3, in light and dark mode, upright and on its side, over e, n, u, 123 and the keys at both edges. Nobody has looked at it on a screen of 320 points, at the largest text size, or used it with VoiceOver. The VoiceOver actions of the letters, 123 and Shift were read and run by a test, not by ear.
+- After the bar had opened and closed 3 times and then 20 more, `leaks` found the same 43 blocks (1,376 bytes) in the keyboard, the peak stayed at 37 MB, and no label of a closed bar was left. The keyboard used 27 MB before and 29 MB after the 20. This was one run in the Simulator in a Debug build.
 - Reading the settings and glossary again after an unlock has no automated test, because that code is in the app target.
 
 **Device checklist:** Part 1 of the [release checklist](RELEASE_CHECKLIST.md).

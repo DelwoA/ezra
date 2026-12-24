@@ -5,9 +5,8 @@ import UIKit
 /// Connects the views, the text field and the dictation client. The rules are in the packages.
 final class KeyboardViewController: UIInputViewController {
     private enum DefaultsKey {
-        static let appearance = "appearance"
         /// Written by earlier builds, and read by nobody now.
-        static let unused = ["dictationMode", "appDefaultMode"]
+        static let unused = ["dictationMode", "appDefaultMode", "appearance"]
     }
     /// Fast enough for a smooth waveform.
     private static let tickInterval: TimeInterval = 0.1
@@ -22,6 +21,7 @@ final class KeyboardViewController: UIInputViewController {
     private var grid: KeyGridView?
     private var sheet: ListeningSheetView?
     private var testView: KeyboardTestView?
+    private let holdRow = HoldRowView()
     /// The latest keyboard test. It may still be letting go of the microphone after its view has closed.
     private var test: Task<Void, Never>?
     private var metrics = KeyboardMetrics.upright
@@ -76,9 +76,9 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         view.addSubview(topBar)
-        apply(
-            UserDefaults.standard.string(forKey: DefaultsKey.appearance)
-                .flatMap(KeyboardOptions.Appearance.init) ?? .dark)
+        holdRow.onFeel = { [weak self] in self?.haptics.play($0) }
+        holdRow.onOpenChange = { [weak self] in self?.setBack($0) }
+        place(holdRow, below: view.topAnchor)
         let height = view.heightAnchor.constraint(equalToConstant: metrics.height)
         // iOS adds its own height for a moment while the phone turns.
         height.priority = .defaultHigh
@@ -134,6 +134,7 @@ final class KeyboardViewController: UIInputViewController {
         lastInsertion.clear()
         // A running dictation keeps its sheet, and goes on without the finger.
         endHold()
+        holdRow.close(animated: false)
         topBar.closeShortcuts()
         closeTest()
         dismissNotice()
@@ -187,7 +188,6 @@ final class KeyboardViewController: UIInputViewController {
                     insertDictation($0)
                 })
             followHapticSettings(of: client)
-            if let appearance = client.appearance { apply(appearance) }
             updateShortcuts()
             if let link { open(link) }
         }
@@ -496,19 +496,6 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Views
 
-    private func apply(_ appearance: KeyboardOptions.Appearance) {
-        let style: UIUserInterfaceStyle =
-            switch appearance {
-            case .dark: .dark
-            case .system: .unspecified
-            case .light: .light
-            }
-        guard overrideUserInterfaceStyle != style else { return }
-        overrideUserInterfaceStyle = style
-        // The next keyboard process starts in these colours, before it has read what the app says.
-        UserDefaults.standard.set(appearance.rawValue, forKey: DefaultsKey.appearance)
-    }
-
     /// The sheet is in front of the keys exactly as long as a dictation runs.
     private func updateSheet() {
         guard status.isInProgress != (sheet != nil) else { return }
@@ -517,6 +504,8 @@ final class KeyboardViewController: UIInputViewController {
 
     private func openSheet() {
         closeTest()
+        grid?.stopWaiting()
+        holdRow.close()
         let sheet = ListeningSheetView(
             globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText) : nil)
         sheet.onTouchDown = { [weak self] in self?.haptics.press($0) }
@@ -599,6 +588,14 @@ final class KeyboardViewController: UIInputViewController {
         grid?.transform = isAway && !Motion.isReduced ? .init(scaleX: 0.965, y: 0.965) : .identity
     }
 
+    /// Behind an open Row, the keys and the bar above them are half as strong.
+    private func setBack(_ isBack: Bool) {
+        Motion.ease(0.18) {
+            self.topBar.alpha = isBack ? 0.5 : 1
+            self.grid?.alpha = isBack ? 0.5 : 1
+        }
+    }
+
     private func showKeys() {
         layer = .letters
         shift = ShiftState()
@@ -617,7 +614,7 @@ final class KeyboardViewController: UIInputViewController {
         let grid = KeyGridView(
             layout: .qwerty(layer, showsGlobe: needsInputModeSwitchKey),
             spaceTitle: identity?.displayName ?? String(localized: "space"),
-            globeControl: makeGlobe(color: Theme.text))
+            globeControl: makeGlobe(color: Theme.text), holdRow: holdRow)
         grid.metrics = metrics
         grid.onTouchDown = { [weak self] in self?.haptics.press(.init($0)) }
         grid.onKey = { [weak self] in self?.press($0) }

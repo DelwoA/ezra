@@ -8,26 +8,25 @@ import Testing
 
     @Test func theyReachTheKeyboard() {
         world.options = .init(
-            hapticsEnabled: false, hapticStrength: .crisp, appearance: .light, showsKeyboardTest: true)
+            hapticsEnabled: false, hapticStrength: .crisp, showsKeyboardTest: true)
         world.launchHost()
         world.showKeyboard()
         #expect(!world.client.hapticsEnabled)
         #expect(world.client.hapticStrength == .crisp)
         #expect(world.client.showsKeyboardTest)
-        #expect(world.client.appearance == .light)
     }
 
     @Test func aChangeInTheAppReachesAKeyboardOnScreen() {
         world.launchHost()
         world.showKeyboard()
-        #expect(world.client.appearance == .dark)
-        world.host?.publish(setup: .ready, options: .init(appearance: .light), now: world.now)
+        #expect(world.client.hapticStrength == .standard)
+        world.host?.publish(setup: .ready, options: .init(hapticStrength: .crisp), now: world.now)
         world.refresh()
-        #expect(world.client.appearance == .light)
+        #expect(world.client.hapticStrength == .crisp)
         // The app is gone, but its last word still counts.
         world.killHost()
         world.restartKeyboard()
-        #expect(world.client.appearance == .light)
+        #expect(world.client.hapticStrength == .crisp)
     }
 
     /// They are optional additions to version 1.
@@ -36,13 +35,11 @@ import Testing
         world.killHost()
         var status = try #require(try world.hostStore.readStatus())
         status.hapticStrength = nil
-        status.appearance = nil
         status.showsKeyboardTest = nil
         try world.hostStore.writeStatus(status)
         world.showKeyboard()
         #expect(world.client.state != .needsSetup(nil), "the status was read")
         #expect(world.client.hapticStrength == .standard)
-        #expect(world.client.appearance == nil)
         #expect(!world.client.showsKeyboardTest)
     }
 

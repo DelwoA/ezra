@@ -8,6 +8,7 @@ This document defines how Ezra behaves for the person using it. The [architectur
 |---|---|---|
 | Microphone | Tap to start and stop; hold to talk during a warm session | Adjustable hold delay |
 | Editing | Space bar as a trackpad, swipe on delete for a word, two spaces for a full stop | Moving by line |
+| Holding a key | Accents on letters, seven symbols on 123 | Menus for other buttons |
 | Undo | Last insertion | History |
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
@@ -47,9 +48,10 @@ The extension is UIKit only. It shows the keys, or the listening sheet in their 
 - The space bar is in the middle, with 123 and Return equally wide beside it. On an iPhone with a home button, the globe and 123 share the left side. Return stays where it is.
 - Holding delete removes characters, and after about two seconds whole words. A quick swipe to the left that starts on delete removes one word.
 - Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed.
+- Holding a letter that has accents, or 123, opens a bar above it. See [Holding a key](#holding-a-key).
 - Two quick spaces after a word type a full stop and a space.
 - Return is orange where it sends, searches, goes somewhere or is done.
-- Not in v1: automatic capitals while typing, and accents on a long press.
+- Not in v1: automatic capitals while typing.
 - The bar above the keys has a small button on the left and the orange microphone on the right. Neither ever moves. Between them there is nothing most of the time, so nothing distracts. Undo, Insert last or one short message appears there when there is a reason.
 - A green dot on the microphone means that a session is running, so a dictation starts at once and without opening the app.
 - iOS leaves out its own microphone key below the keyboard, because the keyboard says that it has one (`hasDictationKey`). It does so also without Full Access, when Ezra's microphone can only say what is missing.
@@ -58,7 +60,20 @@ The extension is UIKit only. It shows the keys, or the listening sheet in their 
 - The space bar shows the keyboard's name. VoiceOver says "space".
 - The keys must work without Full Access and without a model. App Review guideline 4.4.1 requires this.
 - The globe key appears when `needsInputModeSwitchKey` is true.
-- Keys never gain a hidden second job, such as holding Return to dictate. Guideline 4.4.1 forbids it.
+- Keys never gain a hidden second job, such as holding Return to dictate. Guideline 4.4.1 forbids it. What a held letter or 123 offers is typing: characters, and nothing else.
+
+### Holding a key
+
+The Row is one straight bar of items above the held key. `HoldMenu` in `EzraFormatting` decides where it is and what each step of the finger means, and `HoldRowView` draws it. The keyboard has one, and every key that opens a menu uses it.
+
+- It opens after 0.35 seconds, inside the keyboard. The rest of the keyboard goes to half its strength.
+- Sliding moves the highlight. Only the sideways position counts, because the finger is on its key, below the bar. Letting go chooses.
+- More than one item past an end of the bar, or more than 96 points above or below its middle, nothing is highlighted. Letting go there chooses nothing, and coming back highlights again.
+- **Letters:** a, c, e, i, l, n, o, s, u, y and z have accents. The plain letter is above the finger and highlighted from the start, so holding a letter and letting go types it once. The accents keep one order, and near the left and right edge the plain letter moves instead. Capitals follow shift, which then ends as after any letter. ß stays ß, because its capital would be two letters. Any other letter is typed when the finger lifts, however long that takes.
+- **123:** full stop, comma, question mark, exclamation mark, @, hyphen and apostrophe. Nothing is highlighted until the finger moves by 9 points. Sliding to a symbol and letting go types it, and the letters stay. Letting go without a slide leaves the bar open: a tap on a symbol types it, and a tap beside the bar closes it. A short tap on 123 still shows the numbers.
+- **Fast typing:** if a letter is held so long that its bar opens, the next finger on the keys first types what is highlighted, and then its own key.
+- If iOS takes the touch away, or the keyboard goes, the bar closes and types nothing. If the phone turns, the bar closes too, and the finger goes on as on any key: it types one character when it lifts.
+- On the layers with numbers and symbols, no key opens a bar. The microphone has a [hold of its own](#recording), also without one.
 
 ### Listening sheet
 
@@ -193,6 +208,10 @@ The feedback comes when the finger lands on a key or a button, before the text c
 | Each repeat of a held delete | Light impact at 60%, 80% or 100% | Before the text goes. None once the field is empty |
 | Trackpad starts, word deleted, the held microphone records, or lifting the finger now cancels | Rigid impact | At that moment |
 | Cursor moves by one character | Selection | With each character |
+| A held key opens its bar | Heavy impact at 60%, 80% or 100% | As it opens |
+| The finger is on another item of the bar | Selection | With each item. None beside the bar |
+| An item is chosen | Light impact at 80%, 90% or 100% | Finger lifts, before the text |
+| Letting go beside every item | Soft impact at 50%, 65% or 80% | Finger lifts |
 | Microphone | Heavy impact | Finger lands |
 | Check mark, or lifting the finger that held the microphone | Rigid impact | Finger lands, or lifts |
 | X, or lifting the finger to cancel | Soft impact | Finger lands, or lifts |
@@ -202,11 +221,12 @@ The feedback comes when the finger lands on a key or a button, before the text c
 
 - At Crisp, a letter and the check mark feel the same. They are never on screen together.
 - A finger that slides from one letter to the next feels only the first.
+- The four feels of the bar are of four kinds, and none is the kind of a letter (rigid) or of 123 (medium), because the finger has just felt one of those. A heavy impact is also delete's, which opens no bar. Letting go of 123 without a slide has no feel, because nothing was chosen or closed.
 - A microphone that cannot dictate feels like a small button, and then like a failure.
 - The generators are made once and belong to the keyboard's root view. iOS lets them go idle within seconds. So the likely ones are prepared when the keyboard appears, and after each event the ones that may come next. A moving finger prepares nothing, except when the cursor moves.
 - The app calls `setAllowHapticsAndSystemSoundsDuringRecording(true)`, because iOS mutes haptics during recording by default. Apple documents this for the recording app. M0.5 tests whether it also covers the keyboard, which is a separate process.
 - Sources disagree on whether keyboard haptics need Full Access. M0.5 tests both.
-- A setting turns all haptics off, and another sets the strength of the keys. No state may depend on haptics alone.
+- A setting turns all haptics off, and another sets the strength of the keys and of the bar they open. No state may depend on haptics alone.
 
 ### Key clicks
 
@@ -294,10 +314,11 @@ With VoiceOver, each page starts at its title, and a change is announced. With R
 The keyboard has one deep grey surface. It lies over the grey that iOS draws around every keyboard and ends at nothing at the edges, so no second tone shows between the two. The light set works the same way.
 
 - **Keys** catch light on their top edge: a gradient, a thin bright line along the top, a hard line below and one soft shadow. Function keys are darker than letters. A pressed key is lighter, and a key that was let go stays a little brighter for a fifth of a second.
-- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the arrow of Undo, the button for a waiting text, "Transcribing…" with its spinner, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
+- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the arrow of Undo, the button for a waiting text, "Transcribing…" with its spinner, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
 - **Buttons** in the bar have no background until a finger lands on them. Messages and offers have one.
-- **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too.
-- **Two sets of colours:** what iOS draws follows the phone, or the app in front. When the keyboard is dark and iOS's grey is light, or the other way round, the grey cannot show through. The keyboard is then a card with round corners and its own grey.
+- **The bar above a held key** is lighter than the keys, with the same bright line on its top edge. Everything behind it is at half strength.
+- **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too. The bar above a held key stays 20 points away from those edges, so that its shadow is not cut off.
+- **Light and dark:** the keyboard has no choice of its own. iOS draws its grey light or dark, as the app in front wants it, and the keyboard always has the same set of colours. A dark keyboard on iOS's light grey was a black slab in a light frame, which is how build 5 looked in Messages on a phone in light mode.
 
 ### Motion
 
@@ -307,6 +328,9 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 | Letter above a finger | Grows out of the key in 0.13 seconds. Gone at once when the finger lifts | There at once |
 | Key let go | A light on it fades within 0.2 seconds | None |
 | Trackpad starts | A ring leaves the finger | None |
+| A held key opens its bar | A ring leaves the key. The bar opens from the finger's side in 0.24 seconds, and everything behind it fades to half its strength | No ring. The whole bar fades in within 0.1 seconds |
+| The finger moves to another item | The highlight glides there with a small bounce | It is there at once |
+| The bar closes | Fades out in 0.13 seconds | A fade of 0.1 seconds |
 | Dictation starts | The keys step back while the sheet comes up from 12 points below, and the microphone turns into the check mark, within 0.35 seconds | A fade of 0.1 seconds |
 | Dictation ends | The same way back | A fade of 0.1 seconds |
 | Undo, a message, the shortcuts | Fade in from 3 points below in 0.17 seconds | A fade of 0.1 seconds |
@@ -315,7 +339,7 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 
 ## Colours
 
-`Design/Palette.swift` holds every colour once, and the app, the keyboard and the Live Activity compile it. The dark set was designed first: near-black pages, charcoal cards, and one warm orange accent. The app and the keyboard are dark unless the user chooses Light, or System to follow the phone. The Live Activity is always dark.
+`Design/Palette.swift` holds every colour once, and the app, the keyboard and the Live Activity compile it. The dark set was designed first: near-black pages, charcoal cards, and one warm orange accent. The app is dark unless the user chooses Light, or System to follow the phone. The keyboard has the colours of the app it is used in. The Live Activity is always dark.
 
 - The accent marks the one main action, the running microphone and what is chosen. Green means ready, amber needs attention, and red is only for errors, deleting and the Stop button of the Live Activity.
 - The accent is never decoration. [Look](#look) lists where the keyboard uses it.
@@ -326,6 +350,7 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 - Every control has a VoiceOver label, and a hint where the label does not say what will happen. State changes are announced.
 - Punctuation keys are spoken by name. Caps lock is also an action on Shift, because two quick taps are not possible with VoiceOver.
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
+- Accents and the symbols of 123 are actions on their keys, in VoiceOver and in Switch Control, so nobody has to hold a key. If someone does, each item under the finger is announced. A bar that stays open is a row of keys with a Close button, and the escape gesture closes it.
 - Text follows the chosen text size. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
 - In the app, rows become columns and screens scroll at the largest sizes. In the introduction the buttons then scroll with the text.
 - Reduce Motion replaces the waveform with a level bar, holds the light behind it still, and stops the ring, the arc and the arrows on the handoff page, and everything that moves in the introduction. [Motion](#motion) lists the rest of the keyboard.
@@ -352,6 +377,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Listening sheet | A few labels, two buttons and one gradient layer for the light, in place of the keys |
 | Waveform | One layer and 32 numbers |
 | QWERTY | One view, and one small view for the letter above the finger. It goes when iOS warns about memory |
+| Bar above a held key | One view, empty and hidden. One label for each item, at most eight, only while it is open |
 | Motion | A plain layer for each key that was let go, for 0.2 seconds |
 | Haptics and key clicks | Seven system generators, made once. iOS plays the click |
 | Keyboard test | AVFAudio is linked. The rest exists only while the panel is open, in place of the keys |
