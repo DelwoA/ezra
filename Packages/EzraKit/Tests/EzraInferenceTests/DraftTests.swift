@@ -131,9 +131,9 @@ private let pause = [Float](repeating: 0.000_1, count: 16_000)
 
     private func processor(
         _ model: Model, _ permissions: Permissions = .init { _ in .now(isInFront: true) },
-        previous: Task<Void, Never>? = nil
+        previous: Task<Void, Never>? = nil, withDrafts: Bool = true
     ) -> DictationProcessor {
-        DictationProcessor(previous: previous, drafts: Self.fast(permissions, model)) {
+        DictationProcessor(previous: previous, drafts: withDrafts ? Self.fast(permissions, model) : nil) {
             await model.transcribe($0)
         }
     }
@@ -334,20 +334,30 @@ private let pause = [Float](repeating: 0.000_1, count: 16_000)
     }
 
     /// Catches a dictation that uses the model while a cancelled one still does, also when a third one that never
-    /// used it lies between them.
-    @Test func theNextDictationWaitsForTheModel() async throws {
+    /// used it lies between them. Without drafts, as with the switch off, only the final text is there to wait.
+    @Test(arguments: [true, false]) func theNextDictationWaitsForTheModel(withDrafts: Bool) async throws {
+        let (untilLetGo, letGo) = AsyncStream.makeStream(of: Void.self)
         let model = Model { number in
             guard number == 1 else { return }
-            do { try await Task.sleep(for: Self.veryLong) } catch { await Self.oneMoreStep() }
+            do {
+                try await Task.sleep(for: Self.veryLong)
+            } catch {
+                // The cancelled draft stays in the model until the test lets it go. A cancelled task cannot wait for
+                // a stream, so another one does.
+                await Task { for await _ in untilLetGo {} }.value
+            }
         }
         let first = processor(model)
         first.append(speech(seconds: 1))
         await model.untilDraft(1)
         first.cancel()
-        let second = processor(model, previous: first.modelIsFree)
+        let second = processor(model, previous: first.modelIsFree, withDrafts: withDrafts)
         second.cancel()
-        let third = processor(model, previous: second.modelIsFree)
+        let third = processor(model, previous: second.modelIsFree, withDrafts: withDrafts)
         third.append(speech(seconds: 16) + pause + speech(seconds: 1))
+        // The first chunk of the third is cut by now. One that does not wait reaches the model in this time.
+        await Self.oneMoreStep()
+        letGo.finish()
         #expect(try await third.finish(formatter: formatter).text.hasPrefix("Words"))
         #expect(await model.mostAtOnce == 1)
     }
