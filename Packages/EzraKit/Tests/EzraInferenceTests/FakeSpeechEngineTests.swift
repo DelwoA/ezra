@@ -21,10 +21,18 @@ import Testing
 
     /// Catches a draft that takes the answer of the final text, so that a test or the demo passes for the wrong reason.
     @Test func draftsUseUpNoAnswer() async throws {
-        let engine = FakeSpeechEngine(responses: [.text("one")], draft: "on", isPrepared: true)
-        #expect(try await engine.transcribe(audio, options: .init(isDraft: true)).text == "on")
+        let engine = FakeSpeechEngine(
+            responses: [.text("one")],
+            draft: { audio, earlier in
+                guard earlier == 0 else { throw EngineBroke() }
+                return "\(audio.samples.count) samples"
+            }, isPrepared: true)
+        #expect(try await engine.transcribe(audio, options: .init(isDraft: true)).text == "3 samples")
+        await #expect(throws: EngineBroke.self) {
+            try await engine.transcribe(audio, options: .init(isDraft: true))
+        }
         #expect(try await engine.transcribe(audio, options: .init()).text == "one")
-        #expect(await engine.receivedDrafts == [audio])
+        #expect(await engine.receivedDrafts == [audio, audio])
         #expect(await engine.receivedAudio == [audio])
     }
 

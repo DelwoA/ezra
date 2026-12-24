@@ -136,6 +136,9 @@
     "Listening…" : {
 
     },
+    "Live words" : {
+
+    },
     "Makes the next letter a capital" : {
 
     },
@@ -197,6 +200,9 @@
 
     },
     "Removes the dictated text again" : {
+
+    },
+    "Say something" : {
 
     },
     "Session ended, tap the mic" : {

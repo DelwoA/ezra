@@ -9,6 +9,8 @@ final class KeyboardViewController: UIInputViewController {
         static let unused = ["dictationMode", "appDefaultMode", "appearance"]
         /// The last emoji and the skin tones. They stay in the keyboard, so they need no Full Access.
         static let emoji = "emoji"
+        /// How the listening sheet opens the next time.
+        static let hadNoWords = "lastDictationHadNoWords"
     }
     /// Fast enough for a smooth waveform.
     private static let tickInterval: TimeInterval = 0.1
@@ -141,6 +143,7 @@ final class KeyboardViewController: UIInputViewController {
         tripCheck?.cancel()
         notice.comeBack(now: .now)
         let hasWaited = notice.reason != nil
+        sheet?.appear()
         refresh()
         // It was announced while the app came to the front, if at all.
         if hasWaited, notice.reason != nil { announce() }
@@ -165,6 +168,8 @@ final class KeyboardViewController: UIInputViewController {
         if !notice.isWaitingForUser { dismissNotice() }
         hostSignals?.cancel()
         hostSignals = nil
+        client?.disappear()
+        sheet?.forgetWords()
         updateTicker()
     }
 
@@ -345,6 +350,7 @@ final class KeyboardViewController: UIInputViewController {
         guard testView == nil, sheet == nil else { return }
         // Before anything changes, so that this is the keyboard as it is while typing.
         let memory = ProcessMemory.current
+        let highestMemory = ProcessMemory.highest
         let isAppSessionLive = client?.isSessionLive(now: .now) ?? false
         let testView = KeyboardTestView()
         testView.onTouchDown = { [weak self] in self?.haptics.press($0) }
@@ -369,8 +375,9 @@ final class KeyboardViewController: UIInputViewController {
             guard !Task.isCancelled else { return }
             testView?.show(
                 KeyboardTestReport(
-                    recording: recording, memory: memory, isAppSessionLive: isAppSessionLive,
-                    device: Hardware.identifier, system: UIDevice.current.systemVersion))
+                    recording: recording, memory: memory, highestMemory: highestMemory,
+                    isAppSessionLive: isAppSessionLive, device: Hardware.identifier,
+                    system: UIDevice.current.systemVersion))
         }
     }
 
@@ -446,6 +453,7 @@ final class KeyboardViewController: UIInputViewController {
         // Recorded first, because iOS may report the change before `insertText` returns.
         lastInsertion.record(fitted, insertedAt: context)
         textDocumentProxy.insertText(fitted)
+        sheet?.showInserted(text)
         haptics.play(.inserted)
         UIAccessibility.post(notification: .announcement, argument: String(localized: "Inserted: \(fitted)"))
         Task {
@@ -592,7 +600,8 @@ final class KeyboardViewController: UIInputViewController {
         grid?.stopWaiting()
         holdRow.close()
         let sheet = ListeningSheetView(
-            globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText) : nil)
+            globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText) : nil,
+            hasWords: !UserDefaults.standard.bool(forKey: DefaultsKey.hadNoWords))
         sheet.onTouchDown = { [weak self] in self?.haptics.press($0) }
         sheet.onCancel = { [weak self] in self?.cancel() }
         sheet.onDone = { [weak self] in self?.tapMic() }
@@ -619,6 +628,7 @@ final class KeyboardViewController: UIInputViewController {
     private func dismissSheet() {
         guard let sheet else { return }
         self.sheet = nil
+        UserDefaults.standard.set(!sheet.hasWords, forKey: DefaultsKey.hadNoWords)
         endHold()
         bringKeysBack(from: sheet)
     }
@@ -695,12 +705,13 @@ final class KeyboardViewController: UIInputViewController {
             setAway(false)
             return front.removeFromSuperview()
         }
-        if let sheet = front as? ListeningSheetView { topBar.morphMic(from: sheet.doneFrame(in: topBar)) }
-        Motion.ease(0.15) {
-            front.alpha = 0
-            if !Motion.isReduced { front.transform = CGAffineTransform(translationX: 0, y: 6) }
-        } completion: {
-            front.removeFromSuperview()
+        if let sheet = front as? ListeningSheetView {
+            topBar.morphMic(from: sheet.doneFrame(in: topBar))
+            // The words leave in front of the keys.
+            view.bringSubviewToFront(sheet)
+            sheet.leave { sheet.removeFromSuperview() }
+        } else {
+            Motion.stepBack(front).addCompletion { _ in front.removeFromSuperview() }
         }
         Motion.ease(0.25) { self.setAway(false) }
     }
@@ -821,7 +832,7 @@ final class KeyboardViewController: UIInputViewController {
         followNotice()
         updateSheet()
         let message = message
-        sheet?.show(sheetContent, title: message.title)
+        sheet?.show(sheetContent, words: client?.words, title: message.title, animated: animatesChanges)
         topBar.show(status, isLive: client?.isSessionLive(now: .now) ?? false, message: message)
         topBar.show(middle(for: message), animated: animatesChanges)
         // During a dictation, the sheet is in front of them.

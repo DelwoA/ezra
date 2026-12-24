@@ -14,8 +14,8 @@ import Testing
         recording.memory = .init(used: 20 << 20, left: 40 << 20)
         change(&recording)
         return KeyboardTestReport(
-            recording: recording, memory: .init(used: 15_204_352, left: 45 << 20), isAppSessionLive: false,
-            device: "iPhone13,2", system: "27.3")
+            recording: recording, memory: .init(used: 15_204_352, left: 45 << 20),
+            highestMemory: 31 << 20, isAppSessionLive: false, device: "iPhone13,2", system: "27.3")
     }
 
     /// Catches a line that is missing, in the wrong place or in the wrong unit. The text is all that we get back.
@@ -34,6 +34,7 @@ import Testing
                 App's microphone session: off
                 Memory before: 14.5 MB used, 45.0 MB left
                 Memory while recording: 20.0 MB used, 40.0 MB left
+                Highest memory before the test: 31.0 MB
                 iPhone13,2, iOS 27.3
                 """)
     }

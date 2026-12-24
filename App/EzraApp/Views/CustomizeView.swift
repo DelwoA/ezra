@@ -22,6 +22,14 @@ struct CustomizeView: View {
                 .themedRows()
 
                 Section("Dictation") {
+                    Toggle(isOn: $settings.showsLiveWords) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Live words")
+                            Text("Shows your words while you speak. Uses more battery.")
+                                .font(.footnote).foregroundStyle(EzraTheme.muted)
+                        }
+                    }
+                    .accessibilityIdentifier("live-words-switch")
                     Toggle("Remove \"um\" and \"uh\"", isOn: $settings.removesFillers)
                         .accessibilityIdentifier("fillers")
                     glossary

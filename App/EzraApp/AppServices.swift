@@ -198,8 +198,12 @@ final class AppServices {
 #if DEBUG
     /// Replaces the microphone, for the Simulator and for screenshots.
     ///
-    /// `--demo` uses made-up audio and a made-up transcript, and needs no model. With `--onboarding` next to it, the
-    /// app starts like the first time, with a made-up download and the real question for the microphone.
+    /// `--demo` uses made-up audio and a made-up transcript, and needs no model. Next to it,
+    /// - `--onboarding` starts the app like the first time, with a made-up download and the real question for the
+    ///   microphone.
+    /// - `--late-voice` begins with eight seconds of silence, and no draft finds words in what follows.
+    /// - `--drafts-end` lets every draft after the fifth one fail, so that live words end during the dictation.
+    ///
     /// `--audio <file>` plays a recording to the real engine.
     private struct Demo {
         let source: FixtureAudioSource
@@ -208,9 +212,12 @@ final class AppServices {
 
         init?(arguments: [String]) throws {
             if arguments.contains("--demo") {
+                let isVoiceLate = arguments.contains("--late-voice")
+                let doDraftsEnd = arguments.contains("--drafts-end")
                 // Loudness that rises and falls like speech.
                 let samples = (0..<PCM16kMono.sampleRate * 60).map { index in
                     let time = Double(index) / Double(PCM16kMono.sampleRate)
+                    guard !isVoiceLate || time > 8 else { return Float(0) }
                     return Float(0.3 * sin(time * 1_400) * abs(sin(time * 2.3) * sin(time * 7.1)))
                 }
                 source = FixtureAudioSource(PCM16kMono(samples: samples), isRealTime: true, repeats: true)
@@ -218,8 +225,16 @@ final class AppServices {
                     responses: Array(
                         repeating: .text(
                             " Um, write a function that parses the date, uh, and add a test for it."),
-                        count: 100), draft: " A draft that nobody may see", delay: .milliseconds(600),
-                    isPrepared: true)
+                        count: 100),
+                    draft: { audio, earlier in
+                        if isVoiceLate { return "" }
+                        if doDraftsEnd, earlier > 4 { throw CocoaError(.featureUnsupported) }
+                        // Three words a second. A later draft corrects "passes", and only the final text "data".
+                        let count = Int(audio.duration / .seconds(1) * 3)
+                        let verb = count > 7 ? "parses" : "passes"
+                        return "Write a function that \(verb) the data and add a test for it"
+                            .split(separator: " ").prefix(count).joined(separator: " ")
+                    }, delay: .milliseconds(600), isPrepared: true)
             } else if let index = arguments.firstIndex(of: "--audio"), index + 1 < arguments.count {
                 let audio = try FixtureAudioSource.samples(contentsOf: URL(filePath: arguments[index + 1]))
                 source = FixtureAudioSource(audio, isRealTime: true)

@@ -89,6 +89,9 @@ public struct StatusRecord: IPCRecord {
     public var phase: Phase
     /// When the first audio arrived. Nil before that.
     public var recordingStartedAt: Date?
+    /// The newest words of the dictation that is being recorded, only for the listening sheet and never to insert.
+    /// Empty before the first one. Nil if there are none to come, and from a host without this field.
+    public var words: String?
     public var setup: Setup
     /// Whether the host could start the microphone when it wrote this: it is on screen or has a session. Nil
     /// means yes, because hosts without this field stayed silent when they could not.

@@ -184,6 +184,7 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
   receipts/<id>.json       keyboard
   keyboard-seen.json       keyboard
   status.json              host
+  .status.tmp              host, the next status while it is being written
   results/<id>.json        host
   meter.bin                host
 ```
@@ -193,13 +194,24 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `createdAt`, `expiresAt` |
 | `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `error`, `clipboard` (optional): `isOn`, `generation` |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `error`, `clipboard` (optional): `isOn` and `generation`, `words` (optional) |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt` |
 | `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The keyboard compares the file's modification time, so the last level of a dead host does not look like live audio. |
 
 Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. Two small types beside them, `KeyboardNotice` and `KeyboardFeedback`, decide which message the keyboard shows and what the finger feels.
 
 `hapticStrength` and `showsKeyboardTest` are choices made in the app. They are optional, so an older file still counts, and an app that is older than the keyboard simply does not send them. `clipboard` is a choice too. Nil means that the app has not said anything, and that is not the same as off: see section 5.7. The host keeps the last value it knows when the app passes nil.
+
+`words` is the text of a dictation while it is being recorded, for the listening sheet only. Nobody ever inserts it, and no other file keeps it.
+
+- **Nil** means that this dictation has no words to show, or no more of them. An empty text means that there will be words, but none was heard yet. The host decides between the two in the write that says `preparing`, so the sheet knows its layout from the start. Nil is final: after it, the request gets no more words.
+- **It exists only while the phase is `preparing` or `recording`.** `HostSession.save` is the only place that writes the status, and it removes the words in any other phase. So the write that ends a recording is also the one that removes them.
+- **It holds at most the last 2,000 characters.** The sheet shows less than that and cannot scroll back.
+- **The keyboard shows it only for its own request, and only while the status is less than 3.5 seconds old by the host's own time.** A keyboard that has just opened gives a silent host 3.5 seconds, but the words of an app that died must not come back in the meantime. After the tick it goes on showing the last words that it read itself, until the text arrives. It forgets them when it leaves the screen and with every new request.
+
+The status is written through one fixed name, `.status.tmp`, because it can hold words. Whatever a crash leaves there, the next write replaces, and each launch of the host begins with a write.
+
+The host marks the folder `ipc/` as left out of backups, where a copy of a text would outlive every rule of section 5.6. Apple calls this mark guidance, and not a guarantee.
 
 `glossary.json` is in the App Group too, next to this folder and not in it. Only the host reads or writes it, because replacement runs in the host after transcription. It has its own version number: the words were typed by the user, and an update of the IPC files must not lose them. The keyboard never loads it, and `check-boundaries.sh` enforces that.
 
@@ -267,7 +279,9 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 
 | What happens | What the next reader sees | Result |
 |---|---|---|
-| Notification lost | The files, on the next read. The keyboard also polls while a request is active. | No effect |
+| A signal to the keyboard is lost | The files, on the next read. The keyboard also polls while a request is active. | No effect |
+| The signal for a start is lost | No acknowledgement | The keyboard sends the request again as a handoff, see 5.3 |
+| The signal for the tick or X is lost | `finish` or `cancel` in `intent.json`, which the host reads only at the next signal that it changed, or at a handoff | The recording goes on until then, or until the 5-minute limit. After the tick, the text comes late. After X, nothing is shown or inserted, but with live words the host goes on writing them to `status.json` until the recording ends |
 | Host dies while recording or transcribing | No answer to a probe | Keyboard reports that Ezra stopped |
 | iOS pauses the host because the user went back early | No answer to a probe | The same report. If the user opens Ezra again, it finishes, and the text arrives |
 | Host starts again, also after a restart of the phone | Its own old request with a different `hostLaunchId` | Marked `failed(hostRestarted)`; its audio is deleted. The session is over. Damaged results and unfinished writes are deleted |
@@ -280,6 +294,15 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | Session ends by time or by Stop | `canRecord: false` | The next tap opens the host. A recording that was running is transcribed first |
 | User swipes the host away, and iOS tells it | `failed(hostRestarted)` if work was running, and `canRecord: false` | Keyboard knows at once. Without the warning it finds out through the probe |
 | iOS refuses to transcribe in the background | No answer to a probe, because the host turns the microphone off and is paused | Keyboard asks the user to open Ezra, which finishes the text |
+| Host dies while it writes the status | The status before it, and a leftover `.status.tmp` that nobody reads | It can hold words. The first write of the next launch replaces it |
+| Host dies during a recording with words | `recording` with the last words, and no answer to a probe | The words leave the screen when the status is 3.5 seconds old. They stay in the file until the next launch, whose first write removes them |
+| The keyboard opens after that, seconds or days later, as the same process or a new one | `recording` with words and an old `updatedAt` | It shows no words, from its first read on. The sheet stands there without them for up to 3.5 seconds, and then the keyboard says that Ezra stopped |
+| User taps the tick after the host died | The same | The words that are on the screen stay for at most 3.5 seconds |
+| Keyboard dies or goes away while it shows words | The words of the running dictation, once the host has answered its probe | They are on the screen again. After the tick there are none, and only the text comes |
+| Another keyboard process starts a new request | Another `requestId` in `intent.json` | The first one forgets the words of the old request |
+| Words reach the host after the tick, X, a failure, nil or a new request | Nothing | The host ignores them |
+| The disk is full when words change | The words before | The sheet stands still, and the dictation goes on. The unfinished file is deleted |
+| The disk is full when the recording ends | Still `recording`, with words | As with any status that cannot be written, the keyboard waits and then says that Ezra stopped. The host has forgotten the words, so its next write that works removes them. It writes again when the dictation and the session end, and when it comes to the screen |
 | Host dies while a choice for the keyboard changes, or the signal is lost | The old or the new `status.json`, never a part of one | The keyboard follows the file it finds, and reads it again each time it appears. The next time the app comes to the screen it writes its own saved choice |
 | App updated during a request | An unknown `v` | File ignored |
 
@@ -333,7 +356,9 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | Audio of a dictation | Chunk by chunk, once each is transcribed. All of it when the dictation is cancelled or fails |
 | Audio of the keyboard test | Each buffer is measured where it arrives and dropped. Only a count and the loudest sample remain, until the panel closes |
 | Audio outside a dictation | Never written to disk; only the last 0.4 seconds are in memory |
-| Words of a draft (live words test) | Dropped where they arrive, inside the app. Only times, numbers and the names of errors remain, in memory, until the app closes |
+| Words of a draft | When the dictation ends. Until then they are in the app's memory. They are also in `status.json`, see the next row. Times, numbers and the names of errors remain in memory until the app closes |
+| Words of a dictation in `status.json`, at most the last 2,000 characters | In the write that ends the recording: at the tick, X, a failure, an interruption, the 5-minute limit or a new request. Earlier if there will be no more words |
+| The same words in the keyboard's memory | When the text arrives, or the dictation ends in another way, or the keyboard leaves the screen |
 | Result text | When the receipt shows delivery, or after 10 minutes |
 | Receipt | By the keyboard, once its result is gone |
 | Copied text and links | 24 hours after they were added, each on its own. At most 50. All of them at once by Clear all, and by switching the history off |
@@ -342,7 +367,7 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 
 A copy goes when it is due if the keyboard is on the screen then. Otherwise it goes as soon as the keyboard or the app is next opened, whichever comes first, and whatever the app has said about the history. Neither runs in between, so until then the file is there and nobody shows it. Without Full Access only the app can erase, so then the copy waits until the app is opened.
 
-The host deletes results, so if iOS kills it first, the text stays until its next launch. The keyboard treats it as expired after 10 minutes. Transcripts, audio and copies are never logged.
+The host deletes results, so if iOS kills it first, the text stays until its next launch. The keyboard treats it as expired after 10 minutes. The same is true for the words of a dictation that iOS killed in the middle: they stay in `status.json` until the host is next launched, and the keyboard no longer shows them. If iOS launches the host before the first unlock after a restart, its files are still closed, and the words go when the host comes to the screen. Transcripts, words of drafts, audio and copies are never logged.
 
 ### 5.7 The clipboard history
 
@@ -385,11 +410,14 @@ The microphone stays on until transcription ends. If it stopped earlier, iOS cou
 
 **Chunks:** `SpeechChunker` cuts in the middle of the first half second of quiet after 15 seconds. Without a pause it cuts at 28 seconds, at the quietest place of the last 5, because Whisper hears 30 seconds at a time. "Quiet" is 20 dB below the loudest moment so far. Every sample is in exactly one chunk, so nothing is transcribed twice and joining needs no matching of words. A chunk 30 dB below the loudest moment is skipped, because Whisper invents sentences for silence. The spoken commands, glossary and filler rules run on the joined text. Both thresholds are guesses until someone tests them with real speech in real rooms **(unproven)**. If one chunk fails, the whole dictation fails, because half a text would look complete.
 
-**Drafts, only to measure them:** with the switch of the live words test on (Customize, For testing), the model also transcribes the audio that still waits for its cut, about once a second. This is to find out whether an iPhone is fast enough to show words while the user speaks, before anything is built on it. Speed, heat and battery are **(unproven)**. The switch is off at each start of the app, and a dictation without it makes no drafts.
+**Live words:** while the user speaks, the model also transcribes the audio that still waits for its cut, about once a second. Each of these runs is a draft. `LiveText` puts the words of the drafts and the finished chunks together, the app sends them to the keyboard (`words` in section 5.2), and the listening sheet shows them. [How they look](docs/UX_AND_QOL.md#live-words) is decided in the keyboard's half, in `EzraFormatting/LiveWords.swift`. The switch "Live words" in Customize (`AppSettings.showsLiveWords`) is on at first. With it off, a dictation makes no drafts. The words of drafts of up to 14 seconds were [1.6 to 1.9 seconds behind the voice](docs/device-runs/2026-12-24-live-words-speed.md) on an iPhone 12 Pro Max. The effect of pieces on that number, heat on an iPhone that starts cool, and battery are **(unproven)**.
 
-- **The final text comes first.** A chunk or the tick cancels a running draft and waits until it has let go of the model, which takes one step of the model. No draft starts while a chunk waits or after the tick.
-- **A draft cannot change the final text.** It gets a copy of the waiting audio (`SpeechChunker.waiting`) and returns nothing. Its errors and its cancellation end inside `DraftRunner`. After two failures in a row, that dictation has no more drafts.
+- **The final text comes first.** A chunk or the tick cancels a running draft and waits until it has let go of the model, which takes one step of the model. No draft starts while a chunk waits or after the tick. Nothing waits for whoever shows the words.
+- **A draft cannot change the final text.** It gets a copy of the waiting audio, and its words go to `Drafts.show`, never into the result. Its errors and its cancellation end inside `DraftRunner`.
+- **Pieces:** all of the waiting audio can be 28 seconds long, and a draft of that is too slow. So a second `SpeechChunker` cuts the same audio for the drafts only, at pauses of 0.3 seconds after 5 seconds and after 10 seconds at the latest. A piece that is complete gets one last draft, and its words stay. Only the open piece is drafted again and again. The pieces start again at each cut of the final text, because a cut without a pause can lie up to 5 seconds back.
 - **A draft needs at least one second of new audio**, and the model then rests for half the time that the draft took. Quiet audio is skipped, by the same rule as for chunks.
+- **What `LiveText` promises:** the text never shows less of the recording than a moment before. A finished chunk replaces its drafts together with the next draft, or within a second if nobody speaks. A draft without words changes nothing. The oldest chunks go once at least 600 finished characters remain without them, so the text has a limit. The app gives it the same formatting as the final text.
+- **When the words end:** in Low Power Mode and when the iPhone is seriously hot, for the rest of the dictation. `DraftHealth` ends them until the app starts again or another model is chosen: if a draft needed more than 0.3 seconds to stop, because the final text waited for it, or if two in a row failed or took more than 3 seconds, also when they were cancelled then. The words also end if a chunk fails.
 
 **One transcription at a time, also between two dictations:** after X, the model can still be busy with a step. The next dictation records at once, and uses the model only after that (`DictationProcessor.modelIsFree`).
 

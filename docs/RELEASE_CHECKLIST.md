@@ -34,8 +34,16 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 **Live words test**
 
-- [ ] The [live words test](#how-to-run-the-live-words-test) ran once, and the result is in `docs/device-runs/`. It decides whether words will be shown while the user speaks, and does not block a release.
-- [ ] With the switch on, X and a new dictation right after it still record at once, and only the second text arrives.
+- [ ] The [live words test](#how-to-run-the-live-words-test) ran once, and the result is in `docs/device-runs/`. It says what live words cost on that iPhone, and does not block a release.
+
+**Live words**
+
+- [ ] Dictate in Notes and in Messages, in light and in dark mode, upright and on its side, and once at the largest text size. The words are easy to read, nothing jumps, and nothing overlaps.
+- [ ] X and a new dictation right after it still record at once, and only the second text arrives.
+- [ ] Close Ezra by force while words are on screen, and open the keyboard in another app. No old words appear, there or in the next dictation.
+- [ ] Leave the app you dictate in while words are on screen, and come back. The words of the running dictation are there again, and the sheet does not change its layout.
+- [ ] VoiceOver reads the words when a finger touches them, and never by itself.
+- [ ] Dictate for a minute, then run the [keyboard test](#how-to-run-the-keyboard-test). "Highest memory before the test" is under 45 MB.
 
 **Real microphone**
 
@@ -162,23 +170,24 @@ If Ezra closes during the test, open it and look at the page: it says so, and a 
 
 ## How to run the live words test
 
-The test shows whether this iPhone is fast enough to show words while you speak, also behind another app, and what that costs in time, heat and battery. The Simulator can answer none of it. Use a TestFlight build.
+The test shows whether this iPhone is fast enough for live words, also behind another app, and what they cost in time, heat and battery. The Simulator can answer none of it. Use a TestFlight build.
 
-1. Open Ezra and wait until the speech model is ready, so that loading does not count. Turn off Low Power Mode, and unplug the iPhone.
-2. In Customize, under For testing, open Live words test. The switch is off.
+1. Open Ezra and wait until the speech model is ready, so that loading does not count. Turn off Low Power Mode, and unplug the iPhone. Let a hot iPhone cool down first, because it makes no drafts.
+2. In Customize, turn Live words off.
 3. Go to Notes. Dictate the same sentences, about 20 seconds long, three times.
-4. Open the page again, turn on Draft while I speak, and dictate the same sentences in Notes three more times. Do not close Ezra in between, because that turns the switch off and drops the numbers.
-5. Still with the switch on, speak for a minute without a pause, and then once for 5 minutes. You can read a text aloud. No words appear while you speak: the test only measures.
-6. Open the page, tap Copy result, and send the text. It holds times, numbers, error codes, the iPhone model and versions, and nothing that you said. It has room for the last ten dictations.
-7. For the battery: write down the percentage, dictate five times for a minute with the switch on, and write it down again. Then the same with the switch off.
+4. Turn Live words on again, and dictate the same sentences in Notes three more times. Do not close Ezra in between, because that drops the numbers.
+5. Still with live words on, speak for a minute without a pause, and then once for 5 minutes. You can read a text aloud.
+6. In Customize, under For testing, open Live words test, tap Copy result, and send the text. It holds times, numbers, error codes, the iPhone model and versions, and nothing that you said. It has room for the last ten dictations.
+7. For the battery: write down the percentage, dictate five times for a minute with live words on, and write it down again. Then the same with live words off.
 
 | Question | Good enough |
 |---|---|
 | Does iOS allow drafts behind another app? | More than 0 "behind another app", and "failed 0" |
 | How far are the words behind the voice? | "Up to 14 s together": at most 2.5 s, longest at most 5 s |
+| Is this iPhone fast enough? | No line "No more drafts with this model" |
 | Does the tick wait for a draft? | "Stopping a draft ... at the tick": at most 0.15 s |
-| Does the text come later? | "Text after the tick": at most 0.2 s more than for the same sentences with the switch off |
+| Does the text come later? | "Text after the tick": at most 0.2 s more than for the same sentences with live words off |
 | Heat | Never "serious" in the 5 minutes |
-| Memory | "used": at most 30 MB more than with the switch off |
+| Memory | "used": at most 30 MB more than with live words off |
 
 The other lines and the battery have no mark. "Highest since the app started" includes loading the model. Record the result with the `device-proof` skill.

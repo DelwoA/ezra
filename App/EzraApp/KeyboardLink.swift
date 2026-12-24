@@ -103,6 +103,7 @@ final class KeyboardLink {
         switch report {
         case .recording: session.startedRecording(id, now: .now)
         case .level(let level): session.writeLevel(level, for: id)
+        case .words(let words): session.publish(words: words, for: id, now: .now)
         case .transcribing: session.startedTranscribing(id, now: .now)
         case .finished(let text):
             session.complete(id, text: text, now: .now)
@@ -113,7 +114,7 @@ final class KeyboardLink {
         switch report {
         // The user went back while it was running, and the keyboard shows how it ended.
         case .finished, .failed, .cancelled: if !isActive, handoff == id { handoff = nil }
-        case .recording, .level, .transcribing: break
+        case .recording, .level, .words, .transcribing: break
         }
     }
 
@@ -159,11 +160,13 @@ final class KeyboardLink {
     }
 
     private func readIntent() {
-        switch session?.handleIntent(canRecord: canRecord, now: .now) {
+        // Asked once, so that the keyboard and the dictation hear the same.
+        let offersWords = dictation.offersWords
+        switch session?.handleIntent(canRecord: canRecord, offersWords: offersWords, now: .now) {
         case .start(let id):
             // A newer request from the keyboard in the app itself, whose own sheet shows it.
             if handoff != id { handoff = nil }
-            dictation.start(id)
+            dictation.start(id, withWords: offersWords)
         case .finish(let id): if dictation.requestId == id { dictation.stop() }
         case .cancel(let id): if dictation.requestId == id { dictation.cancel() }
         case nil: break

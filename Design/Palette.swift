@@ -42,6 +42,8 @@ nonisolated enum Palette {
     static let text = Shade(dark: 0xEDEDED, light: 0x141416)
     static let secondary = Shade(dark: 0xC8C8CC, light: 0x4A4A52)
     static let muted = Shade(dark: 0xA5A5A5, light: 0x6E6E78)
+    /// The last words of a dictation, while more of them are still coming.
+    static let liveSoft = Shade(dark: 0x7E7E84, light: 0x666670)
 
     static let accent = Shade(dark: 0xFF8F6E, light: 0xC64A29)
     /// While a finger is on an accent colour.

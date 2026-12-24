@@ -544,6 +544,7 @@ import Testing
         if step >= 2 { world.runHost() }
         guard step >= 3, let id = world.requestId else { return }
         world.host?.startedRecording(id, now: world.now)
+        world.say("Draft")
         switch step {
         case 4: world.host?.startedTranscribing(id, now: world.now)
         case 5: world.host?.fail(id, error: .noSpeech, now: world.now)

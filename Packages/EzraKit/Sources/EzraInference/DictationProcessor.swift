@@ -18,7 +18,7 @@ public struct Dictation: Equatable, Sendable {
 /// goes on, so that little work is left at the end, and drops the audio of each chunk after that.
 ///
 /// The model does one thing at a time. When a chunk is ready, a running draft is cancelled, and the chunk starts once
-/// the draft has stopped.
+/// the draft has stopped. The words of the drafts go to `Drafts.show` and never into the result.
 public final class DictationProcessor: Sendable {
     /// Below this a microphone delivers no sound at all, not even a quiet room. Whisper invents text for it.
     static let silence: Float = 0.001
@@ -26,7 +26,7 @@ public final class DictationProcessor: Sendable {
     private let audio: SharedAudio
     private let chunks: AsyncStream<SpeechChunk>.Continuation
     private let work: Task<Transcript, any Error>
-    private let hasDrafts: Bool
+    private let drafts: Drafts?
 
     /// Ends when nothing of this dictation, or of those before it, uses the model any more. That is after `finish` or
     /// `cancel`, which can come before a step of the model has ended. For the `previous` of the next dictation.
@@ -41,20 +41,25 @@ public final class DictationProcessor: Sendable {
         limits: SpeechChunker.Limits = .init(), previous: Task<Void, Never>? = nil, drafts: Drafts? = nil,
         transcribe: @escaping @Sendable (PCM16kMono) async throws -> Transcript
     ) {
-        let audio = SharedAudio(limits: limits)
+        let audio = SharedAudio(limits: limits, hasDrafts: drafts != nil)
         let runner = drafts.map { DraftRunner(drafts: $0, audio: audio, previous: previous) }
         let (stream, continuation) = AsyncStream.makeStream(of: SpeechChunk.self)
         let work = Task {
+            // However it ends. Without this, the task that shows the words would keep them and the audio until the app
+            // closes. And when a chunk fails while the user still speaks, nothing more is transcribed.
+            defer { runner?.end() }
             var parts: [Transcript] = []
             var drafting = runner?.start()
             for await chunk in stream {
                 await runner?.stop(drafting)
+                var words = ""
                 if Self.mayContainSpeech(chunk) {
                     await previous?.value
-                    let part = try await transcribe(chunk.audio)
-                    parts.append(Self.cleaned(part, startingAt: chunk.start))
+                    let part = Self.cleaned(try await transcribe(chunk.audio), startingAt: chunk.start)
+                    parts.append(part)
+                    words = Self.words(in: part)
                 }
-                audio.state.withLock { $0.chunkIsDone() }
+                audio.state.withLock { [words] in $0.chunkIsDone(words) }
                 drafting = runner?.start()
             }
             await runner?.stop(drafting)
@@ -64,7 +69,7 @@ public final class DictationProcessor: Sendable {
         self.audio = audio
         chunks = continuation
         self.work = work
-        hasDrafts = drafts != nil
+        self.drafts = drafts
         modelIsFree = Task {
             await previous?.value
             _ = await work.result
@@ -73,7 +78,10 @@ public final class DictationProcessor: Sendable {
 
     /// What the drafts showed so far. Nil without drafts. Complete once `finish` has returned.
     public var draftSummary: DraftSummary? {
-        hasDrafts ? audio.state.withLock { $0.summary } : nil
+        guard let drafts else { return nil }
+        var summary = audio.state.withLock { $0.summary }
+        summary.end = drafts.health.end
+        return summary
     }
 
     /// Adds audio, in the order it was recorded.
@@ -125,6 +133,11 @@ public final class DictationProcessor: Sendable {
             segments: transcript.segments.map {
                 .init(start: $0.start + offset, end: $0.end + offset, text: $0.text)
             })
+    }
+
+    /// What was said, without sound labels and without spaces at the ends. Empty if nothing was.
+    static func words(in transcript: Transcript) -> String {
+        removingSoundLabels(from: transcript.text).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func joined(_ parts: [Transcript]) -> Transcript {

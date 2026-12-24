@@ -113,10 +113,11 @@ extension DraftSummary {
             "Drafts: \(drafts.count) (in the app \(inFront.count), behind another app \(behindAnotherApp.count)), "
                 + "failed \(failures.count)" + (failures.last.map { ", last with \($0)" } ?? "")
         ]
+        if let end { lines.append("No more drafts with this model: \(end.reason)") }
         lines += Self.lengths.compactMap { length in
             Self.line(length.name, usual.filter { length.range.contains($0.audio) })
         }
-        let delays = usual.filter { $0.audio < Self.short }.map(\.behind)
+        let delays = usual.filter { $0.audio < Self.short }.compactMap(\.behind)
         if let median = Self.median(delays), let longest = delays.max() {
             lines.append("Up to 14 s together: \(median.inTenths) behind, longest \(longest.inTenths)")
         }
@@ -133,17 +134,26 @@ extension DraftSummary {
 
     /// Nil without drafts.
     private static func line(_ name: String, _ drafts: [Draft]) -> String? {
-        guard let took = median(drafts.map(\.took)), let behind = median(drafts.map(\.behind)) else {
-            return nil
-        }
-        return
-            "\(name): one draft \(took.inTenths), words \(behind.inTenths) behind the voice (\(drafts.count))"
+        guard let took = median(drafts.map(\.took)) else { return nil }
+        let behind = median(drafts.compactMap(\.behind))
+        let words = behind.map { "words \($0.inTenths) behind the voice" } ?? "no new words"
+        return "\(name): one draft \(took.inTenths), \(words) (\(drafts.count))"
     }
 
     static func median(_ times: [Duration]) -> Duration? {
         let sorted = times.sorted()
         guard !sorted.isEmpty else { return nil }
         return (sorted[(sorted.count - 1) / 2] + sorted[sorted.count / 2]) / 2
+    }
+}
+
+extension DraftHealth.End {
+    fileprivate var reason: String {
+        switch self {
+        case .slow: "two in a row were slow"
+        case .slowToStop: "one was slow to stop"
+        case .failing(let error): "two in a row failed or were slow, last with \(error)"
+        }
     }
 }
 

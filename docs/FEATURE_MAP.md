@@ -43,8 +43,10 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Background inference | M3 | `EzraWhisperKit/WhisperKitSpeechEngine.swift`, `App/EzraApp/DictationController.swift` | None possible in the Simulator | | Started |
 | Transcription during recording | M3 | `EzraAudio/SpeechChunker.swift`, `EzraInference/DictationProcessor.swift`, `App/EzraApp/DictationController.swift` | `SpeechChunkerTests`, `DictationProcessorTests` | | Built |
 | One transcription at a time, also between two dictations | M3 | `EzraInference/DictationProcessor.swift`, `App/EzraApp/DictationController.swift` | `DraftTests` | | Built |
-| Drafts of a running dictation, only measured | M0.5 | `EzraInference/Drafts.swift`, `EzraInference/DraftRunner.swift`, `EzraInference/DictationAudio.swift`, `EzraAudio/SpeechChunker.swift`, `EzraWhisperKit/WhisperKitSpeechEngine.swift`, `App/EzraApp/DictationController.swift` | `DraftTests`, `DictationAudioTests`, `DraftPaceTests`, `SpeechChunkerTests`, `OfflineConfigurationTests`; `RealModelTests` on request | [2026-12-24](device-runs/2026-12-24-live-words-speed.md): iPhone 12 Pro Max, iOS 27.3.1, also behind another app | Built |
-| Live words test page | M0.5 | `App/EzraApp/Views/LiveWordsTestView.swift`, `App/EzraApp/Views/ReportCard.swift`, `App/EzraApp/LiveWordsTest.swift`, `EzraInference/DraftReport.swift`, `EzraFormatting/ProcessFacts.swift` | `DraftReportTests`, `ProcessMemoryTests`; `DictationUITests` for the switch, the numbers and that no words appear | | Built |
+| Drafts of a running dictation | M0.5 | `EzraInference/Drafts.swift`, `EzraInference/DraftRunner.swift`, `EzraInference/DictationAudio.swift`, `EzraAudio/SpeechChunker.swift`, `EzraWhisperKit/WhisperKitSpeechEngine.swift`, `App/EzraApp/DictationController.swift` | `DraftTests`, `DictationAudioTests`, `DraftPaceTests`, `SpeechChunkerTests`, `OfflineConfigurationTests`; `RealModelTests` on request | [2026-12-24](device-runs/2026-12-24-live-words-speed.md): iPhone 12 Pro Max, iOS 27.3.1, also behind another app. That was before drafts got pieces of at most 10 seconds | Built |
+| Text for live words | M4 | `EzraInference/LiveText.swift`, `EzraInference/DictationAudio.swift`, `EzraInference/DraftRunner.swift` | `LiveTextTests`, `DictationAudioTests`, `DraftTests` | | Built |
+| Live words end when the iPhone is too slow, hot or saving power | M4 | `EzraInference/DraftHealth.swift`, `EzraInference/Drafts.swift`, `App/EzraApp/DictationController.swift` | `DraftHealthTests`, `DraftTests`, `DictationUITests` with drafts that fail; no test reads the real heat or Low Power Mode | | Built |
+| Live words test page | M0.5 | `App/EzraApp/Views/LiveWordsTestView.swift`, `App/EzraApp/Views/ReportCard.swift`, `App/EzraApp/LiveWordsTest.swift`, `EzraInference/DraftReport.swift`, `EzraFormatting/ProcessFacts.swift` | `DraftReportTests`, `ProcessMemoryTests`; `DictationUITests` for the numbers with and without live words, and that no words appear | | Built |
 
 ## IPC
 
@@ -55,6 +57,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Host restart recovery | M2 | `EzraIPC/Records.swift`, `EzraIPC/HostSession.swift` | `HostRelaunchTests`, `CrashTests`, `StoreTests` | | Built |
 | Results deleted on time | M2 | `EzraIPC/HostStore.swift`, `App/EzraApp/KeyboardLink.swift` | `StoreTests`, `DictationFlowTests` | n/a | Built |
 | Session state for the keyboard | M3 | `EzraIPC/Records.swift`, `EzraIPC/HostSession.swift`, `App/EzraApp/KeyboardLink.swift` | `SessionStatusTests`, `NoDuplicateTests` | | Built |
+| Live words on their way to the keyboard | M4 | `EzraIPC/Records.swift`, `EzraIPC/HostSession.swift`, `EzraIPC/DictationClient.swift`, `EzraIPC/IPCFiles.swift`, `App/EzraApp/DictationController.swift`, `App/EzraApp/KeyboardLink.swift`, `App/EzraApp/AppSettings.swift` | `LiveWordsTests`, `NoDuplicateTests`, `StoreTests`; `DictationUITests` for the app's side and the switch | | Built |
 | Live level for the waveform | M2 | `EzraIPC/IPCFiles.swift`, `Keyboard/EzraKeyboard/WaveformView.swift` | `MeterTests` | | Built |
 
 ## Keyboard
@@ -62,6 +65,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
 | Keys first, listening sheet, states and messages | M2 | `EzraIPC/KeyboardNotice.swift`, `Keyboard/EzraKeyboard/ListeningSheetView.swift`, `Keyboard/EzraKeyboard/TopBar.swift`, `Keyboard/EzraKeyboard/KeyboardStatus.swift` | `KeyboardNoticeTests`, `DictationFlowTests`, `DictationUITests`, `TypingUITests` | | Built |
+| Live words in the listening sheet | M4 | `EzraFormatting/LiveWords.swift`, `Keyboard/EzraKeyboard/WordsView.swift`, `Keyboard/EzraKeyboard/ListeningSheetView.swift`, `Keyboard/EzraKeyboard/WaveformView.swift`, `App/EzraApp/Views/CustomizeView.swift` | `LiveWordsTextTests`, `LineWindowTests`, `ListeningLayoutTests`, `SpeechHintTests`, `DictationUITests`; the look and the movements are checked by eye, also at the largest text size | | Built |
 | QWERTY without Full Access | M2 | `Keyboard/EzraKeyboard/KeyGridView.swift`, `EzraFormatting/KeyLayout.swift` | `KeyLayoutTests`, `ShiftStateTests`, `DeleteRepeatTests`, `TypingUITests` | | Built |
 | Handoff and feature flag | M2 | `EzraIPC/EzraFeatureFlags.swift`, `EzraIPC/HandoffLink.swift`, `Keyboard/EzraKeyboard/HostLauncher.swift`, `App/EzraApp/HandoffWindow.swift`, `App/EzraApp/Views/HandoffOverlayView.swift` | `HandoffFlagTests`, `scripts/check-boundaries.sh`, `DictationUITests` | | Built |
 | Tap to start and stop | M2 | `Keyboard/EzraKeyboard/TopBar.swift`, `Keyboard/EzraKeyboard/ListeningSheetView.swift` | `DictationFlowTests`, `DictationUITests` | | Built |

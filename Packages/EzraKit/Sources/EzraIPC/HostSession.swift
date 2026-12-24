@@ -12,6 +12,9 @@ public final class HostSession {
         case cancel(requestId: UUID)
     }
 
+    /// Only the end of a long dictation is on screen, and text that nobody sees has no reason to be in a file.
+    static let longestWords = 2_000
+
     public private(set) var status: StatusRecord
     private let store: HostStore
     private let post: (DarwinNotification.Kind) -> Void
@@ -23,6 +26,7 @@ public final class HostSession {
     ) {
         self.store = store
         self.post = post
+        try? store.excludeFromBackup()
         status =
             (try? store.readStatus())?.afterRelaunch(hostLaunchId: launchId, at: now)
             ?? StatusRecord(hostLaunchId: launchId, updatedAt: now, setup: .needsModel, canRecord: false)
@@ -69,11 +73,14 @@ public final class HostSession {
     ///
     /// `canRecord` is false while iOS would refuse the microphone. The host then leaves a new request
     /// unacknowledged, and the keyboard opens the app.
-    public func handleIntent(canRecord: Bool, now: Date) -> Command? {
+    ///
+    /// `offersWords` says whether a dictation that starts now will `publish(words:)`. The keyboard hears of it before
+    /// the first audio.
+    public func handleIntent(canRecord: Bool, offersWords: Bool, now: Date) -> Command? {
         deleteFinishedResults(now: now)
         guard let intent = try? store.readIntent() else { return nil }
         guard intent.requestId == status.requestId else {
-            return handleNewRequest(intent, canRecord: canRecord, now: now)
+            return handleNewRequest(intent, canRecord: canRecord, offersWords: offersWords, now: now)
         }
         guard intent.seq > status.ackedSeq ?? 0 else { return nil }
 
@@ -107,7 +114,9 @@ public final class HostSession {
         return intent.createdAt
     }
 
-    private func handleNewRequest(_ intent: IntentRecord, canRecord: Bool, now: Date) -> Command? {
+    private func handleNewRequest(
+        _ intent: IntentRecord, canRecord: Bool, offersWords: Bool, now: Date
+    ) -> Command? {
         guard intent.isActionable(at: now) else { return nil }
         if intent.desired == .record, !canRecord { return nil }
 
@@ -120,6 +129,7 @@ public final class HostSession {
         switch intent.desired {
         case .record:
             status.phase = .preparing
+            status.words = offersWords ? "" : nil
             return .start(requestId: intent.requestId)
         case .finish:
             // Stopped before this host heard about the start.
@@ -166,6 +176,26 @@ public final class HostSession {
         }
     }
 
+    /// For the listening sheet. Nil means that there are no more words in this dictation, and is final.
+    ///
+    /// Words can come late, because nothing waits for them. Those of a dictation that no longer records are ignored.
+    public func publish(words: String?, for requestId: UUID, now: Date) {
+        guard status.requestId == requestId, isRecording, status.words != nil else { return }
+        let words = words.map(Self.end)
+        guard words != status.words else { return }
+        status.words = words
+        save(at: now)
+    }
+
+    /// Starts at a word, if there is one to start at.
+    private static func end(of words: String) -> String {
+        guard words.count > longestWords else { return words }
+        // One character more, to see whether a word starts right at the cut.
+        let end = words.suffix(longestWords + 1)
+        let fromWord = end.drop { !$0.isWhitespace }.drop(while: \.isWhitespace)
+        return String(fromWord.isEmpty ? end.dropFirst() : fromWord)
+    }
+
     /// For the waveform in the keyboard.
     public func writeLevel(_ level: Float, for requestId: UUID) {
         guard isRunning(requestId) else { return }
@@ -191,6 +221,8 @@ public final class HostSession {
 
     @discardableResult
     private func save(at now: Date) -> Bool {
+        // Here and nowhere else, so that nobody who ends a recording can forget the words.
+        if !isRecording { status.words = nil }
         status.updatedAt = now
         defer { post(.statusChanged) }
         return (try? store.writeStatus(status)) != nil
