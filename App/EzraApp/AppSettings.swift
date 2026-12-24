@@ -48,8 +48,15 @@ final class AppSettings {
     var hapticStrength: KeyboardOptions.HapticStrength {
         didSet { defaults.set(hapticStrength.rawValue, forKey: Key.hapticStrength) }
     }
-    /// The colours of the app and the keyboard.
-    var appearance: KeyboardOptions.Appearance {
+    enum Appearance: String {
+        case dark
+        /// Follows the phone's light or dark mode.
+        case system
+        case light
+    }
+
+    /// The colours of the app. The keyboard has those of the app it is used in.
+    var appearance: Appearance {
         didSet { defaults.set(appearance.rawValue, forKey: Key.appearance) }
     }
     /// Off until the user turns it on.
@@ -64,7 +71,7 @@ final class AppSettings {
     /// The choices that the keyboard follows too.
     var keyboardOptions: KeyboardOptions {
         KeyboardOptions(
-            hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength, appearance: appearance,
+            hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength,
             showsKeyboardTest: showsKeyboardTest)
     }
 

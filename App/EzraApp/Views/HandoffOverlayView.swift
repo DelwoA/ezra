@@ -178,7 +178,9 @@ struct HandoffOverlayView: View {
         case .finished(reachedLimit: false): Text("Return to your app to insert it.")
         case .noModel: Text("Dictation needs one. It is downloaded once and then works offline.")
         case .preparingModel:
-            Text("Keep the app open until it is ready. iOS does this once for each model.")
+            library.isAfterUpdate
+                ? Text("iOS does this again after an update. Keep the app open for a minute or two.")
+                : Text("Keep the app open until it is ready. iOS does this once for each model.")
         case .modelReady: Text("Return to your app and tap the microphone again.")
         case .microphoneDenied:
             Text("Allow the microphone in Settings to dictate. Your voice stays on this iPhone.")

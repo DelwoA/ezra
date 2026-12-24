@@ -107,5 +107,10 @@ found=$(swift_files Keyboard Design | matches '(^|[^"])Glossary|TranscriptFormat
 found=$(swift_files Widgets/Shared | matches '(let|var)[[:space:]]+[A-Za-z_]+:[[:space:]]*\[?(String|Substring|AttributedString|Data)' || true)
 [ -z "$found" ] || report "the Live Activity must not carry text" "$found"
 
+# 10. iOS draws a light or dark grey around every keyboard, as the app in front wants it. A keyboard that chooses for
+# itself is a dark slab in a light app, or the other way round.
+found=$(swift_files Keyboard Design | matches 'overrideUserInterfaceStyle|traitOverrides' || true)
+[ -z "$found" ] || report "the keyboard must follow the app in front in light and dark" "$found"
+
 [ "$failed" = 0 ] || exit 1
 echo "Boundaries: ok"
