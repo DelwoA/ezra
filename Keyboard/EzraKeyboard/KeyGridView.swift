@@ -240,7 +240,7 @@ final class KeyGridView: UIView {
         case .layer(.letters): String(localized: "ABC")
         case .layer(.numbers): "123"
         case .layer(.symbols): "#+="
-        case .shift, .delete, .globe: ""
+        case .shift, .delete, .layer(.emoji), .globe: ""
         }
     }
 
@@ -253,6 +253,7 @@ final class KeyGridView: UIView {
             case .locked: "capslock.fill"
             }
         case .delete: "delete.left"
+        case .layer(.emoji): "face.smiling"
         case .character, .space, .enter, .layer, .globe: nil
         }
     }
@@ -564,6 +565,7 @@ final class KeyGridView: UIView {
         case .layer(.letters): String(localized: "Letters")
         case .layer(.numbers): String(localized: "Numbers")
         case .layer(.symbols): String(localized: "Symbols")
+        case .layer(.emoji): String(localized: "Emoji")
         case .character, .space, .enter: title(for: key)
         }
     }
@@ -576,8 +578,8 @@ final class KeyGridView: UIView {
             case .nextLetter, .locked: String(localized: "Turns capitals off")
             }
         case .delete: String(localized: "Deletes the character before the cursor")
-        case .layer: String(localized: "Shows other keys")
-        case .character, .space, .enter, .globe: nil
+        case .layer(.letters), .layer(.numbers), .layer(.symbols): String(localized: "Shows other keys")
+        case .character, .space, .enter, .layer(.emoji), .globe: nil
         }
     }
 
@@ -592,6 +594,7 @@ final class KeyGridView: UIView {
         case .layer(.letters): "key-letters"
         case .layer(.numbers): "key-numbers"
         case .layer(.symbols): "key-symbols"
+        case .layer(.emoji): "key-emoji"
         }
     }
 }
