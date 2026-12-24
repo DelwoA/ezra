@@ -169,7 +169,7 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 
 ### 5.1 Rules
 
-1. Each file has one writer. Only the writer changes or deletes it. Copies in `clipboard/` are the exception for deleting: the keyboard writes each one once and never changes it. Once its time is over, or once its generation is retired, it has no writer any more, and either process may delete it.
+1. Each file has one writer. Only the writer changes or deletes it. Copies in `clipboard/` are the exception for deleting: the keyboard writes each one once and never changes it. It can only move one to the pinned copies and back. Once the time of a copy that is not pinned is over, or once its generation is retired, it has no writer any more, and either process may delete it.
 2. Files describe the wanted or current state, not events. Reading one twice does no harm.
 3. Writes are atomic: write a temporary file, then rename it. `meter.bin` is the exception.
 4. Every JSON file has a version, `v`. A reader ignores versions it does not know. The version stays the same when an optional field is added, or when a field is removed that no current reader needs, because decoding skips fields it does not know.
@@ -194,13 +194,15 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `createdAt`, `expiresAt` |
 | `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `error`, `clipboard` (optional): `isOn` and `generation`, `words` (optional) |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `error`, `ownCopy` (optional), `clipboard` (optional): `isOn`, `generation`, `clearedCount`, `layout`, `hoursKept`, `revision` (the last four optional), `words` (optional) |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt` |
 | `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The keyboard compares the file's modification time, so the last level of a dead host does not look like live audio. |
 
 Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. Two small types beside them, `KeyboardNotice` and `KeyboardFeedback`, decide which message the keyboard shows and what the finger feels.
 
-`hapticStrength` and `showsKeyboardTest` are choices made in the app. They are optional, so an older file still counts, and an app that is older than the keyboard simply does not send them. `clipboard` is a choice too. Nil means that the app has not said anything, and that is not the same as off: see section 5.7. The host keeps the last value it knows when the app passes nil.
+`hapticStrength` and `showsKeyboardTest` are choices made in the app. They are optional, so an older file still counts, and an app that is older than the keyboard simply does not send them. `clipboard` is a choice too. Nil means that the app has not said anything, and that is not the same as off: see section 5.7. The host keeps the last value it knows when the app passes nil. In `clipboard`, `layout` is `cards` or `list`, and `hoursKept` is 1, 24 or 168. If one of them is missing, or holds something that only a later build knows, it counts as cards and 24 hours. `revision` goes up when the user changes one of them, because the generation stays the same then, and somebody has to tell which of two choices is the newer one. `clearedCount` is iOS's count at the last Clear all, and the switch keeps it. Nil means that the user has never cleared the history in the app, or that the app is older and does not send it.
+
+`ownCopy` is iOS's count after the last copy that the app itself has made. Nil means that it has made none. The keyboard needs it to know what a quick read proves: see section 5.7. It is a number, and says nothing about the copy.
 
 `words` is the text of a dictation while it is being recorded, for the listening sheet only. Nobody ever inserts it, and no other file keeps it.
 
@@ -219,6 +221,7 @@ The host marks the folder `ipc/` as left out of backups, where a copy of a text 
 
 ```
 <App Group>/clipboard/<generation>/recent/<time>-<UUID>.txt     keyboard, one copy
+<App Group>/clipboard/<generation>/pinned/<time>-<UUID>.txt     keyboard, one copy that stays
 <App Group>/clipboard/.<UUID>/                                  a retired generation that is being deleted
 <keyboard's own folder>/clipboard/state.json                    keyboard, holds nothing that was copied
 ```
@@ -226,10 +229,12 @@ The host marks the folder `ipc/` as left out of backups, where a copy of a text 
 | Part | Meaning |
 |---|---|
 | A copy | Plain UTF-8 text. It is written under a hidden name, `.<name>.tmp`, and then renamed, so a reader sees all of it or nothing. It never changes after that |
-| `<time>` | Milliseconds since 1970, when the copy was added. It comes first in every name, so whoever erases reads names only |
+| `<time>` | Milliseconds since 1970, when the copy was added, or when it was pinned or unpinned. It comes first in every name, so whoever erases reads names only |
+| `<UUID>` | The copy itself. It stays the same when the copy is pinned or unpinned, so a card on the screen keeps its name |
+| `pinned/` | Made with the first pin. No sweep looks into it |
 | The end of the name | The kind, which is also the version. A new format gets a new ending. A build that does not know it does not show the file, and still erases it on time |
 | `<generation>` | Also a time and a UUID. The app starts a new one each time the user switches the history on or off or clears it, and that retires every older one. A new generation is always later than the last one, also after the clock was set back |
-| `state.json` | `generation`: the newest one that a keyboard has followed. `change`: the count of the last copy that was dealt with. `isDone`: whether Ezra has finished with it. `name`: the file that was meant for it |
+| `state.json` | `generation`: the newest one that a keyboard has followed. `change`: the count of the last copy that was dealt with. `isDone`: whether Ezra has finished with it. `name`: the file that was meant for it. `freedBy`: the count of the copy whose read has shown that iOS does not ask. Nil if iOS may ask, and in a file from an older build |
 
 The folder of a generation and the folder of `state.json` are left out of backups. The copies and `state.json` are written with complete file protection.
 
@@ -253,7 +258,7 @@ idle -> preparing -> recording -> transcribing -> ready
 - **New request:** the latest `requestId` wins, and the host cancels the earlier one.
 - **Is the host there?** When the keyboard appears, it reads `status.json`, then posts a probe notification. A running host updates `updatedAt`. The keyboard can then show the right route before the user taps. A host answers only while it could start the microphone, or while a dictation is running. It could start the microphone while it is on screen or has a session. `canRecord` says the same in the file: when a session ends, the host writes `false` at once, so a keyboard on screen does not go on showing "Ready".
 
-**Links:** the keyboard opens the app with `<scheme>://dictate?id=<requestId>` for a handoff, or `<scheme>://open?page=<page>` for a page (`setup`, `models`, `customize`, `glossary`). Any app can open such links. The first starts nothing unless a matching intent waits, and the second only changes what the app shows. Both are a `HandoffLink`, so neither exists while the feature flag is off.
+**Links:** the keyboard opens the app with `<scheme>://dictate?id=<requestId>` for a handoff, or `<scheme>://open?page=<page>` for a page (`setup`, `models`, `customize`, `glossary`, `clipboard`). Any app can open such links. The first starts nothing unless a matching intent waits, and the second only changes what the app shows. Both are a `HandoffLink`, so neither exists while the feature flag is off.
 
 While a request is in progress, the keyboard reads the files every 200 ms and sends a probe every second. After 3.5 seconds without a sign of life it says that the app stopped.
 
@@ -310,17 +315,25 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 
 | What happens | What the next reader sees | Result |
 |---|---|---|
-| Keyboard dies before it saves `state.json` | The old one | The copy is still new, and opening the clipboard reads it |
+| Keyboard dies before it saves `state.json` | The old one | The copy is still new. Opening the clipboard reads it, and if iOS does not ask, so does the next keyboard by itself |
 | Keyboard dies after that, before or during the read, or while iOS asks | `isDone` is false, and there is no file | The copy is offered and only read on a tap. So a copy that ends the keyboard cannot end every keyboard |
+| The same, and the keyboard knew that iOS does not ask | No `freedBy`, because it is taken away in the write before the read, and only the end of the read gives it back | The next keyboard reads nothing by itself until a new copy was read quickly again. So if iOS has begun to ask, and the user closes the keyboard instead of answering, the question does not come back by itself |
+| Keyboard dies in a private field, before it has noted the copy there | The copy is still new | The next field that is not private adds it, if iOS does not ask |
+| App dies after the user has copied something in it, before it says so. Or `status.json` cannot be written | An old `ownCopy`, or none | The keyboard takes a quick read of that copy for a proof. It then reads the next foreign copy by itself, and iOS asks once. That read is slow, so it is the only one. If the word comes later, the next look takes the proof back |
 | Keyboard dies while it writes a copy, or before the rename | A hidden file | Never shown. A sweep deletes it after 10 minutes. The copy is offered |
 | Keyboard dies after the rename, before it saves `isDone` | The file, and `isDone` is false | The copy is shown and also offered. A tap gives one card, because equal texts are one |
+| Keyboard dies or goes away after a copy has joined by itself, before it has filled the symbol of its button | The file | The copy is there without its sign. The next opening shows its card among the others |
 | The same, and then Clear all in either process, or the card is deleted | No file, and `isDone` is true | Nothing comes back |
 | Keyboard dies between saving a repeated text and deleting its older file | Two files with one text | Shown once. The next load deletes the older one |
+| Keyboard dies while it pins, before the rename | The copy among the recent ones, and perhaps an empty `pinned/` | It is not pinned, and the user can hold it again |
+| Keyboard dies after the rename, for a pin or an unpin | The copy in its new place | Done. There is no moment in which it is in both places or in none |
 | Keyboard dies in the middle of its own Clear all | `isDone` is true, and some copies are left. Or nothing has happened yet | They are shown, and the user can tap again |
 | Keyboard dies while it makes the folder of a generation, or before it notes the generation | A part of the folder, or all of it, and the old `state.json` | The next keyboard finishes the folder and notes it. Nothing is saved before both are there |
 | App dies before it has saved the user's choice | Everything as before | The switch in the app still shows the old choice, and the user can tap again |
 | App dies after saving the user's choice, before publishing it | The old status, and the folder | The app publishes and erases each time it comes to the screen. Until then the keyboard goes on |
 | App dies after publishing, before erasing | The new status, and the old folder | The keyboard erases it when it follows the new status. The app does it too when it next comes to the screen |
+| App dies after saving another form or another time, before publishing it | The old status | The keyboard goes on with the old choice until the app next comes to the screen |
+| The same choice is lost, because iOS had not written the settings to the disk yet | The same generation with a lower `revision` in the settings, and the new one in `status.json` | A visit takes the one with the higher `revision` and saves it |
 | The iPhone goes off after the app has published, before iOS has written the app's settings to the disk. Or the settings are lost, or this build cannot read the choice in them | An older choice in the settings, or none, and the new one in `status.json` | A visit takes the newer of the two and saves it. So an "off" that is in `status.json` is not taken back, and the switch does not show "off" while the keyboard keeps copies |
 | The same, but the app could not write the new choice to `status.json`, or it started again before the first unlock and could not read it there | The older choice, and no folder | The older choice counts, because nothing else is left. If that is "on", the switch shows "on" while the keyboard says "off" and keeps nothing. Off and on again repairs it. If the iPhone went off before the app had erased the folder, the old history goes on, and a keyboard that has not followed that "on" yet begins an empty one |
 | The app starts before the iPhone was unlocked for the first time since its restart | iOS answers as if nothing had been saved | The app publishes no choice, and the lack of one erases nothing. It reads its settings again when it comes to the screen, before it erases anything |
@@ -329,13 +342,29 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | The same, and no keyboard has followed that "on" yet | "On", for a generation without a note | The keyboard begins an empty history, although the user has switched it off. The app knows that it could not finish. Its next successful visit ends this |
 | Neither can be done | Everything as before | The page says so, with "Try again". It never says "erased" then |
 | The signal is lost | The old options in the keyboard | A save fails, because the folder is gone, except in the next row. The keyboard reads the status again when it next appears |
-| iOS pauses a keyboard while it begins a generation, before it makes the folder. The app retires that generation and finds nothing to erase | "On" in the keyboard, a folder, and a note in `state.json`, for a generation that is retired | The keyboard keeps copies in it until it reads the status again. Then it erases them. The app does it too when it next comes to the screen, and the 24 hours hold in any case. So a keyboard has to read the status before its first look each time it appears |
+| iOS pauses a keyboard while it begins a generation, before it makes the folder. The app retires that generation and finds nothing to erase | "On" in the keyboard, a folder, and a note in `state.json`, for a generation that is retired | The keyboard keeps copies in it until it reads the status again. Then it erases them. The app does it too when it next comes to the screen, and the time of each copy holds in any case. So a keyboard has to read the status before its first look each time it appears |
 | A keyboard that iOS had paused follows an old status | A newer generation | It erases only what is older than the generation it knows, and once a keyboard has noted the newer one, `state.json` stops it from beginning the old one. The history of the other keyboard stays |
 | The history is switched off or erased, or something else is copied, while iOS asks | Another `state.json`, or another count | The text is dropped |
+| The user clears everything in the app, and no keyboard has seen the last copy yet | `clearedCount`, and a lower count in `state.json` | The first keyboard that follows the new generation notes that count as finished, so the copy is neither read nor offered. The next copy is new. If the keyboard dies before it has saved that, the next one does the same again |
+| The same, and the app dies before publishing it. The keyboard goes on and keeps later copies | A `clearedCount` that is lower than the count in `state.json` | The higher one stays, and is finished. So the later copies, which the next visit of the app erases, do not come back |
+| The same, and the phone restarts before a keyboard follows it | A lower count, and the same copy | The copy is offered and not read |
+| The same, and the user switches the history off and on before a keyboard follows it | The `clearedCount` of the Clear all, in the generation of the switch | The copy is neither read nor offered. A copy made after Clear all has a higher count and joins |
+| The user switches the history off and on, and the phone has restarted since the last Clear all | A `clearedCount` from before the restart, which can be higher than every count now | The last copy is offered and not read. The next copy is new again |
 | One keyboard saves while another clears everything | `isDone`, which Clear all saves before it lists the files. A save looks again after the rename | The copy is deleted by one of the two |
+| Two keyboards look in the same second and both find a new copy | One or two reads, and one or two files | One card. If both have read, both show their sign |
 | Two keyboards save the same text | Two files | Shown once, and the older one is deleted |
+| One keyboard pins a text while another saves the same text | One file in each place | Shown once. The pinned one stays, and the other is deleted |
+| Two keyboards pin or unpin the same copy | One rename wins | The other one finds it there already, or fails and shows what is there now |
+| One keyboard unpins a copy while another loads the history, after it has read the pinned ones | The same UUID in both places | The load knows it and leaves the file alone. The copy is shown as pinned until the next load |
+| Two keyboards pin two copies, and there was room for one | 21 pinned copies | All are shown. No pinned copy is ever dropped, and the next pin is refused |
+| A copy is pinned while its time ends, or while another keyboard erases it | No file under the old name | The pin fails, and the card is gone |
+| A copy is pinned while the app retires its generation | No folder | The pin fails. `pinned/` is made without the folders above it, so a retired generation does not come back |
 | Two keyboards save `state.json` in the same few milliseconds | The last one | At worst one copy is read, offered or dropped once more than needed |
 | The app sweeps while the keyboard saves | An old name goes, a new one stays | They never touch the same file |
+| The user chooses a shorter time, and the signal is lost | The longer time in the keyboard | The app has erased what is over the new time. Copies that come later may stay longer than chosen, until the keyboard reads the status the next time it appears |
+| The user chooses a longer time, and the signal is lost | The shorter time in the keyboard | Its next sweep would erase copies that the user has just chosen to keep, and nothing brings them back. So each time a keyboard appears, it has to read the status and call `follow` before it sweeps or shows the history |
+| A copy that is over its time cannot be deleted | The copy, until a sweep succeeds | The page in the app says that it could not finish. Each sweep tries again |
+| Nobody has said how long copies stay: the app starts before the first unlock, or the keyboard finds no `clipboard` | Nil | A sweep takes the longest time, 7 days, so that nothing is erased too early |
 | A sweep, an erase or a status comes twice | Nothing left to do | No effect |
 | The phone restarts | A lower count, and the same copy | The copy is offered and not read |
 | The clock is set back | A copy dated in the future | More than a minute: erased, because nobody knows how old it is |
@@ -344,8 +373,10 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | The phone is locked | Names, and files that cannot be read | "Cannot be read now". Nothing is written, so nothing is lost |
 | Full Access is switched off | The keyboard can only read the App Group (section 3.1) | It adds nothing and can erase nothing. It does not show what is over its time, but only the app can erase it: by a sweep, Clear all or switching the history off |
 | One copy cannot be read | The others | It is left out and left alone, and expires by its name |
-| App updated, and the old keyboard still runs | A field it does not know | It goes on, and has no clipboard |
+| App updated, and the old keyboard still runs | Fields it does not know | It goes on. A build from before the clipboard has none. One from before the pinned copies does not show them and leaves them alone, shows cards, and erases the others after 24 hours |
 | New keyboard, and a status from an older app | No `clipboard` | The app has not said anything: nothing is kept, and only what is over its time is erased |
+| New keyboard, and a status from an app that knows neither the form nor the time | No `layout`, `hoursKept`, `revision`, `clearedCount` or `ownCopy` | Cards, and 24 hours. After Clear all, a copy that no keyboard has seen counts as new. Without `ownCopy`, a copy made in the app can pass for a proof, as above |
+| `state.json` from an older build | No `freedBy` | iOS may ask, so nothing is read by itself until a quick first read |
 | An older build without a clipboard is installed over this one | It knows nothing of the folder | The copies stay on the disk until a build with a clipboard runs again. Only deleting the app erases them before that |
 
 ### 5.6 How long data is kept
@@ -361,9 +392,10 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | The same words in the keyboard's memory | When the text arrives, or the dictation ends in another way, or the keyboard leaves the screen |
 | Result text | When the receipt shows delivery, or after 10 minutes |
 | Receipt | By the keyboard, once its result is gone |
-| Copied text and links | 24 hours after they were added, each on its own. At most 50. All of them at once by Clear all, and by switching the history off |
+| Copied text and links | 24 hours after they were added, or the 1 hour or 7 days that the user has chosen, each on its own. At most 50. All of them at once by Clear all, and by switching the history off |
+| Pinned copies | When the user unpins them (then their time starts again) or deletes them. All of them by Clear all in the app, and by switching the history off. Clear all in the keyboard leaves them. At most 20 |
 | Half a copy, after a crash | After 10 minutes |
-| Which copy was seen last (`state.json`) | Kept until the keyboard is deleted. It is a count and a file name, and never what was copied |
+| Which copy was seen last (`state.json`) | Kept until the keyboard is deleted. It is two counts and a file name, and never what was copied |
 
 A copy goes when it is due if the keyboard is on the screen then. Otherwise it goes as soon as the keyboard or the app is next opened, whichever comes first, and whatever the app has said about the history. Neither runs in between, so until then the file is there and nobody shows it. Without Full Access only the app can erase, so then the copy waits until the app is opened.
 
@@ -373,25 +405,47 @@ The host deletes results, so if iOS kills it first, the text stays until its nex
 
 The keyboard reads iOS's clipboard and writes the history. The app can only switch it on and off and erase it. `ClipboardClient` decides for the keyboard: it gets plain facts that iOS gives without asking the user, and says whether to read. It never touches `UIPasteboard`. `ClipboardHost` decides for the app: the order of its steps, and whether something is left to do. It erases with `ClipboardEraser`, which reads names, and never what was copied.
 
-**Nobody can switch it on yet.** The app has the page (`ClipboardSettingsView`), but no row and no link leads to it, because the keyboard has no panel to show the copies. Both come in a later pull request. The app already erases what is over its time at each visit.
+**When the keyboard looks.** `ClipboardKeeper` decides that, and what the panel shows. The controller only says when the keyboard appears and goes, when the panel opens and closes, when the listening sheet covers everything, and for each new copy what is around the keyboard (`ClipboardSurroundings`).
+
+- It looks when the keyboard appears, once a second until it goes, when the panel opens, and when the user taps the offer. Behind the listening sheet it does not look, so that nothing disturbs a dictation, and it catches up afterwards with the last copy. While the history is off, it does not look at all.
+- The look each second asks iOS for the count and the number of items only. If both are as before, and the app has said nothing new about its own copy, it ends there and opens no file. Otherwise it asks for the types too. That takes 1 to 3 ms on an iPhone and asks the user nothing.
+- Several copies within one second count as one: iOS only has the last.
+- Only one look runs at a time, because iOS can keep a read waiting for the user's answer as long as he likes. Meanwhile the panel shows what is kept. An answer that comes after the panel has closed changes only the files, and a panel that has closed before iOS was asked reads nothing. If it closed in the last moment, after `state.json` was saved, the copy is unfinished and is offered the next time. Where iOS does not ask, the read goes on all the same, because giving up there would also give up the knowledge that iOS does not ask.
+- When a copy has joined, the keeper tells the controller once (`onJoin`). Nothing that was copied goes along.
+- Copies that are due are erased when the keyboard appears, also while the history is off. After that it waits for the next one, but never longer than 60 seconds, so that a changed clock is noticed.
+- The texts are in memory only while the panel is open, and for the moment in which a new copy is compared with the others and saved.
+- `Pasteboard` in the keyboard is the only file that asks iOS, on a queue of its own, so that no key waits for a copy.
 
 **When a copy is read.** iOS counts the changes of its clipboard, and `state.json` holds the count of the last copy that was dealt with:
 
-| The count now is | Meaning | The keyboard appears | It looks once a second while the clipboard is open | The user opens the clipboard | The user taps the offer |
+| The count now is | Meaning | The keyboard appears | It looks once a second while it is on the screen | The user opens the clipboard | The user taps the offer |
 |---|---|---|---|---|---|
-| higher, or nothing is remembered | A new copy | | Offers it | Reads it | Reads it |
+| higher, or nothing is remembered, and iOS may ask | A new copy | | Offers it | Reads it | Reads it |
+| higher, and iOS does not ask | A new copy | Reads it | Reads it | Reads it | Reads it |
+| higher, iOS does not ask, and the field is private | A new copy | Offers it | Offers it | Reads it | Reads it |
 | the same, not finished | A crash, a refusal or a full disk | Offers it | Offers it | Offers it | Reads it |
 | the same, finished | Kept, erased or left out | | | | |
 | lower | The iPhone was restarted, and the copy is from before | Offers it | Offers it | Offers it | Reads it |
 
 **A copy that was dealt with is never read again without a tap.** This is what keeps an erased copy from coming back, and it is why `state.json` is saved before the read and not after it.
 
+**Whether iOS asks.** No app can see that setting, so the keyboard concludes it from what a read does. A wrong conclusion costs the user one tap or one question:
+
+- **It takes one proof:** the first read of a copy from another app that gives a text in less than half a second. A question on the screen takes longer: on an iPhone a read took 0.03 seconds without one, and 2.5 with one.
+- **No proof:** a copy that the app itself has made (`ownCopy`), because iOS never asks for those. A second read of the same copy, because the user has allowed that one already. A read that gives nothing, or spaces. Any read by a caller that does not say what is around it.
+- **It ends at once** when a read is slow or refused, also if the text comes too late to be kept. So if the user lets iOS ask again, there is one question that nobody has tapped for, and no second one. A slow copy from a Mac nearby does the same, and the next opening brings the freedom back.
+- **Even then nothing is read by itself** if an app has marked it as secret, if the count is not higher than the last one, or in a private field: one that says it is for a password, a code or the number of a card. The copy is then noted, and offered in the next field too. Most apps do not say what their fields are for, so no text for the user promises this.
+
 - **Never read, not even on a tap:** a copy that an app marks with a type name as secret, temporary or made by a machine, and one without text or a link. iOS has marks of its own (it expires, it stays on this iPhone, it is concealed), but no way for another app to read them. So a copy that has only those is read and kept.
 - **Not kept:** more than 30,000 bytes, and spaces alone.
 - **Most passwords have no mark,** also those from password apps. Ezra keeps them like any other text. A test holds this, so that no text for the user promises more.
-- **An emptied clipboard** takes its copy out of the history, if the count is the remembered one or the next. Password apps empty it after a while. This is a help and no promise: if something else is copied before the next look, nobody can tell.
+- **An emptied clipboard** takes its copy out of the history, if the count is the remembered one or the next. Password apps empty it after a while. If the file cannot be deleted, each look tries again as long as the clipboard stays empty. This is a help and no promise: if something else is copied before the next look, nobody can tell.
 
-**On, off and Clear all.** Each makes a new generation (`ClipboardOptions`). The app saves the choice, publishes it, and erases, in this order (`ClipboardHost.change`). A step that fails does not stop the next one. Each time the app comes to the screen, it publishes the choice again, deletes what is over its time, and erases (`ClipboardHost.visit`). Two visits in a row change nothing. The keyboard makes the folder of a generation once and notes it in `state.json`. If the folder is gone later, the generation is retired, and the history is off until the app names a new one. A save never makes a folder.
+**Pinned copies** come first, and have no time. Pinning is one rename into `pinned/` with a new time and the same UUID, and unpinning is one rename back. The 21st is refused, because dropping another one would lose what the user chose to keep. A text that is pinned is not added a second time when it is copied again. An emptied clipboard does not take a pinned copy. Clear all in the keyboard erases the others. Clear all in the app erases everything, because the app does not open copies and could not say what it had left. A copy that was unpinned is like any other again, also for an emptied clipboard: Ezra finds it by its UUID.
+
+**Form and time.** `layout` and `lifetime` in `ClipboardOptions` belong to the user and not to a generation, so Clear all and the switch keep them. Another time counts for the copies that are there, because their names hold when they came. The app erases what is over it at once, and asks before it makes the time shorter. The keyboard does it at its next sweep.
+
+**On, off and Clear all.** Each makes a new generation (`ClipboardOptions`). Clear all also sends iOS's count (`clearedCount`), so that what is on the clipboard then does not join the new history by itself, also if no keyboard has seen it. The switch sends no count of its own, because the page says that the last copy joins after it. It passes on the one of the last Clear all, which perhaps no keyboard has seen yet. The app saves the choice, publishes it, and erases, in this order (`ClipboardHost.change`). A step that fails does not stop the next one. Each time the app comes to the screen, it publishes the choice again, deletes what is over its time, and erases (`ClipboardHost.visit`). Two visits in a row change nothing. The keyboard makes the folder of a generation once and notes it in `state.json`. If the folder is gone later, the generation is retired, and the history is off until the app names a new one. A save never makes a folder.
 
 ## 6. Flows
 
@@ -581,7 +635,7 @@ Trust is built in four layers: architecture, static checks, real verification, t
 |---|---|
 | `swift format lint --strict` | Code is not formatted. The tool comes with Xcode 27.2; nothing to install. |
 | `swift test` in `EzraKit`, `EzraWhisperKit` and `EzraLlama` | A unit test fails |
-| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting` (and `AVFAudio` in `MicrophoneTest.swift` only, which may not store or log anything), opens a link outside `HostLauncher.swift`, chooses its own light or dark mode, uses the glossary or formatter, or names `UIPasteboard` outside `Pasteboard.swift`. The app names a type that can read the clipboard history. A file of the clipboard writes to a log, or writes to the disk without complete file protection. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`, or llama.cpp outside `EzraLlama`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests, except the address of the framework in the `Package.swift` of `EzraLlama`. Code outside `EzraWhisperKit` relaxes a concurrency check. |
+| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting` (and `AVFAudio` in `MicrophoneTest.swift` only, which may not store or log anything), opens a link outside `HostLauncher.swift`, chooses its own light or dark mode, uses the glossary or formatter, or names `UIPasteboard` outside `Pasteboard.swift`. The app names a type that can read the clipboard history, or reads iOS's clipboard. A file of the clipboard writes to a log, or writes to the disk without complete file protection. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`, or llama.cpp outside `EzraLlama`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests, except the address of the framework in the `Package.swift` of `EzraLlama`. Code outside `EzraWhisperKit` relaxes a concurrency check. |
 | `check-colors.sh` | A colour of the keyboard's `Theme`, or a way of making a colour in `Design`, crashes when iOS asks for it off the main thread. A way of making a colour gives the same one in light and dark mode. Code outside `PaletteColors.swift` makes a colour that follows light and dark mode |
 | `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |
 | `xcodegen generate` and two Release builds, for the Simulator and for an iPhone | The project does not build without signing. The checks below look at the app for an iPhone, because it is the one that ships |
@@ -644,8 +698,8 @@ M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IP
 | Text goes into the wrong field | Field check, then the chip |
 | Full Access worries users | Plain explanation, no keyboard network code, checked by script |
 | A name conflict forces a rename | One identity file |
-| The clipboard history keeps a password, because most password apps do not mark their copies | Off until the user turns it on, after a text that says so. A copy is read only on a tap, and erased after 24 hours |
-| The clipboard history brings back what was erased, or outlives its 24 hours | One file for each copy, with its time in its name; generations; a crash walk and a test for each step (section 5.5) |
+| The clipboard history keeps a password, because most password apps do not mark their copies | Off until the user turns it on, after a text that says so. Until the user has told iOS not to ask, a copy is read only when the user opens the clipboard. In a private field none is read by itself. Erased after 24 hours, or the time that the user has chosen |
+| The clipboard history brings back what was erased, or outlives its time | One file for each copy, with its time in its name; generations; a crash walk and a test for each step (section 5.5) |
 | A language model does not fit beside Whisper on 4 GB, or is too slow | The test page measures it first; then a smaller speech model, or no language model on those phones |
 | A model publisher changes or removes files | Pinned commits and hashes; a mirror needs a manifest change only |
 
@@ -670,6 +724,6 @@ M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IP
 | 15 | `small.en` for every phone from the iPhone 12 on; the large model is optional from 8 GB | One default to measure and support |
 | 16 | llama.cpp for language models, from the official framework | MIT licence, runs Qwen3.5 on the processor and on Metal, and needs no toolchain of our own |
 | 17 | Measure a language model on an iPhone before building on it | Memory beside Whisper and speed on an iPhone 12 are unknown, and a feature that needs them could be wasted work |
-| 18 | Off until the user turns the clipboard history on, 50 copies, 24 hours each | It holds passwords, addresses and private messages. The time protects more than the number |
+| 18 | Off until the user turns the clipboard history on, 50 copies, 24 hours each unless the user chooses 1 hour or 7 days, and 20 pinned ones without a time | It holds passwords, addresses and private messages. The time protects more than the number |
 | 19 | One file for each copy, with its time in its name, and no list or database | Nothing is ever rewritten, so no process can wipe or revive what another one did, and the app can erase on time without opening a copy |
 | 20 | A generation of the clipboard history has an order, and not only a UUID | iOS can pause a keyboard at any point. One that goes on with old news must not erase a newer history |

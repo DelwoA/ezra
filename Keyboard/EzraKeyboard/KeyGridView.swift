@@ -254,7 +254,9 @@ final class KeyGridView: UIView {
             }
         case .delete: "delete.left"
         case .layer(.emoji): "face.smiling"
-        case .character, .space, .enter, .layer, .globe: nil
+        // Only beside the space bar there is room for a word.
+        case .enter: layout.keys.contains(.space) ? nil : "return.left"
+        case .character, .space, .layer, .globe: nil
         }
     }
 

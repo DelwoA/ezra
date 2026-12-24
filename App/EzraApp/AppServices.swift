@@ -8,6 +8,7 @@ import EzraWhisperKit
 import Foundation
 import Observation
 import SwiftUI
+import UIKit
 
 /// Everything that lives as long as the app.
 @Observable
@@ -157,11 +158,27 @@ final class AppServices {
         openURL(.appSettings)
     }
 
-    /// Switches the clipboard history on or off, or clears it with `isOn: true`. Erases what was kept until now.
-    func changeClipboard(isOn: Bool) {
+    /// Erases what was kept until now, and the history stays on. iOS tells the count without asking the user.
+    func clearClipboard() {
+        changeClipboard(isOn: true, clearedCount: UIPasteboard.general.changeCount)
+    }
+
+    /// Switches the clipboard history on or off. Erases what was kept until now.
+    func changeClipboard(isOn: Bool, clearedCount: Int? = nil) {
         guard let clipboard else { return }
         isClipboardUnfinished = !clipboard.change(
-            isOn: isOn, after: settings.clipboard, now: .now, save: { settings.save($0) },
+            isOn: isOn, after: settings.clipboard, clearedCount: clearedCount, now: .now,
+            save: { settings.save($0) }, publish: { publishStatus() })
+    }
+
+    /// Changes how the copies look, or how long they stay. A shorter time erases at once what is older. Does nothing
+    /// while the user has not chosen whether there is a history.
+    func changeClipboard(
+        layout: ClipboardOptions.Layout? = nil, lifetime: ClipboardOptions.Lifetime? = nil
+    ) {
+        guard let clipboard, let saved = settings.clipboard else { return }
+        isClipboardUnfinished = !clipboard.change(
+            saved, layout: layout, lifetime: lifetime, now: .now, save: { settings.save($0) },
             publish: { publishStatus() })
     }
 

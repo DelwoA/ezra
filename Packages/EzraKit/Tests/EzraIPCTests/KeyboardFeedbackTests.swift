@@ -102,7 +102,8 @@ import Testing
             (.inserted, .undo), (.undo, .failed), (.letter, .menuOpened), (.functionKey, .menuOpened),
             (.menuOpened, .menuItem), (.menuOpened, .menuChosen), (.menuItem, .menuItem),
             (.menuItem, .menuChosen), (.menuItem, .menuCancelled), (.menuChosen, .letter),
-            (.functionKey, .menuItem),
+            (.functionKey, .menuItem), (.functionKey, .clipInserted), (.clipInserted, .clipInserted),
+            (.clipInserted, .delete), (.clipsErased, .functionKey),
         ] as [(Event?, Event)])
     func whatComesNextIsAwake(event: Event?, next: Event) throws {
         let feedback = KeyboardFeedback()

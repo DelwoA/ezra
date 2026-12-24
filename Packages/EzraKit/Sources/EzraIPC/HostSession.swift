@@ -62,6 +62,12 @@ public final class HostSession {
         save(at: now)
     }
 
+    /// The user has copied something in the app itself. `count` is what iOS's clipboard says after that.
+    public func publish(ownCopy count: Int, now: Date) {
+        status.ownCopy = count
+        save(at: now)
+    }
+
     /// iOS is about to end this process. A crash leaves this out, and then the next launch or the keyboard's
     /// probe finds the same thing out later.
     public func terminate(now: Date) {

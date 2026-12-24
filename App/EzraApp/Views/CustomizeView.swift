@@ -3,9 +3,12 @@ import EzraIPC
 import SwiftUI
 
 struct CustomizeView: View {
+    /// The pages that the keyboard can open too.
+    enum Page: Hashable { case glossary, clipboard }
+
     let services: AppServices
-    /// Also set by the keyboard's shortcut.
-    @Binding var showsGlossary: Bool
+    /// Also set by a link from the keyboard.
+    @Binding var openPage: Page?
     let showModels: () -> Void
 
     var body: some View {
@@ -35,6 +38,8 @@ struct CustomizeView: View {
                     glossary
                 }
                 .themedRows()
+
+                Section { clipboard }.themedRows()
 
                 Section {
                     Toggle("Keyboard and dictation haptics", isOn: $settings.hapticsEnabled.animation())
@@ -98,7 +103,7 @@ struct CustomizeView: View {
                     Text("For testing")
                 } footer: {
                     Text(
-                        "The keyboard test adds Test to the \"…\" button of the keyboard. It listens for about two seconds to find out whether the keyboard can record without this app, and shows how much memory the keyboard uses. No sound is kept or sent."
+                        "The keyboard test adds Test to the \"…\" at the top of the keyboard's clipboard. It listens for about two seconds to find out whether the keyboard can record without this app, and shows how much memory the keyboard uses. No sound is kept or sent."
                     ).themedFooter()
                 }
                 .themedRows()
@@ -120,24 +125,46 @@ struct CustomizeView: View {
             .endsAboveTabBar()
             .themedPage()
             .navigationTitle("Customize")
-            .navigationDestination(isPresented: $showsGlossary) {
-                GlossaryView(library: services.glossary)
+            .navigationDestination(item: $openPage) { page in
+                switch page {
+                case .glossary: GlossaryView(library: services.glossary)
+                case .clipboard: ClipboardSettingsView(services: services)
+                }
             }
         }
     }
 
     private var glossary: some View {
+        row(
+            "Glossary", "Corrects names and terms after transcription",
+            Badge("\(services.glossary.entries.count) entries", tone: .accent), opens: .glossary
+        )
+        .accessibilityIdentifier("glossary")
+    }
+
+    private var clipboard: some View {
+        let isOn = services.settings.clipboard?.isOn == true
+        return row(
+            "Clipboard", "Keeps what you copy, to insert it again with a tap",
+            isOn ? Badge("On", tone: .accent) : Badge("Off", tone: .neutral), opens: .clipboard
+        )
+        .accessibilityIdentifier("clipboard-settings")
+    }
+
+    /// A row that opens a page, and says what matters most about it.
+    private func row(
+        _ title: LocalizedStringKey, _ detail: LocalizedStringKey, _ badge: Badge, opens page: Page
+    ) -> some View {
         Button {
-            showsGlossary = true
+            openPage = page
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Glossary")
-                    Text("Corrects names and terms after transcription")
-                        .font(.footnote).foregroundStyle(EzraTheme.muted)
+                    Text(title)
+                    Text(detail).font(.footnote).foregroundStyle(EzraTheme.muted)
                 }
                 Spacer()
-                Badge("\(services.glossary.entries.count) entries", tone: .accent)
+                badge
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold)).foregroundStyle(EzraTheme.muted)
                     .accessibilityHidden(true)
@@ -145,7 +172,6 @@ struct CustomizeView: View {
             .contentShape(.rect)
         }
         .foregroundStyle(EzraTheme.text)
-        .accessibilityIdentifier("glossary")
     }
 
     @ViewBuilder private var microphone: some View {

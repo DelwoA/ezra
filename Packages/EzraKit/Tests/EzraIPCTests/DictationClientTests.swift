@@ -609,7 +609,7 @@ import Testing
         #expect(id == (isValid ? UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F") : nil))
     }
 
-    @Test(arguments: [AppPage.setup, .models, .customize, .glossary])
+    @Test(arguments: [AppPage.setup, .models, .customize, .glossary, .clipboard])
     func aPageLinkOpensItsPageAndStartsNothing(page: AppPage) throws {
         let link = try #require(TwoProcesses().client.link(to: page))
         #expect(HandoffLink.page(in: link.url, scheme: "test") == page)

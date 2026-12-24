@@ -87,6 +87,29 @@ private let phone = Phone(width: 390, isUpright: true)
     }
 }
 
+@Suite struct HoldItemTests {
+    /// Catches a letter that VoiceOver no longer reads, or that the UI tests no longer find.
+    @Test func aLetterIsDrawnSpokenAndNamedAsItself() {
+        let item = HoldItem(character: "É")
+        #expect(item.title == "É")
+        #expect(item.spoken == "É")
+        #expect(item.identifier == "row-É")
+        #expect(item.isCharacter)
+        #expect(item.symbol == nil && !item.isDestructive)
+    }
+
+    /// Catches a copied text that is read aloud, or that is in the name of an element, which every tool for
+    /// accessibility can read.
+    @Test func aCopiedTextIsOnlyDrawn() {
+        let copied = "a made-up password"
+        let item = HoldItem(title: copied, spoken: "Last copy", place: 1)
+        #expect(item.title == copied)
+        #expect(item.spoken == "Last copy")
+        #expect(item.identifier == "row-1")
+        #expect(!item.isCharacter, "a word would be spelled out")
+    }
+}
+
 @Suite struct HoldRowTests {
     /// Catches a bar that iOS cuts off at an edge, that covers the held key, or whose items are too narrow to hit.
     @Test(arguments: Phone.all)
@@ -121,6 +144,64 @@ private let phone = Phone(width: 390, isUpright: true)
         let n = try phone.held(.character("n"))
         #expect(abs(n.row.frame.midX - n.frame.midX) < 0.01)
         #expect(n.row.itemAboveKey == 1)
+    }
+}
+
+/// The two items over a card of the clipboard: 112 by 44 points, above a card in three columns.
+@Suite struct CardRowTests {
+    private static let cards = [320, 390, 440].flatMap { width in
+        [0, 1, 2].flatMap { column in
+            // The first row starts right below the bar.
+            [48, 133].map { y in
+                let cardWidth = (width - 28) / 3
+                return (
+                    width: width,
+                    frame: CGRect(x: 8 + (cardWidth + 6) * column, y: y, width: cardWidth, height: 79)
+                )
+            }
+        }
+    }
+
+    /// Catches a bar that iOS cuts off over the first row of cards or at the right edge, and a card that is deleted
+    /// because the finger only rested on it.
+    @Test(arguments: cards)
+    func holdingACardChoosesNothingYet(width: Int, card: CGRect) {
+        let row = HoldRow(
+            count: 2, above: card, width: CGFloat(width), sideMargin: 5,
+            itemSize: CGSize(width: 112, height: 44))
+        #expect(row.itemWidth == 112)
+        #expect(row.frame.minX >= 5 && row.frame.maxX <= CGFloat(width - 5))
+        #expect(row.frame.minY >= 2 && row.frame.maxY <= card.minY)
+
+        let finger = CGPoint(x: card.midX, y: card.midY)
+        var menu = HoldMenu(row: row, hasPlainItem: false, finger: finger)
+        _ = menu.slide(to: CGPoint(x: finger.x + 6, y: finger.y))
+        #expect(menu.chosen == nil)
+        #expect(menu.letGo() == .stayOpen)
+        for index in 0..<2 {
+            let item = row.itemFrame(index).offsetBy(dx: row.frame.minX, dy: row.frame.minY)
+            var tapped = menu
+            _ = tapped.land(at: CGPoint(x: item.midX, y: item.midY))
+            #expect(tapped.letGo() == .choose(index))
+        }
+    }
+
+    /// A card is almost twice as high as a key. Catches a slide that chooses nothing, although the bar shows its items,
+    /// because the finger landed on the lower edge of the card.
+    @Test(arguments: cards)
+    func aSlideChoosesFromAnywhereOnTheCard(width: Int, card: CGRect) {
+        let row = HoldRow(
+            count: 2, above: card, width: CGFloat(width), sideMargin: 5,
+            itemSize: CGSize(width: 112, height: 44))
+        for y in [card.minY + 0.5, card.midY, card.maxY - 0.5] {
+            let finger = CGPoint(x: card.midX, y: y)
+            for (x, expected) in [(row.frame.minX + 30, 0), (row.frame.maxX - 30, 1)] {
+                var menu = HoldMenu(row: row, hasPlainItem: false, finger: finger)
+                // Nobody slides quite level.
+                _ = menu.slide(to: CGPoint(x: x, y: y + 12))
+                #expect(menu.letGo() == .choose(expected), "\(x), \(y)")
+            }
+        }
     }
 }
 

@@ -71,7 +71,7 @@ import Testing
         let old = try #require(world.published?.generation)
         let disk = TestDisk()
         let (store, now) = (world.store, world.now)
-        disk.before(.move) { try? store.save("two", as: ClipboardName(time: now), in: old, now: now) }
+        disk.before(.move) { _ = try? store.save("two", as: ClipboardName(time: now), in: old, now: now) }
         #expect(try world.change(isOn: false, disk))
         #expect(names(in: world).isEmpty)
         #expect(throws: (any Error).self) {
@@ -101,6 +101,69 @@ import Testing
         world.copy("two")
         #expect(await world.look(.opened))
         #expect(await world.cards() == ["two"])
+    }
+
+    // MARK: Another form, or another time
+
+    /// Catches a choice that clears the history, one that is forgotten with the next "off", and a shorter time that
+    /// waits for the keyboard.
+    @Test func anotherFormOrTimeKeepsTheHistory() async throws {
+        let world = await worldWithACopy()
+        world.now += 2 * 3600
+        world.copy("two")
+        await world.look(.opened)
+        #expect(try world.choose(layout: .list))
+        #expect(world.textsOnDisk.count == 2)
+        #expect(try world.choose(lifetime: .week))
+        #expect(world.textsOnDisk.count == 2)
+        #expect(try world.choose(lifetime: .hour))
+        #expect(world.textsOnDisk == ["two"], "the app has erased it, and no keyboard was there")
+        await world.followApp()
+        #expect(await world.cards() == ["two"])
+
+        #expect(try world.change(isOn: false))
+        #expect(try world.change(isOn: true))
+        #expect(world.published?.layout == .list)
+        #expect(world.published?.lifetime == .hour)
+    }
+
+    /// iOS ends the app before each step, or the settings lose the last choice. Catches 24 hours that come back after
+    /// the user has chosen one: his copies would stay longer than the page has said.
+    @Test func aShorterTimeSurvivesACrashAndLostSettings() async throws {
+        for crash in ClipboardWorld.AppCrash.allCases {
+            let world = await worldWithACopy()
+            world.now += 2 * 3600
+            #expect(throws: TestDisk.Crash.self) { try world.choose(lifetime: .hour, dying: crash) }
+            #expect(try world.reopenApp())
+            let isLost = crash == .beforeSaving
+            #expect(world.published?.lifetime == (isLost ? .day : .hour), "\(crash)")
+            #expect(world.files.isEmpty == !isLost, "\(crash)")
+        }
+        for isEverythingLost in [false, true] {
+            let world = await worldWithACopy()
+            let old = world.processes.options.clipboard
+            #expect(try world.choose(lifetime: .hour))
+            #expect(try world.choose(layout: .list))
+            let choice = world.processes.options.clipboard
+            world.processes.options.clipboard = isEverythingLost ? nil : old
+            #expect(try world.reopenApp())
+            #expect(world.processes.options.clipboard == choice, "the page shows it")
+            #expect(world.published == choice)
+        }
+    }
+
+    /// A full iPhone: the choice is in the settings and not in the status. Catches a visit that takes it back, because
+    /// the status has the same generation.
+    @Test func aTimeThatCouldNotBePublishedIsPublishedLater() async throws {
+        let world = await worldWithACopy()
+        #expect(try !world.withoutStatus { try world.choose(lifetime: .hour) }, "the page has to say so")
+        #expect(world.published?.lifetime == .day)
+        world.now += 3600
+        await world.keyboard.sweep(now: world.now)
+        #expect(world.textsOnDisk == ["one"], "the keyboard cannot know yet")
+        #expect(try world.reopenApp())
+        #expect(world.published?.lifetime == .hour)
+        #expect(world.files.isEmpty)
     }
 
     // MARK: A step fails
@@ -141,6 +204,20 @@ import Testing
             ofItemAtPath: world.directory.appending(path: "\(hidden)/recent").path)
         #expect(try world.visitApp())
         #expect(names(in: world).isEmpty)
+    }
+
+    /// The page has promised that a shorter time erases what is older. Catches "done" while it is still there.
+    @Test func anOldCopyThatCannotBeErasedIsReported() async throws {
+        let world = await worldWithACopy()
+        world.now += 2 * 3600
+        let generation = try #require(world.published?.generation)
+        let folder = world.directory.appending(path: "\(generation.name)/recent").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+        #expect(try !world.choose(lifetime: .hour))
+        #expect(world.textsOnDisk == ["one"])
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
+        #expect(try world.visitApp())
+        #expect(world.files.isEmpty)
     }
 
     // MARK: The app ends in the middle
@@ -255,17 +332,22 @@ import Testing
     /// Catches a visit that erases copies because of that, makes up a choice, or leaves what is over its time.
     @Test func withoutAChoiceOnlyWhatIsOverItsTimeGoes() async throws {
         let world = await worldWithACopy()
-        world.now += day - 60
+        try world.choose(lifetime: .week)
+        await world.followApp()
+        world.now += 7 * day - 60
         world.copy("two")
         await world.look(.opened)
-        world.now += 60
+        world.now += 30
         let files = world.files
         // As a first start leaves it: no choice in the settings, and none in a status.
         world.processes.options.clipboard = nil
         try FileManager.default.removeItem(at: world.processes.directory.appending(path: "ipc/status.json"))
-        #expect(try world.reopenApp())
-        #expect(world.textsOnDisk == ["two"])
         #expect(files.count == 2)
+        #expect(try world.reopenApp())
+        #expect(world.files == files, "the user may have chosen 7 days, and nobody knows")
+        world.now += 30
+        #expect(try world.visitApp())
+        #expect(world.textsOnDisk == ["two"])
         #expect(world.processes.options.clipboard == nil)
         #expect(world.published == nil)
         #expect(try world.withoutStatus { try world.visitApp() }, "there is nothing that could be unfinished")
