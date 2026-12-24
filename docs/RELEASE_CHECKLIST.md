@@ -61,8 +61,18 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] Fast typing, holding the space bar, holding e and 123 and sliding along the bar, and opening and closing the listening sheet run without a stutter on the iPhone 12.
 - [ ] In fast typing with both thumbs, no bar opens above a letter by accident.
 
+**Suggested words**
+
+- [ ] In fast typing on the iPhone 12, no key comes late and no letter is lost while the words change. Try words that the list does not know, such as names of places, because only these ask iOS's spelling checker.
+- [ ] The keyboard's memory after a few minutes of typing, with and without such words, stays inside the budget above.
+- [ ] "teh", "im", "recieve" and "tomor" show "the", "I'm", "receive" and "tomorrow" in the middle, in Messages, Notes and Safari. A tap on each replaces only that word.
+- [ ] An unusual name from the contacts and a text replacement from iOS's settings are offered, with Full Access on and off.
+- [ ] A password, an e-mail address, a web address and a number field show no words.
+- [ ] The words, the orange line under a correction and the thin lines can be read in light and dark mode, and at the largest text size.
+
 **Accessibility**
 
+- [ ] With VoiceOver, a suggested word says its word and what a tap does, and typing is not interrupted when the words change.
 - [ ] With VoiceOver: download a model, set up the keyboard, dictate, undo, cancel and stop a session. Comma and full stop keys are read aloud, and caps lock, accents and the symbols of 123 work through the Actions rotor.
 - [ ] At the largest text size, every screen of the app can be read and used, and no text in the keyboard is cut off, upright and on its side.
 - [ ] With Reduce Motion, one level bar replaces the waveform, the swipe hint stands still, and nothing in the keyboard moves or grows.

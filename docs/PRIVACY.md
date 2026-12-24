@@ -12,7 +12,8 @@ Last updated: 24 December 2026. It covers the Ezra app, its keyboard and its Liv
 | The microphone between dictations | While a session is active, the microphone stays on and iOS shows its orange indicator. Outside a dictation, Ezra keeps only the last 0.4 seconds, in memory, so that your first word is not cut off. |
 | The keyboard test | Off unless you turn it on in Customize. When you tap Test, the keyboard listens for about two seconds, measures how loud it is, and drops the sound at once. The result stays on screen until you close it, and goes nowhere unless you insert it. |
 | Dictated text | Kept in a private folder that only the app and its keyboard can open, until it is inserted. If it is not inserted, it expires after 10 minutes, and the app deletes it the next time it runs. |
-| Text around the cursor | The keyboard reads it to add spaces correctly and to undo an insertion. It is not stored or sent. |
+| Text around the cursor | The keyboard reads it to add spaces correctly, to undo an insertion, and to suggest words. It is not stored or sent, and the keyboard does not learn from it. |
+| Names in your contacts and your text replacements | iOS gives them to every keyboard, so that it can suggest them. Ezra keeps them in memory while the keyboard is in use, and does not store or send them. It cannot see anything else in your contacts. |
 | What you type | Goes to the app you type in. The keyboard does not store or send it. |
 | Which keyboards are switched on | Ezra looks whether its own keyboard is among them, to show what is left to set up. It keeps only the time when its own was missing or did not answer. |
 | Glossary and settings | Kept until you change them or delete the app. They can be part of your own iPhone backup. |
