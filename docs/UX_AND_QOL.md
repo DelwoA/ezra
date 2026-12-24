@@ -104,7 +104,7 @@ The Row is one straight bar of items above the held key. `HoldMenu` in `EzraForm
 
 ### Water on the screen
 
-To iOS, a drop of water is a finger like any other, and nothing says "wet". So a finger that only rests must not delete on and on, or keep the others from typing. `Fingers` in `EzraFormatting` decides what each finger on the keys means.
+To iOS, a drop of water is a finger like any other, and nothing says "wet". So a finger that only rests must not go on deleting while others type, or keep them from typing. `Fingers` in `EzraFormatting` decides what each finger on the keys means.
 
 - **On delete:** the repeats stop for good when another finger lands on a key, because nobody holds delete and types. The resting finger then takes no word either when it moves away.
 - **On the space bar:** if the trackpad has not moved the cursor yet, it ends when another finger lands on a key, and that key counts. Once the cursor has moved, other fingers do nothing until the one on the space bar lifts.
@@ -114,7 +114,7 @@ To iOS, a drop of water is a finger like any other, and nothing says "wet". So a
 
 What no keyboard can repair: a touch that the screen does not report, a finger whose place the water has moved far, and a drop that looks like a short tap. So Ezra does not promise that typing works in the rain. Three limits of these rules:
 
-- A drop that lands on delete takes one character each time.
+- A drop that stays on delete deletes like a held finger, after about two seconds whole words, until another finger lands on a key or the drop goes. One that goes at once takes one character.
 - The suggested words and the emoji are not keys. A tap on one of them does not stop a drop on delete.
 - A drop that rests on 123 opens the bar of symbols, and the next tap goes to the bar and not to a key.
 

@@ -32,7 +32,7 @@ public enum FingerStep: Equatable, Sendable {
 /// are the view's. A finger is a touch of iOS there, and any name in a test, which can so put two on the keys.
 ///
 /// To iOS, a drop of water on the screen is a finger like any other, and nothing says "wet". So no finger that only
-/// rests may delete on and on, or keep the others from typing.
+/// rests may go on deleting while others type, or keep them from typing.
 public struct Fingers<Finger: Hashable> {
     /// A finger that comes down on a key.
     public struct Landing {
