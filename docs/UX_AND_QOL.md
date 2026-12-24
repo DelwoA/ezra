@@ -25,7 +25,7 @@ The keyboard is the product. The app sets it up and holds the models, and has no
 |---|---|
 | Home (opens first) | One line that says whether dictation works. If something is missing, one row names the first thing and has a button for it. Below it, a field to try the keyboard, and four small ticks: Model, Mic, Keyboard, Full Access |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
-| Customize | Colours, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
+| Customize | Colours, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the introduction once more, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
 
 Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the home page shows only the field with two lines, because the title and the keyboard leave less than 100 points between them.
 
@@ -331,7 +331,8 @@ The first launch is a short walk with one thing per page. `SetupFlow` in `EzraSe
 - A tick is never remembered. Each time the app comes to the screen it asks iOS again, and the ticks on the home page follow.
 - Only the page is saved, so the flow goes on where the user left it. This matters even without leaving on purpose: iOS ends the app when Full Access or the microphone changes in Settings.
 - A step that is done already is left out. Back shows it anyway, and then nothing moves by itself.
-- Whoever used Ezra before it had an introduction does not see it. The sign is a marker from the keyboard and an answered question for the microphone.
+- Whoever used Ezra before it had an introduction does not see it by itself. The sign is a marker from the keyboard and an answered question for the microphone.
+- "Show the introduction" in Customize goes through every page again, also the ones that are done, and each of them waits for Next. It ends on the home page too. It is not saved, and a link from the keyboard ends it early.
 - After a tick the page goes on by itself. With VoiceOver or Switch Control it waits for Next.
 - Every step can be left for later, except the first download and the question for the microphone, which take one tap. Try it offers "Do this later" until the user speaks. The last page then says what is missing, and the home page has the button for it.
 - The microphone page says Continue and not Allow, because the next thing on screen is iOS's own question.
