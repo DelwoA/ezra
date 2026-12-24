@@ -7,8 +7,12 @@
         private struct Capture {
             let engine: AVAudioEngine
             let pipe: Pipe
-            let observers: [any NSObjectProtocol]
+            let notices: InterruptionNotices
+            /// Ends the capture when the microphone goes silent without a notice.
+            let watch: Task<Void, Never>
         }
+
+        private typealias Pipe = MicrophonePipe<ContinuousClock>
 
         private let capture = Mutex<Capture?>(nil)
 
@@ -46,6 +50,9 @@
                     options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
                 // iOS mutes haptics during a recording unless the recording app asks otherwise.
                 try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+                // A call that rings as a banner then takes the microphone only if the user accepts it. This is a wish,
+                // and recording works without it.
+                try? session.setPrefersNoInterruptionsFromSystemAlerts(true)
                 try session.setActive(true)
             } catch {
                 throw AudioError.microphoneUnavailable
@@ -61,7 +68,8 @@
             let (stream, continuation) = AsyncThrowingStream<[Float], any Error>.makeStream()
             let pipe: Pipe
             do {
-                pipe = Pipe(try SampleConverter(sampleRate: format.sampleRate), continuation)
+                let converter = try SampleConverter(sampleRate: format.sampleRate)
+                pipe = Pipe(converter, continuation, clock: ContinuousClock())
             } catch {
                 Self.deactivate()
                 throw error
@@ -77,21 +85,34 @@
                 Self.deactivate()
                 throw AudioError.microphoneUnavailable
             }
-            capture.withLock { $0 = Capture(engine: engine, pipe: pipe, observers: observe(engine)) }
+            capture.withLock {
+                $0 = Capture(
+                    engine: engine, pipe: pipe,
+                    notices: InterruptionNotices(Self.notices(about: engine)) { [weak self] in
+                        self?.end(pipe, with: .interrupted)
+                    },
+                    watch: Task { [weak self] in
+                        if await pipe.waitForSilence() { self?.end(pipe, with: .microphoneUnavailable) }
+                    })
+            }
             return stream
         }
 
         public func stop() {
-            end(with: nil)
+            end(nil, with: nil)
         }
 
-        private func end(with error: AudioError?) {
-            let ended = capture.withLock { capture in
+        /// - Parameter pipe: of the capture that failed. Its report can come late, and must not end the next capture. Nil
+        ///   ends any.
+        private func end(_ pipe: Pipe?, with error: AudioError?) {
+            let ended = capture.withLock { capture -> Capture? in
+                guard pipe == nil || capture?.pipe === pipe else { return nil }
                 defer { capture = nil }
                 return capture
             }
             guard let ended else { return }
-            ended.observers.forEach(NotificationCenter.default.removeObserver)
+            ended.watch.cancel()
+            ended.notices.stop()
             ended.engine.inputNode.removeTap(onBus: 0)
             ended.engine.stop()
             ended.pipe.close(with: error)
@@ -103,58 +124,26 @@
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
 
-        private func observe(_ engine: AVAudioEngine) -> [any NSObjectProtocol] {
-            let interrupted: @Sendable (Notification) -> Void = { [weak self] _ in
-                // On another queue, because these can arrive on a thread that `stop` waits for.
-                DispatchQueue.global().async { [weak self] in self?.end(with: .interrupted) }
-            }
-            let center = NotificationCenter.default
-            return [
-                center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil)
-                {
+        private static func notices(about engine: AVAudioEngine) -> [InterruptionNotices.Notice] {
+            var notices: [InterruptionNotices.Notice] = [
+                .init(name: AVAudioSession.interruptionNotification) {
                     let type = $0.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-                    if type == AVAudioSession.InterruptionType.began.rawValue { interrupted($0) }
+                    return type == AVAudioSession.InterruptionType.began.rawValue
                 },
-                center.addObserver(
-                    forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: nil,
-                    using: interrupted),
+                .init(name: AVAudioSession.mediaServicesWereResetNotification),
                 // The input changed, for example because a headset was disconnected. The engine has stopped.
-                center.addObserver(
-                    forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil, using: interrupted
-                ),
+                .init(name: .AVAudioEngineConfigurationChange, object: engine),
             ]
-        }
-    }
-
-    /// Runs on the audio thread: converts each buffer and passes it on.
-    private final class Pipe: Sendable {
-        private let converter: Mutex<SampleConverter?>
-        private let continuation: AsyncThrowingStream<[Float], any Error>.Continuation
-
-        init(
-            _ converter: SampleConverter,
-            _ continuation: AsyncThrowingStream<[Float], any Error>.Continuation
-        ) {
-            self.converter = Mutex(converter)
-            self.continuation = continuation
-        }
-
-        func push(_ buffer: AVAudioPCMBuffer) {
-            do {
-                let samples = try converter.withLock { try $0?.convert(buffer) }
-                if let samples, !samples.isEmpty { continuation.yield(samples) }
-            } catch {
-                continuation.finish(throwing: error)
+            if #available(iOS 27, *) {
+                // Takes the place of the first one, which still arrives.
+                notices.append(
+                    .init(name: AVAudioSession.didBecomeInactiveNotification) {
+                        // `deactivate` brings this notice too.
+                        let context = $0.userInfo?[AVAudioSession.deactivationContextKey]
+                        return (context as? AVAudioSession.DeactivationContext)?.source == .system
+                    })
             }
-        }
-
-        func close(with error: AudioError?) {
-            let rest = converter.withLock { converter in
-                defer { converter = nil }
-                return try? converter?.finish()
-            }
-            if let rest, !rest.isEmpty { continuation.yield(rest) }
-            continuation.finish(throwing: error)
+            return notices
         }
     }
 #endif

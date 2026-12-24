@@ -126,7 +126,7 @@ extension DictationRecorder {
         #expect(recording.end == .stopped)
         updates.withLock {
             #expect($0.map(\.duration) == (1...10).map { .milliseconds($0 * 100) })
-            #expect($0.allSatisfy { $0.level > 0.5 })
+            #expect($0.allSatisfy { ($0.level ?? 0) > 0.5 })
         }
     }
 

@@ -205,7 +205,7 @@ final class DictationController {
                 if isStopRequested { recorder.stop() }
                 if elapsed == .zero { report(.recording) }
                 elapsed = update.duration
-                report(.level(update.level))
+                if let level = update.level { report(.level(level)) }
             }
         }
         defer {

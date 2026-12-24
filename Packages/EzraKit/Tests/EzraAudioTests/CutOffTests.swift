@@ -73,4 +73,21 @@ import Testing
         microphone.hear(sound(milliseconds: 1_000))
         await #expect(throws: CancellationError.self) { try await work.value }
     }
+
+    // Bug: the bars dance over a microphone that hears nothing, or ten seconds of a muted headset end the dictation.
+    @Test func zerosLeaveNoLoudnessAndEndNothing() async throws {
+        let isLoud = Mutex<[Bool]>([])
+        let sound = sound(milliseconds: 500)
+        let zeros = [Float](repeating: 0, count: 10 * 16_000)
+        let source = FixtureAudioSource(PCM16kMono(samples: sound + zeros + sound))
+        let recording = try await DictationRecorder(source: source).record { update in
+            isLoud.withLock { $0.append(update.level != nil) }
+        }
+        #expect(recording == Recording(duration: .seconds(11), end: .stopped))
+        // In tenths of a second: sound, then zeros that could still be a pause, then a dead microphone, then sound.
+        let expected = [(5 + 29, true), (71, false), (5, true)].flatMap {
+            Array(repeating: $0.1, count: $0.0)
+        }
+        #expect(isLoud.withLock { $0 } == expected)
+    }
 }
