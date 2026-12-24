@@ -9,7 +9,7 @@ The keyboard and the app are two processes. Either can stop between any two line
 
 ## Rules that do not bend
 
-- Each file has one writer. The host writes through `HostStore` and the keyboard through `KeyboardStore`. Never give one of them a write for the other's file.
+- Each file has one writer. The host writes through `HostStore` and the keyboard through `KeyboardStore`. Never give one of them a write for the other's file. Copies in `clipboard/` are the exception for deleting: the keyboard writes each one once, and once its time is over or its generation is retired, either process may delete it.
 - A file says what is wanted or what is true. It is not an event, and reading it twice changes nothing.
 - A notification means "read again". Put no meaning in it, and make sure everything still works without it.
 - The result is written before the status that announces it.
@@ -28,7 +28,7 @@ The keyboard and the app are two processes. Either can stop between any two line
 
 1. Update sections 5.2 to 5.6: fields, writer, lifetime, and a row in the table of crash cases.
 2. Walk through the sequence. After each write, ask what the other side sees if this process stops here, if the signal is lost, and if the same step runs twice. Do the same for two keyboard processes at once.
-3. Put decisions in `DictationClient` or `HostSession`. The app and the keyboard only carry them out.
+3. Put decisions in `DictationClient` or `HostSession`, and for the clipboard history in `ClipboardClient` or `ClipboardHost`. The app and the keyboard only carry them out.
 4. Write the tests below, using `TwoProcesses` in `Tests/EzraIPCTests`.
 5. Update the rows in `docs/FEATURE_MAP.md`.
 
@@ -42,4 +42,4 @@ The keyboard and the app are two processes. Either can stop between any two line
 - [ ] A new step or state is added to the random walk in `NoDuplicateTests` and to the walk in `HandoffFlagTests`.
 - [ ] Break the safeguard on purpose and see a test fail.
 
-Then run `scripts/verify.sh` and `scripts/ui-tests.sh`. Anything about suspension, memory or the handoff also needs the `device-proof` skill.
+Then run `scripts/verify.sh`, and the UI tests on GitHub: `gh workflow run ui-tests.yml --ref <branch>`. Anything about suspension, memory or the handoff also needs the `device-proof` skill.

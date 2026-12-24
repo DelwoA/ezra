@@ -1,5 +1,7 @@
 #!/bin/bash
 # Runs the UI tests of the keyboard and the app on a new Simulator, and deletes that Simulator afterwards.
+# The Simulator needs several gigabytes of memory. Do not run this on a Mac that is in use: the ui-tests workflow
+# runs it on GitHub (gh workflow run ui-tests.yml --ref <branch>).
 # Usage: scripts/ui-tests.sh [TestClass/testMethod ...]
 #   DEVICE: device type (default "iPhone SE (3rd generation)", which shows our own globe key)
 #   JOBS:   compile jobs (default 4)
@@ -42,4 +44,11 @@ xcodebuild test-without-building -project Ezra.xcodeproj -scheme EzraApp -config
     -destination "id=$simulator" -derivedDataPath "$output/derived" -resultBundlePath "$results" \
     -collect-test-diagnostics never ${only[@]+"${only[@]}"} >"$output/test.log" 2>&1 || status=$?
 grep -E "^Test Case .*(passed|failed)|: error: |Executed [0-9]+ tests" "$output/test.log" || tail -40 "$output/test.log"
+# A name that matches no test must not count as a pass.
+for test in ${1+"$@"}; do
+    if ! grep -qE "^Test Case '-\[EzraUITests\.${test/\// }[] ].*(passed|failed)" "$output/test.log"; then
+        echo "No test ran for $test. Check the name." >&2
+        status=1
+    fi
+done
 exit "$status"

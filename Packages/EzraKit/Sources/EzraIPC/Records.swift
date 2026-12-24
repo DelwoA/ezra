@@ -101,6 +101,8 @@ public struct StatusRecord: IPCRecord {
     /// Nil from a host without this field means false.
     public var showsKeyboardTest: Bool?
     public var error: Failure?
+    /// Nil from a host without this field, and from one that could not read the user's choice yet.
+    public var clipboard: ClipboardOptions?
 
     public init(
         hostLaunchId: UUID, updatedAt: Date, requestId: UUID? = nil, ackedSeq: Int? = nil,

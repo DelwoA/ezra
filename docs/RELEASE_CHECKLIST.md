@@ -90,7 +90,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 ## 2. The build
 
-- [ ] `scripts/verify.sh` and `scripts/ui-tests.sh` pass on the release commit.
+- [ ] `scripts/verify.sh` passes on the release commit, and so do the UI tests: `gh workflow run ui-tests.yml --ref main` runs `scripts/ui-tests.sh` on GitHub.
 - [ ] The app also runs on iOS 18 and iOS 26, and the keyboard has no visible edge there either.
 - [ ] The app icon looks right on the Home Screen, in Settings and in the App Store.
 - [ ] `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml` are raised. Each upload needs a new build number.

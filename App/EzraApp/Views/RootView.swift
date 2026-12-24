@@ -47,7 +47,7 @@ struct RootView: View {
                 services.library.open()
                 services.languageModelTester?.open()
                 services.dictation.setActive(true)
-                services.publishStatus()
+                services.publishStatusAndErase()
                 services.keyboard.setActive(true)
                 services.followSetup()
             } else if phase == .background {

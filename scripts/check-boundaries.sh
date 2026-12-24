@@ -32,6 +32,9 @@ allow_imports() {
     [ -z "$found" ] || report "$folder may import only ${allowed//|/, }" "$found"
 }
 
+# Ways to write to a log.
+logs='Logger|os_log|NSLog|[pP]rint *\(|dump\(|fputs'
+
 # 1. EzraKit has no external dependencies.
 found=$(grep -nE '\.package\(|\.binaryTarget\(|\.plugin\(' Packages/EzraKit/Package.swift || true)
 [ -z "$found" ] || report "EzraKit must not depend on other packages" "$found"
@@ -42,8 +45,7 @@ tester=Keyboard/EzraKeyboard/MicrophoneTest.swift
 [ -f "$tester" ] || report "$tester is gone; update this check"
 allow_imports Keyboard/EzraKeyboard 'UIKit|Foundation|os|EzraIPC|EzraFormatting' "$tester: AVFAudio"
 # It may measure sound, but not keep it, and nothing it hears may reach a log.
-found=$(matches 'AVAudioFile|AVAudioRecorder|FileManager|FileHandle|UserDefaults|\.write\(|Logger|os_log|NSLog|[pP]rint *\(|dump\(|fputs' \
-    <<<"$tester")
+found=$(matches "AVAudioFile|AVAudioRecorder|FileManager|FileHandle|UserDefaults|\.write\(|$logs" <<<"$tester")
 [ -z "$found" ] || report "$tester must not store or log anything" "$found"
 # The colours, which the keyboard also compiles.
 allow_imports Design 'UIKit'
@@ -112,7 +114,25 @@ found=$(swift_files Widgets/Shared | matches '(let|var)[[:space:]]+[A-Za-z_]+:[[
 found=$(swift_files Keyboard Design | matches 'overrideUserInterfaceStyle|traitOverrides' || true)
 [ -z "$found" ] || report "the keyboard must follow the app in front in light and dark" "$found"
 
-# 11. iOS hands over names and text replacements on a thread of its own. A closure from the keyboard's code belongs to
+# 11. The clipboard history holds what the user copied. Only the keyboard reads it. The app can erase it, by name.
+found=$(swift_files App Design Widgets | matches 'Clipboard(Store|Item|Client|Name|Disk)' || true)
+[ -z "$found" ] || report "only the keyboard may read the clipboard history" "$found"
+# Reading iOS's clipboard can make iOS ask the user, so one file does it, and only when `ClipboardClient` says so.
+found=$(swift_files Keyboard Design | grep -vxF Keyboard/EzraKeyboard/Pasteboard.swift | matches 'UIPasteboard' || true)
+[ -z "$found" ] || report "only Pasteboard.swift may use iOS's clipboard in the keyboard" "$found"
+# Nothing that was copied may reach a log or the message of a crash.
+clipboard=$(swift_files App Keyboard Packages/EzraKit/Sources | grep -E '/(Clipboard[^/]*|Pasteboard)\.swift$' || true)
+grep -qx Packages/EzraKit/Sources/EzraIPC/ClipboardFiles.swift <<<"$clipboard" ||
+    report "ClipboardFiles.swift is gone; update this check"
+found=$(matches "$logs|fatalError|precondition|assert(ionFailure)?\(" <<<"$clipboard")
+[ -z "$found" ] || report "the clipboard must not log anything or explain a crash" "$found"
+# No test on a Mac can see that a file is encrypted while the iPhone is locked. The weaker options only have longer
+# names, such as completeFileProtectionUnlessOpen, so the name has to end here.
+found=$(matches '\.write\(|createFile|FileHandle|OutputStream' <<<"$clipboard" |
+    grep -vE 'disk\.write\(|\.write\(.*completeFileProtection([^A-Za-z]|$)' || true)
+[ -z "$found" ] || report "the clipboard must write with complete file protection" "$found"
+
+# 12. iOS hands over names and text replacements on a thread of its own. A closure from the keyboard's code belongs to
 # the main thread, and Swift ends the process when it runs elsewhere. The compiler does not see this.
 found=$(swift_files Keyboard | matches 'requestSupplementaryLexicon[[:space:]]*(\{|\([^)])' || true)
 [ -z "$found" ] || report "await requestSupplementaryLexicon() instead of passing a closure" "$found"

@@ -25,6 +25,11 @@ final class AppServices {
     let onboarding: Onboarding
     /// iOS does not report a change, so this is read again whenever the app comes to the screen.
     private(set) var microphone = MicrophoneSource.permission
+    /// The last change of the clipboard history could not be finished: the keyboard does not know, or copies are
+    /// still there. The app tries again at each visit.
+    private(set) var isClipboardUnfinished = false
+    /// Nil if this build cannot reach the App Group.
+    @ObservationIgnored private let clipboard: ClipboardHost?
 
     @ObservationIgnored private let preparedModels: PreparedModels
     /// False if iOS started the app while its files were still closed, as after a restart.
@@ -42,6 +47,7 @@ final class AppServices {
             forSecurityApplicationGroupIdentifier: identity.appGroupID)
         glossary = GlossaryLibrary(
             store: GlossaryStore(url: (shared ?? support).appending(path: "glossary.json")))
+        clipboard = ClipboardLocation.directory(appGroupID: identity.appGroupID).map(ClipboardHost.init)
         preparedModels = PreparedModels(
             caches: .cachesDirectory, bundleID: Bundle.main.bundleIdentifier ?? identity.bundleIDBase,
             record: support.appending(path: "PreparedModels/installation.txt"))
@@ -150,8 +156,30 @@ final class AppServices {
         openURL(.appSettings)
     }
 
-    /// Tells the keyboard whether the app is set up, and which settings concern it.
-    func publishStatus() {
+    /// Switches the clipboard history on or off, or clears it with `isOn: true`. Erases what was kept until now.
+    func changeClipboard(isOn: Bool) {
+        guard let clipboard else { return }
+        isClipboardUnfinished = !clipboard.change(
+            isOn: isOn, after: settings.clipboard, now: .now, save: { settings.save($0) },
+            publish: { publishStatus() })
+    }
+
+    /// Call when the app comes to the screen, instead of `publishStatus`. Also erases the copies that are over their
+    /// time, and finishes what the app could not do before.
+    func publishStatusAndErase() {
+        guard let clipboard else {
+            publishStatus()
+            return
+        }
+        isClipboardUnfinished = !clipboard.visit(
+            saved: settings.clipboard, published: keyboard.publishedClipboard, now: .now,
+            save: { settings.save($0) }, publish: { publishStatus() })
+    }
+
+    /// Tells the keyboard whether the app is set up, and which settings concern it. Returns false if the keyboard
+    /// cannot know it yet.
+    @discardableResult
+    func publishStatus() -> Bool {
         microphone = dictation.needsMicrophone ? MicrophoneSource.permission : .granted
         let setup: StatusRecord.Setup =
             if microphone != .granted {
@@ -161,7 +189,7 @@ final class AppServices {
             } else {
                 .ready
             }
-        keyboard.publish(setup: setup, options: settings.keyboardOptions)
+        return keyboard.publish(setup: setup, options: settings.keyboardOptions)
     }
 }
 

@@ -52,6 +52,8 @@ public final class DictationClient {
     public private(set) var hapticStrength = KeyboardOptions.HapticStrength.standard
     /// Whether the user switched the hidden test on in the app.
     public private(set) var showsKeyboardTest = false
+    /// What the app last said about the clipboard history, for `ClipboardClient`. Nil if it has not said anything.
+    public private(set) var clipboard: ClipboardOptions?
 
     private let store: KeyboardStore
     private let memory: RequestMemory
@@ -105,6 +107,7 @@ public final class DictationClient {
         hapticsEnabled = status?.hapticsEnabled ?? true
         hapticStrength = status?.hapticStrength ?? .standard
         showsKeyboardTest = status?.showsKeyboardTest ?? false
+        clipboard = status?.clipboard
 
         try insertIfSafe(field: field, now: now, insert: insert)
         let link = openAppIfUnanswered(now: now)
