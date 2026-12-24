@@ -43,6 +43,10 @@ public struct KeyLayout: Sendable {
     /// The keys at both ends of the third row are drawn a little smaller than what reacts, which sets them
     /// apart from the letters.
     private static let edgeGap: CGFloat = 0.2
+    /// Return, and what stands on the other side of the space bar, so that the space bar is in the middle.
+    private static let bottomSide: CGFloat = 2.4
+    /// Two keys beside the space bar need a little more: 44 points each on a screen of 320 points.
+    private static let bottomPair: CGFloat = 1.375
 
     private let rows: [Row]
 
@@ -63,6 +67,7 @@ public struct KeyLayout: Sendable {
         let third = characters[2]
         // Five punctuation keys share the space of seven letters.
         let width = 7 / CGFloat(third.count)
+        let other = Key.layer(layer == .letters ? .numbers : .letters)
         return KeyLayout(rows: [
             Row(keys: characters[0].map { (.character(String($0)), 1) }),
             Row(keys: characters[1].map { (.character(String($0)), 1) }),
@@ -70,8 +75,8 @@ public struct KeyLayout: Sendable {
                 keys: [(left, 1.5)] + third.map { (.character(String($0)), width) } + [(.delete, 1.5)],
                 hasEdgeGaps: true),
             Row(
-                keys: (showsGlobe ? [(.globe, 1.25)] : [])
-                    + [(.layer(layer == .letters ? .numbers : .letters), 1.5), (.space, 1), (.enter, 2)],
+                keys: (showsGlobe ? [(.globe, bottomPair), (other, bottomPair)] : [(other, bottomSide)])
+                    + [(.space, 1), (.enter, bottomSide)],
                 fills: true),
         ])
     }

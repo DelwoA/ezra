@@ -8,7 +8,7 @@ import Testing
     private static let layers: [KeyLayer] = [.letters, .numbers, .symbols]
     /// A small and a large iPhone, upright and on its side.
     private static let sizes = [
-        CGSize(width: 320, height: 216), CGSize(width: 440, height: 226), CGSize(width: 956, height: 160),
+        CGSize(width: 320, height: 216), CGSize(width: 440, height: 216), CGSize(width: 956, height: 162),
     ]
 
     private static var layouts: [KeyLayout] {
@@ -69,6 +69,24 @@ import Testing
         #expect(abs(shift.frame.width - delete.frame.width) < 0.01)
         #expect(abs(shift.frame.minX - (393 - delete.frame.maxX)) < 0.01, "both sides are the same")
         #expect(abs(shift.frame.height - 45) < 0.01)
+    }
+
+    /// Without a globe key, the space bar is in the middle. With one, both keys beside it are wide enough for a
+    /// finger on the narrowest phone, and Return does not move.
+    @Test(arguments: layers)
+    func theBottomRowIsBalanced(layer: KeyLayer) throws {
+        let size = CGSize(width: 320, height: 216)
+        let plain = KeyLayout.qwerty(layer, showsGlobe: false).slots(in: size)
+        let space = try #require(plain.first { $0.key == .space })
+        #expect(abs(space.frame.midX - 160) < 0.01)
+
+        let withGlobe = KeyLayout.qwerty(layer, showsGlobe: true).slots(in: size)
+        let globe = try #require(withGlobe.firstIndex { $0.key == .globe })
+        for slot in withGlobe[globe...].prefix(2) {
+            #expect(slot.touchFrame.width >= 44, "\(slot.key)")
+            #expect(slot.touchFrame.height >= 44, "\(slot.key)")
+        }
+        #expect(withGlobe.last?.frame == plain.last?.frame)
     }
 
     @Test(arguments: sizes)
