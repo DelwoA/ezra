@@ -80,6 +80,8 @@ import Testing
     @Test func afterTheTickNothingIsSoftOrMarked() {
         var words = LiveWords()
         _ = words.show("one too three", isSolid: false)
+        _ = words.show("one two three", isSolid: false)
+        #expect(words.changed.count == 1, "without a mark this test proves nothing")
         #expect(words.show("one two three", isSolid: true) == true)
         #expect(words.soft == nil && words.changed.isEmpty)
         #expect(words.isSolid)

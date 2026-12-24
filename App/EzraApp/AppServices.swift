@@ -201,7 +201,7 @@ final class AppServices {
     /// - `--onboarding` starts the app like the first time, with a made-up download and the real question for the
     ///   microphone.
     /// - `--late-voice` begins with eight seconds of silence, and no draft finds words in what follows.
-    /// - `--drafts-end` lets every draft after the third one fail, so that live words end during the dictation.
+    /// - `--drafts-end` lets every draft after the fifth one fail, so that live words end during the dictation.
     ///
     /// `--audio <file>` plays a recording to the real engine.
     private struct Demo {
@@ -227,7 +227,7 @@ final class AppServices {
                         count: 100),
                     draft: { audio, earlier in
                         if isVoiceLate { return "" }
-                        if doDraftsEnd, earlier > 2 { throw CocoaError(.featureUnsupported) }
+                        if doDraftsEnd, earlier > 4 { throw CocoaError(.featureUnsupported) }
                         // Three words a second. A later draft corrects "passes", and only the final text "data".
                         let count = Int(audio.duration / .seconds(1) * 3)
                         let verb = count > 7 ? "parses" : "passes"
