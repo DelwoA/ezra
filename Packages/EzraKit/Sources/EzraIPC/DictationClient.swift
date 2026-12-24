@@ -49,8 +49,6 @@ public final class DictationClient {
         case cancelled
         /// The app writes the text of the saved recording.
         case fetching
-        /// The text of the last dictation waits, and a new one would replace it. Insert it with `insertWaitingResult`.
-        case insert
         /// The app has to come to the foreground first.
         case open(HandoffLink)
         /// Nothing happened. The state says what the user must do.
@@ -98,7 +96,7 @@ public final class DictationClient {
     private var unheardSeq: Int?
     /// The text that waits is kept for a day, because the user had reason to believe that it is lost.
     private var isWaitingTextKept = false
-    /// The user has tapped the microphone and was told that the text of this request may already be in the field.
+    /// The user has tapped the microphone and was told that the text of this request still waits.
     private var warnedRequestId: UUID?
 
     /// - Parameter privateDirectory: a folder that only the keyboard can read.
@@ -128,6 +126,8 @@ public final class DictationClient {
     /// Call when the keyboard leaves the screen. The same process can come back much later, in another app.
     public func disappear() {
         words = nil
+        // By then the user has forgotten it.
+        warnedRequestId = nil
     }
 
     /// Reads the files, inserts a finished dictation if that is safe, and updates `state`. Call it after
@@ -187,12 +187,12 @@ public final class DictationClient {
         return status.wasCutOff == true
     }
 
-    /// True while a new dictation would replace what the user has said, and nobody has seen as text. The microphone then
-    /// starts none.
+    /// True while a new dictation would replace what the user has said and may not have as text. A tap on the microphone
+    /// then starts none. It gets the text of a recording, and says once that a text waits.
     public var holdsDictation: Bool {
         switch state {
         case .soundWaiting: true
-        case .resultWaiting: isWaitingTextKept
+        case .resultWaiting: isWaitingTextKept && warnedRequestId != intent?.requestId
         default: false
         }
     }
@@ -210,10 +210,9 @@ public final class DictationClient {
         case .recording: return finish(now: now) ? .stopped : .explain
         case .transcribing: return .explain
         case .soundWaiting: return getText(now: now)
-        case .resultWaiting(mayBeInserted: false) where isWaitingTextKept: return .insert
-        case .resultWaiting(mayBeInserted: true)
-        where isWaitingTextKept && warnedRequestId != intent?.requestId:
-            // Most likely the text is there. The second tap starts, or the user could not dictate for a day.
+        case .resultWaiting where holdsDictation:
+            // A tap on the microphone is no yes to typing: the text may belong in another chat, or be there already. The
+            // second tap starts, or the user could not dictate for a day.
             warnedRequestId = intent?.requestId
             return .explain
         case .needsSetup, .sessionOff: return requestByHandoff(field: field, now: now)

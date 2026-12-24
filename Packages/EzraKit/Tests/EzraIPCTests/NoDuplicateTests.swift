@@ -119,7 +119,20 @@ import Testing
             world.savesSound = true
             var trace: [Int] = []
             var thrownAway: Set<String> = []
+            /// The keyboard has said that these are saved, and that the text of these still waits.
+            var offered: Set<UUID> = []
+            var told: Set<UUID> = []
             func text(_ id: UUID) -> String { "Text \(id)" }
+            /// Until the user has the text or has thrown it away, or the day is over.
+            func isStillSaved(_ id: UUID, in world: TwoProcesses) -> Bool {
+                guard offered.contains(id), !world.document.contains(text(id)),
+                    !thrownAway.contains(text(id))
+                else { return false }
+                let result = (try? world.keyboardStore.readResult(id)) ?? nil
+                let sound = world.sounds.files[id]
+                return sound.map { $0.expiresAt(now: world.now) > world.now } == true
+                    || result?.isExpired(at: world.now) == false
+            }
             func close(_ isClosed: Bool) {
                 let folder = world.directory.appending(path: "ipc")
                 let receipts =
@@ -141,12 +154,15 @@ import Testing
                     if world.host == nil { world.launchHost() }
                     world.showKeyboard()
                     let holds = world.client.holdsDictation
-                    let isInDoubt = world.client.state == .resultWaiting(mayBeInserted: true)
                     let isRunning = world.client.state.isInProgress
-                    world.tapMic()
+                    let isSaved = id.map { isStillSaved($0, in: world) } ?? false
+                    if world.tapMic() == .explain, let id { told.insert(id) }
                     #expect(
-                        !holds || isInDoubt || world.requestId == id,
+                        !holds || world.requestId == id,
                         "seed \(seed), steps \(trace): the microphone replaced a dictation")
+                    #expect(
+                        !isSaved || world.requestId == id || told.contains(id!),
+                        "seed \(seed), steps \(trace): the keyboard had said that it is saved")
                     guard !isRunning, world.requestId != id else { break }
                     world.runHost()
                     guard let id = world.requestId, world.host?.status.requestId == id else { break }
@@ -159,14 +175,24 @@ import Testing
                     if world.host?.status.phase == .recording {
                         let wasCutOff = Bool.random(using: &random)
                         world.host?.startedTranscribing(id, wasCutOff: wasCutOff, now: world.now)
+                        if Bool.random(using: &random) {
+                            // iOS pauses the app, and the user goes on in another chat.
+                            world.wait(5)
+                            if world.refresh() == .soundWaiting { offered.insert(id) }
+                            world.field = UUID()
+                        }
                     }
                     guard world.host?.status.phase == .transcribing else { break }
                     if Bool.random(using: &random) {
                         world.host?.complete(id, text: text(id), now: world.now)
                     } else {
                         // It dies before the recording goes.
-                        let result = ResultRecord(requestId: id, text: text(id), completedAt: world.now)
-                        try world.hostStore.writeResult(result)
+                        let status = try #require(try world.keyboardStore.readStatus())
+                        let refuses = world.sounds.refusesToDelete
+                        world.sounds.refusesToDelete = true
+                        world.host?.complete(id, text: text(id), now: world.now)
+                        world.sounds.refusesToDelete = refuses
+                        try world.hostStore.writeStatus(status)
                         world.killHost()
                     }
                 case 9: if let id { world.host?.fail(id, error: .engineFailed, now: world.now) }
@@ -200,7 +226,7 @@ import Testing
                     if Int.random(in: 0..<4, using: &random) == 0 { world.field = UUID() }
                 }
                 let isGone = id.map { thrownAway.contains(text($0)) } ?? false
-                world.refresh()
+                if world.refresh() == .soundWaiting, let id = world.requestId { offered.insert(id) }
                 guard world.document.count > typed else { continue }
                 #expect(!isGone, "seed \(seed), steps \(trace): what was thrown away came back")
             }

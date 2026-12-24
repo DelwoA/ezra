@@ -129,7 +129,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     /// - Parameter frame: where the check mark was, in this view.
     func morphMic(from frame: CGRect) { mic.morph(from: frame, in: self) }
 
-    /// - Parameter holdsDictation: a tap on the microphone first gets the text of the last dictation.
+    /// - Parameter holdsDictation: a tap on the microphone first gets the text of the last dictation, or says that it waits.
     func show(
         _ status: KeyboardStatus, isLive: Bool, holdsDictation: Bool, message: KeyboardStatus.Message
     ) {
@@ -150,7 +150,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
                 String(localized: "Opens the app and starts recording")
             case .dictation(.soundWaiting): String(localized: "Gets the text of your last dictation")
             case .dictation(.resultWaiting) where holdsDictation:
-                String(localized: "Types the waiting text at the cursor")
+                String(localized: "Says that a text still waits. The next tap starts recording.")
             case .dictation: String(localized: "Starts recording")
             }
     }

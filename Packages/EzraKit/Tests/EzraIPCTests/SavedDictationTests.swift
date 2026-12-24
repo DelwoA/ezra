@@ -123,12 +123,36 @@ import Testing
         #expect(world.document == (goesInByItself ? ["Hello"] : []))
         guard !goesInByItself else { return }
         #expect(world.client.state == .resultWaiting(mayBeInserted: false))
-        // Bug: a tap on the microphone replaces the text that waits.
         #expect(world.client.holdsDictation)
-        #expect(world.tapMic() == .insert)
         #expect(world.tapChip())
         #expect(world.document == ["Hello"])
         #expect(!world.client.holdsDictation)
+    }
+
+    // Bug: a tap on the microphone types the words for one chat into another, or replaces them without a word. Or it does so
+    // hours after the user was told.
+    @Test(arguments: [true, false])
+    func theMicrophoneFirstSaysThatATextWaits(comesBackLater: Bool) throws {
+        let id = try recordAndKill()
+        world.field = UUID()
+        world.openApp()
+        world.host?.complete(id, text: "Hello", now: world.now)
+        #expect(world.refresh() == .resultWaiting(mayBeInserted: false))
+        #expect(world.client.holdsDictation)
+        #expect(world.tapMic() == .explain)
+        #expect(world.document.isEmpty)
+        if comesBackLater {
+            world.hideKeyboard()
+            world.wait(3_600)
+            world.showKeyboard()
+            #expect(world.tapMic() == .explain)
+        }
+        #expect(world.requestId == id)
+        #expect(world.refresh() == .resultWaiting(mayBeInserted: false), "it can still be inserted")
+        #expect(!world.client.holdsDictation, "the user knows, and the next tap starts")
+        #expect(world.tapMic() == .started)
+        #expect(world.requestId != id)
+        #expect(world.document.isEmpty)
     }
 
     // Bug: the home page says nothing about a text that waits in the keyboard, or still says so once the user has it or

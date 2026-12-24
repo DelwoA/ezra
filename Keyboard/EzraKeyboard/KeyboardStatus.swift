@@ -81,14 +81,14 @@ enum KeyboardStatus: Equatable {
         case .dictation(.recording): Message(title: String(localized: "Listening…"), tone: .neutral)
         case .dictation(.transcribing): Message(title: String(localized: "Transcribing…"), tone: .neutral)
         case .dictation(.resultWaiting(let mayBeInserted)):
-            mayBeInserted
-                ? Message(
-                    title: String(localized: "Your last text still waits"),
-                    advice: String(
+            Message(
+                title: String(localized: "Your last text still waits"),
+                advice: mayBeInserted
+                    ? String(
                         localized:
                             "It may already be in your text. Insert it again, or tap the microphone again to dictate."
-                    ), tone: .neutral)
-                : Message(title: String(localized: "Text is ready"), tone: .neutral)
+                    ) : String(localized: "Insert it, or tap the microphone again to dictate."),
+                tone: .neutral)
         case .dictation(.soundWaiting):
             canOpenApp
                 ? Message(

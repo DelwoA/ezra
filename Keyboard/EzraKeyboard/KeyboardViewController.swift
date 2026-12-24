@@ -256,7 +256,6 @@ final class KeyboardViewController: UIInputViewController {
         switch action {
         // The finger felt the button when it landed.
         case .started, .stopped, .cancelled, .fetching: break
-        case .insert: insertWaitingResult()
         case .open(let link): open(link)
         case .explain: return explain()
         }

@@ -181,6 +181,9 @@
     "Insert again?" : {
 
     },
+    "Insert it, or tap the microphone again to dictate." : {
+
+    },
     "Insert last" : {
 
     },
@@ -328,6 +331,9 @@
     "Say something" : {
 
     },
+    "Says that a text still waits. The next tap starts recording." : {
+
+    },
     "Session ended, tap the mic" : {
 
     },
@@ -380,9 +386,6 @@
 
     },
     "Test" : {
-
-    },
-    "Text is ready" : {
 
     },
     "The app writes it from the saved recording" : {
