@@ -175,6 +175,7 @@ import Testing
         #expect(status.setup == .ready)
         #expect(!status.hapticsEnabled)
         #expect(status.hapticStrength == .crisp)
+        #expect(status.clipboard == nil)
     }
 
     @Test func aResultFromAnotherVersionIsDeleted() throws {
