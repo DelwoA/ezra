@@ -25,6 +25,17 @@ import Testing
         #expect(text.takeChange() == nil)
     }
 
+    /// Catches words that leave the screen one draft after the last draft of their piece heard nothing, and words of one
+    /// piece that stand in for another.
+    @Test mutating func aLastDraftWithoutWordsKeepsThoseOfTheDraftBefore() {
+        text.draftIsDone("one two three", from: .zero, to: .seconds(5), isLast: false)
+        text.draftIsDone("", from: .zero, to: .seconds(6), isLast: true)
+        #expect(text.takeChange() == "one two three")
+        text.draftIsDone("", from: .seconds(6), to: .seconds(12), isLast: true)
+        text.draftIsDone("four", from: .seconds(12), to: .seconds(13), isLast: false)
+        #expect(text.takeChange() == "one two three four")
+    }
+
     /// Catches an empty panel for somebody who stops speaking in a noisy room. The model was still loading while they
     /// spoke, so there were no drafts.
     @Test mutating func finishedTextAppearsInANoisyRoom() {

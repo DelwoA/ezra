@@ -592,24 +592,40 @@ private struct Waiters<Value> {
         #expect(await model.mostAtOnce == 1)
     }
 
-    /// Catches audio and text of every dictation staying in memory, because each one points to the one before.
-    @Test func nothingOfADictationOutlivesIt() async throws {
-        final class Token: Sendable {}
-        weak var token: Token?
-        var modelIsFree: Task<Void, Never>?
+    /// Catches audio and text of every dictation staying in memory, because each one points to the one before
+    /// or because the task that shows the words never ends.
+    @Test(arguments: [true, false]) func nothingOfADictationOutlivesIt(withDrafts: Bool) async throws {
+        final class Token: Sendable {
+            let isGone: AsyncStream<Never>.Continuation
+            init(isGone: AsyncStream<Never>.Continuation) { self.isGone = isGone }
+            deinit { isGone.finish() }
+        }
+        let (untilGone, isGone) = AsyncStream.makeStream(of: Never.self)
+        // The next dictation holds it.
+        let modelIsFree: Task<Void, Never>
         do {
-            let held = Token()
-            token = held
-            let processor = DictationProcessor { _ in
+            let held = Token(isGone: isGone)
+            let model = Model()
+            let panel = Panel()
+            let drafts = Drafts(
+                pace: Self.fast, health: patient, permission: { .now(isInFront: true) },
+                transcribe: { try await model.draft($0) },
+                show: {
+                    _ = held
+                    await panel.show($0)
+                })
+            let processor = DictationProcessor(drafts: withDrafts ? drafts : nil) { _ in
                 _ = held
                 return Transcript(text: "Done.")
             }
             processor.append(speech(seconds: 1))
+            if withDrafts { await panel.until { !$0.isEmpty } }
             _ = try await processor.finish(formatter: formatter)
             modelIsFree = processor.modelIsFree
         }
-        await modelIsFree?.value
-        #expect(token == nil)
+        // The task that shows the words ends a moment after `finish`. If something stays, the watchdog ends the run.
+        for await _ in untilGone {}
+        await modelIsFree.value
     }
 }
 

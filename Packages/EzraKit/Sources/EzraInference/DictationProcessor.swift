@@ -45,7 +45,8 @@ public final class DictationProcessor: Sendable {
         let runner = drafts.map { DraftRunner(drafts: $0, audio: audio, previous: previous) }
         let (stream, continuation) = AsyncStream.makeStream(of: SpeechChunk.self)
         let work = Task {
-            // Also when a chunk fails while the user still speaks: nothing more is transcribed then.
+            // However it ends. Without this, the task that shows the words would keep them and the audio until the app
+            // closes. And when a chunk fails while the user still speaks, nothing more is transcribed.
             defer { runner?.end() }
             var parts: [Transcript] = []
             var drafting = runner?.start()

@@ -7,8 +7,15 @@ struct LiveText: Equatable, Sendable {
     /// not on screen any more.
     static let shortestFinishedText = 600
 
+    private struct Draft: Equatable {
+        let start: Duration
+        let words: String
+    }
+
     private var chunks: [String] = []
     private var pieces: [String] = []
+    /// The newest one with words. Its piece can be closed by now.
+    private var openPiece: Draft?
     /// What is on screen, and how much of the recording it covers.
     private var text = ""
     private var reach = Duration.zero
@@ -31,8 +38,13 @@ struct LiveText: Equatable, Sendable {
     ///   - isLast: true for the last draft of a closed piece, whose words stay.
     mutating func draftIsDone(_ words: String, from start: Duration, to end: Duration, isLast: Bool) {
         // Whisper answers noise with nothing. That says nothing about the audio, and the text must not blink.
-        guard !words.isEmpty else { return show(reaching: start) }
-        if isLast { pieces.append(words) }
+        guard !words.isEmpty else {
+            // The words of the draft before stay in its place. They can reach past the end of the piece, and are then
+            // there twice until the chunk is done. That is better than a hole.
+            if isLast, let openPiece, openPiece.start == start { pieces.append(openPiece.words) }
+            return show(reaching: start)
+        }
+        if isLast { pieces.append(words) } else { openPiece = Draft(start: start, words: words) }
         show(isLast ? nil : words, reaching: end)
     }
 
