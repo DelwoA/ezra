@@ -97,9 +97,9 @@ final class ModelLibrary {
             ? String(localized: "\(model.name) (English)") : String(localized: "\(model.name) (Multilingual)")
     }
 
-    /// Call when the app comes to the foreground. Models load only there.
+    /// Call when the app comes to the foreground. After a launch, the active model loads here.
     func open() {
-        if case .preparing = engineState { loadGuard.resume() }
+        loadGuard.resume()
         refresh()
         guard !hasOpened else { return }
         hasOpened = true
@@ -107,7 +107,7 @@ final class ModelLibrary {
         Task { await continueRunningDownloads() }
     }
 
-    /// Call when the app leaves the screen.
+    /// Call when the app leaves the screen. A download that ends meanwhile still loads its model.
     func leave() { loadGuard.pause() }
 
     // MARK: Downloads

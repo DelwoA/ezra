@@ -1,5 +1,6 @@
 import EzraFormatting
 import Foundation
+import Synchronization
 
 public enum ModelLoadError: Error, Equatable {
     /// The last attempt to load this model ended the app. `allowRetry` permits another one.
@@ -12,7 +13,7 @@ public enum ModelLoadError: Error, Equatable {
 /// When a load takes too much memory, iOS ends the process and no error handler runs. So a marker file is
 /// written before each load and deleted after it. A marker found at launch means that the load never returned.
 /// Some other crash during a load leaves the same marker, which is why the user may try again.
-public struct ModelLoadGuard: Sendable {
+public final class ModelLoadGuard: Sendable {
     struct Marker: Codable, Equatable {
         let modelID: String
         let osVersion: String
@@ -36,11 +37,13 @@ public struct ModelLoadGuard: Sendable {
     private let appBuild: String
     private let osVersion: String
     private let availableMemory: @Sendable () -> Int64?
+    /// The app is not on screen. The lock also keeps the marker in one place while it moves.
+    private let isPaused = Mutex(false)
 
     public init(
         directory: URL, appBuild: String,
         osVersion: String = ProcessInfo.processInfo.operatingSystemVersionString,
-        availableMemory: @escaping @Sendable () -> Int64? = Self.systemAvailableMemory
+        availableMemory: @escaping @Sendable () -> Int64? = ModelLoadGuard.systemAvailableMemory
     ) throws {
         self.directory = directory
         self.appBuild = appBuild
@@ -70,14 +73,21 @@ public struct ModelLoadGuard: Sendable {
     }
 
     /// Call when the app leaves the screen. iOS can end it there for reasons that say nothing about the model: the
-    /// user changes Full Access or the microphone in Settings, or swipes the app away.
+    /// user changes Full Access or the microphone in Settings, or swipes the app away. This holds for a load that
+    /// runs and for one that starts later, as when a download ends in the background.
     public func pause() {
-        try? FileManager.default.moveItem(at: markerFile, to: pausedFile)
+        isPaused.withLock {
+            $0 = true
+            try? FileManager.default.moveItem(at: markerFile, to: pausedFile)
+        }
     }
 
-    /// Call when the app is back while a load still runs. From here on, a sudden end counts again.
+    /// Call when the app is back. From here on, a sudden end during a load counts again.
     public func resume() {
-        try? FileManager.default.moveItem(at: pausedFile, to: markerFile)
+        isPaused.withLock {
+            $0 = false
+            try? FileManager.default.moveItem(at: pausedFile, to: markerFile)
+        }
     }
 
     /// The models that must not load until the user says so.
@@ -111,10 +121,13 @@ public struct ModelLoadGuard: Sendable {
         if isFirstLoadAfterUpdate(modelID: id) { try await model.verifyAllFiles(in: folder) }
         let marker = Marker(
             modelID: id, osVersion: osVersion, appBuild: appBuild, startedAt: .now)
-        try JSONEncoder().encode(marker).write(to: markerFile, options: .atomic)
+        let data = try JSONEncoder().encode(marker)
+        try isPaused.withLock { try data.write(to: $0 ? pausedFile : markerFile, options: .atomic) }
         defer {
-            try? FileManager.default.removeItem(at: pausedFile)
-            try? FileManager.default.removeItem(at: markerFile)
+            isPaused.withLock { _ in
+                try? FileManager.default.removeItem(at: pausedFile)
+                try? FileManager.default.removeItem(at: markerFile)
+            }
         }
         let result = try await work()
         // Best effort: without it, the next load only counts as a slow one again.

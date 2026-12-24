@@ -43,7 +43,10 @@ import Testing
     }
 
     /// What is on disk when iOS ends the app during a load: the marker, copied while it is there.
-    private func crashDuringLoad(after events: (@Sendable (ModelLoadGuard) -> Void)? = nil) async throws {
+    /// - Parameter leavesFirst: the app is off screen already when the load starts.
+    private func crashDuringLoad(
+        leavesFirst: Bool = false, after events: (@Sendable (ModelLoadGuard) -> Void)? = nil
+    ) async throws {
         struct Crash: Error {}
         actor CrashingEngine: SpeechEngine {
             let marker: URL
@@ -63,6 +66,7 @@ import Testing
             func unload() {}
         }
         let loadGuard = try makeGuard()
+        if leavesFirst { loadGuard.pause() }
         let copy = folder.url.appending(path: "copy")
         let engine = CrashingEngine(marker: loadGuard.markerFile, copy: copy) { events?(loadGuard) }
         await #expect(throws: Crash.self) { try await loadGuard.load(model, with: engine) }
@@ -94,6 +98,22 @@ import Testing
             $0.pause()
             $0.resume()
         }
+        let next = try makeGuard()
+        try next.recoverAtLaunch()
+        #expect(next.interruptedModelIDs() == ["test"])
+    }
+
+    // Bug: the same, but the download ends while the user is in Settings, so the load starts off screen.
+    @Test func anEndOfALoadThatStartedInTheBackgroundIsNotBlamedOnTheModel() async throws {
+        try await crashDuringLoad(leavesFirst: true)
+        let next = try makeGuard()
+        try next.recoverAtLaunch()
+        #expect(next.interruptedModelIDs().isEmpty)
+    }
+
+    // Bug: a model that is too big closes the app at every launch, because its load once started off screen.
+    @Test func aLoadFromTheBackgroundCountsAfterTheReturn() async throws {
+        try await crashDuringLoad(leavesFirst: true) { $0.resume() }
         let next = try makeGuard()
         try next.recoverAtLaunch()
         #expect(next.interruptedModelIDs() == ["test"])

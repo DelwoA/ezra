@@ -207,8 +207,8 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 **Shown so far, without an iPhone**
 
 - `ModelInstallerTests`: a first download that does not fit is refused before anything is written. A paused one needs space only for the rest, and keeps what it has.
-- `OnboardingUITests`: a new user comes from the first page to a home page with four ticks, with the real question for the microphone and the real switches in the Settings of the iOS 27.3 Simulator. Whoever refuses everything comes to the home page too. The download, the microphone and the speech are made up.
-- `ModelLoadGuardTests`: with another iOS version, the next load counts as a long one and first compares every file with its hash. A damaged file never reaches the engine. A restart alone changes nothing.
+- `OnboardingUITests`: a new user comes from the first page to a home page with four ticks, with the real question for the microphone and the real switches in the Settings of the iOS 27.3 Simulator. Whoever refuses everything, or does not want to speak on the last step, comes to the home page too. The download, the microphone and the speech are made up.
+- `ModelLoadGuardTests`: with another iOS version, the next load counts as a long one and first compares every file with its hash. A damaged file never reaches the engine. A restart alone changes nothing. A load that runs or starts while the app is off screen is not blamed if the app ends there.
 - `StoreTests` and `HostRelaunchTests`: a new process repairs a damaged status, ends the old session, and deletes damaged results and text that was still being written.
 - `scripts/check-privacy.sh` and `scripts/update-strings.sh --check` run in `scripts/verify.sh`.
 - In the iOS 27.2 Simulator the app opened, and its first screen could be read at the largest text size. Nobody has checked the other screens or the keyboard at that size, or used VoiceOver or Reduce Motion with it.

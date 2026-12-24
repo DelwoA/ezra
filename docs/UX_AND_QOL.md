@@ -240,7 +240,7 @@ The first launch is a short walk with one thing per page. `SetupFlow` in `EzraSe
 - A step that is done already is left out. Back shows it anyway, and then nothing moves by itself.
 - Whoever used Ezra before it had an introduction does not see it. The sign is a marker from the keyboard and an answered question for the microphone.
 - After a tick the page goes on by itself. With VoiceOver or Switch Control it waits for Next.
-- Every step can be left for later, except the first download and the question for the microphone, which take one tap. The last page then says what is missing, and the home page has the button for it.
+- Every step can be left for later, except the first download and the question for the microphone, which take one tap. Try it offers "Do this later" until the user speaks. The last page then says what is missing, and the home page has the button for it.
 - The microphone page says Continue and not Allow, because the next thing on screen is iOS's own question.
 
 **Settings.** One button opens the app's own page in Settings with `UIApplication.openSettingsURLString`. From there it is Keyboards, the switch for Ezra, Allow Full Access, and Allow. This is the same on iOS 18, 26 and 27, and `SettingsGuide` holds it in one place for each iOS version. The app has an empty `Settings.bundle`, because without one this page may not exist before the first permission. iOS sometimes opens the first page of Settings instead, as the iOS 27.3 Simulator does, so the page also says: Apps, then Ezra. Where an iPhone lands is **(unproven)**.
@@ -256,7 +256,7 @@ The first launch is a short walk with one thing per page. `SetupFlow` in `EzraSe
 - The download goes on while the user does the other steps, and after they leave the app. If iOS ended the app meanwhile, it goes on at the next start.
 - Without internet, iOS waits and reports nothing. After 15 seconds without progress the app says that it waits.
 - With too little storage the page says how much to free, and offers Later.
-- Preparing the model needs the app on screen, so the texts then ask to keep it open. If iOS ends the app in the background during that, the next start prepares the model again and does not blame it.
+- Preparing the model needs the app on screen, so the texts then ask to keep it open. If iOS ends the app in the background during that, the next start prepares the model again and does not blame it. This also holds if the download ended in the background.
 
 With VoiceOver, each page starts at its title, and a change is announced. With Reduce Motion, larger accessibility sizes or in landscape, a numbered list replaces the moving picture, and pictures without information go.
 
