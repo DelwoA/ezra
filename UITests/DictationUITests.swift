@@ -271,20 +271,15 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
         app.terminate()
         _ = openSearchInAnotherApp()
+        settings.buttons["mic-button"].tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40))
+        // Started by a link, the app has no made-up engine, and this Simulator has no model.
+        // A busy Mac takes a while to launch it.
+        XCTAssertTrue(app.buttons["handoff-models"].waitForExistence(timeout: 30))
+        screenshot("handoff-no-model")
+        settings.activate()
         let notice = settings.buttons["notice"]
-        // The message stays for 4 seconds, and a busy Mac can need longer for its first look at the keyboard. The
-        // same way once more brings it back.
-        for _ in 0..<2 where !notice.exists {
-            settings.buttons["mic-button"].tap()
-            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40))
-            // Started by a link, the app has no made-up engine, and this Simulator has no model.
-            // A busy Mac takes a while to launch it.
-            XCTAssertTrue(app.buttons["handoff-models"].waitForExistence(timeout: 30))
-            screenshot("handoff-no-model")
-            settings.activate()
-            _ = notice.waitForExistence(timeout: 10)
-        }
-        XCTAssertTrue(notice.exists)
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
         XCTAssertTrue(notice.label.hasPrefix("Get a model in"), notice.label)
         screenshot("no-model")
         XCTAssertFalse(settings.buttons["insert-last"].exists)

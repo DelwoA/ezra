@@ -127,7 +127,7 @@ class KeyboardTestCase: XCTestCase {
         app.launch()
         let field = app.descendants(matching: .any)["sample"].firstMatch
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
-        for _ in 0..<4 where !(field.exists && field.isHittable) { app.swipeUp() }
+        scroll(to: field)
         field.tap()
         showKeyboard(in: app)
         // The keyboard grows once it has loaded, and the page has to follow.
