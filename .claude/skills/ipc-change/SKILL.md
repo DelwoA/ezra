@@ -28,7 +28,7 @@ The keyboard and the app are two processes. Either can stop between any two line
 
 1. Update sections 5.2 to 5.6: fields, writer, lifetime, and a row in the table of crash cases.
 2. Walk through the sequence. After each write, ask what the other side sees if this process stops here, if the signal is lost, and if the same step runs twice. Do the same for two keyboard processes at once.
-3. Put decisions in `DictationClient` or `HostSession`. The app and the keyboard only carry them out.
+3. Put decisions in `DictationClient` or `HostSession`, and for the clipboard history in `ClipboardClient` or `ClipboardHost`. The app and the keyboard only carry them out.
 4. Write the tests below, using `TwoProcesses` in `Tests/EzraIPCTests`.
 5. Update the rows in `docs/FEATURE_MAP.md`.
 

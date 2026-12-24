@@ -283,7 +283,7 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | Host dies while a choice for the keyboard changes, or the signal is lost | The old or the new `status.json`, never a part of one | The keyboard follows the file it finds, and reads it again each time it appears. The next time the app comes to the screen it writes its own saved choice |
 | App updated during a request | An unknown `v` | File ignored |
 
-**The clipboard history.** `ClipboardDisk` is the only way to the disk, so the tests stop a process before each single change (`ClipboardClientTests`, `ClipboardStoreTests`, `ClipboardFilesTests`), and a random walk mixes all of it with two keyboards.
+**The clipboard history.** `ClipboardDisk` is the only way to the disk, so the tests stop a process before each single change (`ClipboardClientTests`, `ClipboardHostTests`, `ClipboardStoreTests`, `ClipboardFilesTests`), and a random walk mixes all of it with two keyboards.
 
 | What happens | What the next reader sees | Result |
 |---|---|---|
@@ -295,12 +295,15 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | Keyboard dies between saving a repeated text and deleting its older file | Two files with one text | Shown once. The next load deletes the older one |
 | Keyboard dies in the middle of its own Clear all | `isDone` is true, and some copies are left. Or nothing has happened yet | They are shown, and the user can tap again |
 | Keyboard dies while it makes the folder of a generation, or before it notes the generation | A part of the folder, or all of it, and the old `state.json` | The next keyboard finishes the folder and notes it. Nothing is saved before both are there |
+| App dies before it has saved the user's choice | Everything as before | The switch in the app still shows the old choice, and the user can tap again |
 | App dies after saving the user's choice, before publishing it | The old status, and the folder | The app publishes and erases each time it comes to the screen. Until then the keyboard goes on |
 | App dies after publishing, before erasing | The new status, and the old folder | The keyboard erases it when it follows the new status. The app does it too when it next comes to the screen |
+| The iPhone goes off after the app has published, before iOS has written the app's settings to the disk. Or the settings are lost, or this build cannot read the choice in them | An older choice in the settings, or none, and the new one in `status.json` | A visit takes the newer of the two and saves it. So an "off" is not taken back, and the switch does not show "off" while the keyboard keeps copies |
+| The app starts before the iPhone was unlocked for the first time since its restart | iOS answers as if nothing had been saved | The app publishes no choice, and the lack of one erases nothing. It reads its settings again when it comes to the screen, before it erases anything |
 | App or keyboard dies between hiding a retired folder and deleting it | A hidden folder | Nobody can show it or save into it. The next sweep of either process deletes it |
-| `status.json` cannot be written, but the folder was erased | "On", and no folder | The keyboard keeps nothing, because the folder of a generation is made only once. `publish` returns false, and the app can say so and try again |
+| `status.json` cannot be written, but the folder was erased | "On", and no folder | The keyboard keeps nothing, because the folder of a generation is made only once. `publish` returns false, the page in the app says that it could not finish, and the app tries again at each visit |
 | The same, and no keyboard has followed that "on" yet | "On", for a generation without a note | The keyboard begins an empty history, although the user has switched it off. The app knows that it could not finish. Its next successful visit ends this |
-| Neither can be done | Everything as before | Both report it. The app must not say "erased" |
+| Neither can be done | Everything as before | The page says so, with "Try again". It never says "erased" then |
 | The signal is lost | The old options in the keyboard | A save fails, because the folder is gone, except in the next row. The keyboard reads the status again when it next appears |
 | iOS pauses a keyboard while it begins a generation, before it makes the folder. The app retires that generation and finds nothing to erase | "On" in the keyboard, a folder, and a note in `state.json`, for a generation that is retired | The keyboard keeps copies in it until it reads the status again. Then it erases them. The app does it too when it next comes to the screen, and the 24 hours hold in any case. So a keyboard has to read the status before its first look each time it appears |
 | A keyboard that iOS had paused follows an old status | A newer generation | It erases only what is older than the generation it knows, and once a keyboard has noted the newer one, `state.json` stops it from beginning the old one. The history of the other keyboard stays |
@@ -341,9 +344,9 @@ The host deletes results, so if iOS kills it first, the text stays until its nex
 
 ### 5.7 The clipboard history
 
-The keyboard reads iOS's clipboard and writes the history. The app can only switch it on and off and erase it. `ClipboardClient` decides for the keyboard: it gets plain facts that iOS gives without asking the user, and says whether to read. It never touches `UIPasteboard`. `ClipboardEraser` is all that the app gets. It reads names, and never what was copied.
+The keyboard reads iOS's clipboard and writes the history. The app can only switch it on and off and erase it. `ClipboardClient` decides for the keyboard: it gets plain facts that iOS gives without asking the user, and says whether to read. It never touches `UIPasteboard`. `ClipboardHost` decides for the app: the order of its steps, and whether something is left to do. It erases with `ClipboardEraser`, which reads names, and never what was copied.
 
-**Nothing uses this yet.** The page in the app and the panel in the keyboard come in later pull requests.
+**Nobody can switch it on yet.** The app has the page (`ClipboardSettingsView`), but no row and no link leads to it, because the keyboard has no panel to show the copies. Both come in a later pull request. The app already erases what is over its time at each visit.
 
 **When a copy is read.** iOS counts the changes of its clipboard, and `state.json` holds the count of the last copy that was dealt with:
 
@@ -361,7 +364,7 @@ The keyboard reads iOS's clipboard and writes the history. The app can only swit
 - **Most passwords have no mark,** also those from password apps. Ezra keeps them like any other text. A test holds this, so that no text for the user promises more.
 - **An emptied clipboard** takes its copy out of the history, if the count is the remembered one or the next. Password apps empty it after a while. This is a help and no promise: if something else is copied before the next look, nobody can tell.
 
-**On, off and Clear all.** Each makes a new generation (`ClipboardOptions`). The app saves the choice, publishes it, and erases (`erase(retiredBy:)`), in this order. The keyboard makes the folder of a generation once and notes it in `state.json`. If the folder is gone later, the generation is retired, and the history is off until the app names a new one. A save never makes a folder.
+**On, off and Clear all.** Each makes a new generation (`ClipboardOptions`). The app saves the choice, publishes it, and erases, in this order (`ClipboardHost.change`). A step that fails does not stop the next one. Each time the app comes to the screen, it does the last two again, and first deletes what is over its time (`ClipboardHost.visit`). Two visits in a row change nothing. The keyboard makes the folder of a generation once and notes it in `state.json`. If the folder is gone later, the generation is retired, and the history is off until the app names a new one. A save never makes a folder.
 
 ## 6. Flows
 
