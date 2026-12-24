@@ -22,6 +22,8 @@ public enum FingerStep: Equatable, Sendable {
     case endTrackpad
     /// The finger in the Row lifted.
     case letGoInRow
+    /// iOS took the finger in the Row away. It chooses nothing.
+    case closeRow
 }
 
 /// The fingers that are on the keys, and what each of them means: a key, delete, the trackpad or an item of the Row.
@@ -139,19 +141,29 @@ public struct Fingers<Finger: Hashable> {
     }
 
     public mutating func lift(_ finger: Finger) -> [FingerStep] {
+        if rowFinger == finger {
+            rowFinger = nil
+            return [.letGoInRow]
+        }
+        let key = presses.first { $0.finger == finger }?.key
+        let steps = cancel(finger)
+        guard let key, key.typesOnRelease else { return steps }
+        return steps + [.type(key)]
+    }
+
+    /// iOS took this finger away. It types nothing, and the others go on.
+    public mutating func cancel(_ finger: Finger) -> [FingerStep] {
         if trackpad?.finger == finger {
             trackpad = nil
             return [.endTrackpad]
         }
         if rowFinger == finger {
             rowFinger = nil
-            return [.letGoInRow]
+            return [.closeRow]
         }
-        guard let index = presses.firstIndex(where: { $0.finger == finger }) else { return [] }
-        let key = presses.remove(at: index).key
+        presses.removeAll { $0.finger == finger }
         // Not if another finger holds delete by now.
-        if deleting?.finger == finger { return stopDeleting() }
-        return key.typesOnRelease ? [.type(key)] : []
+        return deleting?.finger == finger ? stopDeleting() : []
     }
 
     // MARK: What the view's timers report

@@ -48,6 +48,9 @@ private struct Hands {
 
     mutating func lift(_ finger: String) { steps += fingers.lift(finger) }
 
+    /// iOS takes the finger away.
+    mutating func cancel(_ finger: String) { steps += fingers.cancel(finger) }
+
     mutating func holdSpace() throws {
         let finger = try #require(fingers.typing?.finger)
         fingers.startTrackpad(at: try #require(points[finger]).x)
@@ -280,6 +283,57 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
         #expect(hands.steps.last == .letGoInRow)
         #expect(hands.typed == [])
         #expect(hands.fingers.rowFinger == nil)
+    }
+
+    /// Catches a letter that is lost because iOS took another finger away, such as a drop, and a drop that types when
+    /// it goes.
+    @Test func aFingerThatIOSTakesAwayKeepsTheLettersOfTheOthers() throws {
+        var hands = Hands()
+        try hands.land("drop", on: .shift)
+        try hands.land("thumb", on: a)
+        hands.cancel("drop")
+        hands.lift("thumb")
+        try hands.land("drop", on: c)
+        hands.cancel("drop")
+        hands.lift("drop")
+        #expect(hands.typed == [.shift, a])
+    }
+
+    /// Catches a delete that goes on after iOS took its finger away, and one that stops because of another finger.
+    @Test func onlyTheFingerOnDeleteStopsItWhenIOSTakesItAway() throws {
+        var hands = Hands()
+        try hands.land("drop", on: a)
+        try hands.land("thumb", on: .delete)
+        hands.cancel("drop")
+        #expect(hands.isTimerRunning)
+        hands.cancel("thumb")
+        #expect(!hands.isTimerRunning)
+        #expect(hands.fingers.repeatDelete() == nil)
+    }
+
+    /// Catches a cursor that stops under the finger, or a Row that closes, because iOS took another finger away, and
+    /// one of the two that stays without its finger.
+    @Test func theTrackpadAndTheRowEndOnlyWithTheirOwnFinger() throws {
+        var hands = Hands()
+        try hands.land("thumb", on: .space)
+        try hands.holdSpace()
+        try hands.slide("thumb", by: 20)
+        try hands.land("drop", on: a)
+        hands.cancel("drop")
+        #expect(hands.fingers.trackpad != nil)
+        hands.cancel("thumb")
+        #expect(hands.fingers.trackpad == nil)
+        #expect(hands.steps.last == .endTrackpad)
+
+        try hands.land("drop", on: .shift)
+        try hands.land("thumb", on: e)
+        hands.fingers.moveToRow()
+        hands.cancel("drop")
+        #expect(hands.fingers.rowFinger == "thumb")
+        hands.cancel("thumb")
+        #expect(hands.fingers.rowFinger == nil)
+        #expect(hands.steps.last == .closeRow)
+        #expect(hands.typed == [.shift])
     }
 
     /// Catches a letter that is lost when the phone turns while its Row is open.

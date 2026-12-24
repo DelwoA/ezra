@@ -312,7 +312,8 @@ final class KeyGridView: UIView {
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        releaseAll()
+        for touch in touches { perform(fingers.cancel(touch)) }
+        pressesChanged()
     }
 
     private func perform(_ steps: [FingerStep]) {
@@ -328,6 +329,8 @@ final class KeyGridView: UIView {
             case .moveCursor(let characters): onCursorMove?(characters)
             case .endTrackpad: setNeedsDisplay()
             case .letGoInRow: holdRow.letGo()
+            // Not if another finger chooses there by now.
+            case .closeRow: _ = holdRow.take()
             }
         }
     }
