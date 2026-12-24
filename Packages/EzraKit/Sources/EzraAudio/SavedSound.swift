@@ -112,7 +112,7 @@ public struct SoundFolder: Sendable {
     /// Makes the file and leaves it open. Fails if iOS does not protect it, or could put it into a backup.
     fileprivate func create(_ requestId: UUID) throws -> Int32 {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        try FileManager.default.setAttributes(Self.protection, ofItemAtPath: url.path)
+        try Self.protect(url.path)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         var folder = url
@@ -122,13 +122,24 @@ public struct SoundFolder: Sendable {
         let descriptor = open(path, O_WRONLY | O_CREAT | O_EXCL | O_APPEND, 0o600)
         guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         do {
-            try FileManager.default.setAttributes(Self.protection, ofItemAtPath: path)
+            try Self.protect(path)
         } catch {
             close(descriptor)
             unlink(path)
             throw error
         }
         return descriptor
+    }
+
+    /// The tests run on a Mac, and not every Mac can protect a file like this. Without it, nothing is saved on an iPhone.
+    private static func protect(_ path: String) throws {
+        do {
+            try FileManager.default.setAttributes(protection, ofItemAtPath: path)
+        } catch {
+            #if os(iOS)
+                throw error
+            #endif
+        }
     }
 
     fileprivate static func bytes(of samples: [Float]) -> [Int16] {
