@@ -3,6 +3,7 @@ public struct SpeechChunk: Equatable, Sendable {
     public let audio: PCM16kMono
     /// From the start of the recording.
     public let start: Duration
+    public var end: Duration { start + audio.duration }
     /// Nothing here comes near the loudness of the speech before it. Whisper invents text for such audio.
     public let isQuiet: Bool
 }
@@ -66,6 +67,17 @@ public struct SpeechChunker: Sendable {
     /// The rest, or nil if there is none.
     public mutating func finish() -> SpeechChunk? {
         samples.isEmpty ? nil : cut(samples: samples.count, frames: frames.count)
+    }
+
+    /// Another chunker that goes on from here with its own limits. It has the audio that waits here, and knows how loud
+    /// the recording was so far. What it cuts changes nothing here.
+    /// - Returns: also the chunks that are complete already.
+    public func following(limits: Limits) -> (chunker: SpeechChunker, chunks: [SpeechChunk]) {
+        var next = SpeechChunker(limits: limits)
+        next.loudest = loudest
+        next.cutSamples = cutSamples
+        let chunks = next.append(samples)
+        return (next, chunks)
     }
 
     private var framesToCut: Int? {

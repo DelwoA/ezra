@@ -103,4 +103,42 @@ import Testing
         #expect(cut == chunks(audio, piece: piece))
         #expect(quietLooks > 0, "the pause after the first cut is quiet")
     }
+
+    // MARK: Following
+
+    private var shortLimits: SpeechChunker.Limits {
+        var limits = SpeechChunker.Limits()
+        limits.shortest = .seconds(5)
+        limits.longest = .seconds(10)
+        limits.pause = .milliseconds(300)
+        return limits
+    }
+
+    /// Catches a second chunker that loses or repeats what waits in the first one, and one that counts its time from
+    /// another start.
+    @Test func followingTakesTheWaitingAudioAlong() {
+        var chunker = SpeechChunker()
+        let first = chunker.append(speech(seconds: 16) + silence(seconds: 1) + speech(seconds: 7))
+        #expect(first.map(\.end) == [.milliseconds(16_300)])
+        let more = silence(seconds: 0.5) + speech(seconds: 2)
+        _ = chunker.append(Array(more.dropLast(16_000)))
+
+        var (next, chunks) = chunker.following(limits: shortLimits)
+        chunks += next.append(Array(more.suffix(16_000)))
+        #expect(chunks.map(\.start) == [.milliseconds(16_300)])
+        #expect(chunks.map(\.end) == [.milliseconds(24_200)], "in the short pause")
+        #expect(next.waiting?.start == .milliseconds(24_200))
+        _ = chunker.append(Array(more.suffix(16_000)))
+        let samples = chunks.flatMap(\.audio.samples) + (next.waiting?.audio.samples ?? [])
+        #expect(samples == chunker.waiting?.audio.samples)
+    }
+
+    /// Catches a quiet room that is taken for speech because the second chunker never heard the voice.
+    @Test func followingKnowsHowLoudTheVoiceWas() {
+        var chunker = SpeechChunker()
+        #expect(chunker.append(speech(seconds: 16) + silence(seconds: 1)).count == 1)
+        var next = chunker.following(limits: shortLimits).chunker
+        #expect(next.append(silence(seconds: 6)).map(\.isQuiet) == [true])
+        #expect(next.waiting?.isQuiet == true)
+    }
 }
