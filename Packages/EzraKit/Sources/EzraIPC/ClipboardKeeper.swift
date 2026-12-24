@@ -138,6 +138,7 @@ public final class ClipboardKeeper {
         guard options != self.options else { return }
         self.options = options
         seen = nil
+        if wish == .asked { wish = .opened }
         inTurn {
             await self.client.follow(options)
             await self.refresh()
@@ -316,9 +317,9 @@ public final class ClipboardKeeper {
         // finished panel.
         await lastStep?.value
         // iOS may have paused the keyboard here, and Clear all in the app came meanwhile. The facts are older than that, so
-        // it looks again.
+        // it looks again. A tap was about the copy of before, and not about the one that may be there now.
         guard options == followed else {
-            wish = wish ?? occasion
+            wish = wish ?? (occasion == .asked ? .opened : occasion)
             return
         }
         // Nothing is noted yet, so the next look finds the copy again.
