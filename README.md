@@ -59,7 +59,7 @@ scripts/verify.sh
 
 If you add or change a text that users see, run `scripts/update-strings.sh` after a build. It updates the `Localizable.xcstrings` files, and `verify.sh` fails if they are out of date.
 
-`scripts/ui-tests.sh` drives the keyboard and the app in a new Simulator and deletes it afterwards. It adds the keyboard in Settings, types, dictates with made-up speech, and goes from another app to Ezra and back. CI does not run it.
+`scripts/ui-tests.sh` drives the keyboard and the app in a new Simulator and deletes it afterwards. It adds the keyboard in Settings, types, dictates with made-up speech, and goes from another app to Ezra and back. A Simulator needs several gigabytes of memory, so do not run it on a Mac that is busy with other work. On GitHub the `ui-tests` workflow runs it when someone starts it for a branch: `gh workflow run ui-tests.yml --ref <branch>`. It does not run on every pull request.
 
 To try the app in the Simulator without a model or a microphone, add the launch argument `--demo`. It skips the introduction; `--demo --onboarding` starts it from the first page, with a made-up download. `--audio <file>` plays a recording to the real engine instead of the microphone. All of these exist only in Debug builds.
 

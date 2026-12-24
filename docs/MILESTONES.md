@@ -131,7 +131,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - The SDK declares `documentIdentifier` as never nil, but it was nil for a moment while text changed, and that crashed the keyboard. The keyboard now treats it as an unknown field.
 - `HandoffFlagTests` covers the flag. A build with the flag off was not tried by hand.
 - On an iPhone 18 Pro Simulator, where iOS draws its own globe under the keyboard, Ezra shows no second one. No UI test covers this: `scripts/ui-tests.sh` uses a phone with a home button.
-- The UI tests do not run in CI yet.
+- The UI tests do not run on every pull request. The `ui-tests` workflow runs them on GitHub when it is started for a branch.
 
 **Device checklist (iPhone 12)**
 
@@ -201,7 +201,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [ ] VoiceOver users can complete onboarding, dictate, undo and stop a session.
 - [ ] On an iPhone with iOS 18, 26 and 27: Open Settings lands on the app's page, each switch gives its tick, and the flow goes on where it was after iOS ended the app.
 - [ ] After a restart, the first dictation works through the handoff.
-- [ ] After an iOS update, the model is prepared again in the foreground, not during a dictation.
+- [ ] After an update of iOS or of the app, the model is prepared again in the foreground, not during a dictation.
 - [ ] With too little storage, the download stops with a clear message and leaves no partial model.
 - [ ] Every v1 row in the feature map has automated or device proof.
 - [ ] TestFlight testers have used it on iOS 18, 26 and 27.

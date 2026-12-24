@@ -11,11 +11,6 @@ final class HoldRowUITests: KeyboardTestCase {
     /// Longer than the Row needs to open, also on a slow machine.
     private static let hold: TimeInterval = 0.8
 
-    /// A place on the screen that stays the same when the keys are gone.
-    private func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
-    }
-
     private func middle(of key: XCUIElement) -> XCUICoordinate { point(key.frame.midX, key.frame.midY) }
 
     /// Holds a key, slides by this much, and lets go.

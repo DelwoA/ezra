@@ -29,7 +29,7 @@ Copy this section into "Notes" in App Store Connect.
 >
 > **Network.** The app uses the network for one thing: downloading the models that the user chooses, from Hugging Face. The keyboard makes no network requests. There is no account, no analytics and no advertising.
 >
-> **Full Access.** The keyboard asks for it only to exchange files with the app. Without it, the full QWERTY keyboard still works, and the microphone button explains what is missing. The keyboard does not store or send what is typed.
+> **Full Access.** The keyboard asks for it only to exchange files with the app. Without it, the full QWERTY keyboard still works, and the microphone button explains what is missing. The keyboard does not send what is typed. It stores nothing of it, apart from the last 24 emoji and the chosen skin tones, which it offers again.
 
 ## Test steps for the reviewer
 
@@ -68,7 +68,7 @@ Copy this section into "Notes" in App Store Connect.
 
 | API category | App | Keyboard | Live Activity |
 |---|---|---|---|
-| User defaults | `CA92.1`: settings, see below | `CA92.1`: the chosen colours | Not used |
+| User defaults | `CA92.1`: settings, see below | `CA92.1`: the last emoji and the chosen skin tones | Not used |
 | Active keyboards | `3EC4.1`: whether our own keyboard is switched on, for the setup | Not used | Not used |
 | File timestamps | `C617.1`: our own files | `C617.1`: age of the level file | Not used |
 | Disk space | `E174.1`, `85F4.1`: check and show space before a download | Not used | Not used |

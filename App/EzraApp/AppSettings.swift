@@ -28,6 +28,7 @@ final class AppSettings {
         static let appearance = "appearance"
         static let showsKeyboardTest = "showsKeyboardTest"
         static let languageModelReport = "languageModelReport"
+        static let clipboard = "clipboard"
         /// Written by earlier builds, and read by nobody now.
         static let unused = "dictationMode"
     }
@@ -68,11 +69,25 @@ final class AppSettings {
         didSet { defaults.set(languageModelReport, forKey: Key.languageModelReport) }
     }
 
+    /// Whether the clipboard history is on. Nil until the user chooses, and while iOS cannot read the choice yet.
+    ///
+    /// Only `save` changes it, and it takes no nil. So a start of the app that finds nothing cannot delete the choice.
+    private(set) var clipboard: ClipboardOptions?
+
+    /// `ClipboardHost` calls this as the first of its steps. Do not call it alone: the keyboard would not know, and
+    /// the old copies would stay.
+    func save(_ clipboard: ClipboardOptions) {
+        self.clipboard = clipboard
+        // One value, so that "off" and the generation that it starts cannot be saved apart.
+        guard let data = try? JSONEncoder().encode(clipboard) else { return }
+        defaults.set(data, forKey: Key.clipboard)
+    }
+
     /// The choices that the keyboard follows too.
     var keyboardOptions: KeyboardOptions {
         KeyboardOptions(
             hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength,
-            showsKeyboardTest: showsKeyboardTest)
+            showsKeyboardTest: showsKeyboardTest, clipboard: clipboard)
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -86,6 +101,7 @@ final class AppSettings {
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
         showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
         languageModelReport = defaults.string(forKey: Key.languageModelReport)
+        clipboard = Self.clipboard(in: defaults)
     }
 
     /// Reads the saved choices again. Needed if the app started before the first unlock after a restart: iOS
@@ -99,12 +115,20 @@ final class AppSettings {
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
         showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
         languageModelReport = defaults.string(forKey: Key.languageModelReport)
+        clipboard = Self.clipboard(in: defaults)
     }
 
     private static func choice<Choice: RawRepresentable<String>>(
         _ key: String, in defaults: UserDefaults
     ) -> Choice? {
         defaults.string(forKey: key).flatMap { Choice(rawValue: $0) }
+    }
+
+    /// Nil also for a choice that this build cannot read. Then the one that the keyboard was told counts.
+    private static func clipboard(in defaults: UserDefaults) -> ClipboardOptions? {
+        defaults.data(forKey: Key.clipboard).flatMap {
+            try? JSONDecoder().decode(ClipboardOptions.self, from: $0)
+        }
     }
 
     private static func sessionTimeout(in defaults: UserDefaults) -> SessionTimeout {

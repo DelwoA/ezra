@@ -8,11 +8,12 @@ This document defines how Ezra behaves for the person using it. The [architectur
 |---|---|---|
 | Microphone | Tap to start and stop; hold to talk during a warm session | Adjustable hold delay |
 | Editing | Space bar as a trackpad, swipe on delete for a word, two spaces for a full stop | Moving by line |
-| Holding a key | Accents on letters, seven symbols on 123 | Menus for other buttons |
+| Holding a key | Accents on letters, seven symbols on 123, skin tones on emoji | Menus for other buttons |
 | Undo | Last insertion | History |
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
 | QWERTY | Three layers, shift, repeat delete, globe | Autocorrect, suggestions, swipe typing |
+| Emoji | All that this iOS can draw, the last ones used, skin tones | Search, two people with two skin tones |
 | Session | 1 minute since last use, 60-minute cap, Live Activity | Action Button shortcut |
 
 ## The app and the keyboard
@@ -29,7 +30,7 @@ Each page ends 16 points above the floating tab bar, so the bar never covers a b
 
 ## Keyboard views
 
-The extension is UIKit only. It shows the keys, or the listening sheet in their place. Both lie on one deep grey surface, described under [Look](#look).
+The extension is UIKit only. It shows the keys, or in their place the emoji or the listening sheet. All of them lie on one deep grey surface, described under [Look](#look).
 
 ### Keys (default)
 
@@ -39,13 +40,14 @@ The extension is UIKit only. It shows the keys, or the listening sheet in their 
 |  q   w   e   r   t   y   u   i   o   p         |
 |    a   s   d   f   g   h   j   k   l           |
 | [shift]  z   x   c   v   b   n   m   [delete]  |
-| [   123   ]        [ Ezra ]        [ return ]  |
+| [ 123 ] [emoji]  [    Ezra    ]   [ return ]   |
 +------------------------------------------------+
 ```
 
 - Letters, numbers (`123`) and symbols (`#+=`), with shift, caps lock (double tap), space, return and repeat delete.
 - A pressed letter shows larger above the finger.
-- The space bar is in the middle, with 123 and Return equally wide beside it. On an iPhone with a home button, the globe and 123 share the left side. Return stays where it is.
+- In the last row, 123 and the emoji key are on the left, Return is on the right, and the space bar between them is the widest key. On an iPhone with a home button, the globe is left of 123 and the space bar gets narrower. Return stays where it is. Each key of this row reacts on at least 44 points, however narrow the iPhone is.
+- The emoji key is beside 123 on every layer. See [Emoji](#emoji).
 - Holding delete removes characters, and after about two seconds whole words. A quick swipe to the left that starts on delete removes one word.
 - Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed.
 - Holding a letter that has accents, or 123, opens a bar above it. See [Holding a key](#holding-a-key).
@@ -73,7 +75,32 @@ The Row is one straight bar of items above the held key. `HoldMenu` in `EzraForm
 - **123:** full stop, comma, question mark, exclamation mark, @, hyphen and apostrophe. Nothing is highlighted until the finger moves by 9 points. Sliding to a symbol and letting go types it, and the letters stay. Letting go without a slide leaves the bar open: a tap on a symbol types it, and a tap beside the bar closes it. A short tap on 123 still shows the numbers.
 - **Fast typing:** if a letter is held so long that its bar opens, the next finger on the keys first types what is highlighted, and then its own key.
 - If iOS takes the touch away, or the keyboard goes, the bar closes and types nothing. If the phone turns, the bar closes too, and the finger goes on as on any key: it types one character when it lifts.
+- **Emoji:** hands and people have skin tones. See [Emoji](#emoji).
 - On the layers with numbers and symbols, no key opens a bar. The microphone has a [hold of its own](#recording), also without one.
+
+### Emoji
+
+```
++------------------------------------------------+
+| (clock)  the last ones used                    |
++------------------------------------------------+
+| Smileys                                        |
+|  emoji in rows, which scroll up and down       |
+|                                                |
+| [ABC]  a symbol for each group       [delete]  |
++------------------------------------------------+
+```
+
+- A tap on the emoji key puts all emoji in place of the keys and of the bar above them. ABC leads back to the letters.
+- A tap types the emoji at once, and the panel stays open. Delete works as on the keys: held, or with a swipe to the left.
+- **The last ones used** are in the row at the top, the newest first. They keep their places while the panel is open, so that quick taps do not miss. Until enough were used, ten popular ones fill the row.
+- **Groups:** Smileys, People, Nature, Food, Activity, Travel, Objects, Symbols and Flags, in the order that Unicode gives. The symbol of the group on screen is marked. A tap on a symbol goes to its group at once, without scrolling past the others. On an iPhone, nine symbols have about 30 points each, so a finger can also slide along them and feels each step.
+- **Skin tones:** holding a hand or a person opens the same bar as a held key, with yellow and the five tones. What a tap types is above the finger and highlighted from the start. The chosen tone stays with that emoji. Two people always get the same tone.
+- **Which emoji:** all of Unicode's Emoji 18.0, without those that this iOS has no picture for. The list is in `EzraFormatting/EmojiData.swift`, and `scripts/update-emoji-list.py` writes it. What came after iOS 18.0 is marked there, and only for those the keyboard asks iOS when the panel opens. The newest ones then appear with an iOS update, without an update of Ezra.
+- The keyboard remembers the last 24 emoji and the tones of at most 60, in its own storage. This works without Full Access, and the app cannot see it.
+- The emoji have one size, because they are pictures. The names of the groups follow the text size.
+- The globe is not here. ABC leads back to it.
+- When the phone turns, the panel stays at its group. When the keyboard goes or a dictation starts, the panel closes.
 
 ### Listening sheet
 
@@ -203,13 +230,14 @@ The feedback comes when the finger lands on a key or a button, before the text c
 | Event | Feedback | When |
 |---|---|---|
 | Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands |
-| Shift, 123, space, return, globe, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands |
+| Emoji | The same as a letter | It gets larger under the finger. None for a finger that scrolls |
+| Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands |
 | Delete | Heavy impact at 50%, 65% or 80% | Finger lands |
 | Each repeat of a held delete | Light impact at 60%, 80% or 100% | Before the text goes. None once the field is empty |
 | Trackpad starts, word deleted, the held microphone records, or lifting the finger now cancels | Rigid impact | At that moment |
 | Cursor moves by one character | Selection | With each character |
-| A held key opens its bar | Heavy impact at 60%, 80% or 100% | As it opens |
-| The finger is on another item of the bar | Selection | With each item. None beside the bar |
+| A held key or emoji opens its bar | Heavy impact at 60%, 80% or 100% | As it opens |
+| The finger is on another item of the bar, or slides to the symbol of another group | Selection | With each item. None beside the bar |
 | An item is chosen | Light impact at 80%, 90% or 100% | Finger lifts, before the text |
 | Letting go beside every item | Soft impact at 50%, 65% or 80% | Finger lifts |
 | Microphone | Heavy impact | Finger lands |
@@ -314,7 +342,7 @@ With VoiceOver, each page starts at its title, and a change is announced. With R
 The keyboard has one deep grey surface. It lies over the grey that iOS draws around every keyboard and ends at nothing at the edges, so no second tone shows between the two. The light set works the same way.
 
 - **Keys** catch light on their top edge: a gradient, a thin bright line along the top, a hard line below and one soft shadow. Function keys are darker than letters. A pressed key is lighter, and a key that was let go stays a little brighter for a fifth of a second.
-- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the arrow of Undo, the button for a waiting text, "Transcribing…" with its spinner, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
+- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the symbol of the emoji group on screen, the arrow of Undo, the button for a waiting text, "Transcribing…" with its spinner, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
 - **Buttons** in the bar have no background until a finger lands on them. Messages and offers have one.
 - **The bar above a held key** is lighter than the keys, with the same bright line on its top edge. Everything behind it is at half strength.
 - **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too. The bar above a held key stays 20 points away from those edges, so that its shadow is not cut off.
@@ -331,6 +359,10 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 | A held key opens its bar | A ring leaves the key. The bar opens from the finger's side in 0.24 seconds, and everything behind it fades to half its strength | No ring. The whole bar fades in within 0.1 seconds |
 | The finger moves to another item | The highlight glides there with a small bounce | It is there at once |
 | The bar closes | Fades out in 0.13 seconds | A fade of 0.1 seconds |
+| The emoji open | The keys step back while the emoji come up from 12 points below, within 0.26 seconds | A fade of 0.1 seconds |
+| ABC | The same way back | A fade of 0.1 seconds |
+| Emoji under a finger | 116% of its size at once, and back with a small bounce in 0.3 seconds | Only a light behind it |
+| Another group of emoji | The mark glides to its symbol with a small bounce. The emoji are there at once | The mark is there at once |
 | Dictation starts | The keys step back while the sheet comes up from 12 points below, and the microphone turns into the check mark, within 0.35 seconds | A fade of 0.1 seconds |
 | Dictation ends | The same way back | A fade of 0.1 seconds |
 | Undo, a message, the shortcuts | Fade in from 3 points below in 0.17 seconds | A fade of 0.1 seconds |
@@ -351,10 +383,11 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 - Punctuation keys are spoken by name. Caps lock is also an action on Shift, because two quick taps are not possible with VoiceOver.
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
 - Accents and the symbols of 123 are actions on their keys, in VoiceOver and in Switch Control, so nobody has to hold a key. If someone does, each item under the finger is announced. A bar that stays open is a row of keys with a Close button, and the escape gesture closes it.
+- VoiceOver reads each emoji by the name that iOS has for it. The skin tones are actions on the emoji, the names of the groups are headings, the symbols are buttons with the name of their group, and the escape gesture leads back to the keys.
 - Text follows the chosen text size. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
 - In the app, rows become columns and screens scroll at the largest sizes. In the introduction the buttons then scroll with the text.
 - Reduce Motion replaces the waveform with a level bar, holds the light behind it still, and stops the ring, the arc and the arrows on the handoff page, and everything that moves in the introduction. [Motion](#motion) lists the rest of the keyboard.
-- Every control in the keyboard's bar and on the listening sheet reacts on at least 44 by 44 points, upright and on its side.
+- Every control in the keyboard's bar and on the listening sheet reacts on at least 44 by 44 points, upright and on its side. An emoji is at least 44 points wide and 41 high, or 37 in the row at the top with the phone on its side. The symbols of the groups are narrower on an upright iPhone, as [Emoji](#emoji) says.
 - Recording is shown by shape and text as well as colour.
 
 ## Keyboard memory rules
@@ -362,13 +395,14 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not publish its limit; reports range from about 30 to 90 MB. These numbers are targets until M0.5 and M2 measure them.
 
 1. UIKit only. No SwiftUI, WebKit or Core ML in the extension. AVFAudio is there for the [keyboard test](#keyboard-test) alone, in one file. The keyboard links it even while the test is off, and what that costs has not been measured on an iPhone.
-2. Only the view in front exists. The key grid is released once the listening sheet has replaced it, and drawn again when the sheet leaves.
+2. Only the view in front exists. The key grid is released once the emoji or the listening sheet have replaced it, and drawn again when they leave.
 3. QWERTY is one view that draws its keys and finds touches itself, not a view per key. A key press draws only that key and the edges of its neighbours again. The keys of a row share one shadow. One for each key would take longer, and one for all rows would need a buffer as large as the keyboard.
 4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. The surface, the round buttons and the letter above the finger are gradient layers, which need none. A shadow on a layer always has a path, and nothing is masked.
 5. The waveform is one shape layer fed from a small fixed buffer. It is redrawn for each frame only while the bars move to a new level.
 6. Audio, models, glossary, formatting and history stay in the app.
 7. No images where an SF Symbol works, and no custom fonts.
 8. The process is reused, so leaks add up. The memory test shows and hides the keyboard 50 times.
+9. Emoji are drawn in one size, at two pixels for each point, and only when they come on screen. The panel, its cells and their pictures go when it closes. But iOS keeps something of every emoji that a process has drawn, and offers no way to release it. On a Mac, all 1,923 emoji left about 16 MB that count against the limit, so about 8 KB each, and larger pictures that the system took back by itself. Drawing at three pixels took more than three times as long. So the cost grows with the number of different emoji that were on screen, and has an end. **What it is on an iPhone is unproven.** The [release checklist](RELEASE_CHECKLIST.md) says how to measure it.
 
 | Feature | Cost in the keyboard |
 |---|---|
@@ -378,6 +412,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Waveform | One layer and 32 numbers |
 | QWERTY | One view, and one small view for the letter above the finger. It goes when iOS warns about memory |
 | Bar above a held key | One view, empty and hidden. One label for each item, at most eight, only while it is open |
+| Emoji | Only while they are open, in place of the keys: the list as text (16 KB in the binary), one cell and one picture of about 17 KB for each emoji on screen and for the few cells that wait to be used again, nine symbols and two keys. What iOS keeps afterwards is in rule 9 |
 | Motion | A plain layer for each key that was let go, for 0.2 seconds |
 | Haptics and key clicks | Seven system generators, made once. iOS plays the click |
 | Keyboard test | AVFAudio is linked. The rest exists only while the panel is open, in place of the keys |

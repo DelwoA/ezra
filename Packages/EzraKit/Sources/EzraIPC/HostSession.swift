@@ -38,12 +38,16 @@ public final class HostSession {
         save(at: now)
     }
 
-    public func publish(setup: StatusRecord.Setup, options: KeyboardOptions, now: Date) {
+    /// Returns false if the keyboard cannot know it yet, because the file could not be written.
+    @discardableResult
+    public func publish(setup: StatusRecord.Setup, options: KeyboardOptions, now: Date) -> Bool {
         status.setup = setup
         status.hapticsEnabled = options.hapticsEnabled
         status.hapticStrength = options.hapticStrength
         status.showsKeyboardTest = options.showsKeyboardTest
-        save(at: now)
+        // Nil is no choice. iOS answers like that when the app starts before the first unlock.
+        if let clipboard = options.clipboard { status.clipboard = clipboard }
+        return save(at: now)
     }
 
     /// The app came to the screen or left it, or its session started, was used or ended. The keyboard learns
@@ -185,9 +189,10 @@ public final class HostSession {
         save(at: now)
     }
 
-    private func save(at now: Date) {
+    @discardableResult
+    private func save(at now: Date) -> Bool {
         status.updatedAt = now
-        try? store.writeStatus(status)
-        post(.statusChanged)
+        defer { post(.statusChanged) }
+        return (try? store.writeStatus(status)) != nil
     }
 }

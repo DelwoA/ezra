@@ -1,0 +1,60 @@
+name: ui-tests
+
+# Drives the keyboard and the app in a new Simulator. A Simulator needs several gigabytes of memory, which is too
+# much for a Mac that is in use, so the tests run here: started by hand for a branch, and by themselves when this
+# file or their script changes.
+#   gh workflow run ui-tests.yml --ref <branch>
+#   gh workflow run ui-tests.yml --ref <branch> -f tests="TypingUITests DictationUITests/testCancelInsertsNothing"
+# A new run replaces one that is still going for the same branch and the same tests.
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Test classes, or Class/test names, separated by spaces. Empty runs them all.
+        type: string
+        default: ""
+  pull_request:
+    paths:
+      - .github/workflows/ui-tests.yml
+      - scripts/ui-tests.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-tests-${{ github.ref }}-${{ inputs.tests }}
+  cancel-in-progress: true
+
+jobs:
+  ui-tests:
+    # GitHub-hosted only. A self-hosted runner on a public repository would run code from any fork.
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      # Through the environment, so that what was typed is never part of the script.
+      TESTS: ${{ inputs.tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/install-xcodegen.sh
+      - name: Run the UI tests
+        # Shorter than the limit of the job: a step that runs out of time fails, and the logs are still uploaded.
+        # A job that runs out of time is cancelled, and uploads nothing.
+        timeout-minutes: 80
+        run: |
+          # No file name expansion, and one argument for each name.
+          set -f
+          scripts/ui-tests.sh $TESTS
+      # The results with the screenshots that the tests take, and the logs. Also after a failure, when they matter most.
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-tests
+          path: |
+            build/ui-tests/results.xcresult
+            build/ui-tests/build.log
+            build/ui-tests/test.log
+          retention-days: 7
+          if-no-files-found: ignore

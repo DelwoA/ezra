@@ -32,10 +32,16 @@
     "%@ closed while this iPhone prepared the model. Keep it open this time." : {
 
     },
+    "%@ could not finish this. Copies may still be there, or the keyboard does not know your choice yet. The app tries again each time you open it." : {
+
+    },
     "%@ is ready" : {
 
     },
     "%@ keyboard" : {
+
+    },
+    "%@ leaves out what an app marks as secret. But most passwords have no such mark on iPhone, even when they come from a password app or from Apple's Passwords. They are kept like any other text if you open the clipboard before you copy something else, also if you have pasted them into a hidden password field. Clear the history after that." : {
 
     },
     "%@ may need too much memory" : {
@@ -127,6 +133,9 @@
     "After a dictation the microphone stays on for this long, so that you can dictate again without opening this app. It never stays on for more than an hour. Only what you dictate is kept." : {
 
     },
+    "After an update, iOS prepares the speech model for this iPhone again. Keep the app open for a minute or two." : {
+
+    },
     "After that the mic stays ready for a while, and %@ stays in the background." : {
 
     },
@@ -184,7 +193,22 @@
     "Clear" : {
 
     },
+    "Clear all" : {
+
+    },
+    "Clear the clipboard history?" : {
+
+    },
+    "Clipboard" : {
+
+    },
+    "Clipboard history" : {
+
+    },
     "Close" : {
+
+    },
+    "Come back here and tap Open Settings" : {
 
     },
     "Come back to %@" : {
@@ -194,6 +218,9 @@
 
     },
     "Copied" : {
+
+    },
+    "Copy a word in another app, open the clipboard in the keyboard, and tap Allow Paste" : {
 
     },
     "Copy result" : {
@@ -277,6 +304,9 @@
     "Each file comes from Hugging Face and is checked against a known SHA-256 fingerprint. After the download, everything works offline." : {
 
     },
+    "Each time you open the clipboard in the keyboard, %@ adds the last text or link you copied, so that a tap can insert it again. This includes what you copied on your other Apple devices nearby. Images and files are not kept." : {
+
+    },
     "Empty line" : {
 
     },
@@ -293,6 +323,9 @@
 
     },
     "Entry" : {
+
+    },
+    "Every copy was erased." : {
 
     },
     "Every step, and the microphone session" : {
@@ -364,7 +397,7 @@
     "Get the speech model" : {
 
     },
-    "Getting ready again after an iOS update. %@" : {
+    "Getting ready again after an update. %@" : {
 
     },
     "Getting ready, %@. %@" : {
@@ -433,10 +466,16 @@
     "In Settings: Apps, %@, Keyboards, then switch on Allow Full Access." : {
 
     },
+    "In Settings: Apps, %@, Paste from Other Apps, then tap Allow." : {
+
+    },
     "In Settings: Apps, %@, then switch on Microphone." : {
 
     },
     "In use" : {
+
+    },
+    "iOS asks each time %@ is about to add something that you copied in another app. You can stop that once it has asked for the first time. With the history on:" : {
 
     },
     "iOS asks for the microphone next." : {
@@ -448,10 +487,13 @@
     "iOS did not allow transcription in the background." : {
 
     },
-    "iOS was updated, so it prepares the speech model for this iPhone again. Keep the app open for a minute or two." : {
+    "iOS does this again after an update. Keep the app open for a minute or two." : {
 
     },
     "It is at the bottom left." : {
+
+    },
+    "It keeps at most 50 copies for 24 hours each, on this iPhone only. If the keyboard is closed when a copy is due, the copy is erased the next time you open the keyboard or this app. Without Full Access, only the app can erase it." : {
 
     },
     "It may come from a newer version of the app. Nothing was changed." : {
@@ -673,6 +715,9 @@
     "Opens the entry to change it" : {
 
     },
+    "Passwords" : {
+
+    },
     "Pause" : {
 
     },
@@ -825,6 +870,9 @@
     "Stop" : {
 
     },
+    "Stop iOS from asking" : {
+
+    },
     "Stop the microphone" : {
 
     },
@@ -865,6 +913,9 @@
 
     },
     "Tap Keyboards" : {
+
+    },
+    "Tap Paste from Other Apps" : {
 
     },
     "Tap the field below." : {
@@ -1012,6 +1063,12 @@
     "This build is not signed, so the keyboard cannot reach the app." : {
 
     },
+    "This erases every copy in it." : {
+
+    },
+    "This erases every copy in it. The history stays on." : {
+
+    },
     "This iPhone prepares the model once. Carry on, and keep %@ open." : {
 
     },
@@ -1037,6 +1094,12 @@
 
     },
     "Try it once" : {
+
+    },
+    "Turn off and erase" : {
+
+    },
+    "Turn off the clipboard history?" : {
 
     },
     "Turn on the keyboard" : {
@@ -1092,6 +1155,9 @@
       }
     },
     "What has arrived is kept." : {
+
+    },
+    "What it keeps" : {
 
     },
     "When the transcription writes" : {
