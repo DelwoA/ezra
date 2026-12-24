@@ -11,16 +11,6 @@ final class HoldRowUITests: KeyboardTestCase {
     /// Longer than the Row needs to open, also on a slow machine.
     private static let hold: TimeInterval = 0.8
 
-    private func middle(of key: XCUIElement) -> XCUICoordinate { point(key.frame.midX, key.frame.midY) }
-
-    /// Holds a key, slides by this much, and lets go.
-    private func hold(_ name: String, slide x: CGFloat, _ y: CGFloat = 0) {
-        let start = middle(of: key(name))
-        start.press(
-            forDuration: Self.hold, thenDragTo: start.withOffset(CGVector(dx: x, dy: y)), withVelocity: .slow,
-            thenHoldForDuration: 0.1)
-    }
-
     /// Catches a held letter that is typed twice, when the Row opens and when the finger lifts, or not at all. Also
     /// an accent that comes with the plain letter, one that leaves shift on, and one that the finger had left.
     func testAHeldLetterTypesItselfOnceOrAnAccent() {

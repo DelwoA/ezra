@@ -111,11 +111,4 @@ final class SplitKeysUITests: KeyboardTestCase {
         _ = openOnItsSide()
         waitForTwoHalves()
     }
-
-    private func hold(_ name: String, slide x: CGFloat) {
-        let start = key(name).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(
-            forDuration: 0.8, thenDragTo: start.withOffset(CGVector(dx: x, dy: 0)), withVelocity: .slow,
-            thenHoldForDuration: 0.1)
-    }
 }
