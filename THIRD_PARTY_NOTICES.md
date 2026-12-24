@@ -29,6 +29,10 @@ Unicode Emoji, version 18.0: which emoji there are, their groups and their order
 
 Unicode License V3. Copyright © 1991-2026 Unicode, Inc.
 
+Sentences from Tatoeba, export of 19 December 2026: the keyboard's word lists were made by counting them. https://tatoeba.org
+
+Creative Commons Attribution 2.0 France. https://creativecommons.org/licenses/by/2.0/fr/ Written by the contributors of Tatoeba. Changed: the app contains only how often words occur and which words follow each other, and no sentences
+
 ## Downloaded only if you ask for it
 
 Whisper speech models by OpenAI, converted by Argmax, with their tokenizers. https://huggingface.co/argmaxinc/whisperkit-coreml

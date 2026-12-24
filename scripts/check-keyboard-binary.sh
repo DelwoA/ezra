@@ -28,6 +28,11 @@ found=$(echo "$frameworks" | grep -E '@rpath|@executable_path|@loader_path' || t
 found=$(find "$keyboard" \( -name '*.dylib' -o -name '*.framework' -o -name '*.mlmodelc' \) -print)
 [ -z "$found" ] || report "the keyboard contains a library or model" "$found"
 
+# Without its lists the keyboard shows no words, and says nothing about it.
+for list in words.txt next-words.txt; do
+    [ -s "$keyboard/$list" ] || report "the keyboard does not contain $list"
+done
+
 # Swift packages are linked statically and show only as symbols.
 symbols=$(nm "$binary" 2>/dev/null || true)
 # Without this, a stripped binary would pass every check below.

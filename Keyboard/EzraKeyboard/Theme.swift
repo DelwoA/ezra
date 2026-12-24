@@ -54,6 +54,10 @@ enum Theme {
     static let tool = UIColor(Palette.ink, opacity: 0.07, inLight: 0.07)
     static let toolPressed = UIColor(Palette.ink, opacity: 0.16, inLight: 0.16)
     static let toolEdge = UIColor(Palette.ink, opacity: 0.12, inLight: 0.12)
+    /// Between two words above the keys.
+    static let wordLine = UIColor(Palette.ink, opacity: 0.14, inLight: 0.14)
+    /// Under a word that corrects what was typed.
+    static let correctionLine = UIColor(Palette.accent, opacity: 0.75, inLight: 0.75)
     /// Behind coloured text, which would be too weak on iOS's light grey.
     static let chip = UIColor(.init(dark: Palette.functionKeyTop.dark, light: Palette.card.light))
 

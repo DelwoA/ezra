@@ -45,6 +45,12 @@ enum Motion {
             view.transform = .identity
         }
     }
+
+    /// Something new in a place that stays. Nothing moves, also without Reduce Motion.
+    static func fadeIn(_ view: UIView) {
+        view.alpha = 0.25
+        ease(0.17) { view.alpha = 1 }
+    }
 }
 
 extension CALayer {
