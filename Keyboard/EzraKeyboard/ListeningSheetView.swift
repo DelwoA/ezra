@@ -1,7 +1,10 @@
 import EzraIPC
 import UIKit
 
-/// The sheet in front of the keys during a dictation: cancel, done, and what the microphone hears.
+/// The sheet in place of the keys during a dictation: what the microphone hears, and below it X on the left and
+/// the check mark on the right, where the thumbs are.
+///
+/// It has no background of its own. The keyboard's surface shows through.
 final class ListeningSheetView: UIView {
     enum Content: Equatable {
         case starting
@@ -21,107 +24,104 @@ final class ListeningSheetView: UIView {
     var onCancel: (() -> Void)?
     var onDone: (() -> Void)?
 
-    let waveform = WaveformView()
-    private let cancelButton = UIButton(configuration: .plain())
-    private let doneButton = UIButton(configuration: .plain())
+    private let waveform = WaveformView()
+    private let glow = GlowView()
+    private let cancelButton = RoundButton(
+        .quiet, symbol: "xmark", symbolSize: 18, color: Theme.text, diameter: 50)
+    private let doneButton = RoundButton(
+        .main, symbol: "checkmark", symbolSize: 24, color: Theme.onAccent, diameter: 60, glow: 5.5)
     private let time = UILabel()
-    private let dot = UILabel()
     private let title = UILabel()
     private let hint = UILabel()
     private var waveformHeight: NSLayoutConstraint?
 
+    /// The row with the two buttons.
+    private static let dockHeight: CGFloat = 82
+
     /// - Parameter globe: nil when iOS shows its own.
     init(globe: UIControl?) {
         super.init(frame: .zero)
-        backgroundColor = Theme.sheet
         // The keys behind it stay out of reach for VoiceOver too.
         accessibilityViewIsModal = true
         // Without this, the fade would draw the whole sheet into a second layer first.
         layer.allowsGroupOpacity = false
         maximumContentSizeCategory = .extraExtraExtraLarge
 
-        cancelButton.configuration?.image = .symbol("xmark", size: 15, weight: .semibold)
-        cancelButton.configuration?.baseForegroundColor = Theme.text
-        cancelButton.setFill(Theme.control, pressed: Theme.functionKeyPressed)
         cancelButton.accessibilityIdentifier = "cancel"
         cancelButton.accessibilityLabel = String(localized: "Cancel")
         cancelButton.accessibilityHint = String(localized: "Throws the recording away")
         cancelButton.onTouchDown { [weak self] in self?.onTouchDown?(.cancel) }
         cancelButton.addAction(UIAction { [weak self] _ in self?.onCancel?() }, for: .touchUpInside)
-        doneButton.configuration?.baseForegroundColor = Theme.onAccent
-        doneButton.configuration?.activityIndicatorColorTransformer = .init { _ in Theme.accent }
         doneButton.accessibilityIdentifier = "done"
         doneButton.accessibilityLabel = String(localized: "Done")
         doneButton.accessibilityHint = String(localized: "Stops recording and inserts the text")
         doneButton.onTouchDown { [weak self] in self?.onTouchDown?(.recordingDone) }
         doneButton.addAction(UIAction { [weak self] _ in self?.onDone?() }, for: .touchUpInside)
 
-        time.font = .label(.monospacedSystemFont(ofSize: 14, weight: .medium), max: 22)
+        time.font = .label(.monospacedDigitSystemFont(ofSize: 17, weight: .semibold), max: 24)
         time.accessibilityTraits.insert(.updatesFrequently)
         time.accessibilityIdentifier = "elapsed"
-        dot.text = "·"
-        dot.isAccessibilityElement = false
         title.accessibilityIdentifier = "listening-status"
         hint.accessibilityIdentifier = "hold-hint"
-        for label in [dot, title] {
-            label.font = .label(.systemFont(ofSize: 14, weight: .medium), max: 22)
-            label.textColor = Theme.secondaryText
+        for label in [title, hint] { label.font = .label(.systemFont(ofSize: 13, weight: .medium), max: 18) }
+        for label in [time, title, hint] {
+            label.adjustsFontForContentSizeCategory = true
+            // Between the buttons there are 140 points on the narrowest phone.
+            label.adjustsFontSizeToFitWidth = true
+            label.minimumScaleFactor = 0.7
+            label.textAlignment = .center
         }
-        hint.font = .label(.systemFont(ofSize: 12, weight: .medium), max: 18)
-        for label in [time, dot, title, hint] { label.adjustsFontForContentSizeCategory = true }
 
-        let caption = UIStackView(arrangedSubviews: [time, dot, title])
-        caption.spacing = 6
-        let stage = UIStackView(arrangedSubviews: [waveform, caption])
-        stage.axis = .vertical
-        stage.alignment = .center
-        stage.spacing = 12
-        let line = UIView()
-        line.backgroundColor = Theme.hairline
-        for view in [cancelButton, doneButton, stage, hint, line, globe].compactMap(\.self) {
+        let caption = UIStackView(arrangedSubviews: [time, title, hint])
+        caption.axis = .vertical
+        caption.alignment = .center
+        caption.spacing = 1
+        for view in [glow, waveform, cancelButton, doneButton, caption, globe].compactMap(\.self) {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        let waveformHeight = waveform.heightAnchor.constraint(equalToConstant: 52)
+        let waveformHeight = waveform.heightAnchor.constraint(equalToConstant: 72)
         self.waveformHeight = waveformHeight
-        // The circles are 36 points, 12 from the top and 14 from the sides. What reacts is larger.
-        for button in [cancelButton, doneButton] {
-            button.setCapsule(inset: 6)
-            button.configuration?.background.backgroundInsets = .init(
-                top: 6, leading: 6, bottom: 6, trailing: 6)
-            NSLayoutConstraint.activate([
-                button.widthAnchor.constraint(equalToConstant: 48),
-                button.heightAnchor.constraint(equalToConstant: 48),
-                button.topAnchor.constraint(equalTo: topAnchor, constant: 6),
-            ])
-        }
-        cancelButton.configuration?.background.strokeColor = Theme.hairline
-        cancelButton.configuration?.background.strokeWidth = 1
-        // Between the two rows of buttons.
-        let middle = UILayoutGuide()
-        addLayoutGuide(middle)
+        let dock = UILayoutGuide()
+        addLayoutGuide(dock)
+        let stage = UILayoutGuide()
+        addLayoutGuide(stage)
         NSLayoutConstraint.activate([
-            line.topAnchor.constraint(equalTo: topAnchor),
-            line.leadingAnchor.constraint(equalTo: leadingAnchor),
-            line.trailingAnchor.constraint(equalTo: trailingAnchor),
-            line.heightAnchor.constraint(equalToConstant: 0.5),
-            cancelButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-            doneButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
-            middle.topAnchor.constraint(equalTo: topAnchor, constant: 48),
-            middle.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -46),
-            stage.centerXAnchor.constraint(equalTo: centerXAnchor),
-            stage.centerYAnchor.constraint(equalTo: middle.centerYAnchor),
+            dock.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            dock.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            dock.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6),
+            dock.heightAnchor.constraint(equalToConstant: Self.dockHeight - 6),
+            cancelButton.leadingAnchor.constraint(equalTo: dock.leadingAnchor),
+            cancelButton.centerYAnchor.constraint(equalTo: dock.centerYAnchor),
+            cancelButton.widthAnchor.constraint(equalToConstant: 50),
+            cancelButton.heightAnchor.constraint(equalToConstant: 50),
+            doneButton.trailingAnchor.constraint(equalTo: dock.trailingAnchor),
+            doneButton.centerYAnchor.constraint(equalTo: dock.centerYAnchor),
+            doneButton.widthAnchor.constraint(equalToConstant: 60),
+            doneButton.heightAnchor.constraint(equalToConstant: 60),
+            caption.centerXAnchor.constraint(equalTo: centerXAnchor),
+            caption.centerYAnchor.constraint(equalTo: dock.centerYAnchor),
+            caption.trailingAnchor.constraint(
+                lessThanOrEqualTo: doneButton.leadingAnchor, constant: -14),
+
+            stage.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+            stage.bottomAnchor.constraint(equalTo: dock.topAnchor),
+            waveform.centerXAnchor.constraint(equalTo: centerXAnchor),
+            waveform.centerYAnchor.constraint(equalTo: stage.centerYAnchor),
             waveformHeight,
             waveform.widthAnchor.constraint(equalToConstant: WaveformView.width),
-            hint.centerXAnchor.constraint(equalTo: centerXAnchor),
-            hint.centerYAnchor.constraint(equalTo: bottomAnchor, constant: -28),
+            // As high as the keyboard allows around the waveform, so that no edge cuts through it.
+            glow.topAnchor.constraint(equalTo: topAnchor),
+            glow.centerXAnchor.constraint(equalTo: centerXAnchor),
+            glow.centerYAnchor.constraint(equalTo: stage.centerYAnchor),
+            glow.widthAnchor.constraint(equalToConstant: 500),
         ])
         if let globe {
             NSLayoutConstraint.activate([
-                globe.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-                globe.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
-                globe.widthAnchor.constraint(equalToConstant: 48),
-                globe.heightAnchor.constraint(equalToConstant: 48),
+                globe.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 3),
+                globe.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+                globe.widthAnchor.constraint(equalToConstant: 44),
+                globe.heightAnchor.constraint(equalToConstant: 44),
             ])
         }
         show(hint: nil)
@@ -136,12 +136,35 @@ final class ListeningSheetView: UIView {
         waveformHeight?.constant = metrics.waveform
     }
 
+    /// The disc of the check mark, which starts as the microphone and ends as it.
+    func doneFrame(in view: UIView) -> CGRect { doneButton.convert(doneButton.circle, to: view) }
+
+    /// - Parameter frame: where the microphone was, in the given view.
+    func morphDone(from frame: CGRect, in view: UIView) { doneButton.morph(from: frame, in: view) }
+
+    /// A new loudness, only for sound that has really arrived.
+    func hear(_ level: Float) {
+        waveform.add(level)
+        light(up: 0.55 + 0.45 * CGFloat(level), over: 0.12)
+    }
+
+    /// The light is there only while the microphone listens. With Reduce Motion it does not follow the voice.
+    private func light(up strength: CGFloat, over duration: TimeInterval) {
+        let strength = Motion.isReduced && strength > 0 ? 0.55 : strength
+        guard glow.alpha != strength else { return }
+        UIView.animate(withDuration: duration, delay: 0, options: [.curveLinear, .beginFromCurrentState]) {
+            self.glow.alpha = strength
+        }
+    }
+
     func show(hint newHint: HoldHint?) {
         hint.isHidden = newHint == nil
+        // It takes the place of the state, which VoiceOver has said already.
+        title.isHidden = newHint != nil
         switch newHint {
         case .swipeToCancel:
             hint.text = "‹ " + String(localized: "Swipe left to cancel")
-            hint.textColor = Theme.mutedText
+            hint.textColor = Theme.secondaryText
         case .releaseToCancel:
             hint.text = String(localized: "Release to cancel")
             hint.textColor = Theme.destructive
@@ -163,17 +186,18 @@ final class ListeningSheetView: UIView {
             title.textColor = Theme.accentText
         }
 
-        if elapsed == nil { waveform.rest() }
+        if elapsed == nil {
+            waveform.rest()
+            light(up: 0, over: 0.35)
+        }
         waveform.isDim = elapsed == nil
-        for view in [time, dot] { view.isHidden = elapsed == nil }
+        time.isHidden = elapsed == nil
         if let elapsed { show(elapsed: elapsed) }
 
         doneButton.isEnabled = elapsed != nil
         doneButton.alpha = elapsed != nil || isWorking ? 1 : 0.5
-        doneButton.configuration?.showsActivityIndicator = isWorking
-        doneButton.configuration?.image =
-            isWorking ? nil : .symbol("checkmark", size: 16, weight: .bold)
-        doneButton.setFill(isWorking ? Theme.control : Theme.accent, pressed: Theme.accentPressed)
+        doneButton.look = isWorking ? .quiet : .main
+        doneButton.isWorking = isWorking
     }
 
     private func show(elapsed: TimeInterval) {
