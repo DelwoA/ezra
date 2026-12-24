@@ -9,7 +9,7 @@ The keyboard and the app are two processes. Either can stop between any two line
 
 ## Rules that do not bend
 
-- Each file has one writer. The host writes through `HostStore` and the keyboard through `KeyboardStore`. Never give one of them a write for the other's file.
+- Each file has one writer. The host writes through `HostStore` and the keyboard through `KeyboardStore`. Never give one of them a write for the other's file. Copies in `clipboard/` are the exception for deleting: the keyboard writes each one once, and once its time is over or its generation is retired, either process may delete it.
 - A file says what is wanted or what is true. It is not an event, and reading it twice changes nothing.
 - A notification means "read again". Put no meaning in it, and make sure everything still works without it.
 - The result is written before the status that announces it.
