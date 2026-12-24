@@ -70,7 +70,7 @@ public final class ClipboardKeeper {
 
     private let client: ClipboardClient
     private let pasteboard: any PasteboardSource
-    private let surroundings: () -> ClipboardSurroundings
+    private let surroundings: () -> ClipboardSurroundings?
     private let now: () -> Date
     private let sleep: @Sendable (TimeInterval) async throws -> Void
 
@@ -82,7 +82,7 @@ public final class ClipboardKeeper {
 
     /// The look that runs now.
     private(set) var running: ClipboardClient.Occasion?
-    /// What the user wanted while a look was running.
+    /// What the user wanted while a look was running, or a look that has to be done again.
     private var wish: ClipboardClient.Occasion?
     /// What the last look found.
     private var seen: PasteboardFacts?
@@ -104,10 +104,10 @@ public final class ClipboardKeeper {
     private var failure: Failure?
 
     /// - Parameter surroundings: what is around the keyboard now. Asked again for each copy, because the field can
-    ///   change.
+    ///   change. Nil if the keyboard is gone.
     public convenience init(
         client: ClipboardClient, pasteboard: some PasteboardSource,
-        surroundings: @escaping () -> ClipboardSurroundings
+        surroundings: @escaping () -> ClipboardSurroundings?
     ) {
         self.init(
             client: client, pasteboard: pasteboard, surroundings: surroundings, now: { .now },
@@ -118,7 +118,7 @@ public final class ClipboardKeeper {
 
     init(
         client: ClipboardClient, pasteboard: some PasteboardSource,
-        surroundings: @escaping () -> ClipboardSurroundings, now: @escaping () -> Date,
+        surroundings: @escaping () -> ClipboardSurroundings?, now: @escaping () -> Date,
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void
     ) {
         self.client = client
@@ -138,6 +138,7 @@ public final class ClipboardKeeper {
         guard options != self.options else { return }
         self.options = options
         seen = nil
+        if wish == .asked { wish = .opened }
         inTurn {
             await self.client.follow(options)
             await self.refresh()
@@ -302,17 +303,29 @@ public final class ClipboardKeeper {
     }
 
     private func carryOut(_ occasion: ClipboardClient.Occasion) async {
-        // The app's word about its own copy can come after that copy was read, and the client has to hear it then.
-        let isKnown = occasion == .watched && surroundings().ownCopy == heardOwnCopy
+        // iOS can take a keyboard away without telling it. What is left of it must not note a copy that the next keyboard
+        // is to find.
+        guard let before = surroundings() else { return disappear() }
+        // The app's word about its own copy can come after that copy was read, and the client has to hear it then. It is
+        // asked for before the facts: a word that comes in between is about a copy that they may not have.
+        let ownCopy = before.ownCopy
+        let followed = options
+        let isKnown = occasion == .watched && ownCopy == heardOwnCopy
         // Most looks end here, because nothing was copied.
         guard let facts = await pasteboard.facts(unlike: isKnown ? seen : nil) else { return }
         // The news from the app counts, and the cards that are kept come first. A question from iOS then covers a
         // finished panel.
         await lastStep?.value
+        // iOS may have paused the keyboard here, and Clear all in the app came meanwhile. The facts are older than that, so
+        // it looks again. A tap was about the copy of before, and not about the one that may be there now.
+        guard options == followed else {
+            wish = wish ?? (occasion == .asked ? .opened : occasion)
+            return
+        }
         // Nothing is noted yet, so the next look finds the copy again.
-        guard isWanted(occasion) else { return }
-        let surroundings = surroundings()
-        (seen, heardOwnCopy) = (facts, surroundings.ownCopy)
+        guard isWanted(occasion), let isFieldPrivate = surroundings()?.isFieldPrivate else { return }
+        let surroundings = ClipboardSurroundings(ownCopy: ownCopy, isFieldPrivate: isFieldPrivate)
+        (seen, heardOwnCopy) = (facts, ownCopy)
         if let permit = await client.begin(facts, on: occasion, around: surroundings, now: now()) {
             // iOS must not ask for a panel that has closed while that was saved. The copy then counts as unfinished,
             // and is offered next time.

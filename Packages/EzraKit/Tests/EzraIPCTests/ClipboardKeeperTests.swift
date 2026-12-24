@@ -16,6 +16,10 @@ private final class TestPasteboard: PasteboardSource {
     /// How often it wanted to know more than the count and the number of items.
     private(set) var looks = 0
     private(set) var reads = 0
+    /// Whether iOS has taken the keyboard away, and only its keeper is left.
+    var isAlone = false
+    /// What happens right after iOS has told the facts, once.
+    var afterFacts: (() -> Void)?
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
     init(_ world: ClipboardWorld) { self.world = world }
@@ -28,6 +32,10 @@ private final class TestPasteboard: PasteboardSource {
         if let known, (known.change, known.itemCount) == (facts.change, facts.itemCount) { return nil }
         looks += 1
         if isSlow { await withCheckedContinuation { waiting.append($0) } }
+        defer {
+            afterFacts?()
+            afterFacts = nil
+        }
         return world.facts
     }
 
@@ -50,12 +58,17 @@ private final class TestClock {
     /// How long the keyboard wants to wait now. Nil if it waits for nothing.
     private(set) var pause: TimeInterval?
     private var alarm: AsyncStream<Void>.Continuation?
+    private var sleeps = 0
 
     func sleep(_ seconds: TimeInterval) async throws {
+        try Task.checkCancellation()
         let (stream, alarm) = AsyncStream.makeStream(of: Void.self)
         (pause, self.alarm) = (seconds, alarm)
+        sleeps += 1
+        let sleep = sleeps
         // Also ends when the task is cancelled.
         for await _ in stream { break }
+        if Task.isCancelled, sleep == sleeps { (pause, self.alarm) = (nil, nil) }
         try Task.checkCancellation()
     }
 
@@ -80,7 +93,8 @@ private struct Desk {
         pasteboard = TestPasteboard(world)
         keeper = ClipboardKeeper(
             client: world.makeKeyboard(world.disk), pasteboard: pasteboard,
-            surroundings: { [world] in world.surroundings }, now: { [world] in world.now },
+            surroundings: { [world, pasteboard] in pasteboard.isAlone ? nil : world.surroundings },
+            now: { [world] in world.now },
             sleep: { [clock] in try await clock.sleep($0) })
     }
 
@@ -566,7 +580,7 @@ struct ClipboardKeeperTests {
         desk.world.copy("one")
         await desk.open()
         await desk.close()
-        desk.world.processes.host?.publish(ownCopy: desk.world.change, now: desk.world.now)
+        desk.world.processes.host?.publishOwnCopy(now: desk.world.now)
         await desk.pass()
         let looks = desk.pasteboard.looks
         await desk.pass()
@@ -576,6 +590,99 @@ struct ClipboardKeeperTests {
         await desk.pass()
         let reads = desk.pasteboard.reads
         desk.world.copy("three")
+        await desk.pass()
+        #expect(desk.pasteboard.reads == reads, "nobody knows whether iOS asks")
+    }
+
+    /// Seen on an iPhone after the app in front had been ended. Catches a keeper that goes on looking: it would note the
+    /// next copy, and the next keyboard would then only offer it.
+    @Test func whatIsLeftOfAKeyboardStopsLooking() async {
+        let left = await Desk.readingByItself("one")
+        let next = Desk(beside: left)
+        await next.appear()
+        left.pasteboard.isAlone = true
+        left.world.copy("two")
+        await left.pass()
+        #expect(left.clock.pause == nil, "it waits for nothing any more")
+        await next.pass()
+        #expect(next.world.textsOnDisk == ["one", "two"])
+    }
+
+    /// iOS pauses the keyboard in the middle of a look. The user copies a password and clears everything in the app, and
+    /// the same keyboard comes back. Catches old facts taken for a look after Clear all: the password would then join.
+    @Test func aLookFromBeforeAClearIsDoneAgain() async throws {
+        let desk = await Desk.readingByItself("one")
+        desk.keeper.disappear()
+        desk.pasteboard.afterFacts = {
+            desk.world.copy("made-up password")
+            #expect(throws: Never.self) { try desk.world.clearInApp() }
+            desk.keeper.follow(desk.world.published)
+            desk.keeper.appear()
+        }
+        await desk.appear()
+        await desk.pass()
+        #expect(desk.world.textsOnDisk == [])
+        await desk.open()
+        #expect(desk.cards == [])
+        #expect(desk.keeper.note == .lastCopy(.lastCopy), "a tap adds it")
+    }
+
+    /// The same after a tap on the offer, whose look runs or still waits for another one. Catches a tap that counts for
+    /// the copy after it.
+    @Test(arguments: [false, true]) func aTapFromBeforeAClearIsNotForTheNextCopy(waits: Bool) async throws {
+        let desk = await Desk.keeping("one")
+        await desk.open()
+        desk.world.copy("two")
+        await desk.pass()
+        #expect(desk.keeper.note == .lastCopy(.newCopy))
+        let reads = desk.pasteboard.reads
+        desk.pasteboard.isSlow = true
+        if waits {
+            desk.keeper.appear()
+            await desk.settle()
+        }
+        await desk.keeper.tapNote()
+        await desk.settle()
+        #expect(desk.pasteboard.isWaiting)
+
+        desk.world.copy("made-up password")
+        try desk.world.clearInApp()
+        desk.keeper.follow(desk.world.published)
+        desk.pasteboard.isSlow = false
+        desk.pasteboard.answer()
+        await desk.settle()
+        await desk.pass()
+        #expect(desk.pasteboard.reads == reads)
+        #expect(desk.cards == [])
+        #expect(desk.keeper.note == .lastCopy(.lastCopy), "another tap adds it")
+    }
+
+    /// The user has chosen a list in the app just before. Catches a panel that never looks for the new copy.
+    @Test func aPanelThatOpensDuringNewsFromTheAppStillLooks() async {
+        let desk = await Desk.keeping("one")
+        desk.world.copy("two")
+        desk.pasteboard.afterFacts = {
+            #expect(throws: Never.self) { try desk.world.choose(layout: .list) }
+            desk.keeper.follow(desk.world.published)
+        }
+        await desk.open()
+        #expect(desk.cards == ["two", "one"])
+        #expect(!desk.keeper.isOpening)
+    }
+
+    /// The app copies something while the keyboard looks at the copy before that. Catches its word taken for one about
+    /// the older copy: the app's own copy would then prove that iOS does not ask.
+    @Test func aWordDuringALookIsAboutTheNextCopy() async {
+        let desk = Desk()
+        await desk.appear()
+        desk.pasteboard.afterFacts = { desk.world.copyInApp("one") }
+        desk.world.copy("made-up", types: [ClipboardWorld.secretType])
+        await desk.pass()
+        await desk.open()
+        #expect(desk.cards == ["one"])
+        await desk.close()
+        let reads = desk.pasteboard.reads
+        desk.world.copy("two")
         await desk.pass()
         #expect(desk.pasteboard.reads == reads, "nobody knows whether iOS asks")
     }

@@ -3,6 +3,8 @@ import Foundation
 /// What iOS says about its clipboard without asking the user.
 public struct PasteboardFacts: Equatable, Sendable {
     /// Goes up with each change, and starts at 0 again when the iPhone restarts, while the copy stays.
+    ///
+    /// Only for the keyboard: at the same moment, iOS gives the app another number. In the Simulator they are equal.
     public let change: Int
     public let itemCount: Int
     /// The type names of all items. An app can mark a secret with one.
@@ -46,7 +48,8 @@ public struct PasteboardReading: Sendable {
 
 /// What the keyboard knows about the moment of a look, besides the clipboard.
 public struct ClipboardSurroundings: Equatable, Sendable {
-    /// The count after the last copy that the app itself has made, from `DictationClient.ownCopy`.
+    /// What the app says about its own copies, from `DictationClient.ownCopy`. Ask for it before the facts, so that it
+    /// says nothing about a copy that they do not have yet. Nil if nobody knows.
     public let ownCopy: Int?
     /// Whether the field says that it is for a password, a code or the number of a card.
     public let isFieldPrivate: Bool
@@ -188,14 +191,13 @@ public actor ClipboardClient {
         if state.generation.map({ $0 < options.generation }) ?? true {
             // The folder first. The other way round, a crash would leave a generation that counts as retired.
             if options.isOn { try store.make(options.generation) }
-            state.generation = options.generation
             // What was on the clipboard before Clear all in the app must not come back by itself, also if no keyboard
-            // has seen it. The higher count wins: a keyboard that heard of it late may have dealt with later copies.
+            // has seen it.
             state.isDone = true
-            if let cleared = options.clearedCount, cleared > state.change ?? .min {
-                state.change = cleared
-                state.name = nil
+            if let cleared = options.cleared, state.generation.map({ $0 < cleared }) ?? true {
+                state.wasClearedInApp = true
             }
+            state.generation = options.generation
             try memory.save(state)
         }
         guard options.isOn, state.generation == options.generation, store.exists(options.generation) else {
@@ -224,10 +226,20 @@ public actor ClipboardClient {
             lastNote = nil
             return nil
         }
-        if let ownCopy = surroundings?.ownCopy, state.freedBy == ownCopy {
-            // The app's word has come after the read. That one proved nothing.
-            state.freedBy = nil
+        if facts.change == state.change, state.wasClearedInApp == true {
+            // Nothing was copied since Clear all, so whatever comes next is new.
+            state.wasClearedInApp = nil
             try? memory.save(state)
+        }
+        var mayBeOwnCopy = surroundings?.ownCopy == nil
+        if let ownCopy = surroundings?.ownCopy, ownCopy != state.ownCopy ?? 0 {
+            mayBeOwnCopy = true
+            state.ownCopy = ownCopy
+            if facts.change == state.change {
+                // The app's word has come after the read. That one proved nothing.
+                if state.freedBy == facts.change { state.freedBy = nil }
+                try? memory.save(state)
+            }
         }
         guard facts.itemCount > 0 else {
             lastNote = nil
@@ -258,7 +270,7 @@ public actor ClipboardClient {
                 say(.lastCopy, about: facts.change)
                 return nil
             }
-            return permit(for: facts, around: surroundings, isFirstRead: true, after: state, now: now)
+            return permit(for: facts, canProve: !mayBeOwnCopy, after: state, now: now)
         case (.old, .appeared), (.old, .watched), (.old, .opened):
             remember(facts.change, isDone: false, after: state)
             say(.lastCopy, about: facts.change)
@@ -268,8 +280,7 @@ public actor ClipboardClient {
             if lastNote == nil { say(.lastCopy, about: facts.change) }
             return nil
         case (let standing, .opened), (let standing, .asked):
-            return permit(
-                for: facts, around: surroundings, isFirstRead: standing == .new, after: state, now: now)
+            return permit(for: facts, canProve: standing == .new && !mayBeOwnCopy, after: state, now: now)
         }
     }
 
@@ -282,9 +293,11 @@ public actor ClipboardClient {
     ///
     /// It also saves that iOS may ask, and `finish` takes that back. If this keyboard ends while iOS asks, the next one
     /// must not make it ask again by itself.
+    ///
+    /// - Parameter canProve: false for what the app itself has copied, because iOS does not ask for that, and for a copy
+    ///   that was allowed once.
     private func permit(
-        for facts: PasteboardFacts, around surroundings: ClipboardSurroundings?, isFirstRead: Bool,
-        after state: ClipboardMemory.State, now: Date
+        for facts: PasteboardFacts, canProve: Bool, after state: ClipboardMemory.State, now: Date
     ) -> Permit? {
         let name = ClipboardName(time: now)
         var next = state
@@ -296,11 +309,9 @@ public actor ClipboardClient {
             return nil
         }
         lastNote = nil
-        // iOS does not ask for what the app itself has copied, nor for a copy that was allowed once.
-        let isProof = isFirstRead && surroundings.map { $0.ownCopy != facts.change } ?? false
         return Permit(
             change: facts.change, generation: generation, name: name, freedBy: state.freedBy,
-            isProof: isProof)
+            isProof: canProve)
     }
 
     /// Call once after a read. Keeps the text if nothing speaks against it. Returns whether there is a new card.
@@ -479,6 +490,7 @@ public actor ClipboardClient {
         next.change = change
         next.isDone = isDone
         next.name = name?.fileName
+        next.wasClearedInApp = nil
         return (try? memory.save(next)) != nil
     }
 
@@ -510,14 +522,20 @@ private struct ClipboardMemory: Sendable {
         /// The copy whose read has shown that iOS does not ask. Nil if it may ask, and in a file from a build that did
         /// not look for this.
         var freedBy: Int?
+        /// What the app had said about its own copies when this copy was dealt with.
+        var ownCopy: Int?
+        /// Whether Clear all in the app has come after this copy. Another one may then be from before it, and nobody can
+        /// tell.
+        var wasClearedInApp: Bool?
 
         var file: ClipboardName? { name.flatMap(ClipboardName.init(fileName:)) }
 
         func standing(of change: Int) -> Standing {
-            guard let last = self.change, change <= last else { return .new }
+            if change == self.change { return isDone ? .finished : .unfinished }
+            if wasClearedInApp == true { return .old }
             // The count only goes down when the iPhone restarts, and this copy is from before.
-            guard change == last else { return .old }
-            return isDone ? .finished : .unfinished
+            if let last = self.change, change < last { return .old }
+            return .new
         }
     }
 

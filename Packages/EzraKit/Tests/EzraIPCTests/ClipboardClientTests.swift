@@ -426,7 +426,7 @@ private typealias Occasion = ClipboardClient.Occasion
         let permit = try #require(
             await world.keyboard.begin(world.facts, on: .opened, around: early, now: world.now))
         await world.keyboard.finish(world.reading, permit, now: world.now)
-        world.processes.host?.publish(ownCopy: world.change, now: world.now)
+        world.processes.host?.publishOwnCopy(now: world.now)
         #expect(await !readsByItself(world))
     }
 
@@ -673,16 +673,17 @@ private typealias Occasion = ClipboardClient.Occasion
     }
 
     /// No keyboard was there between the copy and Clear all in the app, and iOS does not ask. Catches a password that
-    /// joins the new history after the page has said "Every copy was erased", an offer to add it, and a Clear all that
-    /// also stops what is copied after it.
+    /// joins the new history after the page has said "Every copy was erased", and a Clear all that stops more than that
+    /// one copy.
     @Test func whatWasThereWhenTheAppClearedDoesNotJoin() async throws {
         let world = await worldThatReadsByItself()
         world.copy("made-up password")
         #expect(try world.clearInApp())
-        #expect(try world.choose(layout: .list), "no other choice may take the count away again")
+        #expect(try world.choose(layout: .list), "no other choice may take that away again")
         await world.restartKeyboard()
-        for occasion in Occasion.allCases { #expect(await !world.look(occasion), "\(occasion)") }
-        #expect(await world.keyboard.note == nil)
+        for occasion in [Occasion.appeared, .watched, .opened] { #expect(await !world.look(occasion)) }
+        #expect(
+            await world.keyboard.note == .lastCopy, "nobody can tell whether it was copied before or after")
         #expect(world.files.isEmpty)
         world.copy("two")
         #expect(await world.look(.appeared))
@@ -696,6 +697,24 @@ private typealias Occasion = ClipboardClient.Occasion
         #expect(await world.cards() == [])
     }
 
+    /// The keyboard has seen the last copy before Clear all in the app, and looks again after it. Catches the next copy
+    /// only offered, although it can only be a new one.
+    @Test(arguments: [false, true]) func aCopyAfterAClearOfKnownOnesJoins(isEmpty: Bool) async throws {
+        let world = await ClipboardWorld.on()
+        world.copy("one")
+        await world.look(.opened)
+        if isEmpty {
+            world.emptyClipboard()
+            await world.look(.watched)
+        }
+        #expect(try world.clearInApp())
+        await world.restartKeyboard()
+        #expect(await world.keyboard.note == nil, "what was erased is not offered")
+        world.copy("two")
+        #expect(await world.look(.opened))
+        #expect(await world.cards() == ["two"])
+    }
+
     /// The page says that the last copy joins after the history was switched on. Catches a switch that counts as Clear all.
     @Test func whatWasThereWhenTheHistoryWasSwitchedOnJoins() async throws {
         let world = await worldThatReadsByItself()
@@ -707,7 +726,7 @@ private typealias Occasion = ClipboardClient.Occasion
     }
 
     /// Clear all, then off and on again, and no keyboard was there. Catches a switch that forgets what Clear all covered,
-    /// and one that also stops what was copied after it.
+    /// and one that covers it again each time.
     @Test func theSwitchDoesNotBringBackWhatTheAppCleared() async throws {
         let world = await worldThatReadsByItself()
         world.copy("made-up password")
@@ -715,32 +734,19 @@ private typealias Occasion = ClipboardClient.Occasion
         #expect(try world.change(isOn: false))
         #expect(try world.change(isOn: true))
         await world.restartKeyboard()
-        for occasion in Occasion.allCases { #expect(await !world.look(occasion), "\(occasion)") }
-        #expect(await world.keyboard.note == nil)
+        for occasion in [Occasion.appeared, .watched, .opened] { #expect(await !world.look(occasion)) }
+        #expect(await world.keyboard.note == .lastCopy)
         #expect(world.files.isEmpty)
 
-        #expect(try world.clearInApp())
         #expect(try world.change(isOn: false))
         world.copy("two")
         #expect(try world.change(isOn: true))
         await world.restartKeyboard()
         #expect(await world.cards() == ["two"])
-
-        // The iPhone has restarted since Clear all, so its count is from another time. Only one copy may suffer.
-        await world.restartPhone()
-        world.copy("three")
-        #expect(try world.change(isOn: false))
-        #expect(try world.change(isOn: true))
-        await world.restartKeyboard()
-        #expect(await world.cards() == [])
-        #expect(await world.keyboard.note == .lastCopy)
-        world.copy("four")
-        #expect(await world.look(.appeared))
-        #expect(await world.cards() == ["four"])
     }
 
     /// The app died before it could tell the keyboard, which went on and kept one more copy. The next visit erases that
-    /// one too. Catches a copy that comes back because the count of Clear all is lower than what the keyboard knew.
+    /// one too. Catches a copy that comes back because the keyboard has dealt with it before it heard of Clear all.
     @Test func aCopyThatALateClearErasesDoesNotComeBack() async throws {
         let world = await worldThatReadsByItself()
         #expect(throws: TestDisk.Crash.self) { try world.clearInApp(dying: .beforePublishing) }

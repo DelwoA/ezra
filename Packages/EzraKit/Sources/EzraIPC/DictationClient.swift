@@ -90,7 +90,8 @@ public final class DictationClient {
     public private(set) var splitsKeys: Bool?
     /// What the app last said about the clipboard history, for `ClipboardClient`. Nil if it has not said anything.
     public private(set) var clipboard: ClipboardOptions?
-    /// iOS's count after the last copy that the app has made, for `ClipboardSurroundings`.
+    /// Changes with each copy that the app itself has made, for `ClipboardSurroundings`. 0 if it has made none, and nil
+    /// if there is no status. It can only be compared with itself.
     public private(set) var ownCopy: Int?
 
     private let store: KeyboardStore
@@ -170,7 +171,7 @@ public final class DictationClient {
         showsKeyboardTest = status?.showsKeyboardTest ?? false
         splitsKeys = status.map { $0.splitsKeys ?? true }
         clipboard = status?.clipboard
-        ownCopy = status?.ownCopy
+        ownCopy = status.map { $0.ownCopy ?? 0 }
         // The clock was set back.
         if max(watchingSince, lookedAt) > now.addingTimeInterval(LastSound.tolerance) { watchingSince = now }
         lookedAt = now

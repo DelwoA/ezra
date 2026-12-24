@@ -184,11 +184,12 @@ class KeyboardTestCase: XCTestCase {
     /// the tap lands on the bar.
     func scroll(to element: XCUIElement) {
         let bar = app.tabBars.firstMatch
-        for _ in 0..<6 {
-            if element.waitForExistence(timeout: 2), element.isHittable, element.frame.maxY < bar.frame.minY {
+        for _ in 0..<12 {
+            if element.waitForExistence(timeout: 1), element.isHittable, element.frame.maxY < bar.frame.minY {
                 return
             }
-            app.swipeUp()
+            // A faster one can fly past it on a small iPhone.
+            app.swipeUp(velocity: .slow)
         }
     }
 

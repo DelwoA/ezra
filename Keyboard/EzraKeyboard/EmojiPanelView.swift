@@ -29,7 +29,7 @@ final class EmojiPanelView: UIView {
     private let line = UIView()
     private let groups = EmojiPanelView.makeCollection()
     /// ABC and delete, which work as on the keys.
-    private let keys: KeyGridView
+    let keys: KeyGridView
     private let groupBar = EmojiGroupBar(groups: EmojiGroup.allCases)
     private let holdRow: HoldRowView
     private var metrics = KeyboardMetrics.upright
