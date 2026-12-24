@@ -238,15 +238,15 @@ If a dictation cannot start or has failed, the bar above the keys says so in a f
 | Inserted | Keys, "Undo" beside two next words | Starts recording |
 | Stopped at 5 minutes | The text is inserted, and a message says why it ended | Starts recording |
 | Recording stopped early: a call, Siri, a headset, or a microphone that went silent | What was said until then is transcribed and inserted, and a message says "Recording stopped early" | Starts the handoff, because the session has ended |
-| The same, and more than 10 minutes later or in another field | "Insert", as for any text that waits, for up to one day. The message comes after the tap | Inserts the text. If it may already be there, the first tap says so, and the second starts a new dictation |
-| Result waiting | Keys, "Insert" beside two words, or "Again?" if it may already be in the text. In a field without words, "Insert last" or "Insert again?" | Starts recording |
+| The same, and more than 10 minutes later or in another field | "Insert", as for any text that waits, for up to one day. The message comes after the tap | The first tap says "Your last text still waits", and the second starts a new dictation |
+| Any other result waiting, for 10 minutes | Keys, "Insert" beside two words, or "Again?" if it may already be in the text. In a field without words, "Insert last" or "Insert again?" | Starts recording |
 | Ezra was closed, stopped answering or failed, and the recording is saved | Keys, "Get text" beside two words, or "Get the text" in a field without words, for up to one day. It does not leave by itself | The same as "Get the text": see [below](#when-ezra-is-closed-in-the-middle) |
 | App stopped answering, and nothing is saved | "Session ended, tap the mic" | Starts again |
 | Failed | The reason in a few words | Tries again |
 
 The waveform and the light behind it move only when real audio arrives, so a dead microphone never looks alive.
 
-Every failure names its cause: microphone permission missing, model missing, interrupted by a call in the first moment, no speech heard, not enough memory, or Ezra was closed.
+Every failure names its cause: microphone permission missing, model missing, interrupted by a call in the first moment, no speech heard, not enough memory, or Ezra was closed. If the recording is saved, the keyboard only says that, and "Get the text" opens Ezra, whose page names the cause.
 
 ## Recording
 
@@ -275,7 +275,7 @@ Since iOS 26.4 an app cannot return the user automatically, so no text in Ezra m
 iOS can close Ezra at any moment, for example when a game needs the memory. What was said until then is in a file.
 
 1. The keyboard notices it after 3.5 seconds at the latest, gives the keys back, plays the error haptic once, and shows **Get the text** in the bar. VoiceOver reads it at once. It stays until the user has the text or throws the recording away.
-2. A tap on it, or on the microphone, asks Ezra for the text and opens the app if it does not answer. **No tap on the microphone can replace what was said.**
+2. A tap on it, or on the microphone, asks Ezra for the text. It opens the app if it does not answer, or if writing the text has failed before. **No tap on the microphone replaces the recording.** Once there is a text, the first tap says that it still waits, and only the next one starts a new dictation, which replaces it. A tap never types the text, because it may belong in another chat. Only an ordinary text, which came within 3.5 seconds of the last word, is replaced by the first tap.
 3. The app says "Writing what you said…" and how much of it is done. If a session could start, it says that the user can go back, and shows how. Without one, it asks to keep the app open, because iOS would pause it.
 4. The text goes in by itself if the same field is active and the last tap is less than 10 minutes ago. Otherwise "Insert" appears. "Recording stopped early" says why it may end in the middle of a sentence.
 

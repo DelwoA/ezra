@@ -65,6 +65,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] Speak for a minute behind another app, and end Ezra from Xcode. The keyboard shows "Get the text" after at most 3.5 seconds, with the error haptic. A tap opens Ezra, the page shows the progress, and all of the minute arrives once, up to the last word. Note the time from the tap to the text, and then the same for 5 minutes.
 - [ ] The same after a swipe in the app switcher, and with the camera or a large game that takes the memory.
 - [ ] Tap the microphone instead of "Get the text". It gets the text too, and starts no new dictation.
+- [ ] With a text that waits after that, open another chat and tap the microphone. Nothing is typed, and the keyboard says that the last text still waits. The next tap starts a dictation.
 - [ ] End Ezra, and open it by its icon. The home page shows the progress, and then that the text waits. The orange dot does not come on. The keyboard offers the text.
 - [ ] End Ezra while it writes the text. It does not start by itself again, and "Get the text" on the home page works.
 - [ ] Lock the iPhone during a dictation, end Ezra, and unlock it after a minute. The recording is still there. Restart the iPhone with a saved recording: it is there after the first unlock.
