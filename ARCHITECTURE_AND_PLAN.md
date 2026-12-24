@@ -92,6 +92,7 @@ The first time Core ML loads a model for the Neural Engine, it prepares the mode
 - A [separate test](https://github.com/voiceping-ai/ios-mac-offline-transcribe) saw WhisperKit `base` and larger run out of memory on a 4 GB iPad.
 - iOS kills the process, so no error handler runs. An app that loads at launch can crash in a loop.
 - The prepared model is cached. An iOS update clears the cache, so the peak returns. So does an update of the app: on an iPhone 12 Pro Max, the first load of `small.en` after an install took 60 seconds, and the next ones 1.3.
+- What was prepared before an update of the app is never read again, and iOS deletes it only when the phone runs out of storage. For `small.en` it is about 560 MB. So the first launch after an update deletes it (`PreparedModels`).
 
 We found no published figures for Whisper `small` on an iPhone 12.
 
@@ -202,7 +203,7 @@ Two classes hold the decisions: `HostSession` for the host and `DictationClient`
 
 `glossary.json` is in the App Group too, next to this folder and not in it. Only the host reads or writes it, because replacement runs in the host after transcription. It has its own version number: the words were typed by the user, and an update of the IPC files must not lose them. The keyboard never loads it, and `check-boundaries.sh` enforces that.
 
-Audio and models are not in the App Group, because the keyboard does not need them. The host keeps them in its private container. There, Core ML prepares the model again after the app was installed over itself, which took a minute on an iPhone 12 Pro Max. If a place in the App Group avoids that, models move there; this has not been tried.
+Audio and models are not in the App Group, because the keyboard does not need them. The host keeps them in its private container. There, Core ML prepares the model again after the app was installed over itself, which took a minute on an iPhone 12 Pro Max. From the App Group it took as long, so the models stay where they are.
 
 ### 5.3 Requests
 

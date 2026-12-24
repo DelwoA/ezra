@@ -72,6 +72,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] After a restart, the first dictation works through the handoff, and the glossary and settings are still there.
 - [ ] After an update of iOS, and after an update of the app, the app says that the model is prepared again, does so on screen, and does not accept a dictation until it is ready.
+- [ ] After two updates of the app, its size in Settings, General, iPhone Storage has not grown by a prepared model for each. A start from the Home Screen after one from Xcode does not prepare the model again.
 - [ ] With too little storage, the download is refused with the amount to free, and the model still says "Download" and not "Resume".
 - [ ] With storage that fills up during a download, the message says so, and Resume works after freeing space.
 
