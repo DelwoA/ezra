@@ -2,7 +2,8 @@ import EzraAudio
 import EzraInference
 import SwiftUI
 
-/// What the user sees when the keyboard had to open the app: the microphone is on, now go back.
+/// What the user sees when the keyboard had to open the app: the microphone is on, now go back. Or the text of a saved
+/// recording is being written.
 struct HandoffOverlayView: View {
     let services: AppServices
     let showModels: () -> Void
@@ -16,6 +17,8 @@ struct HandoffOverlayView: View {
         /// The first audio has arrived. Never claims this before.
         case armed
         case transcribing
+        /// The text of a saved recording.
+        case writing
         case finished(Recording.End)
         case noModel
         case preparingModel(String)
@@ -23,13 +26,32 @@ struct HandoffOverlayView: View {
         case modelReady
         case microphoneDenied
         case failed(String)
+        /// There is no text yet, and its recording is still there. Says why.
+        case saved(String)
     }
 
     private var stage: Stage {
+        guard isSaved else { return usualStage }
+        return switch dictation.phase {
+        // The model works, so it is the text that could not be written.
+        case .finished: .saved(UserMessage.noRoomForText)
+        case .failed(let message): .saved(message)
+        case .modelMissing where library.hasUsableModel: .saved(String(localized: "The model is ready."))
+        case .idle, .recording, .transcribing, .modelMissing, .microphoneDenied: usualStage
+        }
+    }
+
+    /// The recording of this dictation still needs its text, and nobody is working on it.
+    private var isSaved: Bool {
+        guard let id = dictation.requestId else { return false }
+        return services.keyboard.savedSound?.requestId == id
+    }
+
+    private var usualStage: Stage {
         switch dictation.phase {
         case .idle: .arming
         case .recording: dictation.elapsed > .zero ? .armed : .arming
-        case .transcribing: .transcribing
+        case .transcribing: dictation.isRecovery ? .writing : .transcribing
         case .finished(let end): .finished(end)
         case .modelMissing:
             if library.hasUsableModel {
@@ -46,13 +68,11 @@ struct HandoffOverlayView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Button(dictation.isRunning ? "Cancel" : "Close", systemImage: "xmark") {
-                services.keyboard.closeHandoff()
-            }
-            .buttonStyle(CloseButtonStyle())
-            .accessibilityHint("Throws the recording away", isEnabled: dictation.isRunning)
-            .accessibilityIdentifier("handoff-close")
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            Button("Close", systemImage: "xmark") { services.keyboard.closeHandoff() }
+                .buttonStyle(CloseButtonStyle())
+                .accessibilityHint("Your dictation goes on", isEnabled: dictation.isRunning)
+                .accessibilityIdentifier("handoff-close")
+                .frame(maxWidth: .infinity, alignment: .trailing)
             GeometryReader { space in
                 ScrollView {
                     middle.frame(maxWidth: .infinity, minHeight: space.size.height)
@@ -74,7 +94,7 @@ struct HandoffOverlayView: View {
             case .armed: .impact(weight: .medium)
             case .transcribing where old == .armed: .impact(flexibility: .rigid)
             case .finished, .modelReady: .success
-            case .failed, .microphoneDenied, .noModel: .error
+            case .failed, .saved, .microphoneDenied, .noModel: .error
             default: nil
             }
         }
@@ -90,6 +110,14 @@ struct HandoffOverlayView: View {
                     .font(.title2.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("handoff-title")
+                if stage == .writing {
+                    // Not in the title, which VoiceOver reads out at each change.
+                    Text(dictation.recovered, format: .percent.precision(.fractionLength(0)))
+                        .font(.title3.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(EzraTheme.secondary)
+                        .accessibilityIdentifier("handoff-progress")
+                }
                 if let detail {
                     detail.font(.subheadline).foregroundStyle(EzraTheme.secondary)
                         .accessibilityIdentifier("handoff-detail")
@@ -98,24 +126,34 @@ struct HandoffOverlayView: View {
             .multilineTextAlignment(.center)
             if stage == .armed, services.settings.sessionTimeout != .off { sessionPill }
             action
+            if canThrowAway, let id = dictation.requestId {
+                ThrowAwayButton { services.keyboard.throwAway(id) }
+            }
         }
         .padding(.horizontal, 8)
+    }
+
+    /// Not while the microphone still starts: there is nothing to throw away.
+    private var canThrowAway: Bool {
+        switch stage {
+        case .armed, .transcribing, .writing, .saved: true
+        case .noModel, .preparingModel: isSaved
+        case .arming, .finished, .modelReady, .microphoneDenied, .failed: false
+        }
     }
 
     private var sessionPill: some View {
         HStack(spacing: 12) {
             Text("Staying ready for \(Text(services.settings.sessionTimeout.title))")
                 .foregroundStyle(EzraTheme.secondary)
-            Button("Stop") {
-                services.keyboard.closeHandoff()
-                services.session.end(.stopped)
-            }
-            .fontWeight(.semibold)
-            .foregroundStyle(EzraTheme.accent)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(.rect)
-            .accessibilityHint("Turns the microphone off")
-            .accessibilityIdentifier("handoff-stop")
+            // What was said until now becomes a text.
+            Button("Stop") { services.session.end(.stopped) }
+                .fontWeight(.semibold)
+                .foregroundStyle(EzraTheme.accent)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+                .accessibilityHint("Turns the microphone off")
+                .accessibilityIdentifier("handoff-stop")
         }
         .font(.footnote)
         .padding(.leading, 16)
@@ -127,13 +165,15 @@ struct HandoffOverlayView: View {
     private var showsWayBack: Bool {
         switch stage {
         case .armed, .finished, .modelReady: true
-        case .arming, .transcribing, .noModel, .preparingModel, .microphoneDenied, .failed: false
+        // Without a session, iOS soon pauses an app that is not on the screen.
+        case .writing: services.session.expiresAt != nil
+        case .arming, .transcribing, .noModel, .preparingModel, .microphoneDenied, .failed, .saved: false
         }
     }
 
     private var isWorking: Bool {
         switch stage {
-        case .arming, .transcribing, .preparingModel: true
+        case .arming, .transcribing, .writing, .preparingModel: true
         default: false
         }
     }
@@ -141,7 +181,7 @@ struct HandoffOverlayView: View {
     private var symbol: String {
         switch stage {
         case .arming, .armed: "mic.fill"
-        case .transcribing: "waveform"
+        case .transcribing, .writing, .saved: "waveform"
         case .finished: "text.badge.checkmark"
         case .noModel, .preparingModel, .modelReady: "square.stack.3d.up"
         case .microphoneDenied: "mic.slash"
@@ -161,25 +201,41 @@ struct HandoffOverlayView: View {
         case .arming: "Starting the microphone"
         case .armed: "Mic armed"
         case .transcribing: "Transcribing on this iPhone"
+        case .writing: "Writing what you said…"
         case .finished: "Your text is ready"
         case .noModel: "No speech model yet"
         case .preparingModel(let name): "Preparing \(name)"
         case .modelReady: "The model is ready"
         case .microphoneDenied: "The microphone is off"
         case .failed: "Nothing was transcribed"
+        case .saved: "What you said is saved"
         }
     }
 
     private var detail: Text? {
         switch stage {
         case .arming, .transcribing: nil
+        case .writing:
+            showsWayBack
+                ? Text("You can go back. The text follows.")
+                : Text("Keep the app open until it is done.")
         case .armed: Text("Ready to dictate. Return to your app.")
         case .finished(.stopped): Text("Return to your app to insert it.")
         case .finished(.limit):
             Text("Stopped at the 5 minute limit. Return to your app to insert the text.")
         case .finished(.cutOff):
             Text("The recording stopped early. Return to your app to insert the text.")
+        case .noModel where isSaved:
+            Text("What you said is saved. It becomes text once there is a speech model.")
         case .noModel: Text("Dictation needs one. It is downloaded once and then works offline.")
+        case .preparingModel where isSaved:
+            library.isAfterUpdate
+                ? Text(
+                    "What you said is saved. First iOS prepares the model again, because of an update. Keep the app open for a minute or two."
+                )
+                : Text(
+                    "What you said is saved. First iOS prepares the model. Keep the app open until the text is there."
+                )
         case .preparingModel:
             library.isAfterUpdate
                 ? Text("iOS does this again after an update. Keep the app open for a minute or two.")
@@ -187,7 +243,7 @@ struct HandoffOverlayView: View {
         case .modelReady: Text("Return to your app and tap the microphone again.")
         case .microphoneDenied:
             Text("Allow the microphone in Settings to dictate. Your voice stays on this iPhone.")
-        case .failed(let message): Text(message)
+        case .failed(let message), .saved(let message): Text(message)
         }
     }
 
@@ -200,6 +256,11 @@ struct HandoffOverlayView: View {
         case .microphoneDenied:
             Button("Open Settings") { openURL(.appSettings) }
                 .buttonStyle(.accent)
+        case .saved:
+            Button("Get the text") { services.keyboard.getText() }
+                .buttonStyle(.accent)
+                .disabled(!dictation.canRecover)
+                .accessibilityIdentifier("handoff-get-text")
         default: EmptyView()
         }
     }

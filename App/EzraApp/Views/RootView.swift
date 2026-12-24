@@ -68,7 +68,10 @@ struct RootView: View {
         .onChange(of: services.languageModelTester?.obstacle) {
             services.languageModelTester?.makeWayForDictation()
         }
-        .onChange(of: services.library.hasUsableModel) { services.publishStatus() }
+        .onChange(of: services.library.hasUsableModel) {
+            services.publishStatus()
+            services.keyboard.recoverSavedSound()
+        }
         .onChange(of: services.settings.keyboardOptions) { services.publishStatus() }
         .onChange(of: services.settings.sessionTimeout) { _, timeout in
             services.session.timeout = timeout.duration
