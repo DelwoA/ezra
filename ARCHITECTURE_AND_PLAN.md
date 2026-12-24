@@ -272,6 +272,7 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | Audio of a dictation | Chunk by chunk, once each is transcribed. All of it when the dictation is cancelled or fails |
 | Audio of the keyboard test | Each buffer is measured where it arrives and dropped. Only a count and the loudest sample remain, until the panel closes |
 | Audio outside a dictation | Never written to disk; only the last 0.4 seconds are in memory |
+| Words of a draft (live words test) | Dropped where they arrive, inside the app. Only times, numbers and the names of errors remain, in memory, until the app closes |
 | Result text | When the receipt shows delivery, or after 10 minutes |
 | Receipt | By the keyboard, once its result is gone |
 
@@ -293,6 +294,14 @@ The microphone stays on until transcription ends. If it stopped earlier, iOS cou
 **Session end:** `min(lastUse + timeout, start + 60 minutes)`, in `SessionPolicy`. The default timeout is 1 minute (`SessionTimeout.standard`); the user can choose 3, 5 or 15 minutes, 1 hour or Off. Off means that the microphone stops with each dictation. A use is the start or the end of a dictation. A dictation running at the cap finishes first, but the microphone is off 10 minutes after the cap whatever happens, so a transcription that hangs cannot keep it on. `WarmSession` takes its clock as a parameter, and the tests move it by hand.
 
 **Chunks:** `SpeechChunker` cuts in the middle of the first half second of quiet after 15 seconds. Without a pause it cuts at 28 seconds, at the quietest place of the last 5, because Whisper hears 30 seconds at a time. "Quiet" is 20 dB below the loudest moment so far. Every sample is in exactly one chunk, so nothing is transcribed twice and joining needs no matching of words. A chunk 30 dB below the loudest moment is skipped, because Whisper invents sentences for silence. The spoken commands, glossary and filler rules run on the joined text. Both thresholds are guesses until someone tests them with real speech in real rooms **(unproven)**. If one chunk fails, the whole dictation fails, because half a text would look complete.
+
+**Drafts, only to measure them:** with the switch of the live words test on (Customize, For testing), the model also transcribes the audio that still waits for its cut, about once a second. This is to find out whether an iPhone is fast enough to show words while the user speaks, before anything is built on it. Speed, heat and battery are **(unproven)**. The switch is off at each start of the app, and a dictation without it makes no drafts.
+
+- **The final text comes first.** A chunk or the tick cancels a running draft and waits until it has let go of the model, which takes one step of the model. No draft starts while a chunk waits or after the tick.
+- **A draft cannot change the final text.** It gets a copy of the waiting audio (`SpeechChunker.waiting`) and returns nothing. Its errors and its cancellation end inside `DraftRunner`. After two failures in a row, that dictation has no more drafts.
+- **A draft needs at least one second of new audio**, and the model then rests for half the time that the draft took. Quiet audio is skipped, by the same rule as for chunks.
+
+**One transcription at a time, also between two dictations:** after X, the model can still be busy with a step. The next dictation records at once, and uses the model only after that (`DictationProcessor.modelIsFree`).
 
 **In the background:** if transcription fails while another app is on screen, the host lets the user finish speaking, turns the microphone off and waits. iOS then pauses it, the keyboard says that Ezra has to be opened, and the text is finished there. Whether iOS allows the Neural Engine in the background at all is question 1 of M0.5.
 
@@ -406,7 +415,9 @@ public protocol SpeechEngine: Sendable {
 }
 ```
 
-Cancelling the task cancels the work. No WhisperKit type appears in the protocol.
+Cancelling the task cancels the work, and the call returns once the model has stopped. Callers never transcribe twice at once. No WhisperKit type appears in the protocol.
+
+`TranscriptionOptions.isDraft` asks for one short attempt that the final text replaces. What it means is up to the engine. For WhisperKit it is three settings: no timestamps, no repeats of a weak result, and at most ten tokens plus eight for each second of audio. Everything else is as for the final text, and `OfflineConfigurationTests` holds both to that.
 
 If a 4 GB phone runs out of memory, try these in order:
 

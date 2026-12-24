@@ -25,6 +25,8 @@ Copy this section into "Notes" in App Store Connect.
 >
 > **The language model test.** Customize also has a page called "Language model test". It is there to find out whether an iPhone has enough memory and speed for a language model, and dictation does not use it. If the user asks for it, the page downloads the open model Qwen3.5 0.8B (532.5 MB), after a question that names the size. A tap on Test here lets the model clean up six sentences that are part of the app, and shows the speed, the memory use and the six answers. It runs only while the app is on screen. When the user leaves, it stops as soon as the step in progress is done, usually within seconds, and then frees the memory. The model file is data for the llama.cpp library inside the app, and contains no code that the app runs. The user can delete it on the same page.
 >
+> **The live words test.** Customize also has a page called "Live words test". It is there to find out whether an iPhone is fast enough to show words while the user speaks. Its switch, "Draft while I speak", is off at every start of the app. While it is on, the speech model also works on the running dictation in between, on the iPhone, and the app throws these drafts away. The page shows times, memory use and heat for the last ten dictations, with the switch on or off, and no words. The numbers are gone when the app closes. The microphone does not stay on any longer because of it.
+>
 > **Network.** The app uses the network for one thing: downloading the models that the user chooses, from Hugging Face. The keyboard makes no network requests. There is no account, no analytics and no advertising.
 >
 > **Full Access.** The keyboard asks for it only to exchange files with the app. Without it, the full QWERTY keyboard still works, and the microphone button explains what is missing. The keyboard does not store or send what is typed.
@@ -48,7 +50,7 @@ Copy this section into "Notes" in App Store Connect.
 | Guideline | Question a reviewer may ask | Answer in the app |
 |---|---|---|
 | 2.5.4 Background modes | Is audio in the background used as intended? | Recording that the user started, visible the whole time, with time limits. The guideline names audio playback and not recording, so the notes must explain this. |
-| 2.3.1 Accurate notes | Are new features described specifically, and none of them hidden? | The text above, which names the keyboard test with its switch, and the language model test; generic notes are rejected |
+| 2.3.1 Accurate notes | Are new features described specifically, and none of them hidden? | The text above, which names the keyboard test and the live words test with their switches, and the language model test; generic notes are rejected |
 | 2.5.14 Recording | Is there consent and a clear indication? | Permission text, orange indicator, Live Activity, waveform |
 | 4.4.1 Keyboards | Does it work without Full Access and without a network? | QWERTY does; dictation explains what it needs |
 | 4.4.1 Keyboards | Does the keyboard launch other apps? | It opens only its own app: to start the microphone, or to show the page that solves a problem. See below. |
@@ -82,7 +84,7 @@ The whole process is in the [release checklist](RELEASE_CHECKLIST.md). For these
 - [ ] A physical iPhone has done all nine test steps with the build that is submitted.
 - [ ] On that iPhone, Stop in the Live Activity turned off the orange indicator, and the session worked with Live Activities off.
 - [ ] The build uses `coldHandoffEnabled` as these notes describe.
-- [ ] For the App Store: a maintainer decided whether the keyboard test and the language model test stay. If one goes, its text above goes too.
+- [ ] For the App Store: a maintainer decided whether the keyboard test, the language model test and the live words test stay. If one goes, its text above goes too.
 - [ ] Someone checked the wording of the guidelines above against [Apple's current text](https://developer.apple.com/app-store/review/guidelines/).
 
 No iPhone has done these steps yet. Do not submit before one has.
