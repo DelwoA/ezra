@@ -426,7 +426,7 @@ private typealias Occasion = ClipboardClient.Occasion
         let permit = try #require(
             await world.keyboard.begin(world.facts, on: .opened, around: early, now: world.now))
         await world.keyboard.finish(world.reading, permit, now: world.now)
-        world.processes.host?.publish(ownCopy: world.changeInApp, now: world.now)
+        world.processes.host?.publishOwnCopy(now: world.now)
         #expect(await !readsByItself(world))
     }
 
@@ -697,6 +697,25 @@ private typealias Occasion = ClipboardClient.Occasion
         #expect(await world.cards() == [])
     }
 
+    /// The keyboard has seen the last copy before Clear all in the app, and looks again after it. Catches the next copy
+    /// only offered, although it can only be a new one.
+    @Test(arguments: [false, true]) func aCopyAfterAClearThatTookAllKnownOnesJoins(isEmpty: Bool) async throws
+    {
+        let world = await ClipboardWorld.on()
+        world.copy("one")
+        await world.look(.opened)
+        if isEmpty {
+            world.emptyClipboard()
+            await world.look(.watched)
+        }
+        #expect(try world.clearInApp())
+        await world.restartKeyboard()
+        #expect(await world.keyboard.note == nil, "what was erased is not offered")
+        world.copy("two")
+        #expect(await world.look(.opened))
+        #expect(await world.cards() == ["two"])
+    }
+
     /// The page says that the last copy joins after the history was switched on. Catches a switch that counts as Clear all.
     @Test func whatWasThereWhenTheHistoryWasSwitchedOnJoins() async throws {
         let world = await worldThatReadsByItself()
@@ -728,7 +747,7 @@ private typealias Occasion = ClipboardClient.Occasion
     }
 
     /// The app died before it could tell the keyboard, which went on and kept one more copy. The next visit erases that
-    /// one too. Catches a copy that comes back because the count of Clear all is lower than what the keyboard knew.
+    /// one too. Catches a copy that comes back because the keyboard has dealt with it before it heard of Clear all.
     @Test func aCopyThatALateClearErasesDoesNotComeBack() async throws {
         let world = await worldThatReadsByItself()
         #expect(throws: TestDisk.Crash.self) { try world.clearInApp(dying: .beforePublishing) }
