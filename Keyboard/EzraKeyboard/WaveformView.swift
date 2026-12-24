@@ -1,12 +1,12 @@
 import UIKit
 
-/// The loudness of the last second, newest in the middle: 24 bars in one shape layer.
+/// The loudness of the last second, newest in the middle: 32 bars in one shape layer.
 ///
 /// It moves only when `add` is called, which happens only for new audio. In between, the bars glide to their
 /// new height, and once they are there nothing runs.
 final class WaveformView: UIView {
     /// On each side of the middle.
-    private static let sideBars = 12
+    private static let sideBars = 16
     private static let distance: CGFloat = 9
     static let width = CGFloat(2 * sideBars) * distance
     /// How much of the way a bar goes in one frame at 60 frames a second.

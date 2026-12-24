@@ -11,14 +11,33 @@ nonisolated enum Palette {
 
     /// The launch screen has the dark value too, in the app's asset catalog.
     static let page = Shade(dark: 0x0E0E10, light: 0xF2F2F5)
-    /// The light value is iOS's own colour behind a keyboard, which shows as a strip above ours.
     static let panel = Shade(dark: 0x141416, light: 0xE2E3E8)
-    static let tray = Shade(dark: 0x1C1C1F, light: 0xC9CAD1)
     static let card = Shade(dark: 0x232326, light: 0xFFFFFF)
     static let raised = Shade(dark: 0x2B2B2F, light: 0xF0F0F2)
-    /// Above everything else, such as the letter over a pressed key.
-    static let popup = Shade(dark: 0x3A3A40, light: 0xFFFFFF)
     static let hairline = Shade(dark: 0x2E2E33, light: 0xDCDCE2)
+    /// Above a card, such as an alert.
+    static let popup = Shade(dark: 0x3A3A40, light: 0xFFFFFF)
+    /// The empty part of a progress ring, a dot still to come, and a switch that is off.
+    static let track = Shade(dark: 0x3A3A40, light: 0xC9CAD1)
+
+    // The keyboard. Its keys are lit from above, so each has a colour for the top and one for the bottom.
+    /// What iOS 27 draws around a keyboard, as measured in the Simulator.
+    static let strip = Shade(dark: 0x202020, light: 0xE2E3E8)
+    /// Lies over iOS's own grey, and lets it through at the edges.
+    static let graphite = Shade(dark: 0x08080A, light: 0x787A86)
+    static let keyTop = Shade(dark: 0x45454C, light: 0xFFFFFF)
+    static let keyBottom = Shade(dark: 0x37373C, light: 0xF7F7F9)
+    static let keyPressed = Shade(dark: 0x5C5C64, light: 0xC9CAD1)
+    static let functionKeyTop = Shade(dark: 0x2C2C31, light: 0xB9BBC5)
+    static let functionKeyBottom = Shade(dark: 0x252529, light: 0xB0B2BD)
+    static let functionKeyPressed = Shade(dark: 0x45454C, light: 0xFFFFFF)
+    /// The letter above a pressed key.
+    static let popupTop = Shade(dark: 0x5A5A62, light: 0xFFFFFF)
+    static let popupBottom = Shade(dark: 0x4A4A51, light: 0xFFFFFF)
+    // These three are used mostly transparent: buttons on the grey, light on an edge, and the shadow below it.
+    static let ink = Shade(dark: 0xFFFFFF, light: 0x141416)
+    static let edgeLight = Shade(dark: 0xFFFFFF, light: 0xFFFFFF)
+    static let shadow = Shade(dark: 0x000000, light: 0x141416)
 
     static let text = Shade(dark: 0xEDEDED, light: 0x141416)
     static let secondary = Shade(dark: 0xC8C8CC, light: 0x4A4A52)

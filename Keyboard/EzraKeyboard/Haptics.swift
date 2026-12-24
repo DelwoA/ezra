@@ -35,7 +35,7 @@ final class Haptics {
     /// A finger landed on a key or a button. Call it before anything else that the touch does.
     func press(_ event: KeyboardFeedback.Event) {
         play(event)
-        // Silent unless the user has Keyboard Clicks on in iOS. That is a switch of its own, so this does not
+        // Silent unless the user has the keyboard sound on in iOS. That is a switch of its own, so this does not
         // follow the one for haptics.
         UIDevice.current.playInputClick()
     }

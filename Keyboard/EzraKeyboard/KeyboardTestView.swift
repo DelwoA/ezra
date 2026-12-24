@@ -10,21 +10,17 @@ final class KeyboardTestView: UIView {
     /// The text of the report, for the field the user types in.
     var onInsert: ((String) -> Void)?
 
-    private let closeButton = UIButton(configuration: .plain())
+    private let closeButton = RoundButton(
+        .quiet, symbol: "xmark", symbolSize: 15, color: Theme.text, diameter: 38)
     private let insertButton = UIButton(configuration: .plain())
     private let label = UILabel()
     private var report: KeyboardTestReport?
 
     init() {
         super.init(frame: .zero)
-        backgroundColor = Theme.sheet
         accessibilityViewIsModal = true
         maximumContentSizeCategory = .extraExtraExtraLarge
 
-        closeButton.configuration?.image = .symbol("xmark", size: 15, weight: .semibold)
-        closeButton.configuration?.baseForegroundColor = Theme.text
-        closeButton.setFill(Theme.control, pressed: Theme.functionKeyPressed)
-        closeButton.setCapsule(inset: 6, stroke: Theme.hairline)
         closeButton.accessibilityIdentifier = "test-close"
         closeButton.accessibilityLabel = String(localized: "Close")
         closeButton.onTouchDown { [weak self] in self?.onTouchDown?(.functionKey) }
@@ -33,7 +29,7 @@ final class KeyboardTestView: UIView {
         insertButton.setTitle(String(localized: "Insert result"), size: 14, max: 20)
         insertButton.configuration?.baseForegroundColor = Theme.onAccent
         insertButton.setFill(Theme.accent, pressed: Theme.accentPressed)
-        insertButton.setCapsule(inset: 6)
+        insertButton.setShape(cornerRadius: 10, inset: 7)
         insertButton.accessibilityIdentifier = "test-insert"
         insertButton.accessibilityHint = String(localized: "Types the result at the cursor")
         insertButton.isHidden = true

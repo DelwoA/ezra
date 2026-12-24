@@ -51,31 +51,36 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     /// Opens the shortcuts.
     private let more = UIButton(configuration: .plain())
     private let middle = UIButton(configuration: .plain())
-    private let mic = MicButton()
-    private let line = UIView()
+    private let mic = RoundButton(
+        .main, symbol: "mic.fill", symbolSize: 17, color: Theme.onAccent, diameter: 40, ring: 3, glow: 6)
     private let row = UIStackView()
     /// Made when the user taps the button on the left, and gone afterwards.
     private var shortcuts: UIStackView?
     private var shown: Middle?
     private var holdStart: CGFloat = 0
+    private var isPossible = true
+    private var height: CGFloat = 0
+
+    // What is drawn. What reacts to a finger is as high as the bar.
+    private static let toolSize: CGFloat = 38
+    private static let chipHeight: CGFloat = 34
+    private static let chipRadius: CGFloat = 10
 
     init(appName: String) {
         self.appName = appName
         super.init(frame: .zero)
-        // One row of 44 points. Longer text would push the microphone out.
+        // One row of 48 points. Longer text would push the microphone out.
         maximumContentSizeCategory = .extraExtraLarge
-        line.backgroundColor = Theme.hairline
-        more.configuration?.image = .symbol("ellipsis", size: 14, weight: .semibold)
-        more.configuration?.baseForegroundColor = Theme.text
-        more.setFill(Theme.functionKey, pressed: Theme.functionKeyPressed)
+        // Without this, a fade would first draw the whole bar into another layer.
+        layer.allowsGroupOpacity = false
+        makeTool(more, symbol: "ellipsis")
         more.accessibilityIdentifier = "shortcuts"
         more.isHidden = true
-        setFingerWidth(of: more)
         more.onTouchDown { [weak self] in self?.onTouchDown?(.functionKey) }
         more.addAction(UIAction { [weak self] _ in self?.openShortcuts() }, for: .touchUpInside)
 
         middle.configuration?.imagePadding = 5
-        middle.configuration?.contentInsets = .init(top: 0, leading: 11, bottom: 0, trailing: 11)
+        middle.configuration?.contentInsets = .init(top: 0, leading: 12, bottom: 0, trailing: 12)
         middle.configuration?.titleLineBreakMode = .byTruncatingTail
         middle.isHidden = true
         middle.onTouchDown { [weak self] in self?.onTouchDown?(self?.shown == .undo ? .undo : .functionKey) }
@@ -85,10 +90,12 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
                 onMiddle?(shown)
             }, for: .touchUpInside)
 
+        mic.accessibilityIdentifier = "mic-button"
+        mic.accessibilityLabel = String(localized: "Dictate")
         mic.onTouchDown { [weak self] in
             guard let self else { return }
             // Without a dictation to start, it is a button that only explains.
-            onTouchDown?(mic.isPossible ? .recordingStart : .functionKey)
+            onTouchDown?(isPossible ? .recordingStart : .functionKey)
         }
         mic.addAction(UIAction { [weak self] _ in self?.onMic?() }, for: .touchUpInside)
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdMic))
@@ -102,24 +109,19 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         space.axis = .vertical
         space.alignment = .center
         for view in [more, space, mic] { row.addArrangedSubview(view) }
-        row.spacing = 6
+        row.spacing = 4
         row.alignment = .fill
-        for view in [line, row] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
         NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-            // The button is wider than its circle, so this puts the circle 8 points from the edge.
-            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 3),
+            // The button is wider than its disc, so this puts the disc 12 points from the edge. Closer, its dot would
+            // touch the round corner that iOS gives a keyboard.
+            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             row.topAnchor.constraint(equalTo: topAnchor),
             row.bottomAnchor.constraint(equalTo: bottomAnchor),
             middle.heightAnchor.constraint(equalTo: row.heightAnchor),
             mic.widthAnchor.constraint(equalToConstant: 48),
-            line.leadingAnchor.constraint(equalTo: leadingAnchor),
-            line.trailingAnchor.constraint(equalTo: trailingAnchor),
-            line.bottomAnchor.constraint(equalTo: bottomAnchor),
-            line.heightAnchor.constraint(equalToConstant: 0.5),
         ])
         use(.upright)
     }
@@ -127,14 +129,26 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     func use(_ metrics: KeyboardMetrics) {
-        mic.diameter = metrics.micButton
-        more.setCapsule(inset: (metrics.topBar - 30) / 2, stroke: Theme.hairline)
-        middle.setCapsule(inset: (metrics.topBar - 28) / 2)
+        height = metrics.topBar
+        closeShortcuts()
+        shapeTool(more)
+        middle.setShape(cornerRadius: Self.chipRadius, inset: (height - Self.chipHeight) / 2)
     }
 
+    /// The disc of the microphone, which turns into the check mark.
+    func micFrame(in view: UIView) -> CGRect { mic.convert(mic.circle, to: view) }
+
+    /// - Parameter frame: where the check mark was, in this view.
+    func morphMic(from frame: CGRect) { mic.morph(from: frame, in: self) }
+
     func show(_ status: KeyboardStatus, isLive: Bool, message: KeyboardStatus.Message) {
-        mic.isPossible = status.state != nil
-        mic.isLive = isLive
+        // Otherwise there can be no dictation, and a tap only says why.
+        isPossible = status.state != nil
+        mic.look = isPossible ? .main : .quiet
+        mic.symbol = isPossible ? "mic.fill" : "mic.slash"
+        mic.color = isPossible ? Theme.onAccent : Theme.mutedText
+        // A dictation starts at once, without opening the app.
+        mic.hasDot = isPossible && isLive
         // The bar says nothing at rest, so this is where VoiceOver finds the state.
         mic.accessibilityValue = message.title
         mic.accessibilityHint =
@@ -153,24 +167,23 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         middle.isHidden = newMiddle == nil
         guard let newMiddle else { return }
         closeShortcuts()
-        middle.setTitle(newMiddle.title, size: newMiddle.isNotice ? 12 : 13, max: 18)
-        middle.configuration?.image = newMiddle.symbol.flatMap { .symbol($0, size: 12, weight: .medium) }
+        if newMiddle.isNotice {
+            middle.setTitle(newMiddle.title, size: 13, max: 18)
+        } else {
+            middle.setTitle(newMiddle.title, size: 14.5, max: 18, weight: .semibold)
+        }
+        middle.configuration?.image = newMiddle.symbol.flatMap { .symbol($0, size: 13, weight: .semibold) }
         middle.configuration?.imagePlacement = newMiddle.isNotice ? .trailing : .leading
+        // Only the arrow of Undo is orange, and its word is not.
+        let orange = Theme.accentText
+        middle.configuration?.imageColorTransformer =
+            newMiddle == .undo ? .init { @Sendable _ in orange } : nil
         middle.configuration?.baseForegroundColor = newMiddle.color
-        middle.configuration?.background.strokeColor = newMiddle.isTinted ? nil : Theme.hairline
-        middle.configuration?.background.strokeWidth = newMiddle.isTinted ? 0 : 1
-        middle.setFill(
-            newMiddle.isTinted ? Theme.accentSoft : Theme.control, pressed: Theme.functionKeyPressed)
+        middle.setFill(newMiddle.fill, pressed: Theme.toolPressed)
         middle.accessibilityIdentifier = newMiddle.identifier
         middle.accessibilityLabel = newMiddle.label
         middle.accessibilityHint = newMiddle.hint
-        guard appears, animated, !UIAccessibility.isReduceMotionEnabled else { return }
-        middle.alpha = 0
-        middle.transform = .init(scaleX: 0.9, y: 0.9)
-        UIView.animate(springDuration: 0.24, bounce: 0.15, options: .allowUserInteraction) {
-            self.middle.alpha = 1
-            self.middle.transform = .identity
-        }
+        if appears, animated { Motion.appear(middle) }
     }
 
     // MARK: Holding
@@ -209,23 +222,31 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
             self?.onShortcut?(shortcut)
         }
         button.accessibilityIdentifier = "shortcut-\(name)"
+        // Where both titles do not fit, the longer one gives way. Otherwise the other could lose its whole word.
+        if shortcut == .page(.customize) {
+            button.setContentCompressionResistancePriority(.defaultHigh - 1, for: .horizontal)
+        }
         return button
     }
 
     private func openShortcuts() {
         guard shortcuts == nil else { return }
-        let close = makeShortcut(String(localized: "Close"), "xmark", showsTitle: false) { [weak self] in
+        let close = UIButton(configuration: .plain())
+        makeTool(close, symbol: "xmark")
+        shapeTool(close)
+        connect(close, title: String(localized: "Close")) { [weak self] in
             // VoiceOver goes back to where it came from.
             UIAccessibility.post(notification: .layoutChanged, argument: self?.more)
         }
         close.accessibilityIdentifier = "shortcuts-close"
         let buttons = offered.map(makeButton)
         let stack = UIStackView(arrangedSubviews: [close] + buttons)
-        stack.spacing = 6
+        stack.spacing = 5
         row.insertArrangedSubview(stack, at: 0)
         shortcuts = stack
         more.isHidden = true
         middle.isHidden = true
+        for button in buttons { Motion.appear(button) }
         UIAccessibility.post(notification: .layoutChanged, argument: buttons.first)
     }
 
@@ -235,6 +256,19 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         self.shortcuts = nil
         more.isHidden = offered.isEmpty
         middle.isHidden = shown == nil
+    }
+
+    /// A symbol without a background until a finger lands on it.
+    private func makeTool(_ button: UIButton, symbol: String) {
+        button.configuration?.image = .symbol(symbol, size: 18, weight: .medium)
+        button.configuration?.baseForegroundColor = Theme.secondaryText
+        button.setFill(.clear, pressed: Theme.tool)
+        setFingerWidth(of: button)
+    }
+
+    private func shapeTool(_ button: UIButton) {
+        button.setShape(
+            cornerRadius: 11, inset: (height - Self.toolSize) / 2, sideInset: (44 - Self.toolSize) / 2)
     }
 
     /// A button with only a symbol would be 20 points wide. Not required, because the row makes a hidden button
@@ -249,13 +283,20 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         _ title: String, _ symbol: String, showsTitle: Bool, action: @escaping () -> Void
     ) -> UIButton {
         let button = UIButton(configuration: .plain())
-        button.configuration?.image = .symbol(symbol, size: 12, weight: .medium)
+        button.configuration?.image = .symbol(symbol, size: 13, weight: .medium)
         button.configuration?.baseForegroundColor = Theme.text
-        button.configuration?.imagePadding = 5
+        button.configuration?.imagePadding = 6
         button.configuration?.contentInsets = .init(top: 0, leading: 11, bottom: 0, trailing: 11)
-        button.setCapsule(inset: (bounds.height - 30) / 2, stroke: Theme.hairline)
-        if showsTitle { button.setTitle(title, size: 13, max: 16) } else { setFingerWidth(of: button) }
-        button.setFill(Theme.functionKey, pressed: Theme.functionKeyPressed)
+        // On the narrowest phones a title ends in "…" instead of breaking inside a word.
+        button.configuration?.titleLineBreakMode = .byTruncatingTail
+        button.setShape(cornerRadius: Self.chipRadius, inset: (height - Self.chipHeight) / 2)
+        if showsTitle { button.setTitle(title, size: 14, max: 16) } else { setFingerWidth(of: button) }
+        button.setFill(Theme.tool, pressed: Theme.toolPressed)
+        connect(button, title: title, action: action)
+        return button
+    }
+
+    private func connect(_ button: UIButton, title: String, action: @escaping () -> Void) {
         button.accessibilityLabel = title
         button.onTouchDown { [weak self] in self?.onTouchDown?(.functionKey) }
         button.addAction(
@@ -263,13 +304,18 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
                 self?.closeShortcuts()
                 action()
             }, for: .touchUpInside)
-        return button
     }
 }
 
 extension TopBar.Middle {
     fileprivate var isNotice: Bool { if case .notice = self { true } else { false } }
-    fileprivate var isTinted: Bool { if case .insertLast = self { true } else { false } }
+    fileprivate var fill: UIColor {
+        switch self {
+        case .undo: Theme.tool
+        case .insertLast: Theme.accentSoft
+        case .notice: Theme.chip
+        }
+    }
 
     fileprivate var title: String {
         switch self {

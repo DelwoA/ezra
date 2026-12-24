@@ -114,6 +114,7 @@ final class TypingUITests: KeyboardTestCase {
                 "title \(title.frame), field \(field.frame), keyboard \(mic.frame)")
         }
         waitForValue("hi", of: field)
+        assertFingersFit("mic-button")
         screenshot("landscape")
         // Turning back keeps the text, the keyboard and the rest of the page.
         XCUIDevice.shared.orientation = .portrait

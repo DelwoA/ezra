@@ -15,6 +15,7 @@ final class KeyboardViewController: UIInputViewController {
     private static let ticksPerRefresh = 2
 
     private lazy var haptics = Haptics(view: view)
+    private let surface = SurfaceView()
     private let identity = try? AppIdentity()
     private lazy var topBar = TopBar(appName: identity?.displayName ?? "")
     /// Only the one in front exists, apart from the moment when one replaces the other.
@@ -58,8 +59,10 @@ final class KeyboardViewController: UIInputViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         for key in DefaultsKey.unused { UserDefaults.standard.removeObject(forKey: key) }
-        view.backgroundColor = Theme.background
+        // iOS's own grey is the lowest layer, so that the keyboard and the strip below it are one surface.
+        view.backgroundColor = .clear
         view.tintColor = Theme.accent
+        place(surface, below: view.topAnchor)
         topBar.translatesAutoresizingMaskIntoConstraints = false
         topBar.onTouchDown = { [weak self] in self?.haptics.press($0) }
         topBar.onMic = { [weak self] in self?.tapMic() }
@@ -112,6 +115,9 @@ final class KeyboardViewController: UIInputViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         isOnScreen = true
+        // iOS then leaves out its own microphone key, where it would show a second one. It hears this only while the
+        // keyboard is connected to the field.
+        hasDictationKey = true
         updateReturnKey()
         connect()
         client?.appear(now: .now)
@@ -173,14 +179,23 @@ final class KeyboardViewController: UIInputViewController {
         guard isOnScreen else { return }
         if let client {
             let link = client.refresh(
-                field: fieldID, now: .now, insert: { insertDictation($0) })
-            haptics.feedback = KeyboardFeedback(
-                isEnabled: client.hapticsEnabled, strength: client.hapticStrength)
+                field: fieldID, now: .now,
+                insert: {
+                    // The client has read the settings by now. Without this, the first text after the keyboard
+                    // starts would be felt although haptics are off.
+                    followHapticSettings(of: client)
+                    insertDictation($0)
+                })
+            followHapticSettings(of: client)
             if let appearance = client.appearance { apply(appearance) }
             updateShortcuts()
             if let link { open(link) }
         }
         updateStatus()
+    }
+
+    private func followHapticSettings(of client: DictationClient) {
+        haptics.feedback = KeyboardFeedback(isEnabled: client.hapticsEnabled, strength: client.hapticStrength)
     }
 
     private func tapMic() {
@@ -335,7 +350,7 @@ final class KeyboardViewController: UIInputViewController {
         tickCount += 1
         if case .dictation(.recording) = status, let reading = client?.level(after: lastLevelAt) {
             lastLevelAt = reading.writtenAt
-            sheet?.waveform.add(reading.level)
+            sheet?.hear(reading.level)
         }
         if tickCount.isMultiple(of: Self.ticksPerRefresh) { refresh() }
     }
@@ -503,7 +518,7 @@ final class KeyboardViewController: UIInputViewController {
     private func openSheet() {
         closeTest()
         let sheet = ListeningSheetView(
-            globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText, hasCircle: true) : nil)
+            globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText) : nil)
         sheet.onTouchDown = { [weak self] in self?.haptics.press($0) }
         sheet.onCancel = { [weak self] in self?.cancel() }
         sheet.onDone = { [weak self] in self?.tapMic() }
@@ -512,12 +527,13 @@ final class KeyboardViewController: UIInputViewController {
         topBar.closeShortcuts()
         updateHoldHint()
         place(sheet, below: view.topAnchor)
-        fade(sheet, isOpening: true) { [weak self] in
+        view.layoutIfNeeded()
+        change(to: sheet) { [weak self] in
             // The user may have closed it again already.
-            guard let self, self.sheet != nil else { return }
+            guard let self, self.sheet === sheet else { return }
             grid?.removeFromSuperview()
             grid = nil
-            // A finger that holds the microphone button needs it to stay.
+            // A finger that holds the microphone button needs it to stay. It cannot be seen any more.
             topBar.isHidden = hold == nil
         }
         if isOnScreen {
@@ -531,32 +547,56 @@ final class KeyboardViewController: UIInputViewController {
         self.sheet = nil
         endHold()
         topBar.isHidden = false
-        if grid == nil { showKeys() }
+        if grid == nil {
+            showKeys()
+            setAway(true)
+        }
         sheet.isUserInteractionEnabled = false
         sheet.accessibilityElementsHidden = true
-        view.bringSubviewToFront(sheet)
-        fade(sheet, isOpening: false) { sheet.removeFromSuperview() }
+        view.layoutIfNeeded()
+        changeBack(from: sheet)
         if isOnScreen { UIAccessibility.post(notification: .screenChanged, argument: nil) }
     }
 
-    /// A short fade. The sheet also grows a little, unless the user wants less motion.
-    private func fade(_ sheet: ListeningSheetView, isOpening: Bool, completion: @escaping () -> Void) {
-        guard animatesChanges else { return completion() }
-        let isStill = UIAccessibility.isReduceMotionEnabled
-        let away = isStill ? CGAffineTransform.identity : .init(scaleX: 0.985, y: 0.985)
-        if isOpening {
+    /// The keys step back, the sheet comes up from below, and the microphone turns into the check mark.
+    private func change(to sheet: ListeningSheetView, completion: @escaping () -> Void) {
+        guard animatesChanges else {
+            setAway(true)
+            return completion()
+        }
+        sheet.alpha = 0
+        if !Motion.isReduced { sheet.transform = CGAffineTransform(translationX: 0, y: 12) }
+        sheet.morphDone(from: topBar.micFrame(in: view), in: view)
+        Motion.ease(0.26) {
+            sheet.alpha = 1
+            sheet.transform = .identity
+        } completion: {
+            completion()
+        }
+        Motion.ease(0.16) { self.setAway(true) }
+    }
+
+    /// The same way back.
+    private func changeBack(from sheet: ListeningSheetView) {
+        guard animatesChanges else {
+            setAway(false)
+            return sheet.removeFromSuperview()
+        }
+        topBar.morphMic(from: sheet.doneFrame(in: topBar))
+        Motion.ease(0.15) {
             sheet.alpha = 0
-            sheet.transform = away
+            if !Motion.isReduced { sheet.transform = CGAffineTransform(translationX: 0, y: 6) }
+        } completion: {
+            sheet.removeFromSuperview()
         }
-        let animator = UIViewPropertyAnimator(
-            duration: isStill ? 0.1 : 0.18, controlPoint1: CGPoint(x: 0.22, y: 1),
-            controlPoint2: CGPoint(x: 0.36, y: 1)
-        ) {
-            sheet.alpha = isOpening ? 1 : 0
-            sheet.transform = isOpening ? .identity : away
-        }
-        animator.addCompletion { _ in completion() }
-        animator.startAnimation()
+        Motion.ease(0.25) { self.setAway(false) }
+    }
+
+    /// Hides the keys and the bar above them without letting go of a finger that is on them.
+    private func setAway(_ isAway: Bool) {
+        topBar.alpha = isAway ? 0 : 1
+        grid?.alpha = isAway ? 0 : 1
+        grid?.transform = isAway && !Motion.isReduced ? .init(scaleX: 0.965, y: 0.965) : .identity
     }
 
     private func showKeys() {
@@ -577,7 +617,7 @@ final class KeyboardViewController: UIInputViewController {
         let grid = KeyGridView(
             layout: .qwerty(layer, showsGlobe: needsInputModeSwitchKey),
             spaceTitle: identity?.displayName ?? String(localized: "space"),
-            globeControl: makeGlobe(color: Theme.text, hasCircle: false))
+            globeControl: makeGlobe(color: Theme.text))
         grid.metrics = metrics
         grid.onTouchDown = { [weak self] in self?.haptics.press(.init($0)) }
         grid.onKey = { [weak self] in self?.press($0) }
@@ -597,16 +637,10 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     /// A tap switches to the next keyboard, and a long press shows the list. iOS does both.
-    private func makeGlobe(color: UIColor, hasCircle: Bool) -> UIControl {
+    private func makeGlobe(color: UIColor) -> UIControl {
         let globe = UIButton(configuration: .plain())
-        globe.configuration?.image = .symbol("globe", size: 17, weight: .regular)
+        globe.configuration?.image = .symbol("globe", size: 18, weight: .regular)
         globe.configuration?.baseForegroundColor = color
-        if hasCircle {
-            globe.configuration?.cornerStyle = .capsule
-            globe.configuration?.background.backgroundColor = Theme.functionKey
-            globe.configuration?.background.backgroundInsets = .init(
-                top: 6, leading: 6, bottom: 6, trailing: 6)
-        }
         globe.accessibilityLabel = String(localized: "Next keyboard")
         globe.accessibilityIdentifier = "globe-key"
         globe.onTouchDown { [weak self] in self?.haptics.press(.functionKey) }
@@ -634,6 +668,7 @@ final class KeyboardViewController: UIInputViewController {
         metrics = traitCollection.verticalSizeClass == .compact ? .onItsSide : .upright
         heightConstraint?.constant = metrics.height
         topBarHeight?.constant = metrics.topBar
+        surface.use(metrics)
         topBar.use(metrics)
         grid?.metrics = metrics
         sheet?.use(metrics)

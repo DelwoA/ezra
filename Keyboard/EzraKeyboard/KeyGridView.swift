@@ -2,6 +2,8 @@ import EzraFormatting
 import UIKit
 
 /// Draws the keys of one layout and finds touches itself. One view instead of thirty keeps memory low.
+///
+/// A key press draws only that key again. The rest of the picture stays.
 final class KeyGridView: UIView {
     var onKey: ((Key) -> Void)?
     /// A held delete key. The number counts repeats, starting at 1.
@@ -31,6 +33,8 @@ final class KeyGridView: UIView {
     private var slots: [KeyLayout.Slot] = []
     /// Fingers that are down, oldest first, with the key under each.
     private var presses: [(touch: UITouch, key: Key, start: CGPoint)] = []
+    /// The keys that are drawn as pressed.
+    private var pressedKeys: Set<Key> = []
     private var deleteTimer: Timer?
     private var deleteTicks = 0
     private var spaceTimer: Timer?
@@ -48,7 +52,17 @@ final class KeyGridView: UIView {
         backgroundColor = .clear
         isMultipleTouchEnabled = true
         contentMode = .redraw
-        if let globeControl { addSubview(globeControl) }
+        // Without this, a fade would first draw the keys and the globe into another layer.
+        layer.allowsGroupOpacity = false
+        if let globeControl {
+            addSubview(globeControl)
+            // iOS gets these touches, and the key under the button still has to look pressed.
+            globeControl.addAction(
+                UIAction { [weak self] _ in self?.setPressed(.globe, true) }, for: .touchDown)
+            globeControl.addAction(
+                UIAction { [weak self] _ in self?.setPressed(.globe, false) },
+                for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
+        }
         let traits: [UITrait] = [
             UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self,
             UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self,
@@ -88,50 +102,106 @@ final class KeyGridView: UIView {
 
     // MARK: Drawing
 
+    /// How far the shadow of a key goes.
+    private static let shadowReach: CGFloat = 10
+
     override func draw(_ rect: CGRect) {
-        let pressed = Set(presses.map(\.key))
-        for slot in slots { draw(slot, isPressed: pressed.contains(slot.key)) }
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+        let slots = slots.filter { reach(of: $0).intersects(rect) }
+        drawShadows(of: slots, in: context)
+        for slot in slots { draw(slot, in: context) }
     }
 
-    private func draw(_ slot: KeyLayout.Slot, isPressed: Bool) {
-        Theme.keyShadow.setFill()
-        UIBezierPath(
-            roundedRect: slot.frame.offsetBy(dx: 0, dy: 1), cornerRadius: metrics.cornerRadius
-        ).fill()
-        let colors = colors(for: slot.key)
-        (isPressed ? colors.pressed : colors.fill).setFill()
-        UIBezierPath(roundedRect: slot.frame, cornerRadius: metrics.cornerRadius).fill()
+    private func reach(of slot: KeyLayout.Slot) -> CGRect {
+        slot.frame.insetBy(dx: -Self.shadowReach, dy: -Self.shadowReach)
+    }
 
-        let ink = trackpad == nil ? colors.ink : colors.ink.withAlphaComponent(0.3)
+    private func setNeedsDisplay(_ key: Key) {
+        guard let slot = slots.first(where: { $0.key == key }) else { return }
+        setNeedsDisplay(reach(of: slot))
+    }
+
+    private func path(_ frames: [CGRect]) -> UIBezierPath {
+        let path = UIBezierPath()
+        for frame in frames {
+            path.append(UIBezierPath(roundedRect: frame, cornerRadius: metrics.cornerRadius))
+        }
+        return path
+    }
+
+    /// One shadow for the keys of a row together. One for each key would take longer, and one for the whole keyboard
+    /// needs a buffer as large as the keyboard while it is drawn, up to 4 MB.
+    private func drawShadows(of slots: [KeyLayout.Slot], in context: CGContext) {
+        context.saveGState()
+        context.setShadow(
+            offset: CGSize(width: 0, height: 3), blur: 6,
+            color: Theme.keyShadow.resolvedColor(with: traitCollection).cgColor)
+        Theme.key.bottom.setFill()
+        for row in Dictionary(grouping: slots, by: \.frame.minY).values {
+            // The keys cover this later, and half a point less leaves nothing of it at the edges.
+            path(row.map { $0.frame.insetBy(dx: 0.5, dy: 0.5) }).fill()
+        }
+        context.restoreGState()
+        Theme.keyLine.setFill()
+        path(slots.map { $0.frame.offsetBy(dx: 0, dy: 1) }).fill()
+    }
+
+    private func draw(_ slot: KeyLayout.Slot, in context: CGContext) {
+        let look = look(of: slot.key, isPressed: pressedKeys.contains(slot.key))
+        context.saveGState()
+        path([slot.frame]).addClip()
+        let colors = look.fill.colors(for: traitCollection)
+        if let gradient = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: nil) {
+            context.drawLinearGradient(
+                gradient, start: slot.frame.origin, end: CGPoint(x: slot.frame.minX, y: slot.frame.maxY),
+                options: [])
+        }
+        context.restoreGState()
+        look.edge.setFill()
+        UIBezierPath.topEdge(of: slot.frame, cornerRadius: metrics.cornerRadius, thickness: 0.75).fill()
+
+        // While the space bar is a trackpad, it says so, and the letters step back.
+        let isTrackpad = trackpad != nil
+        let ink = isTrackpad ? look.ink.withAlphaComponent(0.14) : look.ink
         if let name = symbolName(for: slot.key) {
             drawSymbol(name, color: ink, in: slot.frame)
         } else if slot.key == .space {
             drawText(
-                spaceTitle, font: .keyboard(13, max: 19, weight: .medium, for: traitCollection),
-                color: Theme.mutedText.withAlphaComponent(0.55), in: slot.frame)
+                isTrackpad ? String(localized: "Slide to move") : spaceTitle,
+                font: .keyboard(13, max: 19, weight: .medium, for: traitCollection),
+                color: isTrackpad ? Theme.accentText : Theme.secondaryText, in: slot.frame)
         } else if slot.key != .globe {
             let font: UIFont =
                 slot.key.isCharacter
-                ? .keyboard(22, max: 30, for: traitCollection)
+                ? .keyboard(23, max: 30, for: traitCollection)
                 : .keyboard(
-                    15, max: 22, weight: isAccented(slot.key) ? .semibold : .medium, for: traitCollection)
+                    16, max: 22, weight: isAccented(slot.key) ? .semibold : .medium, for: traitCollection)
             drawText(title(for: slot.key), font: font, color: ink, in: slot.frame)
         }
     }
 
-    private func isAccented(_ key: Key) -> Bool {
-        key == .enter ? isReturnAccented : key == .shift && shift == .locked
-    }
+    private func isAccented(_ key: Key) -> Bool { key == .enter && isReturnAccented }
 
-    private func colors(for key: Key) -> (fill: UIColor, pressed: UIColor, ink: UIColor) {
-        if isAccented(key) { return (Theme.accent, Theme.accentPressed, Theme.onAccent) }
-        if key == .shift, shift == .nextLetter { return (Theme.shiftOn, Theme.keyPressed, Theme.onShift) }
-        if key.isCharacter || key == .space { return (Theme.key, Theme.keyPressed, Theme.text) }
-        return (Theme.functionKey, Theme.functionKeyPressed, Theme.text)
+    private func look(of key: Key, isPressed: Bool) -> (fill: Theme.Fill, edge: UIColor, ink: UIColor) {
+        if isAccented(key) {
+            let color = isPressed ? Theme.accentPressed : Theme.accent
+            return (.init(color), Theme.functionKeyEdge, Theme.onAccent)
+        }
+        if key.isCharacter || key == .space {
+            return (isPressed ? .init(Theme.keyPressed) : Theme.key, Theme.keyEdge, Theme.text)
+        }
+        if key == .shift, shift != .off, !isPressed {
+            return (.init(Theme.shiftOn), Theme.functionKeyEdge, Theme.onShift)
+        }
+        let fill = isPressed ? .init(Theme.functionKeyPressed) : Theme.functionKey
+        return (fill, Theme.functionKeyEdge, Theme.text)
     }
 
     private func drawSymbol(_ name: String, color: UIColor, in frame: CGRect) {
-        let configuration = UIImage.SymbolConfiguration(font: .keyboard(17, max: 24, for: traitCollection))
+        // The number and not the font, because a symbol made from the font grows with the text size a second time.
+        let configuration = UIImage.SymbolConfiguration(
+            pointSize: UIFont.keyboard(18, max: 24, for: traitCollection).pointSize,
+            weight: traitCollection.legibilityWeight == .bold ? .semibold : .regular)
         guard
             let image = UIImage(systemName: name, withConfiguration: configuration)?
                 .withTintColor(color, renderingMode: .alwaysOriginal)
@@ -199,7 +269,7 @@ final class KeyGridView: UIView {
             if key == .delete { startDeleting() }
             if key == .space { waitForTrackpad(touch) }
         }
-        pressesChanged()
+        pressesChanged(hasLanded: true)
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -234,6 +304,7 @@ final class KeyGridView: UIView {
         for touch in touches {
             if trackpad?.touch == touch {
                 trackpad = nil
+                setNeedsDisplay()
                 continue
             }
             guard let index = presses.firstIndex(where: { $0.touch == touch }) else { continue }
@@ -250,17 +321,22 @@ final class KeyGridView: UIView {
 
     private func releaseAll() {
         presses = []
+        if trackpad != nil { setNeedsDisplay() }
         trackpad = nil
         stopDeleting()
         pressesChanged()
     }
 
-    private func pressesChanged() {
+    /// - Parameter hasLanded: false for a finger that slid to another key or lifted.
+    private func pressesChanged(hasLanded: Bool = false) {
         if !presses.contains(where: { $0.key == .space }) {
             spaceTimer?.invalidate()
             spaceTimer = nil
         }
-        setNeedsDisplay()
+        let keys = Set(presses.map(\.key))
+        for key in keys.symmetricDifference(pressedKeys) where key != .globe {
+            setPressed(key, keys.contains(key))
+        }
         guard let key = presses.last?.key, key.isCharacter,
             let slot = slots.first(where: { $0.key == key })
         else {
@@ -273,8 +349,39 @@ final class KeyGridView: UIView {
             self.popup = popup
         }
         popup.show(
-            title(for: key), above: slot.frame, in: bounds,
-            font: .keyboard(28, max: 34, for: traitCollection))
+            title(for: key), above: slot.frame, height: metrics.popupHeight, in: bounds,
+            font: .keyboard(31, max: 36, for: traitCollection), grows: hasLanded)
+    }
+
+    private func setPressed(_ key: Key, _ isPressed: Bool) {
+        guard pressedKeys.contains(key) != isPressed else { return }
+        if isPressed {
+            pressedKeys.insert(key)
+        } else {
+            pressedKeys.remove(key)
+            showRelease(of: key)
+        }
+        setNeedsDisplay(key)
+    }
+
+    /// A key that was let go is a little brighter for a moment. One plain layer, gone right after.
+    private func showRelease(of key: Key) {
+        guard window != nil, !Motion.isReduced else { return }
+        guard let slot = slots.first(where: { $0.key == key }) else { return }
+        let light = CALayer()
+        light.frame = slot.frame
+        light.cornerRadius = metrics.cornerRadius
+        light.backgroundColor = Theme.keyReleased.resolvedColor(with: traitCollection).cgColor
+        light.opacity = 0
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { light.removeFromSuperlayer() }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+        fade.duration = 0.2
+        light.add(fade, forKey: nil)
+        layer.addSublayer(light)
+        CATransaction.commit()
     }
 
     // MARK: The space bar as a trackpad
@@ -294,7 +401,35 @@ final class KeyGridView: UIView {
         // The finger types no space when it lifts.
         presses = []
         pressesChanged()
+        setNeedsDisplay()
+        showPulse(at: press.touch.location(in: self).x)
         onCursorStart?()
+    }
+
+    /// A ring that leaves the finger: the space bar is something else from here on.
+    private func showPulse(at x: CGFloat) {
+        guard !Motion.isReduced, let slot = slots.first(where: { $0.key == .space }) else { return }
+        let ring = CALayer()
+        ring.frame = CGRect(x: x - 27, y: slot.frame.midY - 27, width: 54, height: 54)
+        ring.cornerRadius = 27
+        ring.borderWidth = 2.5
+        ring.borderColor = Theme.accent.resolvedColor(with: traitCollection).cgColor
+        ring.opacity = 0
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { ring.removeFromSuperlayer() }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+        let growth = CABasicAnimation(keyPath: "transform.scale")
+        growth.fromValue = 0.6
+        growth.toValue = 1.7
+        let animation = CAAnimationGroup()
+        animation.animations = [fade, growth]
+        animation.duration = 0.42
+        animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 0.8, 0.3, 1)
+        ring.add(animation, forKey: nil)
+        layer.addSublayer(ring)
+        CATransaction.commit()
     }
 
     // MARK: Delete
@@ -396,31 +531,61 @@ final class KeyGridView: UIView {
 
 /// The letter above the finger. One small view for all keys.
 private final class KeyPopup: UIView {
+    private static let width: CGFloat = 50
+    private static let cornerRadius: CGFloat = 12
+
+    override class var layerClass: AnyClass { CAGradientLayer.self }
+    private var gradient: CAGradientLayer { layer as! CAGradientLayer }
+    private let edge = CAShapeLayer()
     private let label = UILabel()
 
     init() {
         super.init(frame: .zero)
         isUserInteractionEnabled = false
         accessibilityElementsHidden = true
-        backgroundColor = Theme.popup
-        layer.cornerRadius = 8
-        layer.borderWidth = 0.5
+        isHidden = true
+        gradient.cornerRadius = Self.cornerRadius
+        layer.shadowOffset = CGSize(width: 0, height: 6)
+        layer.shadowRadius = 8
+        layer.shadowOpacity = 1
         label.textColor = Theme.text
         label.textAlignment = .center
+        layer.addSublayer(edge)
         addSubview(label)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    func show(_ text: String, above key: CGRect, in bounds: CGRect, font: UIFont) {
-        let size = CGSize(width: key.width + 10, height: 48)
+    func show(
+        _ text: String, above key: CGRect, height: CGFloat, in bounds: CGRect, font: UIFont, grows: Bool
+    ) {
+        let size = CGSize(width: Self.width, height: height)
         let x = min(max(key.midX - size.width / 2, 2), bounds.width - size.width - 2)
-        frame = CGRect(origin: CGPoint(x: x, y: key.minY - size.height - 2), size: size)
+        transform = .identity
+        frame = CGRect(origin: CGPoint(x: x, y: key.minY + 1 - size.height), size: size)
         label.frame = self.bounds
         label.font = font
         label.text = text
-        layer.borderColor = Theme.hairline.resolvedColor(with: traitCollection).cgColor
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gradient.colors = Theme.popup.colors(for: traitCollection)
+        layer.shadowColor = Theme.popupShadow.resolvedColor(with: traitCollection).cgColor
+        // With a path, iOS does not have to look at the pixels to know the shape of the shadow.
+        layer.shadowPath = UIBezierPath(roundedRect: self.bounds, cornerRadius: Self.cornerRadius).cgPath
+        edge.path =
+            UIBezierPath.topEdge(of: self.bounds, cornerRadius: Self.cornerRadius, thickness: 0.75).cgPath
+        edge.fillColor = Theme.keyEdge.resolvedColor(with: traitCollection).cgColor
+        CATransaction.commit()
+
         isHidden = false
+        guard grows, !Motion.isReduced else { return }
+        alpha = 0.4
+        transform = CGAffineTransform(translationX: 0, y: 8).scaledBy(x: 0.86, y: 0.86)
+        Motion.spring(0.13) {
+            self.alpha = 1
+            self.transform = .identity
+        }
     }
 }
 
