@@ -18,7 +18,9 @@ final class AppServices {
     let dictation: DictationController
     let glossary: GlossaryLibrary
     let keyboard: KeyboardLink
-    let languageModelTester: LanguageModelTester
+    /// Nil if its files cannot be made or read, as on a full phone. A page for testing must not keep the app from
+    /// starting.
+    let languageModelTester: LanguageModelTester?
     /// iOS does not report a change, so this is read again whenever the app comes to the screen.
     private(set) var microphone = MicrophoneSource.permission
 
@@ -66,18 +68,21 @@ final class AppServices {
             needsMicrophone: needsMicrophone)
         keyboard = KeyboardLink(identity: identity, dictation: dictation, microphone: session)
 
-        let testGuard = try ModelLoadGuard(
+        let testGuard = try? ModelLoadGuard(
             directory: support.appending(path: ModelLoadGuard.Folder.language.rawValue),
             appBuild: AppVersion.build)
-        // A page for testing must not keep the app from starting.
-        try? testGuard.recoverAtLaunch()
-        guard let languageModel = try LanguageModelCatalog.bundled().models.first else {
-            throw CocoaError(.fileReadCorruptFile)
+        try? testGuard?.recoverAtLaunch()
+        if let testGuard, let languageModel = try? LanguageModelCatalog.bundled().models.first {
+            languageModelTester = LanguageModelTester(
+                model: languageModel, storage: storage, downloader: downloader, loadGuard: testGuard,
+                engine: LlamaEngine(), memoryAtAppStart: memoryAtStart, settings: settings, library: library,
+                dictation: dictation, session: session)
+        } else {
+            languageModelTester = nil
         }
-        languageModelTester = LanguageModelTester(
-            model: languageModel, storage: storage, downloader: downloader, loadGuard: testGuard,
-            engine: LlamaEngine(), memoryAtAppStart: memoryAtStart, settings: settings, library: library,
-            dictation: dictation, session: session)
+        library.beforeLoad = { [weak languageModelTester] in
+            await languageModelTester?.makeWayForSpeechModel()
+        }
         session.onChange = { [weak keyboard] in keyboard?.publishSession() }
     }
 

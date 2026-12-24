@@ -63,11 +63,12 @@ struct CustomizeView: View {
                 Section {
                     Toggle("Show the keyboard test", isOn: $settings.showsKeyboardTest)
                         .accessibilityIdentifier("keyboard-test")
-                    NavigationLink("Language model test") {
-                        LanguageModelTestView(
-                            tester: services.languageModelTester, settings: services.settings)
+                    if let tester = services.languageModelTester {
+                        NavigationLink("Language model test") {
+                            LanguageModelTestView(tester: tester, settings: services.settings)
+                        }
+                        .accessibilityIdentifier("language-model-test")
                     }
-                    .accessibilityIdentifier("language-model-test")
                 } header: {
                     Text("For testing")
                 } footer: {

@@ -161,6 +161,9 @@ final class LanguageModelTester {
             memoryAtAppStart: memoryAtAppStart)
         let work = LanguageModelTest(model: model, folder: folder, engine: engine, loadGuard: loadGuard)
         test = Task {
+            // If the user leaves, the engine still needs seconds to stop. A paused app that holds the model would be
+            // one of the first that iOS closes, and the next launch would blame the memory.
+            let backgroundTime = BackgroundTime("language model test")
             // The test ends when the screen locks, and nobody touches it meanwhile.
             UIApplication.shared.isIdleTimerDisabled = true
             do {
@@ -176,6 +179,7 @@ final class LanguageModelTester {
             isRunning = false
             stopReason = nil
             step = nil
+            backgroundTime.end()
         }
     }
 
@@ -185,13 +189,16 @@ final class LanguageModelTester {
         test?.cancel()
     }
 
-    /// Call when `obstacle` changes. A dictation and a loading speech model need the memory for themselves.
-    func makeWay() {
-        switch obstacle {
-        case .dictation: stop(.dictationStarted)
-        case .speechModelLoading: stop(.speechModelLoading)
-        case .noEngine, nil: break
-        }
+    /// Call when `obstacle` changes. A dictation must not compete with the test.
+    func makeWayForDictation() {
+        if obstacle == .dictation { stop(.dictationStarted) }
+    }
+
+    /// Returns once the language model has left memory. A speech model that loads beside it could be refused, or
+    /// could end the app.
+    func makeWayForSpeechModel() async {
+        stop(.speechModelLoading)
+        await test?.value
     }
 
     private func show(_ event: LanguageModelTest.Event) {

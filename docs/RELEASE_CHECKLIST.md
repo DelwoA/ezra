@@ -27,6 +27,9 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 **Language model test**
 
 - [ ] The [language model test](#how-to-run-the-language-model-test) ran once beside the speech model that the phone uses, and the result is in `docs/device-runs/`. This informs a later feature and does not block a release.
+- [ ] Before anyone opens that page: the time of a cold launch right after installing, and the memory at app start, are no worse than in the build before. Compare the memory in Instruments or Xcode.
+- [ ] Leave Ezra during the test and come back after a minute. The page does not say that the app closed, and the result says "left the screen".
+- [ ] Choose another installed speech model during the test. The test stops, the speech model loads, and a dictation works.
 
 **Real microphone**
 
@@ -73,7 +76,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] The three bundle IDs and the App Group exist in the developer account.
 - [ ] `ITSAppUsesNonExemptEncryption` is `false` in `Info.plist`. That is still right if the app uses only HTTPS from iOS and SHA-256.
 - [ ] Archive for a device, then in the Organizer: Validate App. Generate the privacy report there, and compare it with the three `PrivacyInfo.xcprivacy` files.
-- [ ] Run `scripts/check-privacy.sh` on the app inside the archive.
+- [ ] Run `scripts/check-privacy.sh` and `scripts/check-frameworks.sh` on the app inside the archive. The second fails if Xcode was started with `FOR_SIMULATOR`, which leaves llama.cpp out.
 
 ## 3. TestFlight
 
@@ -123,9 +126,9 @@ The test shows how much memory a language model needs beside Whisper, and how fa
 1. Open Ezra. On the Models page, wait until the speech model in use is ready. In Setup, end the session if one is active.
 2. In Customize, under For testing, open Language model test. Tap Download, and confirm.
 3. When the page says "Verified on", force-quit Ezra and open it again, so that the memory at app start is a fresh number. Wait until the speech model is ready.
-4. Open the page again and tap Test here. Do not leave Ezra until the result appears.
+4. Open the page again and tap Test here. Do not leave Ezra until the result appears. The first test after an install can say "Starting" for a while, because Metal compiles its code once.
 5. Tap Copy result, and send the text. It holds numbers, the iPhone model, versions and the six built-in sentences, and nothing that you dictated.
 6. Dictate once from the keyboard, to see that dictation still works after the test.
 7. Delete the model on the same page if you need the space.
 
-If Ezra closes during the test, open it and look at the page: it says so, and a result from the processor may still be there. That is a result too. Record it with the `device-proof` skill.
+If Ezra closes during the test, open it and look at the page: it says so, and a result from the processor may still be there. "Started" in the result, in UTC, tells whether it is from this test. That is a result too. Record it with the `device-proof` skill.
