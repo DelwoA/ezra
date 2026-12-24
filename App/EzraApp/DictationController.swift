@@ -4,7 +4,6 @@ import EzraIPC
 import EzraInference
 import Foundation
 import Observation
-import UIKit
 
 /// One dictation: record, transcribe, report. Only the keyboard starts one.
 @Observable
@@ -149,7 +148,7 @@ final class DictationController {
             try session.beginUse()
             let recording = try await record(into: processor, report: report)
             // People tap Stop and swipe back at once. Without a session, this gives the work some time.
-            backgroundTime = BackgroundTime()
+            backgroundTime = BackgroundTime("transcription")
             phase = .transcribing
             wake()
             report(.transcribing)
@@ -237,24 +236,5 @@ final class DictationController {
     private func endBackgroundTime() {
         backgroundTime?.end()
         backgroundTime = nil
-    }
-}
-
-/// Asks iOS for a few more seconds when the app leaves the screen.
-private final class BackgroundTime {
-    private var task = UIBackgroundTaskIdentifier.invalid
-
-    init() {
-        // iOS ends the app if this is still open when the time is up. Giving it back only pauses the app, and
-        // the transcription goes on when the user returns.
-        task = UIApplication.shared.beginBackgroundTask(withName: "transcription") { [weak self] in
-            self?.end()
-        }
-    }
-
-    func end() {
-        guard task != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(task)
-        task = .invalid
     }
 }

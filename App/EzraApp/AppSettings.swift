@@ -27,6 +27,7 @@ final class AppSettings {
         static let hapticStrength = "hapticStrength"
         static let appearance = "appearance"
         static let showsKeyboardTest = "showsKeyboardTest"
+        static let languageModelReport = "languageModelReport"
         /// Written by earlier builds, and read by nobody now.
         static let unused = "dictationMode"
     }
@@ -55,6 +56,10 @@ final class AppSettings {
     var showsKeyboardTest: Bool {
         didSet { defaults.set(showsKeyboardTest, forKey: Key.showsKeyboardTest) }
     }
+    /// What the language model test found last. It holds no dictated text.
+    var languageModelReport: String? {
+        didSet { defaults.set(languageModelReport, forKey: Key.languageModelReport) }
+    }
 
     /// The choices that the keyboard follows too.
     var keyboardOptions: KeyboardOptions {
@@ -73,6 +78,7 @@ final class AppSettings {
         hapticStrength = Self.choice(Key.hapticStrength, in: defaults) ?? .standard
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
         showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
+        languageModelReport = defaults.string(forKey: Key.languageModelReport)
     }
 
     /// Reads the saved choices again. Needed if the app started before the first unlock after a restart: iOS
@@ -85,6 +91,7 @@ final class AppSettings {
         hapticStrength = Self.choice(Key.hapticStrength, in: defaults) ?? .standard
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
         showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
+        languageModelReport = defaults.string(forKey: Key.languageModelReport)
     }
 
     private static func choice<Choice: RawRepresentable<String>>(

@@ -168,45 +168,20 @@ private struct ModelCard: View {
 
     @ViewBuilder private var status: some View {
         if let progress = library.downloads[model.id] {
-            ProgressView(value: progress.fraction) {
-                AdaptiveRow {
-                    Text(progress.isVerifying ? "Checking files" : "Downloading")
-                    Spacer(minLength: 8)
-                    Text(
-                        "\(progress.completedBytes.formatted(.byteCount(style: .file))) of \(progress.totalBytes.formatted(.byteCount(style: .file)))"
-                    )
-                    .monospacedDigit()
-                }
-                .font(.footnote)
-                .foregroundStyle(EzraTheme.secondary)
-            }
-            .progressViewStyle(CapsuleProgressStyle())
+            DownloadProgress(progress: progress)
         } else {
-            switch state {
-            case .installed(let date):
-                note(
-                    "Verified on \(date.formatted(date: .abbreviated, time: .omitted))", "checkmark.shield",
-                    .success)
-            case .damaged:
-                note(
-                    "Files are missing or out of date. Tap Repair.", "exclamationmark.triangle", .warning)
-            case .partial(let bytes):
-                note("Paused. \(bytes.formatted(.byteCount(style: .file))) saved.", "pause.circle", .neutral)
-            case .notInstalled:
-                if !isSupported {
-                    note(
-                        "Needs an iPhone with \(model.minimumMemory) GB of memory.", "iphone.slash",
-                        .neutral)
-                }
+            InstallStateNote(state: state)
+            if state == .notInstalled, !isSupported {
+                Note("Needs an iPhone with \(model.minimumMemory) GB of memory.", "iphone.slash", .neutral)
             }
             if isSupported, library.downloadErrors[model.id] == nil,
                 let shortfall = library.shortfalls[model.id]
             {
-                note(
+                Note(
                     "Free up \(shortfall.formatted(.byteCount(style: .file))) to download this.",
                     "externaldrive.badge.exclamationmark", .warning)
             }
-            if let error = library.downloadErrors[model.id] { note(Text(error), "xmark.octagon", .error) }
+            if let error = library.downloadErrors[model.id] { Note(Text(error), "xmark.octagon", .error) }
             if isActive {
                 switch library.engineState {
                 case .preparing:
@@ -214,24 +189,11 @@ private struct ModelCard: View {
                         ProgressView().controlSize(.small).tint(EzraTheme.accent)
                         Text("Preparing it for this iPhone. Keep the app open.").font(.footnote)
                     }
-                case .failed(_, let message): note(Text(message), "xmark.octagon", .error)
+                case .failed(_, let message): Note(Text(message), "xmark.octagon", .error)
                 case .idle, .ready: EmptyView()
                 }
             }
         }
-    }
-
-    private func note(_ text: LocalizedStringKey, _ symbol: String, _ tone: Tone) -> some View {
-        note(Text(text), symbol, tone)
-    }
-
-    private func note(_ text: Text, _ symbol: String, _ tone: Tone) -> some View {
-        Label {
-            text
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(tone.color).accessibilityHidden(true)
-        }
-        .font(.footnote)
     }
 
     // MARK: Actions
@@ -284,22 +246,5 @@ private struct ModelCard: View {
 
     private var deleteButton: some View {
         Button("Delete", systemImage: "trash", role: .destructive, action: delete).buttonStyle(.quiet)
-    }
-}
-
-private struct CapsuleProgressStyle: ProgressViewStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        VStack(spacing: 6) {
-            configuration.label
-            Capsule().fill(EzraTheme.raised)
-                .overlay(alignment: .leading) {
-                    GeometryReader { space in
-                        Capsule().fill(EzraTheme.accent)
-                            .frame(width: space.size.width * (configuration.fractionCompleted ?? 0))
-                    }
-                }
-                .frame(height: 6)
-                .clipShape(.capsule)
-        }
     }
 }

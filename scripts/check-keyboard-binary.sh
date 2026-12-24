@@ -1,7 +1,8 @@
 #!/bin/bash
 # Checks what the built keyboard contains and links.
 # Usage: scripts/check-keyboard-binary.sh <path to EzraApp.app>
-# Needs a Release build: Debug builds move the code into a separate library.
+# Needs a Release build, because Debug builds move the code into a separate library, and one for a device, because a
+# Simulator build has no llama.cpp that could end up in the keyboard.
 set -euo pipefail
 
 app=$1
@@ -31,7 +32,7 @@ found=$(find "$keyboard" \( -name '*.dylib' -o -name '*.framework' -o -name '*.m
 symbols=$(nm "$binary" 2>/dev/null || true)
 # Without this, a stripped binary would pass every check below.
 grep -q 'EzraIPC' <<<"$symbols" || report "no EzraIPC symbols; the binary is stripped or is not the keyboard"
-for module in WhisperKit ArgmaxCore EzraInference EzraAudio; do
+for module in WhisperKit ArgmaxCore EzraInference EzraAudio EzraLlama llama_ ggml_; do
     found=$(grep -m 3 "$module" <<<"$symbols" || true)
     [ -z "$found" ] || report "the keyboard contains code from $module" "$found"
 done

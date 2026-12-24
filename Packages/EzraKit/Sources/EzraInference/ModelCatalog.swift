@@ -33,10 +33,6 @@ public struct ModelCatalog: Equatable, Sendable, Decodable {
         /// WhisperKit downloads a missing tokenizer even with `download: false`, so it is part of the model.
         public let tokenizer: Source
 
-        public var downloadSize: Int64 {
-            (weights.files + tokenizer.files).reduce(0) { $0 + $1.size }
-        }
-
         public subscript(part: Part) -> Source {
             switch part {
             case .weights: weights
@@ -131,7 +127,7 @@ public struct ModelCatalog: Equatable, Sendable, Decodable {
         }
     }
 
-    private static func validate(_ source: Source, model: String) throws(ValidationError) {
+    static func validate(_ source: Source, model: String) throws(ValidationError) {
         guard isLowercaseHex(source.commit, length: 40) else {
             throw .notACommit(model: model, value: source.commit)
         }

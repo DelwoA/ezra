@@ -1,7 +1,8 @@
 #!/bin/bash
 # Checks that Config/AppIdentity.xcconfig is the only place that holds the app's identity:
 # 1. no other file repeats its values;
-# 2. a build with another identity contains the new values and none of the old ones.
+# 2. a build with another identity contains the new values and none of the old ones. It is a device build, so that
+#    the checks of what the app carries can use it too.
 # Usage: scripts/check-identity.sh [derived data folder]. Needs a generated project.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -47,7 +48,7 @@ done
 [ "$failed" = 0 ] || exit 1
 
 # --- 2. A build with another identity. The name has a space, because a new name may have one.
-app=$(scripts/build-simulator.sh "$derived_data" \
+app=$(scripts/build-release.sh device "$derived_data" \
     APP_DISPLAY_NAME='Zed Voice' KEYBOARD_DISPLAY_NAME='Zed Keys' \
     APP_BUNDLE_ID_BASE=com.example.zed APP_URL_SCHEME=zedvoice)
 

@@ -72,7 +72,7 @@ nonisolated enum MicrophoneTest {
 
         // Ends early when the keyboard goes away.
         try? await Task.sleep(for: .seconds(1.5))
-        result.memory = memory
+        result.memory = .current
         let total = heard.withLock { $0 }
         result.buffers = total.buffers
         result.peak = total.peak
@@ -99,29 +99,5 @@ nonisolated enum MicrophoneTest {
         case .denied: .denied
         @unknown default: .denied
         }
-    }
-
-    // MARK: This process and this phone
-
-    /// What iOS counts against the limit of the keyboard, and what is left of it.
-    static var memory: KeyboardTestReport.Memory {
-        var info = task_vm_info_data_t()
-        let size = MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size
-        var count = mach_msg_type_number_t(size)
-        let status = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: size) {
-                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
-            }
-        }
-        return .init(
-            used: status == KERN_SUCCESS ? info.phys_footprint : nil, left: UInt64(os_proc_available_memory())
-        )
-    }
-
-    /// Such as "iPhone13,2" for the iPhone 12.
-    static var device: String {
-        var info = utsname()
-        uname(&info)
-        return withUnsafeBytes(of: info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
     }
 }

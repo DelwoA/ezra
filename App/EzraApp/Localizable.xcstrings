@@ -52,10 +52,10 @@
         }
       }
     },
-    "%lld GB memory or more" : {
+    "%lld entries" : {
 
     },
-    "%lld entries" : {
+    "%lld GB memory or more" : {
 
     },
     "1 hour" : {
@@ -64,16 +64,16 @@
     "1 minute" : {
 
     },
-    "100% on-device" : {
+    "3 minutes" : {
+
+    },
+    "5 minutes" : {
 
     },
     "15 minutes" : {
 
     },
-    "3 minutes" : {
-
-    },
-    "5 minutes" : {
+    "100% on-device" : {
 
     },
     "A file is damaged or incomplete. Download it again to repair the model." : {
@@ -89,9 +89,6 @@
 
     },
     "Add entry" : {
-
-    },
-    "Adds Test to the \"…\" button of the keyboard. The test listens for about two seconds to find out whether the keyboard can record without this app, and shows how much memory the keyboard uses. No sound is kept or sent." : {
 
     },
     "After a dictation the microphone stays on for this long, but never for more than an hour. Live Activities are off, so the Lock Screen does not show it. You can end the session on the Setup page." : {
@@ -139,6 +136,12 @@
     "Close" : {
 
     },
+    "Copied" : {
+
+    },
+    "Copy result" : {
+
+    },
     "Corrects names and terms after transcription" : {
 
     },
@@ -175,10 +178,16 @@
     "Download %@" : {
 
     },
+    "Download %@?" : {
+
+    },
     "Download a speech model" : {
 
     },
     "Download one to start. After that, dictation works offline." : {
+
+    },
+    "Download the model first." : {
 
     },
     "Downloading" : {
@@ -244,6 +253,16 @@
     "Good accuracy" : {
 
     },
+    "Graphics chip, sentence %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Graphics chip, sentence %1$lld of %2$lld"
+          }
+        }
+      }
+    },
     "Haptics" : {
 
     },
@@ -251,6 +270,12 @@
 
     },
     "In use" : {
+
+    },
+    "iOS did not allow transcription in the background." : {
+
+    },
+    "iOS was updated, so it prepares %@ for this iPhone again. Keep the app open for a minute or two." : {
 
     },
     "It may come from a newer version of the app. Nothing was changed." : {
@@ -268,10 +293,16 @@
     "Key strength" : {
 
     },
+    "Keyboard and dictation haptics" : {
+
+    },
     "Keyboard and Full Access" : {
 
     },
-    "Keyboard and dictation haptics" : {
+    "Language model test" : {
+
+    },
+    "Last result" : {
 
     },
     "Last seen %@" : {
@@ -316,6 +347,9 @@
     "No entries yet" : {
 
     },
+    "No speech model is loaded, so the test will show less memory than real use takes." : {
+
+    },
     "No speech model yet" : {
 
     },
@@ -343,10 +377,10 @@
     "Now using %@ instead." : {
 
     },
-    "OK" : {
+    "Off" : {
 
     },
-    "Off" : {
+    "OK" : {
 
     },
     "On-device storage" : {
@@ -390,6 +424,16 @@
     },
     "Private Whisper dictation inside any app. Your voice never leaves this iPhone." : {
 
+    },
+    "Processor, sentence %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Processor, sentence %1$lld of %2$lld"
+          }
+        }
+      }
     },
     "Quick Test Pad" : {
 
@@ -442,6 +486,9 @@
     "Show the keyboard test" : {
 
     },
+    "Shows whether this iPhone can run a language model beside the speech model. Dictation does not use the language model." : {
+
+    },
     "Slowest" : {
 
     },
@@ -463,6 +510,9 @@
     "Start session" : {
 
     },
+    "Starting" : {
+
+    },
     "Starting the microphone" : {
 
     },
@@ -478,6 +528,9 @@
     "Stopped at the 5 minute limit. Return to your app to insert the text." : {
 
     },
+    "Stopping. This can take a few seconds." : {
+
+    },
     "Subtle" : {
 
     },
@@ -490,7 +543,16 @@
     "Tap here, switch to %@ with the globe key, then tap the orange mic." : {
 
     },
+    "Test" : {
+
+    },
+    "Test here" : {
+
+    },
     "The app cannot start" : {
+
+    },
+    "The app closed during the last test. The model may need more memory than this iPhone has." : {
 
     },
     "The app closed while it prepared this model, so it was not tried again." : {
@@ -502,16 +564,22 @@
     "The download was interrupted. Tap Resume to continue." : {
 
     },
-    "The glossary cannot be read" : {
+    "The file comes from Hugging Face. You can delete it here at any time." : {
 
     },
-    "The iPhone is full. Free up some space and tap Resume to continue." : {
+    "The glossary cannot be read" : {
 
     },
     "The internet is used only to download models." : {
 
     },
+    "The iPhone is full. Free up some space and tap Resume to continue." : {
+
+    },
     "The keyboard is connected and works" : {
+
+    },
+    "The keyboard test adds Test to the \"…\" button of the keyboard. It listens for about two seconds to find out whether the keyboard can record without this app, and shows how much memory the keyboard uses. No sound is kept or sent." : {
 
     },
     "The microphone is not available. Close other apps that use it and try again." : {
@@ -521,6 +589,9 @@
 
     },
     "The microphone turns off after each dictation, and each dictation from the keyboard opens this app." : {
+
+    },
+    "The model cleans up %lld built-in sentences, first on the processor and then on the graphics chip. Nothing that you dictate is used. Keep this app on the screen." : {
 
     },
     "The model is not ready. Choose one in Models, or wait until it is prepared." : {
@@ -538,6 +609,9 @@
     "The shared file cannot be read." : {
 
     },
+    "The Simulator cannot run this model. Use an iPhone." : {
+
+    },
     "There is already an entry for \"%@\"." : {
 
     },
@@ -545,6 +619,19 @@
 
     },
     "There is not enough free memory for this model. Close other apps or use a smaller model." : {
+
+    },
+    "There is not enough free memory. The test needs %@, and iOS leaves this app %@. Choose a smaller speech model and try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "There is not enough free memory. The test needs %1$@, and iOS leaves this app %2$@. Choose a smaller speech model and try again."
+          }
+        }
+      }
+    },
+    "Third-party notices" : {
 
     },
     "This build is not signed, so the keyboard cannot reach the app." : {
@@ -601,6 +688,12 @@
     "View setup steps" : {
 
     },
+    "Wait until the dictation is done." : {
+
+    },
+    "Wait until the speech model is ready." : {
+
+    },
     "When the transcription writes" : {
 
     },
@@ -611,12 +704,6 @@
 
     },
     "Your text is ready" : {
-
-    },
-    "iOS did not allow transcription in the background." : {
-
-    },
-    "iOS was updated, so it prepares %@ for this iPhone again. Keep the app open for a minute or two." : {
 
     }
   },

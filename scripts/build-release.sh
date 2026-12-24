@@ -1,19 +1,36 @@
 #!/bin/bash
-# Builds the app for the Simulator in Release, without signing.
-# Usage: scripts/build-simulator.sh <derived data folder> [SETTING=value ...]
+# Builds the app in Release, without signing.
+# Usage: scripts/build-release.sh <simulator|device> <derived data folder> [SETTING=value ...]
 # Prints the path of the built app. Fails on warnings as well as errors.
 # Skips the dSYM: no check needs it, and making one can print warnings about missing cache files.
+# A Simulator build has no llama.cpp. See Packages/EzraLlama/Package.swift.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-derived_data=$1
-shift
+case $1 in
+    simulator)
+        export FOR_SIMULATOR=1
+        destination='generic/platform=iOS Simulator'
+        products=Release-iphonesimulator
+        ;;
+    device)
+        unset FOR_SIMULATOR
+        destination='generic/platform=iOS'
+        products=Release-iphoneos
+        ;;
+    *)
+        echo "error: build for simulator or device, not \"$1\"" >&2
+        exit 1
+        ;;
+esac
+derived_data=$2
+shift 2
 log="$derived_data/build.log"
 mkdir -p "$derived_data"
 
 if ! xcodebuild build \
     -project Ezra.xcodeproj -scheme EzraApp -configuration Release \
-    -destination 'generic/platform=iOS Simulator' \
+    -destination "$destination" \
     -derivedDataPath "$derived_data" -jobs "${JOBS:-4}" \
     ARCHS=arm64 CODE_SIGNING_ALLOWED=NO DEBUG_INFORMATION_FORMAT=dwarf "$@" >"$log" 2>&1; then
     grep -E '(error|warning):|BUILD FAILED' "$log" >&2 || tail -40 "$log" >&2
@@ -24,4 +41,4 @@ if grep -E '(^|[^a-z])warning:' "$log" | grep -v 'Metadata extraction skipped, n
     echo "error: the build has warnings (see above)" >&2
     exit 1
 fi
-echo "$derived_data/Build/Products/Release-iphonesimulator/EzraApp.app"
+echo "$derived_data/Build/Products/$products/EzraApp.app"

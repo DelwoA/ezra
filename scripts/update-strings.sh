@@ -2,7 +2,7 @@
 # Copies every text the user sees from the last Release build into the Localizable.xcstrings files.
 # Translations stay. Texts that no longer exist are removed, or marked stale if they have a translation.
 # Usage: scripts/update-strings.sh [--check]
-# --check changes nothing and fails if a file is out of date. Needs scripts/build-simulator.sh build/release.
+# --check changes nothing and fails if a file is out of date. Needs scripts/build-release.sh simulator build/release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

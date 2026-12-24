@@ -20,7 +20,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 |---|---|---|---|---|---|
 | Rename from one file | M0 | `Config/AppIdentity.xcconfig`, `EzraIPC/AppIdentity.swift` | `scripts/check-identity.sh`, `AppIdentityTests` | n/a | Proven |
 | Keyboard cannot reach inference code | M0 | `Packages/EzraKit/Package.swift`, `project.yml` | `scripts/check-boundaries.sh`, `scripts/check-keyboard-binary.sh` | n/a | Proven |
-| Build without signing | M0 | `project.yml`, `scripts/build-simulator.sh` | `scripts/verify.sh` | n/a | Proven |
+| Build without signing | M0 | `project.yml`, `scripts/build-release.sh` | `scripts/verify.sh` | n/a | Proven |
 
 ## Models and speech
 
@@ -33,6 +33,9 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Model storage and deletion | M1 | `EzraInference/ModelStorage.swift`, `App/EzraApp/ModelLibrary.swift` | `ModelInstallerTests` | | Built |
 | Offline load, tokenizer included | M1 | `EzraWhisperKit/WhisperKitSpeechEngine.swift`, `EzraWhisperKit/OfflineConfiguration.swift`, `EzraInference/FileVerifier.swift` | `TokenizerPreflightTests`, `OfflineConfigurationTests`, `WhisperKitSpeechEngineTests`; `RealModelTests` on request | | Built |
 | Loading guard and crash marker | M1 | `EzraInference/ModelLoadGuard.swift` | `ModelLoadGuardTests`, `LoadPlanTests` | | Built |
+| Language model list, download and deletion | M0.5 | `EzraInference/LanguageModelCatalog.swift`, `EzraInference/DownloadableModel.swift`, `App/EzraApp/LanguageModelTester.swift`, `scripts/update-model-manifest.py` | `LanguageModelCatalogTests`, `ModelInstallerTests`; `AppUITests` for the question before the download | | Built |
+| llama.cpp engine | M0.5 | `EzraLlama/LlamaEngine.swift`, `EzraInference/LanguageModelEngine.swift`, `EzraInference/LanguageModelPrompt.swift` | `LlamaBuildTests`, `LlamaEngineTests`, `LanguageModelPromptTests`, `scripts/check-frameworks.sh`; `RealLanguageModelTests` on request | | Started |
+| Language model test page | M0.5 | `App/EzraApp/Views/LanguageModelTestView.swift`, `App/EzraApp/LanguageModelTester.swift`, `App/EzraApp/BackgroundTime.swift`, `EzraInference/LanguageModelTest.swift`, `EzraInference/LanguageModelTestReport.swift`, `EzraInference/FixedSentence.swift` | `LanguageModelTestTests`, `FixedSentenceTests`, `ModelLoadGuardTests`; `AppUITests` opens the page. No test runs the model in the app, so leaving it and changing the speech model during a test need an iPhone | | Built |
 | Microphone capture | M1 | `EzraAudio/MicrophoneSource.swift` | None: the Simulator could not open an audio input. Conversion is covered by `SampleConverterTests`. | | Started |
 | Recording, level and 5-minute limit | M1 | `EzraAudio/DictationRecorder.swift`, `EzraAudio/AudioLevel.swift` | `DictationRecorderTests`, `AudioLevelTests` | | Built |
 | Dictation run by the app | M1 | `App/EzraApp/DictationController.swift`, `EzraInference/DictationProcessor.swift` | `DictationProcessorTests`, `DictationUITests` | | Built |
@@ -99,6 +102,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Dynamic Type | M4 | `Keyboard/EzraKeyboard/Theme.swift`, `App/EzraApp/Views/AdaptiveRow.swift`, `App/EzraApp/Views/HandoffOverlayView.swift` | None yet | | Started |
 | Reduce Motion | M4 | `Keyboard/EzraKeyboard/WaveformView.swift`, `App/EzraApp/Views/HandoffOverlayView.swift` | None yet | | Started |
 | Strings ready for translation | M4 | `Localizable.xcstrings` in each target | `scripts/update-strings.sh --check` | n/a | Proven |
+| Third-party notices in the app | M4 | `THIRD_PARTY_NOTICES.md`, `App/EzraApp/Views/ThirdPartyNoticesView.swift` | `AppUITests` | | Built |
 | Privacy manifests | M4 | `PrivacyInfo.xcprivacy` in each target | `scripts/check-privacy.sh` | n/a | Proven |
 
-UI tests are in `UITests/` and run with `scripts/ui-tests.sh`. Package paths are short for `Packages/EzraKit/Sources/` and `Packages/EzraWhisperKit/Sources/`.
+UI tests are in `UITests/` and run with `scripts/ui-tests.sh`. Package paths are short for the `Sources/` folders of `Packages/EzraKit`, `Packages/EzraWhisperKit` and `Packages/EzraLlama`.

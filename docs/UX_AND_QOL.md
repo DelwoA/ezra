@@ -208,11 +208,23 @@ The keyboard's own insertion also triggers the text-changed callbacks, sometimes
 - A phone call, Siri or a change of the microphone, such as a headset being connected, ends the session. iOS may not let the app restart the microphone from the background, so Ezra says the session ended.
 - Music in other apps goes on during a session.
 
+## Language model test
+
+A diagnostic for TestFlight, not a feature. It is in Customize, under "For testing", and answers one question on a real iPhone: can a language model run beside the speech model, with enough memory and speed to be useful? Dictation does not use it.
+
+- The page shows the model with its size, and asks before each download. Pause, Resume, Repair and Delete work as on the Models page.
+- "Test here" lets the model clean up six built-in sentences, first on the processor and then on Metal. Two of the words are names from a small glossary. The page shows which sentence is running.
+- The test runs beside the loaded speech model, because that is how it would be used. If none is loaded, the page says that the result will show too little memory. While a speech model loads or a dictation runs, the test cannot start.
+- Stop, leaving the app, a dictation and a speech model that has to load all end the test. What was measured stays. The engine finishes reading its prompt first, which can take a few seconds. A speech model waits for that before it loads, and Ezra asks iOS for the time if the user has left. The iPhone does not lock itself during the test.
+- If too little memory is free, the test does not load anything, and the message says how much it needs and how much is left.
+- If the app closed during the last test, the page says so and does not try again by itself.
+- The last result stays on the page, and "Copy result" copies it as text. It is in English on every phone, like the keyboard test. It holds the time of the start, the iPhone model, versions, memory, heat, times and the six answers.
+
 ## Onboarding
 
 The Setup page covers these steps in a list that ticks itself off. A flow of its own for the first launch is not built.
 
-1. **Promise:** "Your voice stays on this iPhone. Ezra uses the internet only to download the speech model."
+1. **Promise:** "Your voice stays on this iPhone. Ezra uses the internet only to download models."
 2. **Microphone:** ask for permission, and explain the orange indicator before the user first sees it.
 3. **Model:** preselect one for this iPhone, show its size, download and check it. Then prepare it with a progress screen. Preparation can take a minute and must stay in the foreground.
 4. **Keyboard:** show the steps in Settings to add Ezra.

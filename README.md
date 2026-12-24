@@ -6,13 +6,13 @@ Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech mode
 
 ## What it does
 
-- Transcribes on the phone with [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift). The network is used only to download a speech model.
+- Transcribes on the phone with [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift). The network is used only to download models.
 - Keeps the microphone ready for a limited time, so you can dictate again without leaving the app you are typing in.
 - Is a full QWERTY keyboard first, which also works without Full Access. The orange microphone turns it into a listening view with a waveform, and the text goes where your cursor is.
 - Removes "um" and "uh", unless you turn that off.
 - Fixes names and technical terms with a personal glossary.
 - Lets you tap to record or hold to talk, moves the cursor when you slide on the space bar, and undoes a dictation with one tap.
-- Uses the app only for setup, the speech models and your options.
+- Uses the app only for setup, the models and your options.
 - Supports VoiceOver, larger text and Reduce Motion. The texts are ready for translation; English is the only language so far.
 - Has no account, analytics or telemetry. See the [privacy policy](docs/PRIVACY.md).
 
@@ -42,7 +42,7 @@ Read the [architecture document](ARCHITECTURE_AND_PLAN.md) for the full design a
 
 ## Privacy
 
-Audio stays in memory and is dropped once it is transcribed. Text waits in a private folder until it is inserted. If it is not inserted, it expires after 10 minutes. The keyboard makes no network requests, and the app makes only one kind: the download of the speech model you choose. The app and both extensions ship privacy manifests that declare no tracking and no collected data, and every build is checked against them. The full text is in [PRIVACY.md](docs/PRIVACY.md).
+Audio stays in memory and is dropped once it is transcribed. Text waits in a private folder until it is inserted. If it is not inserted, it expires after 10 minutes. The keyboard makes no network requests, and the app makes only one kind: the download of a model you choose. The app and both extensions ship privacy manifests that declare no tracking and no collected data, and every build is checked against them. The full text is in [PRIVACY.md](docs/PRIVACY.md).
 
 ## Build and verify
 
@@ -55,7 +55,7 @@ xcodegen generate
 scripts/verify.sh
 ```
 
-`scripts/verify.sh` runs the formatter, the unit tests, the boundary, colour, privacy and text checks, and two Simulator builds: one normal, and one with another name and bundle ID. Set `JOBS=2` to keep a busy Mac usable. CI runs the same script. The first run downloads and compiles WhisperKit, so it takes longer than later ones.
+`scripts/verify.sh` runs the formatter, the unit tests, the boundary, colour, privacy and text checks, and two unsigned Release builds: one for the Simulator, and one for an iPhone with another name and bundle ID. Set `JOBS=2` to keep a busy Mac usable. CI runs the same script. The first run downloads and compiles WhisperKit and downloads llama.cpp (80 MB), so it takes longer than later ones.
 
 If you add or change a text that users see, run `scripts/update-strings.sh` after a build. It updates the `Localizable.xcstrings` files, and `verify.sh` fails if they are out of date.
 
@@ -64,6 +64,8 @@ If you add or change a text that users see, run `scripts/update-strings.sh` afte
 To try the app in the Simulator without a model or a microphone, add the launch argument `--demo`. `--audio <file>` plays a recording to the real engine instead of the microphone. Both exist only in Debug builds.
 
 To run the app, open `Ezra.xcodeproj`, choose the `EzraApp` scheme and an iPhone Simulator, and press Run. Then add the keyboard in Settings, General, Keyboard, Keyboards.
+
+The Simulator needs one more step, because the official llama.cpp framework has no Simulator code. The build leaves llama.cpp out if `FOR_SIMULATOR=1` is set, and the scripts set it. Xcode reads it when it starts, so quit Xcode and run `open --env FOR_SIMULATOR=1 Ezra.xcodeproj`. Nobody has tried this last command yet. For an iPhone, start Xcode without it.
 
 ### Run on your iPhone
 
@@ -84,6 +86,7 @@ The Simulator has no Neural Engine, haptics, memory limits or real background au
 - Do the models fit into 4 GB of memory, and the keyboard into its budget?
 - Does the handoff open the app from the keyboard, and does the text land in the right field?
 - How good is the transcription with a real microphone, and how fast?
+- Does a language model fit beside Whisper, and how fast is it? Customize has a test for this.
 - Does Stop in the Live Activity turn the microphone off, and are the haptics felt?
 
 The steps are in Part 1 of the [release checklist](docs/RELEASE_CHECKLIST.md).
@@ -111,4 +114,4 @@ Read [AGENTS.md](AGENTS.md) first. It is short and applies to people and coding 
 
 ## License
 
-Ezra is available under the [MIT License](LICENSE). WhisperKit is MIT licensed. Speech models are downloaded from their publishers and keep their own licences.
+Ezra is available under the [MIT License](LICENSE). The [third-party notices](THIRD_PARTY_NOTICES.md) name the code of others in the app, above all WhisperKit and llama.cpp, and its licences. Models are downloaded from their publishers and keep their own licences.

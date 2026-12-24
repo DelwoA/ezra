@@ -25,10 +25,9 @@ import Testing
     @Test func installsAVerifiedModel() async throws {
         #expect(storage.state(of: model) == .notInstalled)
         let updates = Mutex<[InstallProgress]>([])
-        let installed = try await installer.install(model) { update in updates.withLock { $0.append(update) }
-        }
+        try await installer.install(model) { update in updates.withLock { $0.append(update) } }
         #expect(isInstalled)
-        #expect(storage.installedModel(model) == installed)
+        let installed = try #require(storage.installedModel(model))
         try installed.preflight()
         let tokenizer = try Data(contentsOf: installed.tokenizerFolder.appending(path: "tokenizer.json"))
         #expect(tokenizer == TestModel.contents["tokenizer/tokenizer.json"])
@@ -102,7 +101,8 @@ import Testing
 
     @Test(arguments: ["tokenizer/tokenizer.json", TestModel.weight])
     func repairFetchesOnlyTheBadFile(name: String) async throws {
-        let installed = try await installer.install(model)
+        try await installer.install(model)
+        let installed = try #require(storage.installedModel(model))
         // The same size, so that only the hash can tell.
         let file = installed.folder.appending(path: name)
         try Data(repeating: 0, count: TestModel.contents[name]!.count).write(to: file)
@@ -113,12 +113,42 @@ import Testing
     }
 
     @Test func noticesDamageAndNewVersions() async throws {
-        let installed = try await installer.install(model)
+        try await installer.install(model)
+        let installed = try #require(storage.installedModel(model))
         #expect(
             storage.state(of: try TestModel.model(commit: String(repeating: "b2", count: 20))) == .damaged)
         try FileManager.default.removeItem(at: installed.tokenizerFolder.appending(path: "tokenizer.json"))
         #expect(storage.state(of: model) == .damaged)
         #expect(storage.installedModel(model) == nil)
+    }
+
+    /// Catches a new receipt format that no longer reads what earlier builds wrote: everyone would have to
+    /// download their speech model again after the update. And the other way round, for someone who goes back.
+    @Test func aModelInstalledByAnEarlierBuildStaysInstalled() async throws {
+        try await installer.install(model)
+        let receipt = storage.installedFolder(model.id).appending(path: "installed.json")
+        let written = try #require(
+            JSONSerialization.jsonObject(with: Data(contentsOf: receipt)) as? [String: Any])
+        #expect(Set(written.keys) == ["weightsCommit", "tokenizerCommit", "verifiedAt"])
+
+        // As build 3 wrote it. The date counts from 2001.
+        let commit = String(repeating: "a1", count: 20)
+        try Data(
+            #"{"tokenizerCommit":"\#(commit)","verifiedAt":788263200.5,"weightsCommit":"\#(commit)"}"#.utf8
+        ).write(to: receipt)
+        #expect(
+            storage.state(of: model)
+                == .installed(verifiedAt: Date(timeIntervalSinceReferenceDate: 788_263_200.5)))
+        #expect(storage.installedModel(model) != nil)
+
+        // Another commit, or a part that is missing, is still another version.
+        for other in [
+            #"{"tokenizerCommit":"\#(commit)","verifiedAt":1,"weightsCommit":"b2"}"#,
+            #"{"verifiedAt":1,"weightsCommit":"\#(commit)"}"#,
+        ] {
+            try Data(other.utf8).write(to: receipt)
+            #expect(storage.state(of: model) == .damaged)
+        }
     }
 
     @Test func needsFreeSpace() async throws {
@@ -193,8 +223,9 @@ import Testing
     init() async throws {
         folder = try TemporaryFolder()
         let storage = try ModelStorage(root: folder.url)
-        installed = try await ModelInstaller(storage: storage, transport: FakeTransport(root: folder.url))
-            .install(try TestModel.model())
+        let model = try TestModel.model()
+        try await ModelInstaller(storage: storage, transport: FakeTransport(root: folder.url)).install(model)
+        installed = try #require(storage.installedModel(model))
         try installed.preflight()
     }
 

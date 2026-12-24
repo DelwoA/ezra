@@ -57,8 +57,8 @@ import Testing
 
     @Test func installsAModelFromAServer() async throws {
         let storage = try ModelStorage(root: folder.url)
-        let installed = try await ModelInstaller(storage: storage, transport: downloader).install(model)
-        try installed.preflight()
+        try await ModelInstaller(storage: storage, transport: downloader).install(model)
+        try #require(storage.installedModel(model)).preflight()
         #expect(server.requests.withLock { Set($0) }.count == TestModel.contents.count)
     }
 

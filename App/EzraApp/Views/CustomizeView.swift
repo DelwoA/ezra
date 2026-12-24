@@ -63,11 +63,17 @@ struct CustomizeView: View {
                 Section {
                     Toggle("Show the keyboard test", isOn: $settings.showsKeyboardTest)
                         .accessibilityIdentifier("keyboard-test")
+                    if let tester = services.languageModelTester {
+                        NavigationLink("Language model test") {
+                            LanguageModelTestView(tester: tester, settings: services.settings)
+                        }
+                        .accessibilityIdentifier("language-model-test")
+                    }
                 } header: {
                     Text("For testing")
                 } footer: {
                     Text(
-                        "Adds Test to the \"…\" button of the keyboard. The test listens for about two seconds to find out whether the keyboard can record without this app, and shows how much memory the keyboard uses. No sound is kept or sent."
+                        "The keyboard test adds Test to the \"…\" button of the keyboard. It listens for about two seconds to find out whether the keyboard can record without this app, and shows how much memory the keyboard uses. No sound is kept or sent."
                     ).themedFooter()
                 }
                 .themedRows()
@@ -80,7 +86,9 @@ struct CustomizeView: View {
                             .font(.footnote).foregroundStyle(EzraTheme.muted)
                     }
                     .accessibilityIdentifier("spoken-commands")
-                    LabeledContent("Version") { Text(version).monospacedDigit() }
+                    NavigationLink("Third-party notices") { ThirdPartyNoticesView() }
+                        .accessibilityIdentifier("third-party-notices")
+                    LabeledContent("Version") { Text(AppVersion.short).monospacedDigit() }
                 }
                 .themedRows()
             }
@@ -148,10 +156,6 @@ struct CustomizeView: View {
         } else {
             "After a dictation the microphone stays on for this long, but never for more than an hour. Live Activities are off, so the Lock Screen does not show it. You can end the session on the Setup page."
         }
-    }
-
-    private var version: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
     }
 }
 

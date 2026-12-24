@@ -1,8 +1,5 @@
+import EzraFormatting
 import Foundation
-
-#if os(iOS)
-    import os
-#endif
 
 public enum ModelLoadError: Error, Equatable {
     /// The last attempt to load this model ended the app. `allowRetry` permits another one.
@@ -29,6 +26,12 @@ public struct ModelLoadGuard: Sendable {
         let osVersion: String
     }
 
+    /// Each kind of model has its own folder, so that a language model that ended the app never blocks speech.
+    public enum Folder: String, CaseIterable, Sendable {
+        case speech = "LoadGuard"
+        case language = "LanguageModelLoadGuard"
+    }
+
     private let directory: URL
     private let appBuild: String
     private let osVersion: String
@@ -49,7 +52,7 @@ public struct ModelLoadGuard: Sendable {
     /// Nil where there is no limit to read: on a Mac, and in the Simulator.
     public static func systemAvailableMemory() -> Int64? {
         #if os(iOS) && !targetEnvironment(simulator)
-            Int64(os_proc_available_memory())
+            Int64(ProcessMemory.current.left)
         #else
             nil
         #endif
@@ -76,22 +79,33 @@ public struct ModelLoadGuard: Sendable {
 
     /// Runs one load inside the marker. The caller must not run two loads at once.
     public func load(_ model: InstalledModel, with engine: any SpeechEngine) async throws {
-        let id = model.model.id
+        try await load(model.model, in: model.folder, needing: model.model.estimatedPeakMemory) {
+            try await engine.prepare(model)
+        }
+    }
+
+    /// The same for a model of any kind. `work` is the load, and whatever else could take too much memory.
+    /// - Parameter needed: the most memory that `work` takes, in bytes.
+    public func load<Result: Sendable>(
+        _ model: some DownloadableModel, in folder: URL, needing needed: Int64,
+        work: @Sendable () async throws -> Result
+    ) async throws -> Result {
+        let id = model.id
         guard !interruptedModelIDs().contains(id) else { throw ModelLoadError.endedTheAppBefore(modelID: id) }
-        let needed = model.model.estimatedPeakMemory
         if let available = availableMemory(), available < needed {
             throw ModelLoadError.notEnoughMemory(needed: needed, available: available)
         }
         // An update rewrites much of the storage, and the next load is the expensive one anyway.
-        if isFirstLoadAfterUpdate(modelID: id) { try await model.verifyAllFiles() }
+        if isFirstLoadAfterUpdate(modelID: id) { try await model.verifyAllFiles(in: folder) }
         let marker = Marker(
             modelID: id, osVersion: osVersion, appBuild: appBuild, startedAt: .now)
         try JSONEncoder().encode(marker).write(to: markerFile, options: .atomic)
         defer { try? FileManager.default.removeItem(at: markerFile) }
-        try await engine.prepare(model)
+        let result = try await work()
         // Best effort: without it, the next load only counts as a slow one again.
         try? JSONEncoder().encode(Prepared(modelID: id, osVersion: osVersion))
             .write(to: preparedFile, options: .atomic)
+        return result
     }
 
     /// True if Core ML still has to prepare this model for the phone's chip, which can take minutes and a lot
