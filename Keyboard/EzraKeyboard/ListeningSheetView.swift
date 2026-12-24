@@ -208,7 +208,7 @@ final class ListeningSheetView: UIView {
     private func rearrange(animated: Bool) {
         guard animated else {
             arrange()
-            if !hasWords { words.clear() }
+            if !hasWords { words.clear(animated: false) }
             return
         }
         let old = waveform.frame
@@ -226,7 +226,7 @@ final class ListeningSheetView: UIView {
             caption.alpha = 1
             if !hasWords { words.alpha = 0 }
         } completion: { [self] in
-            if !hasWords { words.clear() }
+            if !hasWords { words.clear(animated: false) }
             // Empty now, and ready for words that may come back.
             words.alpha = 1
         }
@@ -236,7 +236,7 @@ final class ListeningSheetView: UIView {
     func appear() { layout.appear(now: .now) }
 
     /// The keyboard goes. Until the app answers again, nobody can say whether these are still the right words.
-    func forgetWords() { words.clear() }
+    func forgetWords() { words.clear(animated: true) }
 
     /// This text is in the field now, so it is what leaves the sheet, also where it differs from the last draft.
     func showInserted(_ text: String) {

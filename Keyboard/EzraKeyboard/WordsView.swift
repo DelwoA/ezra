@@ -69,7 +69,7 @@ final class WordsView: UIView {
     }
 
     /// Nothing of the words stays, on screen or in memory.
-    func clear() { show("", isSolid: false, animated: false) }
+    func clear(animated: Bool) { show("", isSolid: false, animated: animated) }
 
     /// "Say something", in the place of the first word.
     var isAsking = false {
