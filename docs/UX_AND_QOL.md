@@ -300,7 +300,7 @@ With VoiceOver, each page starts at its title, and a change is announced. With R
 
 ## Look
 
-The keyboard has one deep grey surface. It lies over the grey that iOS draws around every keyboard and ends at nothing at the edges, so no second tone shows between the two. The light set works the same way.
+The keyboard has one deep grey surface. It lies over the grey that iOS draws around every keyboard. That grey is glass, so the surface covers it wherever words, keys or emoji stand, and nothing of the app in front shines through there. At the edges it has iOS's own grey and ends at nothing, so no second tone shows between the two. The light set works the same way.
 
 - **Keys** catch light on their top edge: a gradient, a thin bright line along the top, a hard line below and one soft shadow. Function keys are darker than letters. A pressed key is lighter, and a key that was let go stays a little brighter for a fifth of a second.
 - **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the arrow of Undo, the button for a waiting text, "Transcribing…" with its spinner, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
@@ -353,7 +353,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 1. UIKit only. No SwiftUI, WebKit or Core ML in the extension. AVFAudio is there for the [keyboard test](#keyboard-test) alone, in one file. The keyboard links it even while the test is off, and what that costs has not been measured on an iPhone.
 2. Only the view in front exists. The key grid is released once the listening sheet has replaced it, and drawn again when the sheet leaves.
 3. QWERTY is one view that draws its keys and finds touches itself, not a view per key. A key press draws only that key and the edges of its neighbours again. The keys of a row share one shadow. One for each key would take longer, and one for all rows would need a buffer as large as the keyboard.
-4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. The surface, the round buttons and the letter above the finger are gradient layers, which need none. A shadow on a layer always has a path, and nothing is masked.
+4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. The surface, the round buttons and the letter above the finger are gradient layers, which need none. A shadow on a layer always has a path, and nothing is masked but the two upper corners of the surface, a single layer without anything in it.
 5. The waveform is one shape layer fed from a small fixed buffer. It is redrawn for each frame only while the bars move to a new level.
 6. Audio, models, glossary, formatting and history stay in the app.
 7. No images where an SF Symbol works, and no custom fonts.
