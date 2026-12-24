@@ -242,7 +242,7 @@ The test shows whether this iPhone is fast enough for live words, also behind an
 | Question | Good enough |
 |---|---|
 | Does iOS allow drafts behind another app? | More than 0 "behind another app", and "failed 0" |
-| How far are the words behind the voice? | "Up to 14 s together": at most 2.5 s, longest at most 5 s in the short dictations. In the 5 minutes, which heat the iPhone, at most 4 s |
+| How far are the words behind the voice? | "Up to 14 s together": at most 2.5 s, longest at most 5 s, if "Heat" is nominal before and after. Otherwise at most 4 s |
 | Is this iPhone fast enough? | No line "No more drafts with this model" |
 | Does the tick wait for a draft? | "Stopping a draft ... at the tick": at most 0.15 s |
 | Does the text come later? | "Text after the tick": at most 0.2 s more than for the same sentences with live words off |

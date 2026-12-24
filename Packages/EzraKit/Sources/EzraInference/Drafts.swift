@@ -76,7 +76,7 @@ public struct DraftPace: Equatable, Sendable {
     /// rest keeps the phone cooler, and the words further behind the voice.
     public var restShare = 0.5
     /// The same on a warm or hot iPhone, but only before another look at the same piece. After the last draft of a piece
-    /// the newest words wait already, and with a long rest there too they came up to 10 seconds behind the voice.
+    /// the newest words wait already, and with a long rest there too they came about 11 seconds behind the voice.
     public var warmRestShare = 2.0
     public var shortestRest = Duration.milliseconds(300)
     public var nextQuestion = Duration.milliseconds(500)
