@@ -277,7 +277,7 @@ If a dictation cannot start or has failed, the bar above the keys says so in a f
 | Inserted | Keys, "Undo" beside two next words | Starts recording |
 | Stopped at 5 minutes | The text is inserted, and a message says why it ended | Starts recording |
 | Recording stopped early: a call, Siri, a headset, or a microphone that went silent | What was said until then is transcribed and inserted, and a message says "Recording stopped early" | Starts the handoff, because the session has ended |
-| The same more than 10 minutes later or in another field, and any text that came late or from the saved recording | "Insert", as for any text that waits, for up to one day. The message comes after the tap | The first tap says "Your last text still waits", and the second starts a new dictation |
+| The same more than 10 minutes later or in another field, and any text that came late or from the saved recording and still waits | "Insert", as for any text that waits, for up to one day. After a cut, the message comes after the tap | The first tap says "Your last text still waits", and the second starts a new dictation |
 | An ordinary text that waits, for 10 minutes | Keys, "Insert" beside two words, or "Again?" if it may already be in the text. In a field without words, "Insert last" or "Insert again?" | Starts recording |
 | Ezra was closed, stopped answering or failed, and the recording is saved | Keys, "Get text" beside two words, or "Get the text" in a field without words, for up to one day. It does not leave by itself | The same as "Get the text": see [below](#when-ezra-is-closed-in-the-middle) |
 | App stopped answering, and nothing is saved | "Session ended, tap the mic" | Starts again |
