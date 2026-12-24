@@ -22,6 +22,8 @@ public final class ModelLoadGuard: Sendable {
     }
 
     /// The last load that worked. iOS keeps what Core ML prepared until the next update of iOS or of the app.
+    /// It may also throw it away when the phone is short of storage or the app was not used for a while. Nothing
+    /// tells the app about that.
     private struct Prepared: Codable {
         let modelID: String
         let osVersion: String

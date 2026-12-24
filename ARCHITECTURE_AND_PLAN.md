@@ -202,7 +202,7 @@ Two classes hold the decisions: `HostSession` for the host and `DictationClient`
 
 `glossary.json` is in the App Group too, next to this folder and not in it. Only the host reads or writes it, because replacement runs in the host after transcription. It has its own version number: the words were typed by the user, and an update of the IPC files must not lose them. The keyboard never loads it, and `check-boundaries.sh` enforces that.
 
-Audio and models are not in the App Group, because the keyboard does not need them. The host keeps them in its private container. M1 checks whether a private path makes Core ML prepare the model again after an app update. If it does, models move to the App Group.
+Audio and models are not in the App Group, because the keyboard does not need them. The host keeps them in its private container. There, Core ML prepares the model again after the app was installed over itself, which took a minute on an iPhone 12 Pro Max. If a place in the App Group avoids that, models move there; this has not been tried.
 
 ### 5.3 Requests
 
