@@ -92,13 +92,16 @@ public struct StatusRecord: IPCRecord {
     /// The newest words of the dictation that is being recorded, only for the listening sheet and never to insert.
     /// Empty before the first one. Nil if there are none to come, and from a host without this field.
     public var words: String?
-    /// Whether the recording ended before the user stopped it, as with a call. Only while its text is written, once it
-    /// is there, and while its recording is saved. Nil means no, also from a host without this field.
+    /// Whether the recording, or the sound in it, ended before the user stopped it, as with a call. Only while its text is
+    /// written, once it is there, and while its recording is saved. Nil means no, also from a host without this field.
     public var wasCutOff: Bool?
     /// Whether the recording of this request is in a file of the app, so that its text can still be written after the
     /// app has died. True for all of it, false for only the beginning, because the iPhone was full. Nil for nothing, also
     /// from a host without this field.
     public var savesSound: Bool?
+    /// When the iPhone had no room for more of the recording. Only while `savesSound` is false. Nil means that nobody
+    /// knows, also from a host without this field.
+    public var savedUntil: Date?
     public var setup: Setup
     /// Whether the host could start the microphone when it wrote this: it is on screen or has a session. Nil
     /// means yes, because hosts without this field stayed silent when they could not.
