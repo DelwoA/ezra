@@ -81,5 +81,26 @@ import Testing
 
     @Test func nothingInNothingOut() {
         #expect(chunks([]).isEmpty)
+        #expect(SpeechChunker().waiting == nil)
+    }
+
+    /// Catches a look at the waiting audio that takes samples away or moves a cut, and one that judges "quiet" in
+    /// another way than the cut does. The sizes leave a part of a frame at the end of almost every look.
+    @Test(arguments: [1_365, 40_001]) func lookingAtTheWaitingAudioChangesNothing(piece: Int) {
+        let audio =
+            speech(seconds: 16) + silence(seconds: 3) + speech(seconds: 29) + silence(seconds: 1)
+            + speech(seconds: 2, amplitude: 0.02) + speech(seconds: 0.03, amplitude: 0.9)
+        var watched = SpeechChunker()
+        var cut: [SpeechChunk] = []
+        var quietLooks = 0
+        for start in stride(from: 0, to: audio.count, by: piece) {
+            cut += watched.append(Array(audio[start..<min(start + piece, audio.count)]))
+            var copy = watched
+            #expect(watched.waiting == copy.finish())
+            if watched.waiting?.isQuiet == true { quietLooks += 1 }
+        }
+        if let rest = watched.finish() { cut.append(rest) }
+        #expect(cut == chunks(audio, piece: piece))
+        #expect(quietLooks > 0, "the pause after the first cut is quiet")
     }
 }

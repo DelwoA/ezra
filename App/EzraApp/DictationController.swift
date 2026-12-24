@@ -41,8 +41,12 @@ final class DictationController {
     @ObservationIgnored private let library: ModelLibrary
     @ObservationIgnored private let glossary: GlossaryLibrary
     @ObservationIgnored private let session: SessionController
+    @ObservationIgnored private let liveWordsTest: LiveWordsTest
     @ObservationIgnored var onReport: ((UUID, Report) -> Void)?
     private var work: Task<Void, Never>?
+    /// After X, the model can still be busy with a dictation that is over. The next one records at once, and waits for
+    /// this before it uses the model.
+    @ObservationIgnored private var modelIsFree: Task<Void, Never>?
     @ObservationIgnored private var isStopRequested = false
     @ObservationIgnored private var isActive = true
     @ObservationIgnored private var leftDuringTranscription = false
@@ -55,7 +59,7 @@ final class DictationController {
 
     init(
         session: SessionController, engine: any SpeechEngine, settings: AppSettings, library: ModelLibrary,
-        glossary: GlossaryLibrary, needsMicrophone: Bool = true
+        glossary: GlossaryLibrary, liveWordsTest: LiveWordsTest, needsMicrophone: Bool = true
     ) {
         recorder = DictationRecorder(
             source: session.source, maximumDuration: .seconds(DictationLimit.duration))
@@ -64,6 +68,7 @@ final class DictationController {
         self.settings = settings
         self.library = library
         self.glossary = glossary
+        self.liveWordsTest = liveWordsTest
         self.needsMicrophone = needsMicrophone
         needsModel = !(engine is FakeSpeechEngine)
     }
@@ -135,10 +140,15 @@ final class DictationController {
         }
         elapsed = .zero
         phase = .recording
-        let processor = DictationProcessor { [weak self] audio in
+        let heat = ProcessInfo.processInfo.thermalState
+        let processor = DictationProcessor(
+            previous: modelIsFree, drafts: liveWordsTest.draftsWhileSpeaking ? drafts : nil
+        ) { [weak self] audio in
             guard let self else { throw CancellationError() }
             return try await transcribe(audio)
         }
+        modelIsFree = processor.modelIsFree
+        var recorded: Duration?
         defer {
             processor.cancel()
             endBackgroundTime()
@@ -147,6 +157,7 @@ final class DictationController {
         do {
             try session.beginUse()
             let recording = try await record(into: processor, report: report)
+            recorded = recording.duration
             // People tap Stop and swipe back at once. Without a session, this gives the work some time.
             backgroundTime = BackgroundTime("transcription")
             phase = .transcribing
@@ -157,6 +168,8 @@ final class DictationController {
                     removesFillers: settings.removesFillers, glossary: glossary.glossary))
             phase = .finished(reachedLimit: recording.end == .limit)
             report(.finished(text: dictation.text))
+            addToLiveWordsTest(
+                processor, recorded: recording.duration, textAfterTick: dictation.latency, heatBefore: heat)
         } catch is CancellationError {
             phase = .idle
             report(.cancelled)
@@ -164,6 +177,9 @@ final class DictationController {
             if error is AudioError { session.end(.interrupted) }
             phase = .failed(message: UserMessage.text(for: error))
             report(.failed(UserMessage.failure(for: error)))
+            if let recorded {
+                addToLiveWordsTest(processor, recorded: recorded, textAfterTick: nil, heatBefore: heat)
+            }
         }
     }
 
@@ -212,6 +228,38 @@ final class DictationController {
                 try Task.checkCancellation()
             }
         }
+    }
+
+    // MARK: The live words test
+
+    /// What the engine hears in a draft is dropped here. Only the time it took goes on.
+    private var drafts: Drafts {
+        Drafts { [weak self] in
+            await self?.draftPermission ?? .never
+        } transcribe: { [engine] audio in
+            _ = try await engine.transcribe(audio, options: .init(isDraft: true))
+        }
+    }
+
+    /// Unlike the final text, a draft waits for nothing: not for the model, and not until the user comes back.
+    private var draftPermission: Drafts.Permission {
+        guard phase == .recording, !isStopRequested else { return .never }
+        guard !needsModel || library.readyModelID != nil else { return .later }
+        return .now(isInFront: isActive)
+    }
+
+    /// Call after the report of the text has gone out. Dictations without drafts are there to compare.
+    private func addToLiveWordsTest(
+        _ processor: DictationProcessor, recorded: Duration, textAfterTick: Duration?,
+        heatBefore: ProcessInfo.ThermalState
+    ) {
+        liveWordsTest.add(
+            .init(
+                modelID: needsModel ? library.readyModelID : nil, recorded: recorded,
+                drafts: processor.draftSummary, textAfterTick: textAfterTick, heatBefore: heatBefore,
+                heatAfter: ProcessInfo.processInfo.thermalState,
+                isLowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled, memory: .current,
+                highestMemory: ProcessMemory.highest))
     }
 
     // MARK: Waiting for the app or the user

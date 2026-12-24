@@ -32,6 +32,11 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] Leave Ezra during the test, after sentence 2 has started, and come back after a minute. The page does not say that the app closed, and the result says "left the screen". Before the first answer there is nothing to save, so the page then shows the earlier result or none.
 - [ ] Choose another installed speech model during the test. The test stops, the speech model loads, and a dictation works.
 
+**Live words test**
+
+- [ ] The [live words test](#how-to-run-the-live-words-test) ran once, and the result is in `docs/device-runs/`. It decides whether words will be shown while the user speaks, and does not block a release.
+- [ ] With the switch on, X and a new dictation right after it still record at once, and only the second text arrives.
+
 **Real microphone**
 
 - [ ] Dictations of 5, 30 and 120 seconds, in a quiet and in a loud room. No words are lost where chunks meet.
@@ -144,3 +149,26 @@ The test shows how much memory a language model needs beside Whisper, and how fa
 7. Delete the model on the same page if you need the space.
 
 If Ezra closes during the test, open it and look at the page: it says so, and a result from the processor may still be there. "Started" in the result, in UTC, tells whether it is from this test. That is a result too. Record it with the `device-proof` skill.
+
+## How to run the live words test
+
+The test shows whether this iPhone is fast enough to show words while you speak, also behind another app, and what that costs in time, heat and battery. The Simulator can answer none of it. Use a TestFlight build.
+
+1. Open Ezra and wait until the speech model is ready, so that loading does not count. Turn off Low Power Mode, and unplug the iPhone.
+2. In Customize, under For testing, open Live words test. The switch is off.
+3. Go to Notes. Dictate the same sentences, about 20 seconds long, three times.
+4. Open the page again, turn on Draft while I speak, and dictate the same sentences in Notes three more times. Do not close Ezra in between, because that turns the switch off and drops the numbers.
+5. Still with the switch on, speak for a minute without a pause, and then once for 5 minutes. You can read a text aloud. No words appear while you speak: the test only measures.
+6. Open the page, tap Copy result, and send the text. It holds times, numbers, error codes, the iPhone model and versions, and nothing that you said. It has room for the last ten dictations.
+7. For the battery: write down the percentage, dictate five times for a minute with the switch on, and write it down again. Then the same with the switch off.
+
+| Question | Good enough |
+|---|---|
+| Does iOS allow drafts behind another app? | More than 0 "behind another app", and "failed 0" |
+| How far are the words behind the voice? | "Up to 14 s together": at most 2.5 s, longest at most 5 s |
+| Does the tick wait for a draft? | "Stopping a draft ... at the tick": at most 0.15 s |
+| Does the text come later? | "Text after the tick": at most 0.2 s more than for the same sentences with the switch off |
+| Heat | Never "serious" in the 5 minutes |
+| Memory | "used": at most 30 MB more than with the switch off |
+
+The other lines and the battery have no mark. "Highest since the app started" includes loading the model. Record the result with the `device-proof` skill.

@@ -286,6 +286,17 @@ A diagnostic for TestFlight, not a feature. It is in Customize, under "For testi
 - If the app closed during the last test, the page says so and does not try again by itself.
 - The last result stays on the page, and "Copy result" copies it as text. It is in English on every phone, like the keyboard test. It holds the time of the start, the iPhone model, versions, memory, heat, times and the six answers.
 
+## Live words test
+
+A diagnostic for TestFlight, not a feature. It is in Customize, under "For testing", and answers one question on a real iPhone: is the speech model fast enough to show words while the user speaks? Nothing shows words yet.
+
+- The switch "Draft while I speak" is read at the start of a dictation, and it is off again each time the app starts. With it on, the speech model also works on what was said so far, again and again, while the user dictates. Each draft is thrown away. The text that is inserted stays the same, and it always comes first: a draft stops when a part of the dictation is ready for the model, and at the tick.
+- Drafts use more battery. They run only while a dictation records.
+- The page lists the last ten dictations, with and without drafts, so that the two can be compared. A dictation that was cancelled with X is not listed.
+- For each dictation it shows how long it was, how many drafts ran and failed, how long they took, how far behind the voice their words would have been, how long a running draft took to stop, how long the text took after the tick, heat and memory.
+- "Copy result" copies the list as text. It is in English on every phone, like the keyboard test, and it never holds a word that was said.
+- The list is kept in memory only. It is gone when the app closes.
+
 ## Onboarding
 
 The first launch is a short walk with one thing per page. `SetupFlow` in `EzraSetup` decides which page comes next, and `PageWriter` in the app writes what it says.

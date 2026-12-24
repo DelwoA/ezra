@@ -7,7 +7,6 @@ struct LanguageModelTestView: View {
     let settings: AppSettings
     @State private var asksToDownload = false
     @State private var asksToDelete = false
-    @State private var hasCopied = false
 
     var body: some View {
         ScrollView {
@@ -20,7 +19,9 @@ struct LanguageModelTestView: View {
                 .padding(.horizontal, 4)
                 model
                 test
-                if let report = settings.languageModelReport { result(report) }
+                if let report = settings.languageModelReport {
+                    ReportCard(title: "Last result", report: report, identifier: "language-model-report")
+                }
             }
             .padding(16)
         }
@@ -112,12 +113,9 @@ struct LanguageModelTestView: View {
                     .disabled(tester.stopReason != nil)
             } else {
                 notes
-                Button("Test here", systemImage: "gauge.with.needle") {
-                    hasCopied = false
-                    tester.start()
-                }
-                .buttonStyle(.accent)
-                .disabled(!isInstalled || tester.obstacle != nil)
+                Button("Test here", systemImage: "gauge.with.needle") { tester.start() }
+                    .buttonStyle(.accent)
+                    .disabled(!isInstalled || tester.obstacle != nil)
             }
         }
         .card()
@@ -157,30 +155,5 @@ struct LanguageModelTestView: View {
                     "exclamationmark.triangle", .warning)
             }
         }
-    }
-
-    // MARK: The result
-
-    private func result(_ report: String) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            AdaptiveRow {
-                Text("Last result").font(.headline)
-                Spacer(minLength: 8)
-                Button(
-                    hasCopied ? "Copied" : "Copy result",
-                    systemImage: hasCopied ? "checkmark" : "doc.on.doc"
-                ) {
-                    UIPasteboard.general.string = report
-                    hasCopied = true
-                }
-                .buttonStyle(.quiet)
-            }
-            Text(verbatim: report)
-                .font(.caption.monospaced())
-                .textSelection(.enabled)
-                .accessibilityIdentifier("language-model-report")
-        }
-        .card()
-        .onChange(of: report) { hasCopied = false }
     }
 }

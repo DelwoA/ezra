@@ -263,6 +263,57 @@ final class DictationUITests: KeyboardTestCase {
         setSwitch("keyboard-test", isOn: false)
     }
 
+    /// Catches drafts that nobody turned on, a page that nobody can reach, and one that shows what was said.
+    func testTheLiveWordsTestMeasuresDraftsAndShowsNoWords() {
+        let field = openSampleField()
+        waitUntilReady()
+        // Long enough for a draft, if there were any.
+        dictate(forSeconds: 3)
+        waitForValue(Self.cleanTranscript, of: field)
+        openLiveWordsTest()
+        let toggle = app.switches["draft-while-speaking"].firstMatch
+        XCTAssertEqual(toggle.value as? String, "0", "off at each start")
+        let report = app.staticTexts["live-words-report"]
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        XCTAssertTrue(report.label.contains("1. Drafts off"), report.label)
+        XCTAssertFalse(report.label.contains("Drafts on"), report.label)
+
+        flip(toggle)
+        waitForValue("1", of: toggle)
+        app.tabBars.buttons["Home"].tap()
+        openKeyboardAgain(on: field)
+        waitUntilReady()
+        dictate(forSeconds: 5)
+        waitForValue(Self.cleanTranscript + " " + Self.cleanTranscript, of: field)
+        openLiveWordsTest()
+        XCTAssertTrue(report.label.contains("2. Drafts on"), report.label)
+        XCTAssertNotNil(report.label.firstMatch(of: /Drafts: [1-9].*, failed 0/), report.label)
+        XCTAssertTrue(report.label.contains("Audio up to 3 s: one draft "), report.label)
+        for words in ["draft that nobody", "function", "parses"] {
+            XCTAssertFalse(report.label.contains(words), report.label)
+        }
+        screenshot("page-live-words-test")
+        app.buttons["Copy result"].tap()
+        XCTAssertTrue(app.buttons["Copied"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        screenshot("page-live-words-test-end")
+        setAppearance("light")
+        openLiveWordsTest()
+        screenshot("page-live-words-test-light")
+        app.swipeUp()
+        screenshot("page-live-words-test-light-end")
+        // Leave it as it was for the other tests.
+        setAppearance("dark")
+
+        // The switch and the numbers end with the app.
+        app.terminate()
+        app.launch()
+        openLiveWordsTest()
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(report.exists)
+        screenshot("page-live-words-test-empty")
+    }
+
     /// The app is in front already, so its link leads nowhere. Catches a message that waits for a return that never
     /// comes.
     func testAMessageLeavesByItselfInTheAppToo() {
@@ -331,6 +382,48 @@ final class DictationUITests: KeyboardTestCase {
         let value = isOn ? "1" : "0"
         if toggle.value as? String != value { flip(toggle) }
         waitForValue(value, of: toggle)
+    }
+
+    /// From any page and with the keyboard open or not. The page may still be there from the last time.
+    private func openLiveWordsTest() {
+        let shortcuts = app.buttons["shortcuts"]
+        if shortcuts.exists {
+            // The keyboard covers the tab bar.
+            shortcuts.tap()
+            app.buttons["shortcut-customize"].tap()
+        }
+        let customize = app.tabBars.buttons["Customize"]
+        waitUntilHittable(customize, "the keyboard is still there")
+        customize.tap()
+        let page = app.navigationBars["Live words test"]
+        if !page.waitForExistence(timeout: 2) {
+            let row = app.buttons["live-words-test"]
+            for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp() }
+            row.tap()
+        }
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+    }
+
+    /// From a page that Customize leads to.
+    private func setAppearance(_ name: String) {
+        app.navigationBars.buttons.firstMatch.tap()
+        let choice = app.buttons["appearance-\(name)"]
+        for _ in 0..<5 where !(choice.waitForExistence(timeout: 1) && choice.isHittable) { app.swipeDown() }
+        choice.tap()
+        XCTAssertTrue(choice.isSelected)
+    }
+
+    /// Records until the sheet shows at least this time, from one second to nine, and stops.
+    private func dictate(forSeconds seconds: Int) {
+        startListening()
+        let time = app.staticTexts["elapsed"]
+        let shown = XCTNSPredicateExpectation(
+            predicate: NSPredicate(
+                format: "label MATCHES %@", "Recording, ([\(seconds)-9]|[1-5][0-9]) seconds"),
+            object: time)
+        XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 20), .completed, time.label)
+        app.buttons["done"].tap()
+        waitForKeys()
     }
 
     /// The keyboard is gone after a new start or after scrolling.

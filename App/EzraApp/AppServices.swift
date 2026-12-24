@@ -22,6 +22,7 @@ final class AppServices {
     /// Nil if its files cannot be made or read, as on a full phone. A page for testing must not keep the app from
     /// starting.
     let languageModelTester: LanguageModelTester?
+    let liveWordsTest = LiveWordsTest()
     let onboarding: Onboarding
     /// iOS does not report a change, so this is read again whenever the app comes to the screen.
     private(set) var microphone = MicrophoneSource.permission
@@ -78,7 +79,7 @@ final class AppServices {
         session = SessionController(microphone: source, timeout: settings.sessionTimeout.duration)
         dictation = DictationController(
             session: session, engine: speech, settings: settings, library: library, glossary: glossary,
-            needsMicrophone: needsMicrophone)
+            liveWordsTest: liveWordsTest, needsMicrophone: needsMicrophone)
         keyboard = KeyboardLink(identity: identity, dictation: dictation, microphone: session)
 
         let testGuard = try? ModelLoadGuard(
@@ -216,7 +217,8 @@ final class AppServices {
                     responses: Array(
                         repeating: .text(
                             " Um, write a function that parses the date, uh, and add a test for it."),
-                        count: 100), delay: .milliseconds(600), isPrepared: true)
+                        count: 100), draft: " A draft that nobody may see", delay: .milliseconds(600),
+                    isPrepared: true)
             } else if let index = arguments.firstIndex(of: "--audio"), index + 1 < arguments.count {
                 let audio = try FixtureAudioSource.samples(contentsOf: URL(filePath: arguments[index + 1]))
                 source = FixtureAudioSource(audio, isRealTime: true)

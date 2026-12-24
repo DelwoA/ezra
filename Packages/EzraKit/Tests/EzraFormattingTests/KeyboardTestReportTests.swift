@@ -89,3 +89,19 @@ import Testing
         #expect(report.text.contains("Memory while recording: unknown used, unknown left"))
     }
 }
+
+@Suite struct ProcessMemoryTests {
+    /// Catches another field of the same record, and a value that forgets the peak once the memory is free again.
+    @Test func theHighestMemoryStaysAfterItIsFree() throws {
+        let before = try #require(ProcessMemory.current.used)
+        let size = 64 << 20
+        let block = UnsafeMutableRawBufferPointer.allocate(byteCount: size, alignment: 16_384)
+        // iOS counts memory only once it is used.
+        _ = block.initializeMemory(as: UInt8.self, repeating: 1)
+        block.deallocate()
+        let highest = try #require(ProcessMemory.highest)
+        // Other tests may have freed some of theirs meanwhile.
+        #expect(highest > before + UInt64(size / 2))
+        #expect(highest < before + 4 << 30)
+    }
+}
