@@ -91,7 +91,7 @@ A diagnostic for TestFlight, not a feature. It is off until the user turns it on
 
 ### Messages
 
-If a dictation cannot start or has failed, the bar above the keys says so in a few words. The message leaves after 4 seconds, with a tap, or with the next key, and it never covers the keys. If the tap on the microphone opened the app, the 4 seconds start when the user is back. VoiceOver also hears what to do next. If the app can solve the problem, the message has an arrow, and a tap opens the right page. `KeyboardNotice` in `EzraIPC` decides which message is shown and for how long.
+If a dictation cannot start or has failed, the bar above the keys says so in a few words. The message leaves after 4 seconds, with a tap, or with the next key, and it never covers the keys. If the tap on the microphone opened the app, the 4 seconds start when the user is back, or 3 seconds after the tap if the keyboard is still there, as in a field of the app itself. VoiceOver also hears what to do next. If the app can solve the problem, the message has an arrow, and a tap opens the right page. `KeyboardNotice` in `EzraIPC` decides which message is shown and for how long.
 
 ## States
 
