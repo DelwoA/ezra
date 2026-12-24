@@ -30,7 +30,6 @@ enum Motion {
     }
 
     /// What was in front of the keys makes room for them.
-    @discardableResult
     static func stepBack(_ view: UIView) -> UIViewPropertyAnimator {
         ease(0.15) {
             view.alpha = 0
