@@ -52,7 +52,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] Every event in the [haptics table](UX_AND_QOL.md) is felt, also while the app records.
 - [ ] In fast typing, each key is felt when the finger lands. Subtle can still be felt clearly.
-- [ ] With Keyboard Clicks on in iOS, each key clicks, with Full Access on and off. With it off, nothing does.
+- [ ] With Sound on in iOS (Settings, Sounds & Haptics, Keyboard Feedback), each key clicks, with Full Access on and off. With it off, nothing does. If the switch has another name on this iPhone, correct it here and in `docs/UX_AND_QOL.md`.
 
 **Look and movement**
 

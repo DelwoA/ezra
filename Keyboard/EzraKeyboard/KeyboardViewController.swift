@@ -179,14 +179,23 @@ final class KeyboardViewController: UIInputViewController {
         guard isOnScreen else { return }
         if let client {
             let link = client.refresh(
-                field: fieldID, now: .now, insert: { insertDictation($0) })
-            haptics.feedback = KeyboardFeedback(
-                isEnabled: client.hapticsEnabled, strength: client.hapticStrength)
+                field: fieldID, now: .now,
+                insert: {
+                    // The client has read the settings by now. Without this, the first text after the keyboard
+                    // starts would be felt although haptics are off.
+                    followHapticSettings(of: client)
+                    insertDictation($0)
+                })
+            followHapticSettings(of: client)
             if let appearance = client.appearance { apply(appearance) }
             updateShortcuts()
             if let link { open(link) }
         }
         updateStatus()
+    }
+
+    private func followHapticSettings(of client: DictationClient) {
+        haptics.feedback = KeyboardFeedback(isEnabled: client.hapticsEnabled, strength: client.hapticStrength)
     }
 
     private func tapMic() {

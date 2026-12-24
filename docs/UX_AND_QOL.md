@@ -210,7 +210,7 @@ The feedback comes when the finger lands on a key or a button, before the text c
 
 ### Key clicks
 
-Each key and button also plays the click of iOS when the finger lands, and so does each repeat of a held delete. Ezra has no sound and no switch of its own for this: iOS plays the click only if the user has Keyboard Clicks on in Settings, under Sounds & Haptics. Turning haptics off in Ezra does not turn the clicks off.
+Each key and button also plays the click of iOS when the finger lands, and so does each repeat of a held delete. Ezra has no sound and no switch of its own for this: iOS plays the click only if the user has Sound on in Settings, under Sounds & Haptics, Keyboard Feedback. Turning haptics off in Ezra does not turn the clicks off.
 
 [Apple's guide](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/CustomKeyboard.html) lists clicks among the things that a keyboard gets with Full Access. Whether they are heard without it, and while the app records, has not been tested on an iPhone.
 
