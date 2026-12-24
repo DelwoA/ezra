@@ -42,7 +42,7 @@ import Testing
         #expect(world.client.state != .needsSetup(nil), "the status was read")
         #expect(world.client.hapticStrength == .standard)
         #expect(!world.client.showsKeyboardTest)
-        #expect(world.client.ownCopy == nil)
+        #expect(world.client.ownCopy == 0)
         #expect(world.client.clipboard == nil, "the app has not said anything, which is not the same as off")
     }
 
@@ -174,9 +174,12 @@ import Testing
     /// an update forget what the user has chosen.
     @Test func theFormAndTheTimeAreReadFromAFile() throws {
         world.launchHost()
-        try writeChoice(["layout": "list", "hoursKept": 168, "revision": 3, "clearedCount": 57])
+        let id = "5D6C5A0E-7A33-4F0B-9C0B-2A4C1D3E5F60"
+        try writeChoice([
+            "layout": "list", "hoursKept": 168, "revision": 3, "cleared": ["milliseconds": 57, "id": id],
+        ])
         world.refresh()
-        #expect(world.client.clipboard?.clearedCount == 57)
+        #expect(world.client.clipboard?.cleared?.name == "57-\(id)")
         #expect(world.client.clipboard?.layout == .list)
         #expect(world.client.clipboard?.lifetime == .week)
         try writeChoice([:])
@@ -190,7 +193,7 @@ import Testing
     @Test func aValueThatOnlyALaterBuildKnowsIsNoDamage() throws {
         world.launchHost()
         world.showKeyboard()
-        try writeChoice(["layout": "spiral", "hoursKept": 720, "revision": "many", "clearedCount": "all"])
+        try writeChoice(["layout": "spiral", "hoursKept": 720, "revision": "many", "cleared": "all"])
         world.refresh()
         #expect(world.client.state == .ready)
         #expect(world.client.clipboard?.isOn == true)
@@ -212,7 +215,7 @@ import Testing
         world.launchHost()
         world.changeClipboard(isOn: true)
         world.options.clipboard = ClipboardOptions(
-            isOn: true, after: world.options.clipboard, clearedCount: 11, now: world.now
+            isOn: true, after: world.options.clipboard, isClearAll: true, now: world.now
         ).with(layout: .list, lifetime: .week)
         #expect(world.publishOptions())
         world.host?.publish(ownCopy: 12, now: world.now)
@@ -227,8 +230,9 @@ import Testing
     /// keyboard may look only much later.
     @Test func theAppsOwnCopyReachesTheKeyboard() {
         world.launchHost()
+        #expect(world.client.ownCopy == nil, "nobody knows")
         world.showKeyboard()
-        #expect(world.client.ownCopy == nil)
+        #expect(world.client.ownCopy == 0, "it has made none")
         world.host?.publish(ownCopy: 12, now: world.now)
         world.refresh()
         #expect(world.client.ownCopy == 12)

@@ -16,6 +16,8 @@ private final class TestPasteboard: PasteboardSource {
     /// How often it wanted to know more than the count and the number of items.
     private(set) var looks = 0
     private(set) var reads = 0
+    /// What happens right after iOS has told the facts, once.
+    var afterFacts: (() -> Void)?
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
     init(_ world: ClipboardWorld) { self.world = world }
@@ -28,6 +30,10 @@ private final class TestPasteboard: PasteboardSource {
         if let known, (known.change, known.itemCount) == (facts.change, facts.itemCount) { return nil }
         looks += 1
         if isSlow { await withCheckedContinuation { waiting.append($0) } }
+        defer {
+            afterFacts?()
+            afterFacts = nil
+        }
         return world.facts
     }
 
@@ -566,7 +572,7 @@ struct ClipboardKeeperTests {
         desk.world.copy("one")
         await desk.open()
         await desk.close()
-        desk.world.processes.host?.publish(ownCopy: desk.world.change, now: desk.world.now)
+        desk.world.processes.host?.publish(ownCopy: desk.world.changeInApp, now: desk.world.now)
         await desk.pass()
         let looks = desk.pasteboard.looks
         await desk.pass()
@@ -576,6 +582,23 @@ struct ClipboardKeeperTests {
         await desk.pass()
         let reads = desk.pasteboard.reads
         desk.world.copy("three")
+        await desk.pass()
+        #expect(desk.pasteboard.reads == reads, "nobody knows whether iOS asks")
+    }
+
+    /// The app copies something while the keyboard looks at the copy before that. Catches its word taken for one about
+    /// the older copy: the app's own copy would then prove that iOS does not ask.
+    @Test func aWordDuringALookIsAboutTheNextCopy() async {
+        let desk = Desk()
+        await desk.appear()
+        desk.pasteboard.afterFacts = { desk.world.copyInApp("one") }
+        desk.world.copy("made-up", types: [ClipboardWorld.secretType])
+        await desk.pass()
+        await desk.open()
+        #expect(desk.cards == ["one"])
+        await desk.close()
+        let reads = desk.pasteboard.reads
+        desk.world.copy("two")
         await desk.pass()
         #expect(desk.pasteboard.reads == reads, "nobody knows whether iOS asks")
     }
