@@ -16,9 +16,11 @@ final class AppleLookTests: KeyboardTestCase {
 
     /// Pictures while a finger is down, because the call for the finger comes back only once it is up.
     private func pictures(_ name: String, at times: [TimeInterval], during touch: () -> Void) {
+        // The timers run on the main thread, while the call for the finger waits.
+        nonisolated(unsafe) let test = self
         let timers = times.map { time in
             Timer(timeInterval: time, repeats: false) { _ in
-                MainActor.assumeIsolated { self.screenshot("\(name)-\(Int(time * 1000))ms") }
+                MainActor.assumeIsolated { test.screenshot("\(name)-\(Int(time * 1000))ms") }
             }
         }
         for timer in timers { RunLoop.main.add(timer, forMode: .common) }
@@ -77,7 +79,8 @@ final class AppleLookTests: KeyboardTestCase {
         screenshot("\(look)-letters")
         for letter in ["q", "g", "p", "e", "m"] {
             guard let key = appleElement([letter], in: host) else { continue }
-            pictures("\(look)-hold-\(letter)", at: [0.08, 0.2, 0.8, 1.2]) { place(key).press(forDuration: 1.5) }
+            let middle = place(key)
+            pictures("\(look)-hold-\(letter)", at: [0.08, 0.2, 0.8, 1.2]) { middle.press(forDuration: 1.5) }
         }
         if let space = appleElement(["space"], in: host) {
             pictures("\(look)-hold-space", at: [0.8, 1.2]) { place(space).press(forDuration: 1.5) }
