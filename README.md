@@ -43,7 +43,7 @@ Read the [architecture document](ARCHITECTURE_AND_PLAN.md) for the full design a
 
 ## Privacy
 
-Audio stays in memory and is dropped once it is transcribed. Text waits in a private folder until it is inserted. If it is not inserted, it expires after 10 minutes, or one day after a call that cut the recording off. The keyboard makes no network requests, and the app makes only one kind: the download of a model you choose. The app and both extensions ship privacy manifests that declare no tracking and no collected data, and every build is checked against them. The full text is in [PRIVACY.md](docs/PRIVACY.md).
+While you dictate, the recording is in a protected file on your iPhone, so that nothing is lost if iOS closes the app. The file is deleted once its text is ready. If there is no text yet, it is kept for one day at most, and the app deletes it the next time it runs. Text waits in a private folder until it is inserted. If it is not inserted, it expires after 10 minutes, or after one day if the dictation was interrupted or its text took longer than a few seconds. The keyboard makes no network requests, and the app makes only one kind: the download of a model you choose. The app and both extensions ship privacy manifests that declare no tracking and no collected data, and every build is checked against them. The full text is in [PRIVACY.md](docs/PRIVACY.md).
 
 ## Build and verify
 

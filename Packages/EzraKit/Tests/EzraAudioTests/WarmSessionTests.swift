@@ -148,6 +148,24 @@ final class TestMicrophone: AudioSource {
         #expect(microphone.starts == 1, "one session, one microphone start")
     }
 
+    // Bug: the session ends while the text of a long saved recording is written behind another app, and iOS pauses the
+    // app. Or the work ends a recording, or turns a microphone on that the user has switched off.
+    @Test func workOnASavedRecordingExtendsTheSession() throws {
+        session.extend()
+        #expect(!microphone.isOn && log.events.isEmpty)
+        try session.start()
+        minutes(14)
+        session.extend()
+        #expect(log.events.last == .changed(isInUse: false, remaining: .seconds(900)))
+        try session.beginUse()
+        session.extend()
+        #expect(session.isInUse, "a new dictation has started meanwhile")
+        session.endUse()
+        minutes(15)
+        session.extend()
+        #expect(!session.isActive, "too late")
+    }
+
     @Test func sixtyMinutesAlwaysEndIt() async throws {
         try session.start()
         for _ in 0..<5 {

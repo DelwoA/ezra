@@ -34,7 +34,7 @@ final class AppUITests: KeyboardTestCase {
     func testTheHomePageSaysWhatIsMissing() {
         app.resetAuthorizationStatus(for: .microphone)
         // As after a finished introduction.
-        app.launchArguments = ["-onboardingPage", "finished"]
+        app.launchArguments = ["-onboardingPage", "finished", "-knowsThatRecordingsAreSaved", "YES"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Microphone is off"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.buttons["home-fix"].label, "Continue")
@@ -53,6 +53,23 @@ final class AppUITests: KeyboardTestCase {
         screenshot("setup")
         models.tap()
         XCTAssertTrue(app.tabBars.buttons["Models"].isSelected)
+    }
+
+    /// Somebody who has used the app before it saved recordings was told that it never does. Catches a notice that never
+    /// comes, and one that comes at every start.
+    func testWhoeverHasUpdatedReadsOnceThatRecordingsAreSaved() {
+        app.launchArguments = ["-onboardingPage", "finished", "-knowsThatRecordingsAreSaved", "NO"]
+        app.launch()
+        let notice = app.staticTexts["saved-notice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        screenshot("home-saved-notice")
+        app.buttons["saved-notice-ok"].tap()
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+        app.terminate()
+        app.launchArguments = ["-onboardingPage", "finished"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
+        XCTAssertFalse(notice.waitForExistence(timeout: 3))
     }
 
     /// Catches a test page that nobody can reach, and a download of half a gigabyte without a question.

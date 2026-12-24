@@ -92,9 +92,13 @@ public struct StatusRecord: IPCRecord {
     /// The newest words of the dictation that is being recorded, only for the listening sheet and never to insert.
     /// Empty before the first one. Nil if there are none to come, and from a host without this field.
     public var words: String?
-    /// Whether the recording ended before the user stopped it, as with a call. Only while its text is written, and once
-    /// it is there. Nil means no, also from a host without this field.
+    /// Whether the recording ended before the user stopped it, as with a call. Only while its text is written, once it
+    /// is there, and while its recording is saved. Nil means no, also from a host without this field.
     public var wasCutOff: Bool?
+    /// Whether the recording of this request is in a file of the app, so that its text can still be written after the
+    /// app has died. True for all of it, false for only the beginning, because the iPhone was full. Nil for nothing, also
+    /// from a host without this field.
+    public var savesSound: Bool?
     public var setup: Setup
     /// Whether the host could start the microphone when it wrote this: it is on screen or has a session. Nil
     /// means yes, because hosts without this field stayed silent when they could not.
@@ -147,7 +151,10 @@ public struct StatusRecord: IPCRecord {
 
     /// The status a newly launched host writes over the one it finds. Work that an earlier process left
     /// unfinished has failed, and that process's session is over.
-    public func afterRelaunch(hostLaunchId newLaunchId: UUID, at now: Date) -> StatusRecord {
+    ///
+    /// - Parameter hasSound: whether the recording of this request is there. The file knows better than the status, which
+    ///   a full iPhone may not have taken.
+    public func afterRelaunch(hostLaunchId newLaunchId: UUID, hasSound: Bool, at now: Date) -> StatusRecord {
         guard hostLaunchId != newLaunchId else { return self }
         var next = self
         next.hostLaunchId = newLaunchId
@@ -155,9 +162,12 @@ public struct StatusRecord: IPCRecord {
         // The microphone stopped with the old process. The new one says so when it can record.
         next.canRecord = false
         next.sessionExpiresAt = nil
+        next.savesSound = hasSound ? savesSound ?? true : nil
         if phase.isInProgress {
             next.phase = .failed
             next.error = .hostRestarted
+            // The user was still speaking.
+            if phase != .transcribing { next.wasCutOff = hasSound ? true : nil }
         }
         return next
     }
@@ -167,15 +177,15 @@ public struct StatusRecord: IPCRecord {
 public struct ResultRecord: IPCRecord {
     /// How long a result may be offered or kept.
     public static let lifetime: TimeInterval = 10 * 60
-    /// The same for the text of a recording that was cut off. The keyboard can be off the screen for the whole call.
+    /// The same for a text with `keepUntil`. The keyboard can be off the screen for a whole call.
     public static let longestLifetime: TimeInterval = 24 * 60 * 60
 
     public let v: Int
     public let requestId: UUID
     public let text: String
     public let completedAt: Date
-    /// Set for a recording that was cut off. Nil means `lifetime` after `completedAt`, also from a host without this
-    /// field.
+    /// Set for a recording that was cut off, and for a text that came late or from the saved recording. Nil means
+    /// `lifetime` after `completedAt`, also from a host without this field.
     public let keepUntil: Date?
 
     public init(requestId: UUID, text: String, completedAt: Date, keepUntil: Date? = nil) {

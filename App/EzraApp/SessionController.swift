@@ -51,6 +51,8 @@ final class SessionController {
 
     func beginUse() throws { try session.beginUse() }
     func endUse() { session.endUse() }
+    /// The app works on something else than a recording, and must not be paused.
+    func extend() { session.extend() }
     func end(_ reason: End) { session.end(reason) }
 
     private func handle(_ event: Session.Event) {

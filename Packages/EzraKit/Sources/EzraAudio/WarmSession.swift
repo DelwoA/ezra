@@ -110,6 +110,14 @@ public final class WarmSession<SessionClock: Clock> where SessionClock.Duration 
         update()
     }
 
+    /// The app works on the text of a saved recording, and nobody is recording. The time without use starts again,
+    /// because iOS would pause an app that has left the screen and has no microphone.
+    public func extend() {
+        guard isActive, !isInUse else { return }
+        policy?.endUse(at: clock.now)
+        update()
+    }
+
     /// Turns the microphone off at once. A recording that is running keeps what it has.
     public func end(_ reason: End) {
         guard policy != nil else { return }

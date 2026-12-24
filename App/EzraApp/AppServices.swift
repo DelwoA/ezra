@@ -79,10 +79,13 @@ final class AppServices {
         #endif
         session = SessionController(microphone: source, timeout: settings.sessionTimeout.duration)
         liveWordsTest = LiveWordsTest(file: support.appending(path: "LiveWordsTest/last-dictation.json"))
+        // Never in the App Group, where the keyboard could read them.
+        let sounds = SoundFolder(support.appending(path: "Recordings"))
         dictation = DictationController(
             session: session, engine: speech, settings: settings, library: library, glossary: glossary,
-            liveWordsTest: liveWordsTest, needsMicrophone: needsMicrophone)
-        keyboard = KeyboardLink(identity: identity, dictation: dictation, microphone: session)
+            liveWordsTest: liveWordsTest, sounds: sounds, needsMicrophone: needsMicrophone)
+        keyboard = KeyboardLink(
+            identity: identity, dictation: dictation, microphone: session, sounds: sounds)
 
         let testGuard = try? ModelLoadGuard(
             directory: support.appending(path: ModelLoadGuard.Folder.language.rawValue),

@@ -60,6 +60,20 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] In the live words test, the longest gap between two pieces of sound stays under 1 second over ten dictations, also on a warm iPhone. The app ends a dictation at 3 seconds.
 - [ ] Music in another app goes on during a session.
 
+**Ezra is closed in the middle of a dictation**
+
+- [ ] Speak for a minute behind another app, and end Ezra from Xcode. The keyboard shows "Get the text" after at most 3.5 seconds, with the error haptic. A tap opens Ezra, the page shows the progress, and all of the minute arrives once, up to the last word. Note the time from the tap to the text, and then the same for 5 minutes.
+- [ ] The same after a swipe in the app switcher, and with the camera or a large game that takes the memory.
+- [ ] Tap the microphone instead of "Get the text". It gets the text too, and starts no new dictation.
+- [ ] With a text that waits after that, open another chat and tap the microphone. Nothing is typed, and the keyboard says that the last text still waits. The next tap starts a dictation.
+- [ ] End Ezra, and open it by its icon. The home page shows the progress, and then that the text waits. The orange dot does not come on. The keyboard offers the text.
+- [ ] End Ezra while it writes the text. It does not start by itself again, and "Get the text" on the home page works.
+- [ ] Lock the iPhone during a dictation, end Ezra, and unlock it after a minute. The recording is still there. Restart the iPhone with a saved recording: it is there after the first unlock.
+- [ ] After the text has arrived, the folder `Library/Application Support/Recordings` is empty in the container that Xcode downloads (Devices and Simulators). It is empty too after "Throw away", and after X on the keyboard.
+- [ ] In the live words test, the longest gap in the sound and the processor time are no worse than in the build before recordings were saved. Writing must not cost anything that can be heard.
+- [ ] After an update of the app, a saved recording survives, and the page says that iOS prepares the model first.
+- [ ] On an iPhone that had the build before, the home page says once that recordings are saved. On a new one, it does not.
+
 **Handoff (questions 5, 6 and 8)**
 
 - [ ] The microphone button opens Ezra from Notes, Messages and Safari, and the swipe leads back.

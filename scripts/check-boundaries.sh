@@ -141,5 +141,19 @@ found=$(matches '\.write\(|createFile|FileHandle|OutputStream' <<<"$clipboard" |
 found=$(swift_files Keyboard | matches 'requestSupplementaryLexicon[[:space:]]*(\{|\([^)])' || true)
 [ -z "$found" ] || report "await requestSupplementaryLexicon() instead of passing a closure" "$found"
 
+# 13. The recording of a dictation is the most private file of the app. Not every Mac says how a file is protected, so the
+# test of it does not run everywhere.
+recordings=Packages/EzraKit/Sources/EzraAudio/SavedSound.swift
+[ -f "$recordings" ] || report "$recordings is gone; update this check"
+grep -qE '\.protectionKey: FileProtectionType\.completeUnlessOpen$' "$recordings" ||
+    report "$recordings must protect its files with completeUnlessOpen"
+grep -qE 'isExcludedFromBackup = true$' "$recordings" || report "$recordings must keep its files out of backups"
+found=$(matches "$logs" <<<"$recordings")
+[ -z "$found" ] || report "$recordings must not log anything" "$found"
+# In the App Group, the keyboard could read them.
+found=$(swift_files App Keyboard Packages/EzraKit/Sources | grep -vxF "$recordings" | matches 'SoundFolder\(' |
+    grep -vF 'SoundFolder(support.appending(path: "Recordings"))' || true)
+[ -z "$found" ] || report "recordings belong in the app's own folder" "$found"
+
 [ "$failed" = 0 ] || exit 1
 echo "Boundaries: ok"

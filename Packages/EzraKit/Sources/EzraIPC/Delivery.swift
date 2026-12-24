@@ -19,7 +19,7 @@ public enum DeliveryDecision: Equatable, Sendable {
         if let receipt {
             return receipt.deliveredAt == nil ? .offer(mayBeInserted: true) : .nothing
         }
-        // The text of a recording that was cut off can come long after it, and the user has done something else since.
+        // Such a text can come long after its recording, and the user has done something else since.
         let isLate = result.keepUntil != nil && abs(now.timeIntervalSince(askedAt)) >= ResultRecord.lifetime
         return isSameField && !isLate ? .insertAutomatically : .offer(mayBeInserted: false)
     }

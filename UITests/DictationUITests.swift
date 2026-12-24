@@ -169,6 +169,92 @@ final class DictationUITests: KeyboardTestCase {
         close.tap()
         XCTAssertTrue(spoken.waitForExistence(timeout: 5))
         XCTAssertEqual(spoken.value as? String, "draft", "the draft survives")
+
+        // The page only hides. The dictation goes on, and can be cancelled where it was started.
+        settings.activate()
+        let cancel = settings.buttons["cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+        cancel.tap()
+        XCTAssertTrue(settings.buttons["mic-button"].waitForExistence(timeout: 10))
+    }
+
+    // MARK: Saved recordings
+
+    /// iOS closes the app in the middle of a dictation. Catches a microphone button that starts a new one instead, a
+    /// recording that is lost because there is no model, and a text that never comes, or comes twice.
+    func testWhatWasSaidOutlivesTheApp() {
+        app.launchArguments = ["--demo"]
+        app.launch()
+        let search = openSearchInAnotherApp()
+        startListeningThroughTheApp()
+        settings.activate()
+        XCTAssertTrue(settings.buttons["done"].waitForExistence(timeout: 10))
+
+        app.terminate()
+        XCTAssertTrue(settings.buttons["get-text"].waitForExistence(timeout: 20))
+        screenshot("get-text")
+        settings.buttons["mic-button"].tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40))
+        // Started by a link, the app has no made-up engine, and this Simulator has no model.
+        waitForTitle("No speech model yet", of: app.staticTexts["handoff-title"])
+        let detail = app.staticTexts["handoff-detail"]
+        XCTAssertTrue(detail.label.hasPrefix("What you said is saved."), detail.label)
+        XCTAssertTrue(app.buttons["throw-away"].exists)
+        screenshot("handoff-saved")
+
+        // Now the app can write it, and nobody has to ask.
+        app.terminate()
+        app.launch()
+        let card = app.staticTexts["saved-title"]
+        waitForTitle("Your last text is ready", of: card)
+        screenshot("home-text-waits")
+        settings.activate()
+        // On a slow machine iOS puts its own keyboard there.
+        showKeyboard(in: settings)
+        let chip = settings.buttons["insert-last"]
+        if chip.waitForExistence(timeout: 4) { chip.tap() }
+        waitForValue(Self.cleanTranscript, of: search)
+
+        app.activate()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 10), "the user has it")
+        settings.activate()
+        XCTAssertFalse(chip.waitForExistence(timeout: 3))
+        XCTAssertFalse(settings.buttons["get-text"].exists)
+        XCTAssertEqual(search.value as? String, Self.cleanTranscript)
+    }
+
+    /// Catches a recording that is gone after one careless tap, and one that comes back after two.
+    func testThrowingAwayTakesTwoTaps() {
+        app.launchArguments = ["--demo"]
+        app.launch()
+        let search = openSearchInAnotherApp()
+        startListeningThroughTheApp()
+        let title = app.staticTexts["handoff-title"]
+        let button = app.buttons["throw-away"]
+        button.tap()
+        XCTAssertEqual(button.label, "Tap again to throw it away")
+        XCTAssertEqual(title.label, "Mic armed")
+        screenshot("handoff-throw-away")
+        button.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+
+        settings.activate()
+        XCTAssertTrue(settings.buttons["mic-button"].waitForExistence(timeout: 10))
+        XCTAssertFalse(settings.buttons["insert-last"].waitForExistence(timeout: 3))
+        XCTAssertFalse(settings.buttons["get-text"].exists)
+        waitUntilEmpty(search)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["saved-title"].waitForExistence(timeout: 3))
+    }
+
+    /// From another app, without a session. Ends on the page of the app.
+    private func startListeningThroughTheApp() {
+        waitForStatus(beginningWith: "Tap to open", in: settings)
+        settings.buttons["mic-button"].tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "the keyboard must open the app")
+        waitForTitle("Mic armed", of: app.staticTexts["handoff-title"])
     }
 
     /// During a session the microphone button also works like a walkie-talkie.
@@ -457,7 +543,7 @@ final class DictationUITests: KeyboardTestCase {
     /// comes.
     func testAMessageLeavesByItselfInTheAppToo() {
         // Without the made-up engine, and this Simulator has no model.
-        app.launchArguments = ["-onboardingPage", "finished"]
+        app.launchArguments = ["-onboardingPage", "finished", "-knowsThatRecordingsAreSaved", "YES"]
         app.launch()
         let field = app.descendants(matching: .any)["sample"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))

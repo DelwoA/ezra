@@ -13,13 +13,15 @@ Copy this section into "Notes" in App Store Connect.
 > **Why the app uses the audio background mode.** The user dictates while another app is on screen, so the microphone has to keep working after they leave Ezra. The background mode records speech for this and does nothing else. The app plays no audio, and does not use the mode to stay alive for other work.
 >
 > **How the user stays in control.**
-> - Only the user starts a session, by tapping the microphone in the keyboard or Start session on the app's Setup page (Customize, Setup). It always starts while Ezra is on screen.
+> - Only the user starts a session, by tapping the microphone or "Get the text" in the keyboard, or Start session on the app's Setup page (Customize, Setup). It always starts while Ezra is on screen.
 > - While the microphone is on, iOS shows its orange indicator, and a Live Activity shows the remaining time with a Stop button. Stop turns the microphone off at once.
 > - A session ends by itself 1 minute after the last dictation. The user can choose 3, 5 or 15 minutes, 1 hour, or Off, which turns the microphone off after each dictation. After 60 minutes the session always ends; a dictation that is running at that moment may finish first.
 > - A phone call, Siri or a change of the microphone ends the session. What the user had said before is still transcribed and handed to the keyboard, and nothing more is recorded.
 > - If the user has turned Live Activities off, the app's Setup page shows the state and an End session button.
 >
-> **What happens to the audio.** During a session but outside a dictation, the app keeps only the last 0.4 seconds, in memory, so that the first word is not cut off. During a dictation the audio is in memory until it is transcribed. Audio is never written to storage and never leaves the iPhone.
+> **What happens to the audio.** During a session but outside a dictation, the app keeps only the last 0.4 seconds, in memory, so that the first word is not cut off. During a dictation, the app also writes the recording to a file in its own container, because iOS may close the app while the user goes on speaking. The keyboard cannot open the file. It has file protection (complete unless open) and is left out of backups. The app deletes it as soon as the text is ready. If there is no text yet, because the app was closed or something failed (no model, too little memory or storage), the recording is kept for one day at most, so that the user can still get the text, and the app deletes it the next time it runs after that. The recording never leaves the iPhone.
+>
+> **Get the text.** If the app was closed or stopped in the middle of a dictation, or could not write its text, the keyboard shows the button "Get the text". A tap opens Ezra, which writes the text from the saved recording. This needs no microphone. As with every tap that opens Ezra from the keyboard, it also starts the usual session of one minute, with the orange indicator and the Live Activity, so that the user can go on dictating. The home page of the app shows the same recording, with "Get the text" and "Throw away".
 >
 > **The keyboard test.** Customize has a switch, "Show the keyboard test", which is off by default. It adds a Test button behind the "…" at the top of the keyboard's clipboard. A tap on Test tries to listen for about two seconds inside the keyboard, to find out whether iOS allows that, and shows the result and the keyboard's memory use on screen. The sound is measured in memory and dropped at once. It is never written, logged or sent, and dictation does not use this path. It has no Live Activity, because it ends by itself after about two seconds. The keyboard has a microphone permission text for this test only.
 >
@@ -64,6 +66,7 @@ Copy this section into "Notes" in App Store Connect.
 | 4.4.1 Keyboards | Does the keyboard launch other apps? | It opens only its own app: to start the microphone, or to show the page that solves a problem. See below. |
 | 2.5.2 Self-contained apps | Does the app download code? | No. Models are data files with a fixed SHA-256, and the code that reads them is in the app. |
 | 5.1.1, 5.1.2 Privacy | What is collected? | Nothing |
+| 5.1.1, 5.1.2 Privacy | Is the voice stored? Does the user know? | On the iPhone only, until its text is ready, and for one day at most if there is no text yet. The permission text, the introduction and Customize say so. People who update read it once on the home page |
 | 5.1.1, 5.1.2 Privacy | Is the clipboard read without asking? Can the user take it back? | Off by default, and iOS asks as well. The reasons and the time are on the page with the switch. Switching off erases everything |
 
 **The risk in 4.4.1.** The guideline says that keyboards must not launch apps other than Settings. The handoff opens Ezra itself, and a reviewer may reject that. `EzraFeatureFlags.coldHandoffEnabled` turns it off without other changes: the ways to the app's pages go too, and the keyboard asks the user to open Ezra and start a session there. If the build is submitted with the flag off, replace steps 5 to 7 with: "Open Ezra, tap Customize, Setup and Start session, go back to Notes and tap the microphone."
@@ -89,7 +92,7 @@ Copy this section into "Notes" in App Store Connect.
 
 The whole process is in the [release checklist](RELEASE_CHECKLIST.md). For these notes:
 
-- [ ] The numbers above match `SessionPolicy`, `SessionTimeout` and `WarmSource.preRoll`.
+- [ ] The numbers above match `SessionPolicy`, `SessionTimeout`, `WarmSource.preRoll` and `ResultRecord.longestLifetime`.
 - [ ] A physical iPhone has done all the test steps with the build that is submitted.
 - [ ] On that iPhone, Stop in the Live Activity turned off the orange indicator, and the session worked with Live Activities off.
 - [ ] The build uses `coldHandoffEnabled` as these notes describe.

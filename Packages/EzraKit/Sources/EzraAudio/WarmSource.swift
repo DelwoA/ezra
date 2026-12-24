@@ -1,8 +1,8 @@
 import Synchronization
 
 /// Keeps a microphone on between dictations, so that the next one can start while the app is in the
-/// background. A capture flag decides whether audio is kept. Outside a dictation only the last 0.4 seconds
-/// stay in memory, and nothing is ever written to disk.
+/// background. A capture flag decides whether audio is passed on. Outside a dictation only the last 0.4 seconds
+/// stay in memory. This writes nothing to the disk: `SoundWriter` does, and only what a dictation passes on.
 public final class WarmSource: AudioSource {
     /// What was heard just before a dictation starts, so that its first word is not cut off.
     public static let preRoll = Duration.milliseconds(400)

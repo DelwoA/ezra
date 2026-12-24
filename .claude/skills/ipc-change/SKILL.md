@@ -15,6 +15,8 @@ The keyboard and the app are two processes. Either can stop between any two line
 - The result is written before the status that announces it.
 - A result is inserted only after its receipt was created, and after reading the result again. A receipt outlives its result.
 - In doubt, offer the chip. Never insert twice.
+- A result never goes before its saved recording, and only `SoundDecision.decide` says what happens to a recording. A file that cannot be read is not damaged: leave everything as it is.
+- A tap on the microphone never replaces a saved recording, never types a waiting text, and replaces a kept text (`keepUntil`) only after it has said that the text waits.
 - Text and audio live no longer than the table in section 5.6 says. Logs never contain them.
 
 ## Versions

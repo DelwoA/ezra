@@ -24,7 +24,7 @@ The keyboard is the product. The app sets it up and holds the models, and has no
 
 | Page | What is there |
 |---|---|
-| Home (opens first) | One line that says whether dictation works. If something is missing, one row names the first thing and has a button for it. Below it, a field to try the keyboard, and four small ticks: Model, Mic, Keyboard, Full Access |
+| Home (opens first) | One line that says whether dictation works. If something is missing, one row names the first thing and has a button for it. A dictation without a text has a [card](#when-ezra-is-closed-in-the-middle). Below, a field to try the keyboard, and four small ticks: Model, Mic, Keyboard, Full Access |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
 | Customize | Colours, live words, filler words, the glossary, the [clipboard history](#clipboard), a switch for [split keys](#split-keys), haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the introduction once more, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
 
@@ -260,7 +260,7 @@ A diagnostic for TestFlight, not a feature. It is off until the user turns it on
 
 ### Messages
 
-If a dictation cannot start or has failed, the bar above the keys says so in a few words. The message leaves after 4 seconds, with a tap, or with the next key, and it never covers the keys. If the tap on the microphone opened the app, the 4 seconds start when the user is back, or 3 seconds after the tap if the keyboard is still there, as in a field of the app itself. VoiceOver also hears what to do next. If the app can solve the problem, the message has an arrow, and a tap opens the right page. `KeyboardNotice` in `EzraIPC` decides which message is shown and for how long.
+If a dictation cannot start or has failed, the bar above the keys says so in a few words. The message leaves after 4 seconds, with a tap, or with the next key, and it never covers the keys. If the tap on the microphone opened the app, the 4 seconds start when the user is back, or 3 seconds after the tap if the keyboard is still there, as in a field of the app itself. VoiceOver also hears what to do next. If the app can solve the problem, the message has an arrow, and a tap opens the right page. "Get the text" is not such a message, and stays. `KeyboardNotice` in `EzraIPC` decides which message is shown and for how long.
 
 ## States
 
@@ -277,23 +277,24 @@ If a dictation cannot start or has failed, the bar above the keys says so in a f
 | Inserted | Keys, "Undo" beside two next words | Starts recording |
 | Stopped at 5 minutes | The text is inserted, and a message says why it ended | Starts recording |
 | Recording stopped early: a call, Siri, a headset, or a microphone that went silent | What was said until then is transcribed and inserted, and a message says "Recording stopped early" | Starts the handoff, because the session has ended |
-| The same, and more than 10 minutes later or in another field | "Insert", as for any text that waits, for up to one day. The message comes after the tap | Starts a new dictation, and the text that waited is gone |
-| Result waiting | Keys, "Insert" beside two words, or "Again?" if it may already be in the text. In a field without words, "Insert last" or "Insert again?" | Starts recording |
-| App stopped answering | "Session ended, tap the mic" | Starts again |
-| The same after a recording that stopped early, before its text was there | "Open Ezra for the text", because the app may still have the sound. A tap on the message opens Ezra, which then finishes the text | Starts again, and what was said is gone |
+| The same more than 10 minutes later or in another field, and any text that came late or from the saved recording and still waits | "Insert", as for any text that waits, for up to one day. After a cut, the message comes after the tap | The first tap says "Your last text still waits", and the second starts a new dictation |
+| An ordinary text that waits, for 10 minutes | Keys, "Insert" beside two words, or "Again?" if it may already be in the text. In a field without words, "Insert last" or "Insert again?" | Starts recording |
+| Ezra was closed, stopped answering or failed, and the recording is saved | Keys, "Get text" beside two words, or "Get the text" in a field without words, for up to one day. It does not leave by itself | The same as "Get the text": see [below](#when-ezra-is-closed-in-the-middle) |
+| App stopped answering, and nothing is saved | "Session ended, tap the mic" | Starts again |
 | Failed | The reason in a few words | Tries again |
 
 The waveform and the light behind it move only when real audio arrives, so a dead microphone never looks alive.
 
-Every failure names its cause: microphone permission missing, model missing, interrupted by a call in the first moment, no speech heard, not enough memory, or Ezra was closed.
+Every failure names its cause: microphone permission missing, model missing, interrupted by a call in the first moment, no speech heard, not enough memory, or Ezra was closed. If the recording is saved, the keyboard only says that, and "Get the text" opens Ezra, whose page names the cause.
 
 ## Recording
 
 - **Tap:** starts and stops. Works on every route.
 - **Hold:** holding the microphone for 0.35 seconds starts recording, and lifting the finger stops it and inserts the text. Sliding more than 60 points to the left first throws the recording away instead. It works only during a session, because the handoff would leave the app under the finger. Without a session, a long press is a tap. If iOS takes the touch away, the recording goes on without the finger.
-- **First word:** during a session the app keeps the last 0.4 seconds of audio in memory, so the first word is not cut off. This audio is never written to disk unless a dictation starts.
+- **First word:** during a session the app keeps the last 0.4 seconds of audio in memory, so the first word is not cut off. This audio is written to the disk only if a dictation starts, as the beginning of it.
 - **Length:** one dictation can last 5 minutes. Ezra then stops and transcribes what it has.
 - **Cut off:** when a call, Siri or a headset takes the microphone away, Ezra does the same. It also does so when the microphone delivers nothing for 3 seconds without a notice from iOS. Nothing that was said before is thrown away. "Recording stopped early" names no cause, because iOS does not always tell it. Only a cut in the first moment after the tap says "Interrupted, tap to try again", because there is no word in it. So does one after which no speech was found.
+- **Nothing gets lost:** while you speak, the recording is also in a [protected file](PRIVACY.md) of the app. It goes once its text is ready.
 - **A muted headset** does not end a dictation. After 3 seconds of complete silence the waveform gets no new loudness, and the recording goes on.
 - **Fits in:** the keyboard adds the spaces a dictation needs around it, and a capital at the start of a sentence, unless the field switches capitals off. Names and code such as "iPhone" or "parseDate()" keep their form.
 - **Text arrives once:** the app transcribes while you speak to shorten the wait, but the keyboard inserts only the final text. The [live words](#live-words) are never inserted.
@@ -302,11 +303,27 @@ Every failure names its cause: microphone permission missing, model missing, int
 ## Opening Ezra when no session is active
 
 1. The user taps the mic. The keyboard opens the Ezra app, which starts recording at once.
-2. The app shows one full page: "Mic armed", how long it stays ready, and how to go back. It says so only once audio arrives. X throws the recording away, and Stop also turns the microphone off. The page has a window of its own, so an open glossary editor cannot cover it and keeps what was typed. If the model or the permission is missing, the page says so and has the button that solves it. If the user was in Ezra already, for example at the test pad, there is no way back to show, so the page stays away.
+2. The app shows one full page: "Mic armed", how long it stays ready, and how to go back. It says so only once audio arrives. X only hides the page, and the dictation goes on. "Throw away" is a button of its own and takes two taps. Stop turns the microphone off, and what was said until then becomes a text. The page has a window of its own, so an open glossary editor cannot cover it and keeps what was typed. If the model or the permission is missing, the page says so and has the button that solves it. If the user was in Ezra already, for example at the test pad, there is no way back to show, so the page stays away.
 3. The user swipes back, speaks, and taps the check mark on the keyboard's listening sheet. The app's page is gone the next time the app is opened, unless the dictation is still running.
 4. The text is inserted if iOS says that the same field is still active. Otherwise the button for a waiting dictation appears. In the Simulator that is the case after every handoff.
 
 Since iOS 26.4 an app cannot return the user automatically, so no text in Ezra may promise that.
+
+### When Ezra is closed in the middle
+
+iOS can close Ezra at any moment, for example when a game needs the memory. What was said until then is in a file.
+
+1. The keyboard notices it after 3.5 seconds at the latest, gives the keys back, plays the error haptic once, and shows **Get the text** in the bar. VoiceOver reads it at once. It stays until the user has the text or throws the recording away.
+2. A tap on it, or on the microphone, asks Ezra for the text. It opens the app if it does not answer, or if writing the text has failed before. **No tap on the microphone replaces the recording.** Once there is a text, the first tap says that it still waits, and only the next one starts a new dictation, which replaces it. A tap never types the text, because it may belong in another chat. Only an ordinary text, which came within 3.5 seconds of the last word, is replaced by the first tap.
+3. The app says "Writing what you said…" and how much of it is done. If a session could start, it says that the user can go back, and shows how. Without one, it asks to keep the app open, because iOS would pause it.
+4. The text goes in by itself if the same field is active and the last tap is less than 10 minutes ago. Otherwise "Insert" appears. "Recording stopped early" says why it may end in the middle of a sentence.
+
+- **Opened by its icon,** Ezra writes the text by itself, and the text then waits in the keyboard. The microphone stays off.
+- **On the home page,** a card shows how much is saved ("0:42 of your dictation is saved") and why there is no text yet, with "Get the text" and "Throw away". Once the text is written, the card says that it waits in the keyboard.
+- **Without a speech model,** or while iOS prepares one for minutes, the page and the card say that the recording is saved and what it waits for. Ezra goes on by itself once the model is ready.
+- **If writing the text has closed Ezra before,** it does not start by itself again. The user decides on the card or in the keyboard.
+- **On a full iPhone** the dictation still works, but a part of it may exist only in memory. The keyboard then offers the beginning, or nothing.
+- **Without the way into the app** (see the flag below), the keyboard says "Open Ezra for the text".
 
 `EzraFeatureFlags.coldHandoffEnabled` controls this route. When it is off, the mic says "Open Ezra to arm the mic" and launches nothing, and the arrows are gone. So are the ways into the app at the top of the clipboard, and its button to the page with the switch: it then says in words where that is. The same message appears if iOS refuses to open the app. The keyboard must be complete enough to ship that way.
 
@@ -379,7 +396,7 @@ The feedback comes when the finger lands on a key or a button, before the text c
 | Text inserted | Success | The text is there |
 | A card of the clipboard inserted | Medium impact at 100% | The text is there. None for a finger that scrolls |
 | All copies deleted, but for the pinned ones | Rigid impact at 80% | They are gone. A copy that joins by itself is not felt |
-| Failed | Error | The failure is known |
+| Failed, or Ezra was closed in the middle of a dictation | Error | The failure is known. None for a recording that already waits when the keyboard opens |
 
 - At Crisp, a letter and the check mark feel the same. They are never on screen together.
 - A finger that slides from one letter to the next feels only the first.
@@ -400,7 +417,7 @@ Each key and button also plays the click of iOS when the finger lands, and so do
 
 - The user can choose Off, 1 (default), 3, 5 or 15 minutes, or 1 hour. The time counts from the last use, and each dictation restarts it. With Off, the microphone stops after each dictation.
 - A session always ends 60 minutes after it started. If a dictation is running at that moment, it finishes first.
-- A session starts with a dictation, or with Start session on the app's Setup page, which Customize leads to. That page counts down to the end of the session and has an End button.
+- A session starts with a dictation, when "Get the text" opens the app, or with Start session on the app's Setup page, which Customize leads to. That page counts down to the end of the session and has an End button.
 - The Live Activity shows the remaining time and a Stop button. Stop turns off the microphone at once. If a recording is running, what was said so far is still transcribed and inserted.
 - During a dictation the Live Activity counts up and says "Listening". It never shows what was said.
 - If the user has disabled Live Activities, the session still works, and the app and keyboard show its state. Customize says that the Lock Screen does not show the session.

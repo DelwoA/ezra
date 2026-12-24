@@ -9,6 +9,8 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     enum Middle: Equatable {
         case undo
         case insertLast(mayBeInserted: Bool)
+        /// The app has a recording without a text.
+        case getText
         /// `opensApp` adds an arrow, and a tap then opens the app.
         case notice(String, spoken: String, tone: Tone, opensApp: Bool)
     }
@@ -49,6 +51,8 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     private var shown: Middle?
     private var holdStart: CGFloat = 0
     private var isPossible = true
+    /// Whether a tap on the microphone records, or says what is missing for that.
+    private var startsDictation = true
     private var height: CGFloat = 0
     /// Fills the symbol of the clipboard while it runs.
     private var joinSign: Task<Void, Never>?
@@ -83,8 +87,8 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         mic.accessibilityLabel = String(localized: "Dictate")
         mic.onTouchDown { [weak self] in
             guard let self else { return }
-            // Without a dictation to start, it is a button that only explains.
-            onTouchDown?(isPossible ? .recordingStart : .functionKey)
+            // Without a dictation to start, it is a button like any other.
+            onTouchDown?(startsDictation ? .recordingStart : .functionKey)
         }
         mic.addAction(UIAction { [weak self] _ in self?.onMic?() }, for: .touchUpInside)
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdMic))
@@ -125,14 +129,18 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     /// - Parameter frame: where the check mark was, in this view.
     func morphMic(from frame: CGRect) { mic.morph(from: frame, in: self) }
 
-    func show(_ status: KeyboardStatus, isLive: Bool, message: KeyboardStatus.Message) {
+    /// - Parameter holdsDictation: a tap on the microphone first gets the text of the last dictation, or says that it waits.
+    func show(
+        _ status: KeyboardStatus, isLive: Bool, holdsDictation: Bool, message: KeyboardStatus.Message
+    ) {
         // Otherwise there can be no dictation, and a tap only says why.
         isPossible = status.state != nil
+        startsDictation = isPossible && !holdsDictation
         mic.look = isPossible ? .main : .quiet
         mic.symbol = isPossible ? "mic.fill" : "mic.slash"
         mic.color = isPossible ? Theme.onAccent : Theme.mutedText
         // A dictation starts at once, without opening the app.
-        mic.hasDot = isPossible && isLive
+        mic.hasDot = startsDictation && isLive
         // The bar says nothing at rest, so this is where VoiceOver finds the state.
         mic.accessibilityValue = message.title
         mic.accessibilityHint =
@@ -140,6 +148,9 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
             case .noFullAccess, .noSharedFolder: String(localized: "Not available yet. Says what is missing.")
             case .dictation(.sessionOff), .dictation(.needsSetup):
                 String(localized: "Opens the app and starts recording")
+            case .dictation(.soundWaiting): String(localized: "Gets the text of your last dictation")
+            case .dictation(.resultWaiting) where holdsDictation:
+                String(localized: "Says that a text still waits. The next tap starts recording.")
             case .dictation: String(localized: "Starts recording")
             }
     }
@@ -256,7 +267,7 @@ extension TopBar.Middle {
     fileprivate var fill: UIColor {
         switch self {
         case .undo: Theme.tool
-        case .insertLast: Theme.accentSoft
+        case .insertLast, .getText: Theme.accentSoft
         case .notice: Theme.chip
         }
     }
@@ -266,6 +277,7 @@ extension TopBar.Middle {
         case .undo: String(localized: "Undo")
         case .insertLast(mayBeInserted: false): String(localized: "Insert last")
         case .insertLast(mayBeInserted: true): String(localized: "Insert again?")
+        case .getText: String(localized: "Get the text")
         case .notice(let text, _, _, _): text
         }
     }
@@ -274,6 +286,7 @@ extension TopBar.Middle {
         switch self {
         case .insertLast(mayBeInserted: false): String(localized: "Insert")
         case .insertLast(mayBeInserted: true): String(localized: "Again?", comment: "Insert the text again?")
+        case .getText: String(localized: "Get text")
         case .undo, .notice: title
         }
     }
@@ -281,6 +294,7 @@ extension TopBar.Middle {
         switch self {
         case .undo: String(localized: "Undo last insertion")
         case .insertLast: String(localized: "Insert last dictation")
+        case .getText: String(localized: "Get the text of your last dictation")
         case .notice(_, let spoken, _, _): spoken
         }
     }
@@ -290,6 +304,7 @@ extension TopBar.Middle {
         case .insertLast(mayBeInserted: false): String(localized: "Types the waiting text at the cursor")
         case .insertLast(mayBeInserted: true):
             String(localized: "It may already be in your text. Check before you insert it.")
+        case .getText: String(localized: "The app writes it from the saved recording")
         case .notice(_, _, _, opensApp: true): String(localized: "Opens the app")
         case .notice(_, _, _, opensApp: false): String(localized: "Hides this message")
         }
@@ -298,6 +313,7 @@ extension TopBar.Middle {
         switch self {
         case .undo: "undo"
         case .insertLast: "insert-last"
+        case .getText: "get-text"
         case .notice: "notice"
         }
     }
@@ -305,13 +321,15 @@ extension TopBar.Middle {
         switch self {
         case .undo: "arrow.uturn.backward"
         case .insertLast: "text.insert"
+        // Beside suggested words, the button has only 80 points.
+        case .getText: nil
         case .notice(_, _, _, let opensApp): opensApp ? "chevron.right" : nil
         }
     }
     fileprivate var color: UIColor {
         switch self {
         case .undo: Theme.text
-        case .insertLast: Theme.accentText
+        case .insertLast, .getText: Theme.accentText
         case .notice(_, _, .neutral, _): Theme.mutedText
         case .notice(_, _, .warning, _): Theme.warning
         case .notice(_, _, .error, _): Theme.destructive

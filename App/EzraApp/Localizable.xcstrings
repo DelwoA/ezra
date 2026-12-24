@@ -60,6 +60,9 @@
         }
       }
     },
+    "%@ of your dictation is saved" : {
+
+    },
     "%@ sees that switch only once its keyboard has opened." : {
 
     },
@@ -364,6 +367,12 @@
     "Files are missing or out of date. Tap Repair." : {
 
     },
+    "First iOS prepares the model again, because of an update. Keep the app open for a minute or two." : {
+
+    },
+    "First iOS prepares the model. Keep the app open until the text is there." : {
+
+    },
     "First words" : {
 
     },
@@ -383,6 +392,9 @@
 
     },
     "Free up %@ to download this." : {
+
+    },
+    "From now on, %@ keeps the recording of a dictation in a protected file until its text is ready. If iOS closes the app in the middle, you can still get the text. The recording never leaves this iPhone, and after a day the app deletes it the next time it runs." : {
 
     },
     "Full Access" : {
@@ -416,6 +428,9 @@
 
     },
     "Get the speech model" : {
+
+    },
+    "Get the text" : {
 
     },
     "Getting ready again after an update. %@" : {
@@ -511,6 +526,9 @@
     "iOS does this again after an update. Keep the app open for a minute or two." : {
 
     },
+    "It becomes text once there is a speech model." : {
+
+    },
     "It is at the bottom left." : {
 
     },
@@ -518,6 +536,9 @@
 
     },
     "It may come from a newer version of the app. Nothing was changed." : {
+
+    },
+    "It waits in the keyboard for one tap." : {
 
     },
     "It works" : {
@@ -536,6 +557,9 @@
 
     },
     "Keep microphone ready" : {
+
+    },
+    "Keep the app open until it is done." : {
 
     },
     "Keep the app open until it is ready. iOS does this once for each model." : {
@@ -812,12 +836,6 @@
     "Recommended" : {
 
     },
-    "Recordings are kept in memory only until they are transcribed." : {
-
-    },
-    "Recordings are never saved or sent. iOS shows an orange dot while the microphone is on." : {
-
-    },
     "Remove \"um\" and \"uh\"" : {
 
     },
@@ -954,6 +972,9 @@
     "System" : {
 
     },
+    "Tap again to throw it away" : {
+
+    },
     "Tap Allow" : {
 
     },
@@ -996,6 +1017,9 @@
     "The app closed while it prepared this model, so it was not tried again." : {
 
     },
+    "The app did not get to the end of the text. The recording is kept for one day at most, and the app deletes it the next time it runs after that." : {
+
+    },
     "The download goes on by itself once this iPhone is online." : {
 
     },
@@ -1021,6 +1045,9 @@
 
     },
     "The iPhone is full. Free up some space and tap Resume to continue." : {
+
+    },
+    "The iPhone is full. Free up some space, then get the text." : {
 
     },
     "The keyboard always matches the app you type in." : {
@@ -1060,6 +1087,15 @@
 
     },
     "The model is ready" : {
+
+    },
+    "The model is ready." : {
+
+    },
+    "The recording stays on this iPhone and is deleted once its text is ready. If there is no text yet, it is kept for one day at most, and the app deletes it the next time it runs after that." : {
+
+    },
+    "The recording stays on this iPhone and is deleted once its text is ready. iOS shows an orange dot while the microphone is on." : {
 
     },
     "The recording stopped early. Return to your app to insert the text." : {
@@ -1135,7 +1171,7 @@
     "This needs the internet once. After it, %@ works in airplane mode." : {
 
     },
-    "Throws the recording away" : {
+    "Throw away" : {
 
     },
     "To pin or delete a copy, hold it in the keyboard. You can pin up to 20 more. A pinned copy stays until you unpin or delete it." : {
@@ -1220,13 +1256,31 @@
     "What it keeps" : {
 
     },
+    "What you said is saved" : {
+
+    },
+    "What you said is saved. First iOS prepares the model again, because of an update. Keep the app open for a minute or two." : {
+
+    },
+    "What you said is saved. First iOS prepares the model. Keep the app open until the text is there." : {
+
+    },
+    "What you said is saved. It becomes text once there is a speech model." : {
+
+    },
     "When the transcription writes" : {
 
     },
     "Without Full Access you can still type everywhere, but not dictate." : {
 
     },
+    "Writing what you said…" : {
+
+    },
     "You can download it again at any time." : {
+
+    },
+    "You can go back. The text follows." : {
 
     },
     "You can leave the app." : {
@@ -1236,6 +1290,15 @@
 
     },
     "You do this once. iOS remembers your last keyboard." : {
+
+    },
+    "Your dictation goes on" : {
+
+    },
+    "Your dictations no longer get lost" : {
+
+    },
+    "Your last text is ready" : {
 
     },
     "Your text is ready" : {

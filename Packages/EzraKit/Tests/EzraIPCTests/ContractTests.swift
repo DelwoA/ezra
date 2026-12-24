@@ -48,7 +48,7 @@ import Testing
     func unfinishedWorkFails(phase: StatusRecord.Phase) {
         let old = status(phase)
         let launch = UUID()
-        let new = old.afterRelaunch(hostLaunchId: launch, at: now)
+        let new = old.afterRelaunch(hostLaunchId: launch, hasSound: false, at: now)
         #expect(new.phase == .failed)
         #expect(new.error == .hostRestarted)
         #expect(new.requestId == old.requestId, "the keyboard must see which request failed")
@@ -60,7 +60,7 @@ import Testing
 
     @Test(arguments: [StatusRecord.Phase.idle, .ready, .cancelled, .failed])
     func finishedWorkKeepsItsOutcome(phase: StatusRecord.Phase) {
-        let new = status(phase).afterRelaunch(hostLaunchId: UUID(), at: now)
+        let new = status(phase).afterRelaunch(hostLaunchId: UUID(), hasSound: false, at: now)
         #expect(new.phase == phase)
         #expect(new.error == nil)
         #expect(new.sessionExpiresAt == nil)
@@ -68,7 +68,7 @@ import Testing
 
     @Test func theSameProcessKeepsItsWork() {
         let old = status(.recording)
-        #expect(old.afterRelaunch(hostLaunchId: old.hostLaunchId, at: now) == old)
+        #expect(old.afterRelaunch(hostLaunchId: old.hostLaunchId, hasSound: false, at: now) == old)
     }
 }
 

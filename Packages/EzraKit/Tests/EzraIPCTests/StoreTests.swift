@@ -227,7 +227,7 @@ import Testing
         let unfinished = directory.appending(path: "results/.\(UUID().uuidString).tmp")
         try Data("dictated words".utf8).write(to: unfinished)
 
-        _ = HostSession(store: host, now: now, post: { _ in })
+        _ = HostSession(store: host, sounds: TestSounds(), now: now, post: { _ in })
 
         #expect(!FileManager.default.fileExists(atPath: unfinished.path))
         #expect(try keyboard.readResult(fresh.requestId) == fresh)
@@ -238,7 +238,7 @@ import Testing
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data("dictated words".utf8).write(to: IPCFiles(root: directory).unfinishedStatus)
 
-        _ = HostSession(store: host, now: now, post: { _ in })
+        _ = HostSession(store: host, sounds: TestSounds(), now: now, post: { _ in })
 
         let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         #expect(files == ["status.json"])
@@ -257,7 +257,7 @@ import Testing
 
     /// A copy in a backup would outlive every rule for dictated text.
     @Test func theFolderIsLeftOutOfBackups() throws {
-        _ = HostSession(store: host, now: now, post: { _ in })
+        _ = HostSession(store: host, sounds: TestSounds(), now: now, post: { _ in })
         let values = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
         #expect(values.isExcludedFromBackup == true)
     }
@@ -266,7 +266,7 @@ import Testing
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data("{".utf8).write(to: directory.appending(path: "status.json"))
 
-        _ = HostSession(store: host, now: now, post: { _ in })
+        _ = HostSession(store: host, sounds: TestSounds(), now: now, post: { _ in })
 
         let status = try #require(try keyboard.readStatus())
         #expect(status.canRecord == false, "no session survives a restart")

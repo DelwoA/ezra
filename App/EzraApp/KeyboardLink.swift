@@ -1,3 +1,4 @@
+import EzraAudio
 import EzraIPC
 import Foundation
 import Observation
@@ -18,6 +19,10 @@ final class KeyboardLink {
     private(set) var presence: Presence = .notSeen
     /// The request that opened the app, until the user goes back or closes it. The app then shows only this.
     private(set) var handoff: UUID?
+    /// The recording that still needs its text. Nil while the app writes it.
+    private(set) var savedSound: SavedSound?
+    /// A text that the keyboard keeps for the user, because the dictation did not end as usual.
+    private(set) var isTextWaiting = false
 
     @ObservationIgnored private let dictation: DictationController
     @ObservationIgnored private let microphone: SessionController
@@ -30,20 +35,27 @@ final class KeyboardLink {
     @ObservationIgnored private var pendingHandoff: UUID?
     @ObservationIgnored private var cleanUp: Task<Void, Never>?
 
-    init(identity: AppIdentity, dictation: DictationController, microphone: SessionController) {
+    init(
+        identity: AppIdentity, dictation: DictationController, microphone: SessionController,
+        sounds: SoundFolder
+    ) {
         self.dictation = dictation
         self.microphone = microphone
         urlScheme = identity.urlScheme
         store = IPCLocation.directory(appGroupID: identity.appGroupID).map(HostStore.init)
         let groupID = identity.appGroupID
         session = store.map {
-            HostSession(store: $0, now: .now) { DarwinNotification($0, appGroupID: groupID).post() }
+            HostSession(store: $0, sounds: SoundFiles(folder: sounds), now: .now) {
+                DarwinNotification($0, appGroupID: groupID).post()
+            }
         }
         dictation.onReport = { [weak self] in self?.handle($1, for: $0) }
         refreshPresence()
         listen(for: .intentChanged, groupID: groupID) { $0.readIntent() }
         listen(for: .probe, groupID: groupID) { $0.answerProbe() }
         reportOwnCopies()
+        cleanUpAfterUnlock()
+        followSession()
     }
 
     // MARK: What the app tells the keyboard
@@ -63,12 +75,15 @@ final class KeyboardLink {
             return
         }
         refreshPresence()
-        session?.deleteFinishedResults(now: .now)
+        session?.cleanUp(now: .now)
         answerProbe()
         // The user opened the app during a dictation, for example because iOS refused to transcribe in the
         // background. It must be clear that it goes on.
-        if isComingBack, handoff == nil, dictation.isRunning { handoff = dictation.requestId }
+        if isComingBack, handoff == nil, dictation.isRunning, session?.status.phase.isInProgress == true {
+            handoff = dictation.requestId
+        }
         startPendingHandoff()
+        recoverSavedSound()
     }
 
     /// Returns false if the keyboard cannot know it yet, because the file could not be written.
@@ -118,7 +133,8 @@ final class KeyboardLink {
     private func handle(_ report: DictationController.Report, for id: UUID) {
         guard let session else { return }
         switch report {
-        case .recording: session.startedRecording(id, now: .now)
+        case .recording(let saved): session.startedRecording(id, savesSound: saved.savesSound, now: .now)
+        case .saved(let saved): session.publish(savesSound: saved.savesSound, for: id, now: .now)
         case .level(let level): session.writeLevel(level, for: id)
         case .words(let words): session.publish(words: words, for: id, now: .now)
         case .transcribing(let wasCutOff):
@@ -126,12 +142,38 @@ final class KeyboardLink {
         case .finished(let text):
             if let end = session.complete(id, text: text, now: .now) { deleteResults(at: end) }
         case .failed(let failure): session.fail(id, error: failure, now: .now)
-        case .cancelled: session.cancelled(id, now: .now)
+        // Whoever cancelled it has said so. Only now nothing writes its recording any more.
+        case .cancelled: session.cleanUp(now: .now)
         }
         switch report {
-        // The user went back while it was running, and the keyboard shows how it ended.
-        case .finished, .failed, .cancelled: if !isActive, handoff == id { handoff = nil }
-        case .recording, .level, .words, .transcribing: break
+        case .finished, .failed, .cancelled:
+            // The user went back while it was running, and the keyboard shows how it ended.
+            if !isActive, handoff == id { handoff = nil }
+            followSession()
+        case .recording, .saved, .level, .words, .transcribing: break
+        }
+    }
+
+    /// Call after everything that can change what is saved. Not with every loudness, because it reads files.
+    private func followSession() {
+        guard let session else { return }
+        if savedSound != session.savedSound { savedSound = session.savedSound }
+        let isTextWaiting = session.isTextWaiting(now: .now)
+        if self.isTextWaiting != isTextWaiting { self.isTextWaiting = isTextWaiting }
+    }
+
+    /// iOS can start the app while its files are still closed, as after a restart of the iPhone. Whether a recording may
+    /// go can only be decided once they open.
+    private func cleanUpAfterUnlock() {
+        guard session != nil else { return }
+        Task { [weak self] in
+            let unlocks = NotificationCenter.default.notifications(
+                named: UIApplication.protectedDataDidBecomeAvailableNotification)
+            for await _ in unlocks {
+                guard let self else { return }
+                session?.cleanUp(now: .now)
+                followSession()
+            }
         }
     }
 
@@ -142,8 +184,33 @@ final class KeyboardLink {
         cleanUp = Task { [weak self] in
             try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))
             guard !Task.isCancelled else { return }
-            self?.session?.deleteFinishedResults(now: .now)
+            self?.session?.cleanUp(now: .now)
+            self?.followSession()
         }
+    }
+
+    // MARK: Saved recordings
+
+    /// Writes the text of a saved recording that nobody has asked for, for a user who opens the app by its icon. Call it
+    /// again when a model has become ready.
+    func recoverSavedSound() { recover(isAsked: false) }
+
+    /// The user asks for it in the app.
+    func getText() { recover(isAsked: true) }
+
+    private func recover(isAsked: Bool) {
+        defer { followSession() }
+        guard isActive, dictation.canRecover,
+            case .recover(let id) = session?.recoverSavedSound(isAsked: isAsked, now: .now)
+        else { return }
+        dictation.recover(id)
+    }
+
+    /// The user throws a dictation away in the app: one that is running, or a saved recording.
+    func throwAway(_ id: UUID) {
+        if case .cancel = session?.throwAway(id, now: .now), dictation.requestId == id { dictation.cancel() }
+        if handoff == id { handoff = nil }
+        followSession()
     }
 
     // MARK: What the keyboard asks for
@@ -168,11 +235,11 @@ final class KeyboardLink {
         // The user is here already, so there is no way back to show.
         if date < activeSince { handoff = id }
         readIntent()
+        if dictation.requestId == id { dictation.startSessionForRecovery() }
     }
 
-    /// The user closed the page that says to go back. A dictation that is still running is discarded.
+    /// The user closed the page that says to go back. This only hides it: a dictation that is still running goes on.
     func closeHandoff() {
-        if dictation.isRunning, dictation.requestId == handoff { dictation.cancel() }
         handoff = nil
     }
 
@@ -186,8 +253,13 @@ final class KeyboardLink {
             dictation.start(id, withWords: offersWords)
         case .finish(let id): if dictation.requestId == id { dictation.stop() }
         case .cancel(let id): if dictation.requestId == id { dictation.cancel() }
+        case .recover(let id):
+            // As with a start: in the app itself, the keyboard shows it.
+            if handoff != id { handoff = nil }
+            dictation.recover(id)
         case nil: break
         }
+        followSession()
     }
 
     private func listen(
@@ -214,6 +286,33 @@ final class KeyboardLink {
             presence = try store.readKeyboardSeen().map { .lastSeen($0.lastSeenAt) } ?? .notSeen
         } catch {
             presence = .unreadable
+        }
+    }
+}
+
+/// The recordings, as the package for the keyboard's files knows them. It knows nothing about sound.
+nonisolated private struct SoundFiles: SavedSounds {
+    let folder: SoundFolder
+
+    func all() throws -> [SavedSound] {
+        try folder.sounds().map {
+            SavedSound(
+                requestId: $0.requestId, changedAt: $0.changedAt, duration: $0.duration / .seconds(1),
+                wasTried: $0.wasTried)
+        }
+    }
+
+    func delete(_ requestId: UUID) throws { try folder.delete(requestId) }
+    func setDate(_ date: Date, of requestId: UUID) throws { try folder.setDate(date, of: requestId) }
+}
+
+extension SoundWriter.Extent {
+    /// As the keyboard hears of it.
+    fileprivate var savesSound: Bool? {
+        switch self {
+        case .everything: true
+        case .beginning: false
+        case .nothing: nil
         }
     }
 }

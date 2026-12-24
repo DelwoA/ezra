@@ -72,7 +72,10 @@ struct RootView: View {
             // Started from Customize, it still ends on the home page, which has the button for what is missing.
             if !isThrough { page = .home }
         }
-        .onChange(of: services.library.hasUsableModel) { services.publishStatus() }
+        .onChange(of: services.library.hasUsableModel) {
+            services.publishStatus()
+            services.keyboard.recoverSavedSound()
+        }
         .onChange(of: services.settings.keyboardOptions) { services.publishStatus() }
         .onChange(of: services.settings.sessionTimeout) { _, timeout in
             services.session.timeout = timeout.duration

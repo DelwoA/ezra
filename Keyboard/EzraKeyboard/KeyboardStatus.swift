@@ -47,14 +47,16 @@ enum KeyboardStatus: Equatable {
                 localized: "What you said before that is in your text. Tap the microphone to go on."))
     }
 
-    /// - Parameter canOpenApp: false when the handoff is switched off or iOS refused it.
-    func message(appName: String, canOpenApp: Bool) -> Message {
-        var message = text(appName: appName, canOpenApp: canOpenApp)
+    /// - Parameters:
+    ///   - canOpenApp: false when the handoff is switched off or iOS refused it.
+    ///   - isExplanation: a tap on the microphone has just started no dictation.
+    func message(appName: String, canOpenApp: Bool, isExplanation: Bool) -> Message {
+        var message = text(appName: appName, canOpenApp: canOpenApp, isExplanation: isExplanation)
         message.page = state?.page
         return message
     }
 
-    private func text(appName: String, canOpenApp: Bool) -> Message {
+    private func text(appName: String, canOpenApp: Bool, isExplanation: Bool) -> Message {
         switch self {
         case .noFullAccess:
             Message(
@@ -80,21 +82,33 @@ enum KeyboardStatus: Equatable {
         case .dictation(.preparing): Message(title: String(localized: "Connecting mic…"), tone: .neutral)
         case .dictation(.recording): Message(title: String(localized: "Listening…"), tone: .neutral)
         case .dictation(.transcribing): Message(title: String(localized: "Transcribing…"), tone: .neutral)
-        case .dictation(.resultWaiting(let mayBeInserted)):
+        case .dictation(.resultWaiting(let mayBeInserted)) where !isExplanation:
             Message(
                 title: String(localized: "Text is ready"),
                 advice: mayBeInserted
                     ? String(localized: "It may already be in your text. Check before you insert it.") : nil,
                 tone: .neutral)
-        case .dictation(.hostSilent(let wasCutOff)):
-            // A tap on the microphone would throw away what was said before a call.
-            wasCutOff
+        case .dictation(.resultWaiting(let mayBeInserted)):
+            Message(
+                title: String(localized: "Your last text still waits"),
+                advice: mayBeInserted
+                    ? String(
+                        localized:
+                            "It may already be in your text. Insert it again, or tap the microphone again to dictate."
+                    ) : String(localized: "Insert it, or tap the microphone again to dictate."),
+                tone: .neutral)
+        case .dictation(.soundWaiting):
+            canOpenApp
                 ? Message(
-                    title: String(localized: "Open \(appName) for the text"),
-                    advice: String(localized: "It finishes what you said. A new dictation would replace it."))
+                    title: String(localized: "What you said is saved"),
+                    advice: String(localized: "Tap Get the text, and \(appName) writes it."))
                 : Message(
-                    title: String(localized: "Session ended, tap the mic"),
-                    advice: String(localized: "Open \(appName) to finish the text, or tap to start again."))
+                    title: String(localized: "Open \(appName) for the text"),
+                    advice: String(localized: "What you said is saved there."))
+        case .dictation(.hostSilent):
+            Message(
+                title: String(localized: "Session ended, tap the mic"),
+                advice: String(localized: "Open \(appName) to finish the text, or tap to start again."))
         case .dictation(.failed(let failure)): Self.message(for: failure, appName: appName)
         }
     }

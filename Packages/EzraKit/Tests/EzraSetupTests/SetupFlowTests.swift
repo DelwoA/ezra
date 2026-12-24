@@ -78,6 +78,16 @@ private let added = KeyboardEvidence(isListed: true)
         #expect(SetupFlow(saved: nil, facts: facts(.missing, .denied, removed)).page == nil)
     }
 
+    // Bug: a new user reads what is new in this version, or somebody who has updated the app in the middle of the
+    // introduction, or long after it, never does.
+    @Test func onlyWhoeverHasUsedTheAppBeforeHearsWhatIsNew() {
+        #expect(SetupFlow(saved: nil, facts: facts()).isFirstLaunch)
+        #expect(!SetupFlow(saved: nil, facts: facts(.ready, .allowed, working)).isFirstLaunch)
+        #expect(!SetupFlow(saved: "model", facts: facts()).isFirstLaunch)
+        #expect(!SetupFlow(saved: "finished", facts: facts()).isFirstLaunch)
+        #expect(!SetupFlow(saved: "contacts", facts: facts()).isFirstLaunch)
+    }
+
     // Bug: someone who only added the keyboard before the update never hears about the other steps.
     @Test func whoWasHalfwayStartsWithTheFlow() {
         #expect(SetupFlow(saved: nil, facts: facts(.ready, .notAsked, working)).page == .welcome)
