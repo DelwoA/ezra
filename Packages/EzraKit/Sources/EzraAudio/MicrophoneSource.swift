@@ -51,7 +51,7 @@
                 // iOS mutes haptics during a recording unless the recording app asks otherwise.
                 try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
                 // A call that rings as a banner then takes the microphone only if the user accepts it. This is a wish,
-                // and recording works without it.
+                // and recording works without it. iOS may silence the ringtone of such a call for the whole session.
                 try? session.setPrefersNoInterruptionsFromSystemAlerts(true)
                 try session.setActive(true)
             } catch {

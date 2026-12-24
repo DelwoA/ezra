@@ -54,6 +54,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] Dictations of 5, 30 and 120 seconds, in a quiet and in a loud room. No words are lost where chunks meet.
 - [ ] While you dictate behind another app, try each of these: a phone call that you accept, one that you decline, Siri, another app that records, and a headset that connects and one that goes away. What you said before is inserted with "Recording stopped early", or it is there as "Insert" when you come back. If the text only comes after you open Ezra, iOS did not let the model run without the microphone: write that into `docs/device-runs/`, because it decides what is built next.
 - [ ] With calls shown as a banner (Incoming Calls, in the settings of the Phone app), one that rings and is declined does not end the dictation. With calls on the full screen, it does.
+- [ ] With calls shown as a banner and a session on, but no dictation running, the iPhone still rings or vibrates for a call. If it stays silent, Ezra must ask iOS to leave the microphone alone only while a dictation records.
 - [ ] After a call of more than 10 minutes, the keyboard offers the text and does not insert it by itself. In another field it offers it after a short call too.
 - [ ] A muted headset does not end a dictation, and neither does a minute without a word in a quiet room.
 - [ ] In the live words test, the longest gap between two pieces of sound stays under 1 second over ten dictations, also on a warm iPhone. The app ends a dictation at 3 seconds.

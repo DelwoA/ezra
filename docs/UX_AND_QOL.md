@@ -320,7 +320,7 @@ Each key and button also plays the click of iOS when the finger lands, and so do
 - During a dictation the Live Activity counts up and says "Listening". It never shows what was said.
 - If the user has disabled Live Activities, the session still works, and the app and keyboard show its state. Customize says that the Lock Screen does not show the session.
 - If the user swipes the Live Activity away, the session goes on and the activity stays away until the next session.
-- A phone call, Siri or a change of the microphone, such as a headset being connected, ends the session. A dictation that is running keeps what was said, see [Recording](#recording). iOS may not let the app restart the microphone from the background, so the next dictation opens Ezra again. For a call that shows only as a banner, Ezra asks iOS to leave the microphone alone until the user accepts it.
+- A phone call, Siri or a change of the microphone, such as a headset being connected, ends the session. A dictation that is running keeps what was said, see [Recording](#recording). iOS may not let the app restart the microphone from the background, so the next dictation opens Ezra again. For a call that shows only as a banner, Ezra asks iOS to leave the microphone alone until the user accepts it. Apple's header says that iOS silences system audio then, and Ezra asks for the whole session, so the iPhone may not ring for such a call until the session ends **(unproven)**.
 - Music in other apps goes on during a session.
 
 ## Language model test
