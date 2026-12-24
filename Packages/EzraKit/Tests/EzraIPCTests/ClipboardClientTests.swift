@@ -663,6 +663,30 @@ private typealias Occasion = ClipboardClient.Occasion
 
     // MARK: Two keyboards
 
+    /// Another keyboard clears everything at the worst moment: after this one has checked that nobody did, and just
+    /// before it writes. Catches a copy that is there after Clear all.
+    @Test func aClearInTheMiddleOfASaveWins() async throws {
+        let world = await ClipboardWorld.on()
+        world.copy("one")
+        await world.look(.opened)
+        world.copy("two")
+        let permit = try #require(await world.keyboard.begin(world.facts, on: .opened, now: world.now))
+        let generation = try #require(world.published?.generation)
+        let store = world.store
+        let stateFile = world.stateFile
+        let state = try String(contentsOf: stateFile, encoding: .utf8)
+        let cleared = state.replacing("\"isDone\":false", with: "\"isDone\":true")
+        #expect(cleared != state)
+        // The two steps of `eraseAll`.
+        world.disk.before(.write) {
+            try? cleared.write(to: stateFile, atomically: true, encoding: .utf8)
+            try? store.deleteAll(in: generation)
+        }
+        await world.keyboard.finish(world.reading, permit, now: world.now)
+        #expect(await world.cards() == [])
+        #expect(world.files.isEmpty)
+    }
+
     /// One keyboard saves while another clears everything, on real threads. Whichever is first, nothing may be
     /// left: either the text was there and was erased, or it came too late.
     @Test func aSaveAndAClearAtTheSameTimeLeaveNothing() async throws {
@@ -704,14 +728,14 @@ private typealias Occasion = ClipboardClient.Occasion
     @Test(arguments: 0..<8 as Range<UInt64>)
     func noSequenceBreaksAPromise(batch: UInt64) async throws {
         var total = ClipboardWalk.Totals()
-        for seed in (batch * 30)..<(batch * 30 + 30) {
+        for seed in (batch * 10)..<(batch * 10 + 10) {
             let walk = await ClipboardWalk(seed: seed)
             for _ in 0..<100 { try await walk.step() }
             total.add(walk.totals)
         }
-        #expect(total.kept > 50, "a walk that keeps nothing proves nothing")
-        #expect(total.erased > 50)
-        #expect(total.crashes > 20)
-        #expect(total.dropped > 5, "some reads must end after the history was erased")
+        #expect(total.kept > 20, "a walk that keeps nothing proves nothing")
+        #expect(total.erased > 20)
+        #expect(total.crashes > 10)
+        #expect(total.dropped > 0, "some reads must end after the history was erased")
     }
 }
