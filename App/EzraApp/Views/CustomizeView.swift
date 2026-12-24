@@ -84,7 +84,7 @@ struct CustomizeView: View {
                 Section("Privacy") {
                     fact("Speech becomes text on this iPhone, and never leaves it.", "lock.fill")
                     fact(
-                        "The recording stays on this iPhone and is deleted once its text is ready. If the app is closed before that, it is kept for one day at most.",
+                        "The recording stays on this iPhone and is deleted once its text is ready. If there is no text yet, it is kept for one day at most, and the app deletes it the next time it runs after that.",
                         "waveform")
                     fact("The internet is used only to download models.", "arrow.down.circle")
                 }

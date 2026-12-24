@@ -60,10 +60,17 @@ struct SavedSoundCard: View {
                 )
                 : Text("First iOS prepares the model. Keep the app open until the text is there.")
         }
-        if dictation.requestId == sound.requestId, case .failed(let message) = dictation.phase {
-            return Text(message)
+        if dictation.requestId == sound.requestId {
+            switch dictation.phase {
+            case .failed(let message): return Text(message)
+            // The model works, so it is the text that could not be written.
+            case .finished: return Text(UserMessage.noRoomForText)
+            case .idle, .recording, .transcribing, .modelMissing, .microphoneDenied: break
+            }
         }
-        return Text("The app was closed before the text was ready. It is kept for one day at most.")
+        return Text(
+            "The app did not get to the end of the text. The recording is kept for one day at most, and the app deletes it the next time it runs after that."
+        )
     }
 
     private func length(of sound: SavedSound) -> String {

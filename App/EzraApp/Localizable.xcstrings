@@ -1008,7 +1008,7 @@
     "The app closed while it prepared this model, so it was not tried again." : {
 
     },
-    "The app was closed before the text was ready. It is kept for one day at most." : {
+    "The app did not get to the end of the text. The recording is kept for one day at most, and the app deletes it the next time it runs after that." : {
 
     },
     "The download goes on by itself once this iPhone is online." : {
@@ -1083,7 +1083,7 @@
     "The model is ready." : {
 
     },
-    "The recording stays on this iPhone and is deleted once its text is ready. If the app is closed before that, it is kept for one day at most." : {
+    "The recording stays on this iPhone and is deleted once its text is ready. If there is no text yet, it is kept for one day at most, and the app deletes it the next time it runs after that." : {
 
     },
     "The recording stays on this iPhone and is deleted once its text is ready. iOS shows an orange dot while the microphone is on." : {
