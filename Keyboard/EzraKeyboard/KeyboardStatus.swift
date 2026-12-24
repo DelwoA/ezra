@@ -49,6 +49,12 @@ enum KeyboardStatus: Equatable {
 
     /// - Parameter canOpenApp: false when the handoff is switched off or iOS refused it.
     func message(appName: String, canOpenApp: Bool) -> Message {
+        var message = text(appName: appName, canOpenApp: canOpenApp)
+        message.page = state?.page
+        return message
+    }
+
+    private func text(appName: String, canOpenApp: Bool) -> Message {
         switch self {
         case .noFullAccess:
             Message(
@@ -96,14 +102,13 @@ enum KeyboardStatus: Equatable {
     private static func message(for setup: StatusRecord.Setup?, appName: String) -> Message {
         switch setup {
         case .needsMicrophone:
-            Message(title: String(localized: "Allow the microphone in \(appName)"), page: .setup)
+            Message(title: String(localized: "Allow the microphone in \(appName)"))
         case .needsModel:
             Message(
                 title: String(localized: "Model not ready, open \(appName)"),
-                advice: String(localized: "Download a speech model there, or wait until it is ready."),
-                page: .models)
+                advice: String(localized: "Download a speech model there, or wait until it is ready."))
         case .ready, nil:
-            Message(title: String(localized: "Finish setup in \(appName)"), page: .setup)
+            Message(title: String(localized: "Finish setup in \(appName)"))
         }
     }
 
@@ -116,8 +121,7 @@ enum KeyboardStatus: Equatable {
         case .modelMissing:
             Message(
                 title: String(localized: "Model not ready, open \(appName)"),
-                advice: String(localized: "Download a speech model there, or wait until it is ready."),
-                page: .models)
+                advice: String(localized: "Download a speech model there, or wait until it is ready."))
         case .interrupted:
             Message(
                 title: String(localized: "Interrupted, tap to try again"),
@@ -129,8 +133,7 @@ enum KeyboardStatus: Equatable {
         case .outOfMemory:
             Message(
                 title: String(localized: "Not enough memory"),
-                advice: String(localized: "Close other apps, or use a smaller model."), tone: .error,
-                page: .models)
+                advice: String(localized: "Close other apps, or use a smaller model."), tone: .error)
         case .engineFailed:
             Message(
                 title: String(localized: "Transcription failed"),

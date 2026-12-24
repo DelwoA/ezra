@@ -622,6 +622,23 @@ import Testing
         #expect(HandoffLink.page(in: unknown, scheme: "test") == nil)
     }
 
+    // Bug: a message that names the app does not open it, or one that the app cannot solve does.
+    @Test(
+        arguments: [
+            (.needsSetup(nil), .setup),
+            (.needsSetup(.needsMicrophone), .setup),
+            (.needsSetup(.needsModel), .models),
+            (.failed(.modelMissing), .models),
+            (.failed(.outOfMemory), .models),
+            (.failed(.interrupted), nil),
+            (.hostSilent(wasCutOff: true), .setup),
+            (.hostSilent(wasCutOff: false), nil),
+            (.sessionOff, nil),
+        ] as [(DictationClient.State, AppPage?)])
+    func aStateLeadsToThePageThatSolvesIt(state: DictationClient.State, page: AppPage?) {
+        #expect(state.page == page)
+    }
+
     @Test func aRefusedHandoffEndsTheRequest() {
         let world = TwoProcesses()
         world.launchHost()

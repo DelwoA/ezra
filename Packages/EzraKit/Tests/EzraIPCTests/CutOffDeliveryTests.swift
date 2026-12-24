@@ -158,6 +158,29 @@ import Testing
         #expect(world.document == ["Hello"])
     }
 
+    // Bug: "Open the app for the text" only hides itself, or a tap on it gives the text up, also when iOS refuses to
+    // open the app.
+    @Test(arguments: [true, false])
+    func aTapOnTheMessageOpensTheAppAndKeepsTheText(isRefused: Bool) throws {
+        let id = try record()
+        world.host?.startedTranscribing(id, wasCutOff: true, now: world.now)
+        world.setSession(expiresAt: nil)
+        world.losesSignals = true
+        world.wait(4)
+        let page = try #require(world.refresh().page)
+        world.client.dismissFailure(now: world.now)
+        #expect(world.client.link(to: page) != nil)
+        if isRefused { world.client.handoffFailed(now: world.now) }
+        // The app comes to the front, by the tap or by hand.
+        world.wait(5)
+        world.losesSignals = false
+        world.readIntent()
+        world.host?.complete(id, text: "Hello", now: world.now)
+        world.showKeyboard()
+        #expect(world.document == ["Hello"])
+        #expect(world.client.wasCutOff)
+    }
+
     // Bug: the keyboard sends the user to the app for a text that died with it.
     @Test func anAppThatDiesBeforeItReportsTheCutHasNothing() throws {
         _ = try record()

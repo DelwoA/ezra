@@ -30,6 +30,19 @@ public final class DictationClient {
             case .needsSetup, .sessionOff, .ready, .resultWaiting, .hostSilent, .failed: false
             }
         }
+
+        /// The page of the app that helps with this state. Nil if opening the app solves nothing.
+        public var page: AppPage? {
+            switch self {
+            case .needsSetup(.needsModel), .failed(.modelMissing), .failed(.outOfMemory): .models
+            case .needsSetup: .setup
+            // Any page would do: the app finishes the text once it is in front.
+            case .hostSilent(wasCutOff: true): .setup
+            case .sessionOff, .ready, .preparing, .recording, .transcribing, .resultWaiting, .hostSilent,
+                .failed:
+                nil
+            }
+        }
     }
 
     public enum MicAction: Equatable, Sendable {
