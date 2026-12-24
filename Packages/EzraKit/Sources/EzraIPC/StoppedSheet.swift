@@ -136,7 +136,9 @@ public struct StoppedSheet: Equatable, Sendable {
 
     private func nextPage(_ state: DictationClient.State, _ stopped: StoppedDictation?) -> Page? {
         switch page?.subject {
-        case .inserted where stopped == nil && !state.isInProgress: return page
+        // Not even if a dictation has stopped: iOS can report the text while it is typed, and until that is done it still
+        // counts as one that waits.
+        case .inserted where !state.isInProgress: return page
         case .dictation(let shown) where shown.requestId == stopped?.requestId:
             guard var page, let stopped else { return nil }
             // A question that changes under the finger is none. What has arrived waits for the answer.

@@ -252,20 +252,24 @@ import Testing
         let world = TwoProcesses()
         var sheet = StoppedSheet()
         var alarms = 0
+        /// iOS reports the new text before it is all in, and the keyboard looks at the files again.
+        var looksWhileTyping = false
+
+        init() {
+            world.whileTyping = { [unowned self] in
+                let isAlarming = sheet.inserted(
+                    isNews: world.client.stoppedByItself,
+                    length: world.client.recordedLength(now: world.now), now: world.now)
+                if isAlarming { alarms += 1 }
+                if looksWhileTyping { look() }
+            }
+        }
 
         func look() {
             let field = world.field
             if !sheet.letsTextIn { world.field = nil }
-            let typed = world.document.count
-            let wasNews = { [world] in world.client.stoppedByItself }
             world.refresh()
             world.field = field
-            if world.document.count > typed,
-                sheet.inserted(
-                    isNews: wasNews(), length: world.client.recordedLength(now: world.now), now: world.now)
-            {
-                alarms += 1
-            }
             if sheet.follow(world.client.state, world.client.stopped, now: world.now) { alarms += 1 }
         }
 
@@ -300,8 +304,11 @@ import Testing
     }
 
     // Bug: a call ends the recording, and the user learns nothing, learns it twice, or the next touch types a letter.
-    @Test func aCallSaysThatTheTextIsIn() throws {
+    // Or iOS reports the text while it is typed, and the keyboard takes its own look at the files for the end of the news.
+    @Test(arguments: [true, false])
+    func aCallSaysThatTheTextIsIn(looksWhileTyping: Bool) throws {
         let screen = Screen()
+        screen.looksWhileTyping = looksWhileTyping
         let id = screen.record()
         screen.world.host?.startedTranscribing(id, wasCutOff: true, now: screen.world.now)
         screen.pass(1)

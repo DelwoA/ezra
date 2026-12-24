@@ -16,6 +16,8 @@ final class TwoProcesses {
     /// Everything the keyboard typed, in order.
     private(set) var document: [String] = []
     private(set) var opened: [HandoffLink] = []
+    /// Called while the keyboard types a text by itself. iOS may report the change before `insertText` returns.
+    var whileTyping: () -> Void = {}
 
     private(set) var client: DictationClient
     private(set) var host: HostSession?
@@ -163,7 +165,11 @@ final class TwoProcesses {
 
     @discardableResult
     func refresh() -> DictationClient.State {
-        if let link = client.refresh(field: field, now: now, insert: { document.append($0) }) {
+        let link = client.refresh(field: field, now: now) {
+            whileTyping()
+            document.append($0)
+        }
+        if let link {
             opened.append(link)
         }
         // After the tick they may stay, because the host has removed them by then. And once a dictation has stopped, the
