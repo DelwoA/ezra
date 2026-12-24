@@ -491,6 +491,7 @@ jobs:
 ```
 
 - CI uses no secrets and only GitHub-hosted runners. A self-hosted runner on a public repository would run code from any fork.
+- A second workflow, `ui-tests`, runs `scripts/ui-tests.sh` on the same image. It starts by hand for a branch (`gh workflow run ui-tests.yml --ref <branch>`, with `-f tests="..."` for some of them) and by itself only when the workflow or the script changes. It is not a required check, because it takes much longer than `verify`. The tests run there and not on a developer's Mac, where a Simulator beside other work needs too much memory.
 - The `xcode-27` image has only iOS 27 Simulators. M1 adds a job on `macos-15`, which has iOS 18 Simulators, to test the oldest version we support. That image has Xcode 26, so the code must also build there.
 
 ### 9.3 Real verification
