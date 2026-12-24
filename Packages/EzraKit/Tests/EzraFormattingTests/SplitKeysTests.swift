@@ -101,7 +101,7 @@ import Testing
         }
     }
 
-    /// Catches two keys that light up together, and a twin that nobody has planned.
+    /// Catches two keys that light up together, a twin that nobody has planned, and a twin that opens a Row.
     @Test func twinsHaveAPlaceEach() {
         for layout in Self.layouts {
             let slots = Self.slots(of: layout, width: 692)
@@ -112,6 +112,8 @@ import Testing
                     == (isLetters ? [.character("g"), .character("v")] : []) + [.space])
             // The second one is on the right, where the UI tests look for it.
             #expect(slots.filter(\.place.isSecond).allSatisfy { $0.frame.minX > 346 })
+            // When the keys move under an open Row, the finger goes on as one on the first twin, whichever it held.
+            #expect(slots.filter(\.place.isSecond).allSatisfy { layout.menu(for: $0.key) == nil })
         }
         // One of each, so the first is the only one.
         let undivided = KeyLayout.qwerty(.letters, showsGlobe: true).slots(
