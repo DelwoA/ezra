@@ -115,7 +115,7 @@ To iOS, a drop of water is a finger like any other, and nothing says "wet". So a
 What no keyboard can repair: a touch that the screen does not report, a finger whose place the water has moved far, and a drop that looks like a short tap. So Ezra does not promise that typing works in the rain. Three limits of these rules:
 
 - A drop that stays on delete deletes like a held finger, after about two seconds whole words, until another finger lands on a key or the drop goes. One that goes at once takes one character.
-- The suggested words and the emoji are not keys. A tap on one of them does not stop a drop on delete.
+- The suggested words, the emoji and the cards of the clipboard are not keys. A tap on one of them does not stop a drop on delete.
 - A drop that rests on 123 opens the bar of symbols, and the next tap goes to the bar and not to a key.
 
 ### Emoji
