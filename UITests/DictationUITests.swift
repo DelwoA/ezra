@@ -390,6 +390,7 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertTrue(report.label.contains("1. Drafts on"), report.label)
         XCTAssertNotNil(report.label.firstMatch(of: /Drafts: [1-9].*, failed 0/), report.label)
         XCTAssertTrue(report.label.contains("Audio up to 3 s: one draft "), report.label)
+        XCTAssertNotNil(report.label.firstMatch(of: /Longest gap in the sound: [0-9]/), report.label)
 
         // Without live words, to compare. The app keeps running, because the report ends with it.
         app.navigationBars.buttons.firstMatch.tap()
@@ -422,10 +423,14 @@ final class DictationUITests: KeyboardTestCase {
 
         setSwitch("live-words-switch", isOn: true)
 
-        // The numbers end with the app.
+        // The list ends with the app. What the last dictation cost is in a file.
         openLiveWordsTest()
         XCTAssertFalse(report.exists)
-        screenshot("page-live-words-test-empty")
+        let last = app.staticTexts["live-words-before-this-start"]
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        XCTAssertTrue(last.label.contains("It was over before the app ended"), last.label)
+        XCTAssertNotNil(last.label.firstMatch(of: /Processor: highest [0-9]+ % of one core/), last.label)
+        screenshot("page-live-words-test-after-a-start")
     }
 
     /// The app is in front already, so its link leads nowhere. Catches a message that waits for a return that never

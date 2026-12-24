@@ -156,16 +156,19 @@ final class DictationController {
             return try await transcribe(audio)
         }
         modelIsFree = processor.modelIsFree
+        let cost = liveWordsTest.measureCost()
         var recorded: Duration?
         defer {
             processor.cancel()
+            cost.finish()
             endBackgroundTime()
             session.endUse()
         }
         do {
             try session.beginUse()
-            let recording = try await record(into: processor, report: report)
+            let recording = try await record(into: processor, cost: cost, report: report)
             recorded = recording.duration
+            cost.recordingEnded()
             // People tap Stop and swipe back at once. Without a session, this gives the work some time.
             backgroundTime = BackgroundTime("transcription")
             phase = .transcribing
@@ -175,7 +178,8 @@ final class DictationController {
             phase = .finished(reachedLimit: recording.end == .limit)
             report(.finished(text: dictation.text))
             addToLiveWordsTest(
-                processor, recorded: recording.duration, textAfterTick: dictation.latency, heatBefore: heat)
+                processor, cost: cost, recorded: recording.duration, textAfterTick: dictation.latency,
+                heatBefore: heat)
         } catch is CancellationError {
             phase = .idle
             report(.cancelled)
@@ -184,13 +188,14 @@ final class DictationController {
             phase = .failed(message: UserMessage.text(for: error))
             report(.failed(UserMessage.failure(for: error)))
             if let recorded {
-                addToLiveWordsTest(processor, recorded: recorded, textAfterTick: nil, heatBefore: heat)
+                addToLiveWordsTest(
+                    processor, cost: cost, recorded: recorded, textAfterTick: nil, heatBefore: heat)
             }
         }
     }
 
     private func record(
-        into processor: DictationProcessor, report: @escaping (Report) -> Void
+        into processor: DictationProcessor, cost: DictationCostRecorder, report: @escaping (Report) -> Void
     ) async throws -> Recording {
         // A stream instead of a task for each update, so that updates stay in order.
         let (updates, continuation) = AsyncStream.makeStream(of: RecordingUpdate.self)
@@ -209,6 +214,7 @@ final class DictationController {
         }
         return try await recorder.record {
             processor.append($0.samples)
+            cost.heard(recorded: $0.duration)
             continuation.yield($0)
         }
     }
@@ -294,8 +300,8 @@ final class DictationController {
 
     /// Call after the report of the text has gone out. Dictations without drafts are there to compare.
     private func addToLiveWordsTest(
-        _ processor: DictationProcessor, recorded: Duration, textAfterTick: Duration?,
-        heatBefore: ProcessInfo.ThermalState
+        _ processor: DictationProcessor, cost: DictationCostRecorder, recorded: Duration,
+        textAfterTick: Duration?, heatBefore: ProcessInfo.ThermalState
     ) {
         liveWordsTest.add(
             .init(
@@ -303,7 +309,7 @@ final class DictationController {
                 drafts: processor.draftSummary, textAfterTick: textAfterTick, heatBefore: heatBefore,
                 heatAfter: ProcessInfo.processInfo.thermalState,
                 isLowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled, memory: .current,
-                highestMemory: ProcessMemory.highest))
+                highestMemory: ProcessMemory.highest, cost: cost.finish()))
     }
 
     // MARK: Waiting for the app or the user

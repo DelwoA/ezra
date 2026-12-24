@@ -36,6 +36,10 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] The [live words test](#how-to-run-the-live-words-test) ran once, and the result is in `docs/device-runs/`. It says what live words cost on that iPhone, and does not block a release.
 
+**A long dictation**
+
+- [ ] With live words on, speak for 5 minutes behind another app, and then once with the phone locked after the first words. Both give their text, and the live words test page shows less than 50 % of one core over 60 seconds. If Ezra was closed, the page says under "Before the app was opened" how far it came. Then look for the reason in the crash reports before anything else, with the `device-proof` skill.
+
 **Live words**
 
 - [ ] Dictate in Notes and in Messages, in light and in dark mode, upright and on its side, and once at the largest text size. The words are easy to read, nothing jumps, and nothing overlaps.
@@ -177,7 +181,7 @@ The test shows whether this iPhone is fast enough for live words, also behind an
 3. Go to Notes. Dictate the same sentences, about 20 seconds long, three times.
 4. Turn Live words on again, and dictate the same sentences in Notes three more times. Do not close Ezra in between, because that drops the numbers.
 5. Still with live words on, speak for a minute without a pause, and then once for 5 minutes. You can read a text aloud.
-6. In Customize, under For testing, open Live words test, tap Copy result, and send the text. It holds times, numbers, error codes, the iPhone model and versions, and nothing that you said. It has room for the last ten dictations.
+6. In Customize, under For testing, open Live words test, tap Copy result, and send the text. It holds times, numbers, error codes, the iPhone model and versions, and nothing that you said. It has room for the last ten dictations. If iOS closed Ezra in the middle of one, its last numbers are below the list, under "Before the app was opened". Copy them before the next dictation, which replaces them.
 7. For the battery: write down the percentage, dictate five times for a minute with live words on, and write it down again. Then the same with live words off.
 
 | Question | Good enough |
@@ -188,6 +192,8 @@ The test shows whether this iPhone is fast enough for live words, also behind an
 | Does the tick wait for a draft? | "Stopping a draft ... at the tick": at most 0.15 s |
 | Does the text come later? | "Text after the tick": at most 0.2 s more than for the same sentences with live words off |
 | Heat | Never "serious" in the 5 minutes |
+| Could iOS end Ezra for too much work? | "Processor": at most 50 % of one core over 60 s. iOS has ended other apps at 80 % |
+| Does sound arrive all the time? | "Longest gap in the sound": at most 0.3 s |
 | Memory | "used": at most 30 MB more than with live words off |
 
 The other lines and the battery have no mark. "Highest since the app started" includes loading the model. Record the result with the `device-proof` skill.

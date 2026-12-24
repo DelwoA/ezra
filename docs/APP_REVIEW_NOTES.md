@@ -27,7 +27,7 @@ Copy this section into "Notes" in App Store Connect.
 >
 > **Live words.** While the user dictates, the keyboard shows the words that the speech model has understood so far. The model runs on the iPhone and works only on the dictation that the user started. The words are only shown: when the user taps the check mark, the final text is inserted and nothing else. They are in the folder that the app shares with its keyboard until the recording ends. The switch "Live words" in Customize turns them off. The microphone does not stay on any longer because of them.
 >
-> **The live words test.** Customize also has a page called "Live words test". It is there to find out whether an iPhone is fast enough for live words. The page shows times, memory use and heat for the last ten dictations, with live words on or off, and no words. The numbers are gone when the app closes.
+> **The live words test.** Customize also has a page called "Live words test". It is there to find out whether an iPhone is fast enough for live words. The page shows times, memory use and heat for the last ten dictations, with live words on or off, and no words. The list is gone when the app closes. Only the numbers of the last dictation stay in the app, until the next one.
 >
 > **Network.** The app uses the network for one thing: downloading the models that the user chooses, from Hugging Face. The keyboard makes no network requests. There is no account, no analytics and no advertising.
 >

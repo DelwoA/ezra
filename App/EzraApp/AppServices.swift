@@ -22,7 +22,7 @@ final class AppServices {
     /// Nil if its files cannot be made or read, as on a full phone. A page for testing must not keep the app from
     /// starting.
     let languageModelTester: LanguageModelTester?
-    let liveWordsTest = LiveWordsTest()
+    let liveWordsTest: LiveWordsTest
     let onboarding: Onboarding
     /// iOS does not report a change, so this is read again whenever the app comes to the screen.
     private(set) var microphone = MicrophoneSource.permission
@@ -77,6 +77,7 @@ final class AppServices {
             }
         #endif
         session = SessionController(microphone: source, timeout: settings.sessionTimeout.duration)
+        liveWordsTest = LiveWordsTest(file: support.appending(path: "LiveWordsTest/last-dictation.json"))
         dictation = DictationController(
             session: session, engine: speech, settings: settings, library: library, glossary: glossary,
             liveWordsTest: liveWordsTest, needsMicrophone: needsMicrophone)

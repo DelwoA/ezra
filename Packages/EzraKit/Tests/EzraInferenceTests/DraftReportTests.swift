@@ -84,6 +84,25 @@ import Testing
                 """)
     }
 
+    /// Catches the two numbers that say how close iOS is to ending the app, missing from the text that we get back.
+    @Test func whatADictationCostStandsBelowIt() {
+        var meter = CostMeter(DictationCost(app: "0.1.0 (6)", startedAt: .distantPast))
+        meter.heard(recorded: .milliseconds(100), at: .milliseconds(100))
+        for second in [0, 60] {
+            meter.read(
+                processor: .seconds(second / 3), memory: nil, highestMemory: nil, at: .seconds(second))
+        }
+        var entry = entry(nil)
+        entry.cost = meter.cost
+        #expect(
+            report(entry).text.hasSuffix(
+                """
+                highest since the app started 455.0 MB
+                   Processor: highest 33 % of one core over 60 s
+                   Longest gap in the sound: 59.90 s
+                """))
+    }
+
     /// Catches a page without numbers for somebody who dictates only inside the app.
     @Test func withoutAnotherAppTheDraftsInTheAppCount() {
         var summary = DraftSummary()

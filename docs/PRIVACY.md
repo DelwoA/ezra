@@ -21,7 +21,7 @@ Last updated: 24 December 2026. It covers the Ezra app, its keyboard and its Liv
 | Glossary and settings | Kept until you change them or delete the app. They can be part of your own iPhone backup. |
 | Models | Speech models are kept until you delete them in Models, and the language model until you delete it on its test page. Deleting the app deletes them all. They are not backed up. |
 | The language model test | Runs only when you tap Test here in Customize. It uses six sentences that are part of the app, and nothing that you dictated or typed. The last result stays in the app until the next test. It goes nowhere unless you copy it. |
-| The live words test | A page in Customize that shows how long the last ten dictations took, the memory and the heat, with live words and without them. No words are shown there. The numbers are gone when the app closes, and go nowhere unless you copy them. |
+| The live words test | A page in Customize that shows how long the last ten dictations took, the memory and the heat, with live words and without them. No words are shown there. The list is gone when the app closes. The numbers of the last dictation alone (its start, its length, processor time, memory and the longest gap in the sound) stay in a file in the app until the next dictation, so that they can still be read if iOS closes the app in the middle. Nothing goes anywhere unless you copy it. |
 
 ## When Ezra uses the internet
 

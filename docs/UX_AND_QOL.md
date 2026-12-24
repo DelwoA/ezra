@@ -341,6 +341,8 @@ A diagnostic for TestFlight, not a feature. It is in Customize, under "For testi
 - For each dictation it shows how long it was, how many drafts ran and failed, how long they took, how far behind the voice their words were, how long a running draft took to stop, how long the text took after the tick, heat and memory.
 - "Copy result" copies the list as text. It is in English on every phone, like the keyboard test, and it never holds a word that was said.
 - The list is kept in memory only. It is gone when the app closes.
+- It also shows how close iOS was to ending the app: the highest processor use over 60 seconds, and the longest gap between two pieces of sound. iOS ended another app after 48 seconds of work within 60, which is 80 %.
+- These numbers of the last dictation are written to a small file once a second. If iOS ends the app in the middle, the page shows them under "Before the app was opened", with how long the recording was by then and what the app was doing.
 
 ## Onboarding
 

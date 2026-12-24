@@ -20,3 +20,8 @@ extension ProcessInfo.ThermalState {
         }
     }
 }
+
+extension Duration {
+    var inTenths: String { String(format: "%.1f s", self / .seconds(1)) }
+    var inHundredths: String { String(format: "%.2f s", self / .seconds(1)) }
+}
