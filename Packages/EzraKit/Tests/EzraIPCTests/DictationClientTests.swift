@@ -287,7 +287,7 @@ import Testing
         world.wait(3)
         #expect(world.refresh().isInProgress, "three seconds of silence can still be a lost signal")
         world.wait(1)
-        #expect(world.refresh() == .hostSilent)
+        #expect(world.refresh() == .hostSilent(wasCutOff: false))
         guard case .open = world.tapMic() else {
             return #expect(Bool(false), "a new dictation opens the app")
         }
@@ -301,7 +301,7 @@ import Testing
         world.wait(5)
         world.restartKeyboard()
         world.wait(5)
-        #expect(world.refresh() == .hostSilent)
+        #expect(world.refresh() == .hostSilent(wasCutOff: false))
         world.wait(30)
         world.finishRecording()
         world.restartKeyboard()

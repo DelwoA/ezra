@@ -197,6 +197,7 @@ If a dictation cannot start or has failed, the bar above the keys says so in a f
 | The same, and more than 10 minutes later or in another field | "Insert", as for any text that waits, for up to one day. The message comes after the tap | Starts a new dictation, and the text that waited is gone |
 | Result waiting | Keys, "Insert" beside two words, or "Again?" if it may already be in the text. In a field without words, "Insert last" or "Insert again?" | Starts recording |
 | App stopped answering | "Session ended, tap the mic" | Starts again |
+| The same after a recording that stopped early, before its text was there | "Open Ezra for the text", because the app may still have the sound | Starts again, and what was said is gone |
 | Failed | The reason in a few words | Tries again |
 
 The waveform and the light behind it move only when real audio arrives, so a dead microphone never looks alive.

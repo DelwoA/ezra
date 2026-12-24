@@ -18,7 +18,10 @@ public final class DictationClient {
         case resultWaiting(mayBeInserted: Bool)
         /// The host stopped answering in the middle. iOS may have closed it or only paused it, and the keyboard
         /// cannot tell which. Opening the app finishes the text if it still can.
-        case hostSilent
+        ///
+        /// `wasCutOff` is true if the recording ended before the user stopped it. The app may then still have the sound,
+        /// and a new dictation would throw it away.
+        case hostSilent(wasCutOff: Bool)
         case failed(StatusRecord.Failure)
 
         public var isInProgress: Bool {
@@ -397,7 +400,8 @@ public final class DictationClient {
         if status.phase.isInProgress {
             let lastSign = max(status.updatedAt, watchingSince)
             guard now.timeIntervalSince(lastSign) < Self.hostSilenceLimit else {
-                return memory.isFailureDismissed(of: intent.requestId) ? nil : .hostSilent
+                return memory.isFailureDismissed(of: intent.requestId)
+                    ? nil : .hostSilent(wasCutOff: status.wasCutOff == true)
             }
         }
         switch status.phase {

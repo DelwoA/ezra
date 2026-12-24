@@ -115,6 +115,9 @@
     "Interrupted, tap to try again" : {
 
     },
+    "It finishes what you said. A new dictation would replace it." : {
+
+    },
     "It is not signed, so it cannot reach the app." : {
 
     },
@@ -167,6 +170,9 @@
 
     },
     "Objects" : {
+
+    },
+    "Open %@ for the text" : {
 
     },
     "Open %@ to arm the mic" : {

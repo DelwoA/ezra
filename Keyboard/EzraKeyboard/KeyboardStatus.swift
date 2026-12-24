@@ -80,10 +80,15 @@ enum KeyboardStatus: Equatable {
                 advice: mayBeInserted
                     ? String(localized: "It may already be in your text. Check before you insert it.") : nil,
                 tone: .neutral)
-        case .dictation(.hostSilent):
-            Message(
-                title: String(localized: "Session ended, tap the mic"),
-                advice: String(localized: "Open \(appName) to finish the text, or tap to start again."))
+        case .dictation(.hostSilent(let wasCutOff)):
+            // A tap on the microphone would throw away what was said before a call.
+            wasCutOff
+                ? Message(
+                    title: String(localized: "Open \(appName) for the text"),
+                    advice: String(localized: "It finishes what you said. A new dictation would replace it."))
+                : Message(
+                    title: String(localized: "Session ended, tap the mic"),
+                    advice: String(localized: "Open \(appName) to finish the text, or tap to start again."))
         case .dictation(.failed(let failure)): Self.message(for: failure, appName: appName)
         }
     }

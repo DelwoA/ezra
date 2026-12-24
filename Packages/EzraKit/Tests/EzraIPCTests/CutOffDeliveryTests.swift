@@ -139,12 +139,39 @@ import Testing
 
     // MARK: Crashes and lost signals
 
+    // Bug: the keyboard says "tap the mic" while the paused app still has the sound, and that tap throws it away.
+    @Test(arguments: [true, false])
+    func aPausedAppStillHasTheText(isSameProcess: Bool) throws {
+        let id = try record()
+        world.host?.startedTranscribing(id, wasCutOff: true, now: world.now)
+        world.setSession(expiresAt: nil)
+        world.losesSignals = true
+        world.refresh()
+        world.hideKeyboard()
+        world.wait(3 * 60)
+        if isSameProcess { world.showKeyboard() } else { world.restartKeyboard() }
+        world.wait(4)
+        #expect(world.refresh() == .hostSilent(wasCutOff: true))
+        // The user opens the app, which goes on where it was.
+        world.host?.complete(id, text: "Hello", now: world.now)
+        world.refresh()
+        #expect(world.document == ["Hello"])
+    }
+
+    // Bug: the keyboard sends the user to the app for a text that died with it.
+    @Test func anAppThatDiesBeforeItReportsTheCutHasNothing() throws {
+        _ = try record()
+        world.killHost()
+        world.wait(4)
+        #expect(world.refresh() == .hostSilent(wasCutOff: false))
+    }
+
     @Test func theHostDiesBeforeTheText() throws {
         let id = try record()
         world.host?.startedTranscribing(id, wasCutOff: true, now: world.now)
         world.killHost()
         world.wait(4)
-        #expect(world.refresh() == .hostSilent)
+        #expect(world.refresh() == .hostSilent(wasCutOff: true))
         world.launchHost()
         #expect(world.host?.status.wasCutOff == nil, "there is no text to explain")
         world.client.dismissFailure(now: world.now)
