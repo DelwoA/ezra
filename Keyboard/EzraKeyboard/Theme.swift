@@ -54,6 +54,17 @@ enum Theme {
     static let tool = UIColor(Palette.ink, opacity: 0.07, inLight: 0.07)
     static let toolPressed = UIColor(Palette.ink, opacity: 0.16, inLight: 0.16)
     static let toolEdge = UIColor(Palette.ink, opacity: 0.12, inLight: 0.12)
+    /// The same on the sheet of a stopped dictation, where they are all there is to see. In light, they are nearly white.
+    static let sheetTool = UIColor(Palette.edgeLight, opacity: 0.1, inLight: 0.6)
+    static let sheetToolPressed = UIColor(Palette.ink, opacity: 0.2, inLight: 0.16)
+    static let sheetEdge = UIColor(Palette.ink, opacity: 0.2, inLight: 0.2)
+    /// The bright button is as bright as Shift while it is on.
+    static let brightPressed = UIColor(.init(dark: Palette.keyPressed.light, light: Palette.keyPressed.light))
+    static let brightShadow = UIColor(Palette.shadow, opacity: 0, inLight: 0.2)
+    static let mainShadow = UIColor(
+        .init(dark: Palette.accentGlow.dark, light: Palette.shadow.light), opacity: 0.4, inLight: 0.16)
+    /// A bar whose sound is not a text yet.
+    static let barEmpty = UIColor(Palette.ink, opacity: 0.22, inLight: 0.22)
     /// Between two words above the keys.
     static let wordLine = UIColor(Palette.ink, opacity: 0.14, inLight: 0.14)
     /// Under a word that corrects what was typed.

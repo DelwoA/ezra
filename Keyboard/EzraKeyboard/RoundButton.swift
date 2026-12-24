@@ -14,6 +14,8 @@ final class RoundButton: UIControl {
     var look: Look { didSet { if look != oldValue { update() } } }
     var symbol: String { didSet { if symbol != oldValue { updateSymbol() } } }
     var color: UIColor { didSet { if color != oldValue { icon.tintColor = color } } }
+    /// Asked when a finger lands. False lets the whole touch pass without an effect.
+    var acceptsTouch: () -> Bool = { true }
     /// A green dot at the top right.
     var hasDot = false { didSet { dot.isHidden = !hasDot } }
     /// A spinner in place of the symbol.
@@ -61,6 +63,10 @@ final class RoundButton: UIControl {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        acceptsTouch() && super.beginTracking(touch, with: event)
+    }
 
     override var isHighlighted: Bool {
         didSet {

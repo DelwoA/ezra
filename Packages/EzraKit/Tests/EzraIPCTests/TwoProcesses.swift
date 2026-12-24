@@ -42,7 +42,10 @@ final class TwoProcesses {
     /// Signals wait here until `deliverSignals`, as they do between real processes.
     private final class Signals {
         var toHost: [DarwinNotification.Kind] = []
+        var probeCount = 0
     }
+    /// All probes that the keyboard has sent.
+    var probeCount: Int { signals.probeCount }
 
     init(isHandoffEnabled: Bool = true) {
         self.isHandoffEnabled = isHandoffEnabled
@@ -59,7 +62,11 @@ final class TwoProcesses {
         DictationClient(
             store: KeyboardStore(directory: directory.appending(path: "ipc")),
             privateDirectory: directory.appending(path: "private"), urlScheme: "test",
-            isHandoffEnabled: isHandoffEnabled, post: { signals.toHost.append($0) })
+            isHandoffEnabled: isHandoffEnabled,
+            post: {
+                signals.toHost.append($0)
+                if $0 == .probe { signals.probeCount += 1 }
+            })
     }
 
     // MARK: Processes
@@ -159,10 +166,14 @@ final class TwoProcesses {
         if let link = client.refresh(field: field, now: now, insert: { document.append($0) }) {
             opened.append(link)
         }
-        // After the tick they may stay, because the host has removed them by then.
-        if client.words != nil, client.state != .transcribing {
+        // After the tick they may stay, because the host has removed them by then. And once a dictation has stopped, the
+        // keyboard says so and shows them on purpose.
+        if client.words != nil, client.state != .transcribing, client.stopped == nil {
             let updatedAt = (try? keyboardStore.readStatus())??.updatedAt ?? .distantPast
-            #expect(abs(now.timeIntervalSince(updatedAt)) < 3.5, "these are the words of a dead host")
+            let heardAt = (try? keyboardStore.readMeter())??.writtenAt ?? .distantPast
+            #expect(
+                [updatedAt, heardAt].contains { abs(now.timeIntervalSince($0)) < 3.5 },
+                "these are the words of a dead host")
         }
         return client.state
     }
@@ -208,6 +219,17 @@ final class TwoProcesses {
         try? hostStore.writeMeter(level)
         try? FileManager.default.setAttributes(
             [.modificationDate: now], ofItemAtPath: directory.appending(path: "ipc/meter.bin").path)
+    }
+
+    /// Sound for so long, and the keyboard looks all the time.
+    func speak(_ seconds: TimeInterval) {
+        for _ in 0..<Int(seconds * 5) {
+            wait(0.2)
+            if savesSound { sounds.append(requestId!, seconds: 0.2, at: now) }
+            hear()
+            runHost()
+            refresh()
+        }
     }
 
     /// The host heard something. The keyboard has not looked yet.

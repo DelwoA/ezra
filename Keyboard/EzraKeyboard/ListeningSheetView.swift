@@ -10,8 +10,8 @@ import UIKit
 final class ListeningSheetView: UIView {
     enum Content: Equatable {
         case starting
-        /// The first audio has arrived.
-        case listening(elapsed: TimeInterval)
+        /// The first audio has arrived. `isQuiet`: for a moment, none came any more.
+        case listening(elapsed: TimeInterval, isQuiet: Bool)
         case transcribing
     }
 
@@ -21,6 +21,11 @@ final class ListeningSheetView: UIView {
         case releaseToCancel
     }
 
+    /// Asked when a finger lands on one of the buttons. Right after the sheet has taken the place of another one, the finger
+    /// may have been on its way to that one.
+    var acceptsTouch: () -> Bool = { true } {
+        didSet { for button in [cancelButton, doneButton] { button.acceptsTouch = acceptsTouch } }
+    }
     /// A finger landed on one of the buttons.
     var onTouchDown: ((KeyboardFeedback.Event) -> Void)?
     var onCancel: (() -> Void)?
@@ -184,6 +189,11 @@ final class ListeningSheetView: UIView {
     /// The disc of the check mark, which starts as the microphone and ends as it.
     func doneFrame(in view: UIView) -> CGRect { doneButton.convert(doneButton.circle, to: view) }
 
+    /// The clock, from where it moves to the sheet that comes next. Nil if there is none.
+    func timeFrame(in view: UIView) -> CGRect? {
+        time.isHidden ? nil : time.convert(time.bounds, to: view)
+    }
+
     /// - Parameter frame: where the microphone was, in the given view.
     func morphDone(from frame: CGRect, in view: UIView) { doneButton.morph(from: frame, in: view) }
 
@@ -249,13 +259,7 @@ final class ListeningSheetView: UIView {
     func leave(completion: @escaping () -> Void) {
         let animator = Motion.stepBack(isInserted ? rest : self)
         guard isInserted else { return animator.addCompletion { _ in completion() } }
-        Motion.leave(0.21) { [self] in
-            words.alpha = 0
-            guard !Motion.isReduced else { return }
-            words.transform = CGAffineTransform(translationX: 0, y: -70).scaledBy(x: 0.94, y: 0.94)
-        } completion: {
-            completion()
-        }
+        Motion.rise(words, completion: completion)
     }
 
     // MARK: State and loudness
@@ -299,20 +303,25 @@ final class ListeningSheetView: UIView {
         title.text = text
         var elapsed: TimeInterval?
         var isWorking = false
+        var isSilent = true
         switch content {
         case .starting: title.textColor = Theme.mutedText
-        case .listening(let time):
+        case .listening(let time, let isQuiet):
             elapsed = time
+            isSilent = isQuiet
             title.textColor = Theme.secondaryText
         case .transcribing:
             isWorking = true
             title.textColor = Theme.accentText
         }
 
-        if elapsed == nil {
+        if isSilent {
             waveform.rest()
             light(up: 0, over: 0.35)
         }
+        // Nobody listens, so nothing says so. The clock keeps its place and stands.
+        let titleAlpha: CGFloat = elapsed != nil && isSilent ? 0 : 1
+        if title.alpha != titleAlpha { Motion.ease(0.16) { self.title.alpha = titleAlpha } }
         waveform.isDim = elapsed == nil
         time.isHidden = elapsed == nil
         if let elapsed { show(elapsed: elapsed) }
@@ -333,11 +342,8 @@ final class ListeningSheetView: UIView {
     }
 
     private func show(elapsed: TimeInterval) {
-        let seconds = max(0, Int(elapsed))
-        time.text = String(format: "%d:%02d", seconds / 60, seconds % 60)
+        time.text = elapsed.clock
         time.textColor = elapsed >= DictationLimit.warning ? Theme.warning : Theme.text
-        let spoken = Duration.seconds(seconds).formatted(
-            .units(allowed: [.minutes, .seconds], width: .wide))
-        time.accessibilityLabel = String(localized: "Recording, \(spoken)")
+        time.accessibilityLabel = String(localized: "Recording, \(elapsed.spoken)")
     }
 }

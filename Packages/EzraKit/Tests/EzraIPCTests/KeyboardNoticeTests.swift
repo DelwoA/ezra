@@ -41,7 +41,9 @@ import Testing
         #expect(notice.expire(now: start + 4) == .explanation)
     }
 
-    @Test(arguments: [DictationClient.State.preparing, .recording(since: .distantPast), .transcribing])
+    @Test(arguments: [
+        DictationClient.State.preparing, .recording(since: .distantPast), .stopped, .transcribing,
+    ])
     mutating func aDictationClearsEveryMessage(state: DictationClient.State) {
         notice.explain(now: start)
         notice.follow(state, now: start)

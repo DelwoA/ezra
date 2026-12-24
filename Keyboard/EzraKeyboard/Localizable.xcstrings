@@ -73,6 +73,9 @@
     "Allow the microphone in Settings" : {
 
     },
+    "Asks once more" : {
+
+    },
     "Cancel" : {
 
     },
@@ -154,16 +157,10 @@
     "Food" : {
 
     },
-    "Get text" : {
+    "From your last dictation" : {
 
     },
     "Get the text" : {
-
-    },
-    "Get the text of your last dictation" : {
-
-    },
-    "Gets the text of your last dictation" : {
 
     },
     "Glossary" : {
@@ -179,9 +176,6 @@
 
     },
     "Insert again?" : {
-
-    },
-    "Insert it, or tap the microphone again to dictate." : {
 
     },
     "Insert last" : {
@@ -217,9 +211,6 @@
     "It may already be in your text. Check before you insert it." : {
 
     },
-    "It may already be in your text. Insert it again, or tap the microphone again to dictate." : {
-
-    },
     "It starts recording. Swipe back and keep speaking." : {
 
     },
@@ -227,6 +218,9 @@
 
     },
     "Kept for %@, on this iPhone" : {
+
+    },
+    "Later" : {
 
     },
     "Letters" : {
@@ -271,6 +265,12 @@
     "Not enough memory" : {
 
     },
+    "Not recording yet" : {
+
+    },
+    "Not saved" : {
+
+    },
     "Nothing here yet." : {
 
     },
@@ -283,7 +283,10 @@
     "Only text and links are kept" : {
 
     },
-    "Open %@ for the text" : {
+    "Only the beginning is saved." : {
+
+    },
+    "Only the first %@ are saved." : {
 
     },
     "Open %@ to arm the mic" : {
@@ -292,7 +295,13 @@
     "Open %@ to finish the text, or tap to start again." : {
 
     },
+    "Open %@, and it writes the text" : {
+
+    },
     "Open Settings and allow it for %@." : {
+
+    },
+    "Opens %@" : {
 
     },
     "Opens the app" : {
@@ -316,7 +325,22 @@
     "Recently used" : {
 
     },
+    "Recording saved" : {
+
+    },
+    "Recording saved. Get the text" : {
+
+    },
+    "Recording stopped" : {
+
+    },
+    "Recording stopped at %@" : {
+
+    },
     "Recording stopped early" : {
+
+    },
+    "Recording stopped. Please say it again" : {
 
     },
     "Recording, %@" : {
@@ -329,9 +353,6 @@
 
     },
     "Say something" : {
-
-    },
-    "Says that a text still waits. The next tap starts recording." : {
 
     },
     "Session ended, tap the mic" : {
@@ -349,6 +370,12 @@
     "Shows other keys" : {
 
     },
+    "Shows the dictation that still waits" : {
+
+    },
+    "Shows the keys. Nothing is lost." : {
+
+    },
     "Slide to move" : {
 
     },
@@ -356,6 +383,9 @@
 
     },
     "Start a session there, then come back here." : {
+
+    },
+    "Start again" : {
 
     },
     "Starts recording" : {
@@ -370,13 +400,13 @@
     "Symbols" : {
 
     },
-    "Tap Get the text, and %@ writes it." : {
-
-    },
     "Tap the microphone to go on." : {
 
     },
     "Tap to open %@" : {
+
+    },
+    "Tap to show the keys" : {
 
     },
     "Tap to try again, closer to the microphone." : {
@@ -388,13 +418,19 @@
     "Test" : {
 
     },
-    "The app writes it from the saved recording" : {
+    "Text inserted" : {
 
     },
     "The clipboard needs Full Access." : {
 
     },
+    "The first %@ of your recording" : {
+
+    },
     "The history cannot be read now." : {
+
+    },
+    "The last %@ are missing." : {
 
     },
     "The last copy is marked as secret, so it is not kept" : {
@@ -403,10 +439,25 @@
     "The last copy is too long to keep" : {
 
     },
+    "The last words were" : {
+
+    },
+    "The rest is missing." : {
+
+    },
+    "The text of your last dictation" : {
+
+    },
     "This copy is no longer there" : {
 
     },
     "Text is ready" : {
+
+    },
+    "Throw away" : {
+
+    },
+    "Throw it away?" : {
 
     },
     "Throws the recording away" : {
@@ -474,13 +525,25 @@
     "What you said before that is in your text. Tap the microphone to go on." : {
 
     },
-    "What you said is saved" : {
+    "Writing what you said…" : {
 
     },
-    "What you said is saved there." : {
+    "Writing…" : {
 
     },
-    "Your last text still waits" : {
+    "Your last recording is saved" : {
+
+    },
+    "Your last text is still waiting" : {
+
+    },
+    "Your recording" : {
+
+    },
+    "Your recording is saved" : {
+
+    },
+    "Your text is ready" : {
 
     },
     "call" : {

@@ -3,8 +3,8 @@ import UIKit
 
 /// The middle of the bar: three places for words, always as wide as each other, with a thin line between them.
 ///
-/// Nothing moves when the words change. Only the words that are new fade in. Undo and a dictation that waits take the
-/// first place, and a message takes all three.
+/// Nothing moves when the words change. Only the words that are new fade in. Undo and a text that waits take the first
+/// place. A recording that waits takes more, and leaves the words what is left. A message takes all three.
 final class WordRow: UIView {
     var onTouchDown: (() -> Void)?
     var onWord: ((SuggestedWord) -> Void)?
@@ -13,8 +13,15 @@ final class WordRow: UIView {
     var hasPlaces = false { didSet { if hasPlaces != oldValue { update() } } }
     /// Nil until the first words are found, and where none fit, such as in the middle of a word.
     var suggestions: Suggestions? { didSet { if suggestions != oldValue { update() } } }
+    enum Offer {
+        /// In the first place.
+        case short
+        /// As wide as its words.
+        case wide
+    }
+
     /// Undo, or a dictation that waits. A message is none.
-    var hasOffer = false { didSet { if hasOffer != oldValue { update() } } }
+    var offer: Offer? { didSet { if offer != oldValue { update() } } }
     /// Something else needs the whole middle.
     var isCovered = false { didSet { if isCovered != oldValue { update() } } }
 
@@ -27,6 +34,8 @@ final class WordRow: UIView {
 
     private static let lineInset: CGFloat = 13
     private var showsPlaces: Bool { hasPlaces && !isCovered }
+    /// Beside a wide offer there is not always room for both words. The second one goes first.
+    private var hasRoomForSecond = true { didSet { if hasRoomForSecond != oldValue { update() } } }
 
     init(accessory: UIButton) {
         self.accessory = accessory
@@ -61,17 +70,28 @@ final class WordRow: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let first = CGRect(x: 0, y: 0, width: bounds.width / CGFloat(places.count), height: bounds.height)
-        for (index, place) in places.enumerated() {
-            place.frame = first.offsetBy(dx: CGFloat(index) * first.width, dy: 0)
+        var first = CGRect(x: 0, y: 0, width: bounds.width / CGFloat(places.count), height: bounds.height)
+        var wordWidth = first.width
+        var hasRoom = true
+        if showsPlaces, offer == .wide {
+            let wide = WideOffer(wanted: accessory.intrinsicContentSize.width + 4, in: bounds.width)
+            first.size.width = wide.width
+            wordWidth = (bounds.width - wide.width) / CGFloat(wide.wordCount)
+            hasRoom = wide.wordCount > 1
         }
-        for (index, line) in lines.enumerated() {
+        places[0].frame = first
+        for (index, place) in places.dropFirst().enumerated() {
+            place.frame = CGRect(
+                x: first.maxX + CGFloat(index) * wordWidth, y: 0, width: wordWidth, height: bounds.height)
+        }
+        for (line, place) in zip(lines, places.dropFirst()) {
             line.frame = CGRect(
-                x: CGFloat(index + 1) * first.width - 0.5, y: Self.lineInset, width: 1,
+                x: place.frame.minX - 0.5, y: Self.lineInset, width: 1,
                 height: bounds.height - 2 * Self.lineInset)
         }
+        hasRoomForSecond = hasRoom
         // The offer fills its place. Alone, or as a message, it is as wide as its words.
-        let isFirst = showsPlaces && hasOffer
+        let isFirst = showsPlaces && offer != nil
         let space = isFirst ? first.insetBy(dx: 2, dy: 0) : bounds
         let width = isFirst ? space.width : min(accessory.intrinsicContentSize.width, space.width)
         // Not the frame, which means nothing while a finger makes the button smaller.
@@ -82,12 +102,13 @@ final class WordRow: UIView {
     private func update() {
         guard !isHeld else { return }
         // The offer has an edge of its own.
-        lines[0].isHidden = !showsPlaces || hasOffer
-        lines[1].isHidden = !showsPlaces
-        let words = showsPlaces ? suggestions?.places(hasOffer: hasOffer) : nil
+        lines[0].isHidden = !showsPlaces || offer != nil
+        lines[1].isHidden = !showsPlaces || !hasRoomForSecond
+        let words = showsPlaces ? suggestions?.places(hasOffer: offer != nil) : nil
         for (index, place) in places.enumerated() {
             // Beside an offer, no word stands out.
-            place.show(words?[index], isBest: index == 1 && !hasOffer)
+            place.show(
+                index == 2 && !hasRoomForSecond ? nil : words?[index], isBest: index == 1 && offer == nil)
         }
         setNeedsLayout()
     }

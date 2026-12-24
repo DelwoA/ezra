@@ -19,13 +19,14 @@ enum Motion {
     /// The same easing for views.
     @discardableResult
     static func ease(
-        _ duration: TimeInterval, _ changes: @escaping () -> Void, completion: (() -> Void)? = nil
+        _ duration: TimeInterval, after delay: TimeInterval = 0, _ changes: @escaping () -> Void,
+        completion: (() -> Void)? = nil
     ) -> UIViewPropertyAnimator {
         let animator = UIViewPropertyAnimator(
             duration: isReduced ? min(duration, 0.1) : duration, controlPoint1: CGPoint(x: 0.22, y: 0.8),
             controlPoint2: CGPoint(x: 0.3, y: 1), animations: changes)
         if let completion { animator.addCompletion { _ in completion() } }
-        animator.startAnimation()
+        animator.startAnimation(afterDelay: isReduced ? 0 : delay)
         return animator
     }
 
@@ -48,6 +49,17 @@ enum Motion {
         animator.startAnimation()
     }
 
+    /// Words that are in the text field now go up, to where they are.
+    static func rise(_ words: UIView, completion: @escaping () -> Void) {
+        leave(0.21) {
+            words.alpha = 0
+            guard !isReduced else { return }
+            words.transform = CGAffineTransform(translationX: 0, y: -70).scaledBy(x: 0.94, y: 0.94)
+        } completion: {
+            completion()
+        }
+    }
+
     /// The new picture of a layer fades over the old one. Call it before the layer changes. What looks the same in both
     /// does not move or flicker.
     static func crossfade(_ layer: CALayer, _ duration: TimeInterval) {
@@ -60,8 +72,8 @@ enum Motion {
     }
 
     /// A button under a finger. Letting go has the bounce.
-    static func press(_ view: UIView, isDown: Bool) {
-        let transform = isDown ? CGAffineTransform(scaleX: 0.92, y: 0.92) : .identity
+    static func press(_ view: UIView, isDown: Bool, scale: CGFloat = 0.92) {
+        let transform = isDown ? CGAffineTransform(scaleX: scale, y: scale) : .identity
         guard !isReduced, view.transform != transform else { return }
         spring(0.22) { view.transform = transform }
     }

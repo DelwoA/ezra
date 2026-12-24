@@ -194,11 +194,25 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `createdAt`, `expiresAt` |
 | `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `splitsKeys` (optional), `error`, `words` (optional), `wasCutOff` (optional), `savesSound` (optional), `ownCopy` (optional), `clipboard` (optional): `isOn`, `generation`, `clearedCount`, `layout`, `hoursKept`, `revision` (the last four optional) |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `splitsKeys` (optional), `error`, `words` (optional), `wasCutOff` (optional), `savesSound` (optional), `savedUntil` (optional), `ownCopy` (optional), `clipboard` (optional): `isOn`, `generation`, `clearedCount`, `layout`, `hoursKept`, `revision` (the last four optional) |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt`, `keepUntil` (optional) |
-| `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The keyboard compares the file's modification time, so the last level of a dead host does not look like live audio. |
+| `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The file's modification time is the host's sign of life, see below. |
 
-Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. Two small types beside them, `KeyboardNotice` and `KeyboardFeedback`, decide which message the keyboard shows and what the finger feels.
+Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. Small types beside them decide what the user sees and feels: `KeyboardNotice` which message stands above the keys, `KeyboardFeedback` what the finger feels, and `StoppedSheet` which case the sheet of a stopped dictation shows, which buttons it has and what a tap on each does.
+
+**The sign of life is `meter.bin`.** The host writes the loudness on the task that records, right after the piece of sound is in its file, and never on the main actor. So a new date on this file means that the last piece is safe, however busy the host is. The keyboard looks every 0.2 seconds while the intent says `record` and the phase is `recording` (`LastSound`):
+
+| Since the last loudness | The keyboard |
+|---|---|
+| 0.7 seconds | The bars fall flat, the clock stands, and one probe goes out. Nothing is said yet: most gaps end here |
+| 1.5 seconds | The state is `stopped`. The keyboard raises its alarm and shows the sheet |
+| It comes back | The state is `recording` again, with the true time. Nothing was lost |
+
+- A piece of sound comes every 85 to 100 milliseconds, so 15 are missing at 1.5 seconds. An iPhone still has to show its longest gap **(unproven)**.
+- The file does not name a request. A loudness from before `recordingStartedAt` is of another dictation, and the start counts instead.
+- **A date in the future proves nothing,** and neither does a file that is not there. Then the probe and 3.5 seconds decide, as for a host that transcribes. A clock that is set back in the middle of a dictation is right again with the next loudness.
+- In the last second before the 5-minute limit the probe decides too, because the host ends the recording there by itself.
+- After the tick the loudness has to stop, so it counts no more.
 
 `hapticStrength`, `showsKeyboardTest` and `splitsKeys` are choices made in the app. They are optional, so an older file still counts, and an app that is older than the keyboard simply does not send them. A status without `splitsKeys` means on: with the phone on its side, the keys stand in two halves. The keyboard also remembers that one choice in its own storage. It lays out its keys before it has read a file, and without Full Access it reads none, so it does as the app said last. No file is no choice, and changes nothing. `clipboard` is a choice too. Nil means that the app has not said anything, and that is not the same as off: see section 5.7. The host keeps the last value it knows when the app passes nil. In `clipboard`, `layout` is `cards` or `list`, and `hoursKept` is 1, 24 or 168. If one of them is missing, or holds something that only a later build knows, it counts as cards and 24 hours. `revision` goes up when the user changes one of them, because the generation stays the same then, and somebody has to tell which of two choices is the newer one. `clearedCount` is iOS's count at the last Clear all, and the switch keeps it. Nil means that the user has never cleared the history in the app, or that the app is older and does not send it.
 
@@ -209,17 +223,20 @@ Two classes hold the decisions: `HostSession` for the host and `DictationClient`
 - **Nil** means that this dictation has no words to show, or no more of them. An empty text means that there will be words, but none was heard yet. The host decides between the two in the write that says `preparing`, so the sheet knows its layout from the start. Nil is final: after it, the request gets no more words.
 - **It exists only while the phase is `preparing` or `recording`.** `HostSession.save` is the only place that writes the status, and it removes the words in any other phase. So the write that ends a recording is also the one that removes them.
 - **It holds at most the last 2,000 characters.** The sheet shows less than that and cannot scroll back.
-- **The keyboard shows it only for its own request, and only while the status is less than 3.5 seconds old by the host's own time.** A keyboard that has just opened gives a silent host 3.5 seconds, but the words of an app that died must not come back in the meantime. After the tick it goes on showing the last words that it read itself, until the text arrives. It forgets them when it leaves the screen and with every new request.
+- **The listening sheet shows it only for its own request, and only while the host lives:** the loudness says so, or, where that proves nothing, a status that is less than 3.5 seconds old by the host's own time. After the tick the keyboard goes on showing the last words that it read itself, until the text arrives. It forgets them when it leaves the screen and with every new request.
+- **The sheet of a stopped dictation shows the last words too.** They say what was heard until then, also when nothing is saved. A keyboard that opens later finds them in the file until the next launch of the host, whose first write removes them, and for a day at most.
 
-`wasCutOff` says that the recording ended before the user stopped it: a call, Siri, a headset, or a microphone that went silent (section 6.1). Its text is written all the same. The host sets it in the write that says `transcribing`, and also for a recording whose host died before the user stopped it, or that the iPhone had no room to save completely. `HostSession.save` removes it in every phase but `transcribing`, `ready`, and `failed` with a saved recording. Nil means no, also from an older host. The keyboard uses it for "Recording stopped early", and to offer "Get the text" if the host stops answering before the text is there.
+`wasCutOff` says that the recording ended before the user stopped it: a call, Siri, a headset, or a microphone that went silent (section 6.1). Its text is written all the same. It is also set if the loudness had stopped 1.5 seconds or more before the user's `finish`, as with a muted headset: the keyboard has said then that the recording stopped, so its text has to wait for the user like that of any other cut. The host sets it in the write that says `transcribing`, and also for a recording whose host died before the user stopped it, or that the iPhone had no room to save completely. `HostSession.save` removes it in every phase but `transcribing`, `ready`, and `failed` with a saved recording. Nil means no, also from an older host. The keyboard uses it for the sheet that says so, for "Recording stopped early" where nobody saw that sheet, and to offer "Get the text" if the host stops answering before the text is there.
 
-`savesSound` says whether the recording of this request is in a file that outlives the host. True means all of it so far, false only the beginning, because the iPhone was full, and nil nothing. The host writes it with `recording`, once the first piece is in the file. It removes it in `idle`, `cancelled` and `ready`, and when the recording is gone. A new process of the host believes the file and not this field. The keyboard offers "Get the text" for a request that failed, or whose host is silent, if `savesSound` is not nil.
+`savesSound` says whether the recording of this request is in a file that outlives the host. True means all of it so far, false only the beginning, because the iPhone was full, and nil nothing. The host writes it with `recording`, once the first piece is in the file. It removes it in `idle`, `cancelled` and `ready`, and when the recording is gone. A new process of the host believes the file and not this field. The keyboard offers "Get the text" for a request that failed, or whose host is silent, if `savesSound` is not nil. It says "Your recording is saved" only if it is true.
+
+`savedUntil` is the moment from which on the iPhone had no room for more of the recording. It is there only with `savesSound` false. The keyboard says with it how many seconds are saved and how many are missing. Nil means that nobody knows, also from an older host, and the keyboard then names no number.
 
 `keepUntil` is in the result of a recording that was cut off, of one whose text was written from the saved recording, and of any text that comes 3.5 seconds or more after the last word. That is how long the keyboard waits for a silent host, so it may have said that the dictation is saved: iOS often only pauses the host, which then finishes from memory. A call can last longer than the 10 minutes that a text is kept otherwise, and the keyboard is not on the screen meanwhile. Nil means 10 minutes after `completedAt`. With a date:
 
 - **The text is kept until then, one day after the last word.** That is the date of the recording's file, also if the host notices the end hours later. Without a file, it is the moment when the host starts to write the text. The recording and its text share this one day. It gets 10 minutes in any case, because iOS can pause the host for a day before it writes the text. It is never kept longer than a day after `completedAt`, whatever the file says (`ResultRecord.isExpired`).
 - **It goes in by itself only within 10 minutes of the user's last step** (`createdAt` of the intent), and as always only into the first field. After that it is offered, also in the first field, because the user has done something else since.
-- **The microphone does not replace it without a word, and never types it.** The first tap says that the text still waits, because it may belong in another chat or be in the field already. The next one starts a new dictation, or nobody could dictate for a day. Once the keyboard has left the screen, it says so again. A text without `keepUntil` is replaced by the first tap.
+- **The microphone does not replace it, and never types it.** A tap opens the sheet, which says that nothing is recorded yet and shows how the text begins. The text may belong in another chat or be in the field already, so the user chooses: Insert, Later or Throw away. Only after that the microphone starts a new dictation. A text without `keepUntil` is replaced by the first tap.
 - **The host deletes it as soon as nobody can insert it any more:** the intent names another request, or says `cancel`. A result without `keepUntil` simply expires.
 
 The status is written through one fixed name, `.status.tmp`, because it can hold words. Whatever a crash leaves there, the next write replaces, and each launch of the host begins with a write.
@@ -307,12 +324,17 @@ Four things end a recording and lead to `transcribing`: `finish`, the 5-minute l
 - **Repeated start:** the handoff sends the same `requestId` and `desired: record` again with a higher `seq`. A host that has seen the request acknowledges the new `seq` and starts nothing, because a request records at most once. A host that has not seen it starts now.
 - **New request:** the latest `requestId` wins, and the host cancels the earlier one.
 - **Get the text:** the keyboard writes `finish` for the same request with a higher `seq`, like the tick. If the phase is `failed` and the recording is saved, the host answers with `transcribing` and writes the text from the file. If it did not answer the last probe, or does not acknowledge within 400 ms, the keyboard also opens the app. It opens it at once if the last failure was anything but `hostRestarted`: the same would most likely happen again, and the app's page says why and what helps. It stays the same request, so its text can come only once.
-- **The microphone never replaces what was said without a word.** While a recording waits, a tap on it gets the text. While a kept text waits, the first tap says so. So a new request means that the user has thrown the old one away, has its text, or knows that it waits.
+- **The microphone never replaces what was said.** While a recording or a kept text waits, or the host still writes one, a tap on it only opens the sheet of that dictation. So a new request means that the user has the old text, has thrown it away, or was told that nothing of it is saved.
+- **Later:** the user wants the keys back and decides another time. The keyboard notes that in its own storage, and the text then waits as "Insert", also in the first field, because the user has typed something else since. If the microphone may still be on, as with a muted headset, the keyboard also writes `finish`: nobody is going to say anything more. "Get the text" takes the note back.
+- **Throw away** writes `cancel`, like X. X itself does nothing once the dictation has stopped by itself, so a finger that lands late on the listening sheet cannot lose anything.
+- **The text comes while the sheet asks "Throw it away?":** the keyboard does not insert it until the user has answered. Keep lets it in as if nobody had asked: by itself into the first field, and elsewhere as "Insert". Throw away writes `cancel`, and the host deletes the text with the recording.
 - **Is the host there?** When the keyboard appears, it reads `status.json`, then posts a probe notification. A running host updates `updatedAt`. The keyboard can then show the right route before the user taps. A host answers only while it could start the microphone, or while a dictation is running. It could start the microphone while it is on screen or has a session. `canRecord` says the same in the file: when a session ends, the host writes `false` at once, so a keyboard on screen does not go on showing "Ready".
 
 **Links:** the keyboard opens the app with `<scheme>://dictate?id=<requestId>` for a handoff, or `<scheme>://open?page=<page>` for a page (`setup`, `models`, `customize`, `glossary`, `clipboard`). Any app can open such links. The first starts nothing unless it names the request in `intent.json`, and that is either a `record` that has not expired, or a request that still needs its text and was not cancelled. The second only changes what the app shows. Both are a `HandoffLink`, so neither exists while the feature flag is off.
 
-While a request is in progress, the keyboard reads the files every 200 ms and sends a probe every second. After 3.5 seconds without a sign of life it offers "Get the text" if there is a recording, and otherwise says that the app stopped.
+While a request is in progress, the keyboard reads the files every 200 ms and sends a probe every second. While the host records, the loudness tells it within 1.7 seconds that the dictation has stopped (section 5.2). In every other phase it takes 3.5 seconds without an answer. It then offers "Get the text" if there is a recording, and otherwise says that nothing is saved.
+
+In the state `stopped`, the host may still live: its microphone gives nothing, but it answers. "Get the text" is then only the tick. If it has not answered since the sound ended, the keyboard opens the app as well.
 
 There is no regular heartbeat. A heartbeat can claim a dead host is alive until it goes stale, and it writes to disk the whole session.
 
@@ -341,7 +363,12 @@ The tests are `CrashTests`, `CutOffDeliveryTests` for a recording that was cut o
 | A signal to the keyboard is lost | The files, on the next read. The keyboard also polls while a request is active. | No effect |
 | The signal for a start is lost | No acknowledgement | The keyboard sends the request again as a handoff, see 5.3 |
 | The signal for the tick or X is lost | `finish` or `cancel` in `intent.json`, which the host reads only at the next signal that it changed, or at a handoff | The recording goes on until then, or until the 5-minute limit. After the tick, the text comes late. After X, nothing is shown or inserted, but with live words the host goes on writing them to `status.json` until the recording ends |
-| Host dies while recording or transcribing | No answer to a probe | "Get the text", see the next table. Without a saved recording, the keyboard reports that Ezra stopped |
+| Host dies while recording | No new loudness, and no answer to a probe | The alarm after 1.5 seconds, and the sheet with "Get the text", see the next table. Without a saved recording, the sheet says so after 3.5 seconds |
+| Host dies while transcribing | No answer to a probe | The same sheet after 3.5 seconds, without the alarm: the user has stopped speaking |
+| The microphone gives nothing more, but the host lives, as with a muted headset | Answers to the probes, and no new loudness | The alarm and the sheet. "Get the text" is the tick. If sound comes back first, the listening sheet comes back too |
+| The host is too busy to answer, but records | New loudness, and an old `updatedAt` | Nothing. The dictation goes on |
+| `meter.bin` cannot be written or read, or its date is in the future | No loudness that proves anything | The probe and 3.5 seconds decide. No alarm in a dictation that goes on |
+| The loudness was written, and the host dies before it says `recording` | `preparing`, and a fresh loudness | As with a host that dies before the first piece |
 | iOS pauses the host because the user went back early | No answer to a probe | The same. If the user opens Ezra again, it finishes from memory, and the text arrives, with `keepUntil` |
 | Host starts again, also after a restart of the phone | Its own old request with a different `hostLaunchId` | Marked `failed(hostRestarted)`, with `savesSound` if its recording is there. The session is over. Damaged results and unfinished writes are deleted. A status that cannot be read yet stays as it is, or the host would forget which request has a recording |
 | The host's answer comes after the keyboard has sent the request again | The same `record` with a higher `seq` | The host acknowledges it, and the recording that runs goes on |
@@ -349,7 +376,7 @@ The tests are `CrashTests`, `CutOffDeliveryTests` for a recording that was cut o
 | Keyboard dies after claiming | A receipt without `deliveredAt` | Chip only |
 | Receipt cannot be written or read | An error | Chip only; without a receipt the chip inserts nothing |
 | Keyboard dies after delivery | A complete receipt | Nothing more to do |
-| Phone call, Siri, a change of the microphone, or a microphone that went silent | `transcribing` with `wasCutOff`, then a result with `keepUntil` and `ready`. And `canRecord: false` | The session ends, and the next tap opens the host. The text of what was said until then arrives, with "Recording stopped early" |
+| Phone call, Siri, a change of the microphone, or a microphone that went silent | `transcribing` with `wasCutOff`, then a result with `keepUntil` and `ready`. And `canRecord: false` | The session ends, and the next tap opens the host. The keyboard raises its alarm and shows that the host writes what it has. The text goes in by itself, and the sheet says so until a touch |
 | The same in the first moment of a recording | `failed(interrupted)`, and `canRecord: false` | "Interrupted, tap to try again" |
 | iOS reports one interruption twice, in its new and in its old way | Nothing new | The first notice ends the recording. There is one end and one text |
 | Session ends by time or by Stop | `canRecord: false` | The next tap opens the host. A recording that was running is transcribed first |
@@ -361,16 +388,18 @@ The tests are `CrashTests`, `CutOffDeliveryTests` for a recording that was cut o
 | The signal for a cut or its text is lost | The files | The keyboard polls while a request is active. Otherwise it reads them when it appears |
 | A call of 40 minutes, and then the keyboard opens again | A result with `keepUntil`, and an intent that is older than 10 minutes | The text is offered, also in the first field |
 | The keyboard opens in another field after a cut | The same, and another field | The text is offered |
-| The user taps the microphone while the text of a cut recording waits | The same intent | The keyboard says that the text still waits. A second tap starts a new dictation, and the host deletes the old text when it reads the intent |
+| The user taps the microphone while the text of a cut recording waits | The same intent | The sheet says that nothing is recorded yet, and offers Insert, Later and Throw away |
+| Keyboard dies after "Later" | Its own note | The next one shows the keys, with the line in the bar. Without the note, because it could not be written, the sheet opens again |
+| Keyboard dies while the sheet asks "Throw it away?" | The intent as it was | Nothing was thrown away. The sheet opens again, or the text goes in |
 | X at the moment of a cut | `cancel` in the intent, and perhaps a result with `keepUntil` | Nothing is shown or inserted, and the host deletes the text when it reads the intent, or at its next launch |
-| Keyboard dies between the insertion and "Recording stopped early" | A complete receipt | The message does not come. The text is there |
+| Keyboard dies between the insertion and the sheet that says "Text inserted" | A complete receipt | The sheet does not come again. The text is there |
 | Two keyboards see the text of a cut recording | One receipt | One inserts it, as with any result |
 | The clock is set back after a cut | A result or an intent from the future | It counts by the distance, so a text is never kept for good, and one that may be old is offered |
 | Keyboard older than the host | Two fields it does not know | It inserts the text without the message, for 10 minutes. The two always ship together, so this lasts only while an old keyboard still runs after an update |
 | Host dies while it writes the status | The status before it, and a leftover `.status.tmp` that nobody reads | It can hold words. The first write of the next launch replaces it |
-| Host dies during a recording with words | `recording` with the last words, and no answer to a probe | The words leave the screen when the status is 3.5 seconds old. They stay in the file until the next launch, whose first write removes them |
-| The keyboard opens after that, seconds or days later, as the same process or a new one | `recording` with words and an old `updatedAt` | It shows no words, from its first read on. The sheet stands there without them for up to 3.5 seconds, and then the keyboard offers "Get the text", or says that Ezra stopped |
-| User taps the tick after the host died | The same | The words that are on the screen stay for at most 3.5 seconds |
+| Host dies during a recording with words | `recording` with the last words, and no answer to a probe | They stay on the sheet that says that the recording stopped, and in the file until the next launch, whose first write removes them |
+| The keyboard opens after that, seconds or days later, as the same process or a new one | `recording` with words and an old `updatedAt` | The loudness is as old, so the first thing it shows is that the recording stopped, with the last words. It never shows "Listening…" again. For a dictation older than a day it shows no words |
+| User taps the tick after the host died | The same | The words stay. After 3.5 seconds the sheet says that the recording is saved, or that nothing is |
 | Keyboard dies or goes away while it shows words | The words of the running dictation, once the host has answered its probe | They are on the screen again. After the tick there are none, and only the text comes |
 | Another keyboard process starts a new request | Another `requestId` in `intent.json` | The first one forgets the words of the old request |
 | Words reach the host after the tick, X, a failure, nil or a new request | Nothing | The host ignores them |
@@ -383,23 +412,23 @@ The tests are `CrashTests`, `CutOffDeliveryTests` for a recording that was cut o
 
 | # | What ends | On the disk | What happens next | Lost |
 |---|---|---|---|---|
-| 1 | H, before the first piece | `preparing`, no recording | K says after 3.5 seconds that Ezra stopped | Nothing was said |
-| 2 | H, between two pieces | `recording`, the recording | K offers "Get the text" after 3.5 seconds. H writes the text at its next visit to the screen, also without a tap | About 0.1 seconds |
+| 1 | H, before the first piece | `preparing`, no recording | K says after 3.5 seconds that Ezra stopped, above the keys | Nothing was said |
+| 2 | H, between two pieces | `recording`, the recording | K raises its alarm after 1.5 seconds and offers "Get the text". H writes the text at its next visit to the screen, also without a tap | About 0.1 seconds |
 | 3 | H, in the middle of a piece | The same, and perhaps half a sample | The same. The half sample is left out | About 0.1 seconds |
 | 4 | H, after the tick | `transcribing`, the recording | The same, without "Recording stopped early" | Nothing |
 | 5 | H, after the result, before the recording goes | Both | K inserts or offers the text. H sets `keepUntil`, then deletes the recording | Nothing |
 | 6 | As 5. K inserts, H starts before the first unlock, and later again | Receipt, result, recording | Before the unlock, H changes nothing. After it, H deletes the recording, then the result | Nothing |
 | 7 | H, after the recording is gone, before `ready` | The result | K inserts or offers it. The next launch finds the result and says `ready`, not `failed` | Nothing |
 | 8 | H, while it writes the text of a saved recording | The recording and `.tried` | H does not try again by itself. "Get the text" works, in the keyboard and in the app | Nothing |
-| 9 | K, during the recording | As before | The next K reads the files and goes on, or offers "Get the text" | Nothing |
+| 9 | K, during the recording | As before | The next K reads the files and the loudness, and goes on, or offers "Get the text" at once | Nothing |
 | 10 | K, after "Get the text", before the link | `finish`, the recording | The next K offers it again. H writes the text if the user opens it by its icon | Nothing |
 | 11 | K, between the receipt and the insertion | An open receipt, the result | "Insert again?". H deletes the recording and leaves the result | Nothing |
-| 12 | K, after X on a request that has a recording | `cancel`, the recording | H deletes it at the signal, or at its next launch | By choice |
+| 12 | K, after X or Throw away on a request that has a recording | `cancel`, the recording | H deletes it at the signal, or at its next launch | By choice |
 | 13 | As 12, and then K asks for a new dictation | Another request, the old recording | H deletes the old recording, then starts the new one | By choice |
 | 14 | H, after "Throw away" in the app, before the recording goes | `cancelled`, the recording | The next launch deletes it. K offers nothing | By choice |
 | 15 | The iPhone restarts, or its battery is empty | The recording, closed until the first unlock | Nothing is deleted or written over. After the unlock as in row 2 | The last seconds |
-| 16 | The iPhone is full at the first piece, then H ends | No recording, `savesSound` nil | K says that Ezra stopped | All of it |
-| 17 | The iPhone is full later, then H ends | The beginning, `savesSound` false | "Get the text" gives the beginning, with "Recording stopped early" | The rest |
+| 16 | The iPhone is full at the first piece, then H ends | No recording, `savesSound` nil | K raises its alarm after 1.5 seconds, and says after 3.5 that nothing is saved, with the last words | All of it |
+| 17 | The iPhone is full later, then H ends | The beginning, `savesSound` false, `savedUntil` | K says how many seconds are saved and how many are missing. "Get the text" gives the beginning | The rest |
 | 18 | The iPhone is full when the result is written | `failed`, the recording | "Get the text" works once there is room | Nothing |
 | 19 | H while the iPhone is locked, and iOS starts it again for a finished download | A closed recording | Nothing until the unlock | Nothing |
 | 20 | The clock is set back | A recording from the future | Its day begins now | Nothing |
@@ -486,7 +515,7 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | Audio outside a dictation | Never written to disk; only the last 0.4 seconds are in memory |
 | Words of a draft | When the dictation ends. Until then they are in the app's memory. They are also in `status.json`, see the next row. Times, numbers and the names of errors remain in memory until the app closes |
 | Words of a dictation in `status.json`, at most the last 2,000 characters | In the write that ends the recording: at the tick, X, a failure, a cut, the 5-minute limit or a new request. Earlier if there will be no more words |
-| The same words in the keyboard's memory | When the text arrives, or the dictation ends in another way, or the keyboard leaves the screen |
+| The same words in the keyboard's memory | When the text arrives, when the dictation is thrown away or its sheet is closed for good, or when the keyboard leaves the screen |
 | Result text | When the receipt shows delivery, or after 10 minutes |
 | Result text of a recording that was cut off or saved, or that came late (`keepUntil`) | When the receipt shows delivery, when the user starts another dictation, or one day after the last word |
 | Receipt | By the keyboard, once its result is gone |
@@ -497,7 +526,7 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 
 A copy goes when it is due if the keyboard is on the screen then. Otherwise it goes as soon as the keyboard or the app is next opened, whichever comes first, and whatever the app has said about the history. Neither runs in between, so until then the file is there and nobody shows it. Without Full Access only the app can erase, so then the copy waits until the app is opened.
 
-The host deletes results and recordings, so if iOS kills it first, they stay until its next launch. The keyboard treats it as expired when its time is over. The same is true for the words of a dictation that iOS killed in the middle: they stay in `status.json` until the host is next launched, and the keyboard no longer shows them. If iOS launches the host before the first unlock after a restart, its files are still closed, and the words go when the host comes to the screen. Transcripts, words of drafts, audio and copies are never logged.
+The host deletes results and recordings, so if iOS kills it first, they stay until its next launch. The keyboard treats it as expired when its time is over. The same is true for the words of a dictation that iOS killed in the middle: they stay in `status.json` until the host is next launched. The keyboard shows them on the sheet of that dictation, for a day at most. If iOS launches the host before the first unlock after a restart, its files are still closed, and the words go when the host comes to the screen. Transcripts, words of drafts, audio and copies are never logged.
 
 ### 5.7 The clipboard history
 

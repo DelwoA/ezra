@@ -512,7 +512,7 @@ import Testing
         for setup in [StatusRecord.Setup?.none, .needsMicrophone, .needsModel, .ready] {
             for isHostAlive in [true, false] {
                 // The last one again, with a recording that outlives the app.
-                for step in 0..<9 {
+                for step in 0..<10 {
                     let world = TwoProcesses(isHandoffEnabled: false)
                     if let setup { world.launchHost(setup: setup) }
                     world.showKeyboard()
@@ -522,7 +522,9 @@ import Testing
                     reached.insert(name(of: world.client.state))
                     for _ in 0..<3 {
                         let getText = world.client.getText(now: world.now)
-                        for case .open in [getText, world.tapMic()] {
+                        let mic = world.tapMic()
+                        world.client.putAside(now: world.now)
+                        for case .open in [getText, mic, world.client.getText(now: world.now)] {
                             Issue.record("opened from \(world.client.state)")
                         }
                         world.runHost()
@@ -538,8 +540,8 @@ import Testing
         }
         #expect(
             reached == [
-                "needsSetup", "sessionOff", "ready", "preparing", "recording", "transcribing",
-                "resultWaiting", "soundWaiting", "hostSilent", "failed",
+                "needsSetup", "sessionOff", "ready", "preparing", "recording", "stopped",
+                "transcribing", "resultWaiting", "soundWaiting", "hostSilent", "failed",
             ], "the walk must reach every state")
     }
 
@@ -558,6 +560,9 @@ import Testing
         case 7:
             world.cutOffRecording()
             world.wait(40 * 60)
+        case 9:
+            world.hear()
+            world.wait(2)
         default: break
         }
     }
