@@ -69,7 +69,7 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 
 ```
 +--------------------------------------------------------------------+
-|  ...      "tomor"    |     tomorrow     |     and            (mic) |
+| [clip]    "tomor"    |     tomorrow     |     and            (mic) |
 |  q   w   e   r   t                              y   u   i   o   p  |
 |    a   s   d   f   g                          g   h   j   k   l    |
 | [shift]  z   x   c   v                    v   b   n   m   [delete] |
@@ -83,7 +83,7 @@ With the phone on its side, the letters, numbers and symbols stand in two halves
 - G and V are on both sides, because either thumb may type them, and each half has a space bar. Both space bars do everything: they type, turn into the trackpad when held, and make a full stop with two quick taps, also with one tap on each. They show no name. The one that is held says "Slide to move".
 - No touch between the keys is lost. In each row the gap belongs to the two keys beside it, half each. The space to the left of A belongs to A, and the one to the right of L to L.
 - Numbers and symbols have the same places as the letters. A few more symbols fill those of the second G and V.
-- The bar at the top, the suggested words, the emoji, the listening sheet, the shortcuts and the messages stay in one piece. Upright, nothing changes.
+- The bar at the top, the suggested words, the emoji, the clipboard, the listening sheet and the messages stay in one piece. Upright, nothing changes.
 - **The switch** is in Customize: "Split keys when the phone is on its side". It is on by default. Off, the keys stand in one piece, as wide as the keyboard. The keyboard remembers the choice, so without Full Access it does what the app said last.
 - Every letter reacts on at least 36 points. In a view of less than about 514 points there is no room for that and a gap, so the keys stay in one piece. No iPhone on its side is known to be that narrow.
 
