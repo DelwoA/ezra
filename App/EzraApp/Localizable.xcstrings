@@ -1020,6 +1020,9 @@
     "The model is ready" : {
 
     },
+    "The recording stopped early. Return to your app to insert the text." : {
+
+    },
     "The recording was interrupted by a call or another app. Try again." : {
 
     },

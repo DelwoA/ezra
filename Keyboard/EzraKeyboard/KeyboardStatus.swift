@@ -39,6 +39,14 @@ enum KeyboardStatus: Equatable {
             advice: String(localized: "Tap the microphone to go on."))
     }
 
+    /// Names no cause, because iOS does not always tell it.
+    static var stoppedEarly: Message {
+        Message(
+            title: String(localized: "Recording stopped early"),
+            advice: String(
+                localized: "What you said before that is in your text. Tap the microphone to go on."))
+    }
+
     /// - Parameter canOpenApp: false when the handoff is switched off or iOS refused it.
     func message(appName: String, canOpenApp: Bool) -> Message {
         switch self {

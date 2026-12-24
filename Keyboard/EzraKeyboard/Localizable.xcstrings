@@ -193,6 +193,9 @@
     "Recently used" : {
 
     },
+    "Recording stopped early" : {
+
+    },
     "Recording, %@" : {
 
     },
@@ -284,6 +287,9 @@
 
     },
     "Undo last insertion" : {
+
+    },
+    "What you said before that is in your text. Tap the microphone to go on." : {
 
     },
     "call" : {

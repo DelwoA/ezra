@@ -14,7 +14,8 @@ final class DictationController {
         case level(Float)
         /// What was said so far, or nil if there will be no more words in this dictation. It can come after the end.
         case words(String?)
-        case transcribing
+        /// `wasCutOff`: the recording ended before the user stopped it.
+        case transcribing(wasCutOff: Bool)
         case finished(text: String)
         case failed(StatusRecord.Failure)
         case cancelled
@@ -24,7 +25,7 @@ final class DictationController {
         case idle
         case recording
         case transcribing
-        case finished(reachedLimit: Bool)
+        case finished(Recording.End)
         case failed(message: String)
         /// There is no speech model, or iOS still prepares it.
         case modelMissing
@@ -157,7 +158,9 @@ final class DictationController {
         }
         modelIsFree = processor.modelIsFree
         let cost = liveWordsTest.measureCost()
-        var recorded: Duration?
+        var recording: Recording?
+        // Not only at the end: when a call takes the microphone, iOS pauses the app within seconds.
+        takeBackgroundTime("recording")
         defer {
             processor.cancel()
             cost.finish()
@@ -166,30 +169,35 @@ final class DictationController {
         }
         do {
             try session.beginUse()
-            let recording = try await record(into: processor, cost: cost, report: report)
-            recorded = recording.duration
+            let recorded = try await record(into: processor, cost: cost, report: report)
+            recording = recorded
             cost.recordingEnded()
-            // People tap Stop and swipe back at once. Without a session, this gives the work some time.
-            backgroundTime = BackgroundTime("transcription")
+            // The full time for the text. People tap Stop and swipe back at once, and after a call there is no microphone
+            // that keeps the app going.
+            takeBackgroundTime("transcription")
             phase = .transcribing
             wake()
-            report(.transcribing)
+            report(.transcribing(wasCutOff: recorded.end == .cutOff))
             let dictation = try await processor.finish(formatter: formatter)
-            phase = .finished(reachedLimit: recording.end == .limit)
+            phase = .finished(recorded.end)
             report(.finished(text: dictation.text))
             addToLiveWordsTest(
-                processor, cost: cost, recorded: recording.duration, textAfterTick: dictation.latency,
+                processor, cost: cost, recorded: recorded.duration, textAfterTick: dictation.latency,
                 heatBefore: heat)
         } catch is CancellationError {
             phase = .idle
             report(.cancelled)
         } catch {
-            if error is AudioError { session.end(.interrupted) }
-            phase = .failed(message: UserMessage.text(for: error))
-            report(.failed(UserMessage.failure(for: error)))
-            if let recorded {
+            // Only for a recording that failed. After one that was cut off, the user can have started a new session.
+            if recording == nil, error is AudioError { session.end(.interrupted) }
+            // If nothing was said before the cut, the cut is what the user has to know.
+            let isSilentCut = recording?.end == .cutOff && error as? DictationError == .noSpeech
+            let reason: any Error = isSilentCut ? AudioError.interrupted : error
+            phase = .failed(message: UserMessage.text(for: reason))
+            report(.failed(UserMessage.failure(for: reason)))
+            if let recording {
                 addToLiveWordsTest(
-                    processor, cost: cost, recorded: recorded, textAfterTick: nil, heatBefore: heat)
+                    processor, cost: cost, recorded: recording.duration, textAfterTick: nil, heatBefore: heat)
             }
         }
     }
@@ -329,6 +337,13 @@ final class DictationController {
         let resumed = waiting
         waiting = []
         for continuation in resumed { continuation.resume() }
+    }
+
+    /// The new time starts before the old one is given back, so that iOS never sees the app without any.
+    private func takeBackgroundTime(_ name: String) {
+        let old = backgroundTime
+        backgroundTime = BackgroundTime(name)
+        old?.end()
     }
 
     private func endBackgroundTime() {
