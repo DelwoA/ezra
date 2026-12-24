@@ -172,11 +172,28 @@ import Testing
                     requestId: id, seq: 7, desired: .record, createdAt: created, expiresAt: created + 2))
         let status = try #require(try keyboard.readStatus())
         #expect(status.acknowledges(intent))
-        #expect(status.words == nil, "a field that was added later")
+        #expect(status.words == nil && status.wasCutOff == nil, "fields that were added later")
         #expect(status.setup == .ready)
         #expect(!status.hapticsEnabled)
         #expect(status.hapticStrength == .crisp)
         #expect(status.clipboard == nil)
+    }
+
+    /// An update can come while a text waits.
+    @Test func aResultWithoutKeepUntilExpiresAsItAlwaysDid() throws {
+        let id = try #require(UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"))
+        let url = directory.appending(path: "results/\(id.uuidString).json")
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(
+            #"""
+            {"v": 1, "requestId": "E621E1F8-C36C-495A-93FC-0C247A3E6E5F", "text": "Hi", "completedAt": 800000000}
+            """#.utf8
+        ).write(to: url)
+        let result = try #require(try keyboard.readResult(id))
+        let completed = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        #expect(result == ResultRecord(requestId: id, text: "Hi", completedAt: completed))
+        #expect(!result.isExpired(at: completed + 599) && result.isExpired(at: completed + 600))
     }
 
     @Test func aResultFromAnotherVersionIsDeleted() throws {

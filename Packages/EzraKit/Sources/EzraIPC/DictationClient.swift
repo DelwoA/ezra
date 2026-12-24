@@ -153,6 +153,13 @@ public final class DictationClient {
         return now < expiresAt && isHostAnswering
     }
 
+    /// Whether the recording of the latest request ended before the user stopped it. Known from the moment on when the app
+    /// writes its text.
+    public var wasCutOff: Bool {
+        guard let intent, let status, status.requestId == intent.requestId else { return false }
+        return status.wasCutOff == true
+    }
+
     /// Nil while nothing may open the app.
     public func link(to page: AppPage) -> HandoffLink? {
         HandoffLink(page: page, scheme: urlScheme, isEnabled: isHandoffEnabled)
@@ -286,14 +293,23 @@ public final class DictationClient {
     // MARK: Delivery
 
     private func insertIfSafe(field: UUID?, now: Date, insert: (String) throws -> Void) rethrows {
-        guard let requestId = intent?.requestId,
-            decision(
-                for: requestId, isSameField: field != nil && memory.field(of: requestId) == field, now: now)
+        guard let intent else { return }
+        let requestId = intent.requestId
+        let isSameField = field != nil && memory.field(of: requestId) == field
+        guard
+            decision(for: requestId, isSameField: isSameField && !isLate(intent, now: now), now: now)
                 == .insertAutomatically,
             // False means another keyboard process got there first. An error means nobody may insert.
             (try? store.claim(requestId, at: now)) == true
         else { return }
         _ = try insertClaimed(requestId, now: now, insert: insert)
+    }
+
+    /// The text of a recording that was cut off can come long after it, and the user has done something else since. Even
+    /// in the same field, it is only offered then.
+    private func isLate(_ intent: IntentRecord, now: Date) -> Bool {
+        guard abs(now.timeIntervalSince(intent.createdAt)) >= ResultRecord.lifetime else { return false }
+        return (try? store.readResult(intent.requestId))??.keepUntil != nil
     }
 
     /// Reads the result again after the claim. If another keyboard delivered it in the meantime, the host has

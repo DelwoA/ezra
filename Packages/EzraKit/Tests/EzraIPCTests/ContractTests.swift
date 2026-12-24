@@ -114,6 +114,20 @@ import Testing
         #expect(decide(age: -600) == .nothing)
     }
 
+    // Bug: a text that is written long after the cut is gone at once, or a wrong date keeps one for good.
+    @Test(arguments: [(-60, 10), (1, 10), (60, 60), (1_440, 1_440), (525_600, 1_440)] as [(Double, Double)])
+    func keepUntilGivesTenMinutesAtLeastAndADayAtMost(minutes: Double, expected: Double) {
+        let result = ResultRecord(
+            requestId: id, text: "Hi", completedAt: now, keepUntil: now.addingTimeInterval(minutes * 60))
+        let lifetime = expected * 60
+        #expect(result.expiresAt == now.addingTimeInterval(lifetime))
+        // The clock can also move back.
+        for distance in [lifetime, -lifetime] {
+            #expect(!result.isExpired(at: now.addingTimeInterval(distance * 0.99)))
+            #expect(result.isExpired(at: now.addingTimeInterval(distance)))
+        }
+    }
+
     @Test func doesNothingWithoutAResult() {
         #expect(DeliveryDecision.decide(result: nil, receipt: nil, isSameField: true, now: now) == .nothing)
     }

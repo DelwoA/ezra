@@ -510,7 +510,7 @@ import Testing
         var reached: Set<String> = []
         for setup in [StatusRecord.Setup?.none, .needsMicrophone, .needsModel, .ready] {
             for isHostAlive in [true, false] {
-                for step in 0..<7 {
+                for step in 0..<8 {
                     let world = TwoProcesses(isHandoffEnabled: false)
                     if let setup { world.launchHost(setup: setup) }
                     world.showKeyboard()
@@ -551,6 +551,9 @@ import Testing
         case 6:
             world.finishRecording()
             world.field = UUID()
+        case 7:
+            world.cutOffRecording()
+            world.wait(40 * 60)
         default: break
         }
     }

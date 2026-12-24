@@ -92,6 +92,9 @@ public struct StatusRecord: IPCRecord {
     /// The newest words of the dictation that is being recorded, only for the listening sheet and never to insert.
     /// Empty before the first one. Nil if there are none to come, and from a host without this field.
     public var words: String?
+    /// Whether the recording ended before the user stopped it, as with a call. Only while its text is written, and once
+    /// it is there. Nil means no, also from a host without this field.
+    public var wasCutOff: Bool?
     public var setup: Setup
     /// Whether the host could start the microphone when it wrote this: it is on screen or has a session. Nil
     /// means yes, because hosts without this field stayed silent when they could not.
@@ -157,22 +160,37 @@ public struct StatusRecord: IPCRecord {
 public struct ResultRecord: IPCRecord {
     /// How long a result may be offered or kept.
     public static let lifetime: TimeInterval = 10 * 60
+    /// The same for the text of a recording that was cut off. The keyboard can be off the screen for the whole call.
+    public static let longestLifetime: TimeInterval = 24 * 60 * 60
 
     public let v: Int
     public let requestId: UUID
     public let text: String
     public let completedAt: Date
+    /// Set for a recording that was cut off. Nil means `lifetime` after `completedAt`, also from a host without this
+    /// field.
+    public let keepUntil: Date?
 
-    public init(requestId: UUID, text: String, completedAt: Date) {
+    public init(requestId: UUID, text: String, completedAt: Date, keepUntil: Date? = nil) {
         v = IPCVersion.current
         self.requestId = requestId
         self.text = text
         self.completedAt = completedAt
+        self.keepUntil = keepUntil
     }
+
+    /// Never less than `lifetime`, because iOS can pause the app after a cut and `keepUntil` can be over before there is
+    /// a text. Never more than a day, whatever the file says.
+    private var ownLifetime: TimeInterval {
+        guard let keepUntil else { return Self.lifetime }
+        return min(max(Self.lifetime, keepUntil.timeIntervalSince(completedAt)), Self.longestLifetime)
+    }
+
+    public var expiresAt: Date { completedAt.addingTimeInterval(ownLifetime) }
 
     /// Also true when the clock moved back by more than the lifetime, so a result cannot live forever.
     public func isExpired(at now: Date) -> Bool {
-        abs(now.timeIntervalSince(completedAt)) >= Self.lifetime
+        abs(now.timeIntervalSince(completedAt)) >= ownLifetime
     }
 }
 
