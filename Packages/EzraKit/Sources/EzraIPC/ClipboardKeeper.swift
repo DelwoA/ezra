@@ -82,7 +82,7 @@ public final class ClipboardKeeper {
 
     /// The look that runs now.
     private(set) var running: ClipboardClient.Occasion?
-    /// What the user wanted while a look was running.
+    /// What the user wanted while a look was running, or a look that has to be done again.
     private var wish: ClipboardClient.Occasion?
     /// What the last look found.
     private var seen: PasteboardFacts?
@@ -308,12 +308,19 @@ public final class ClipboardKeeper {
         // The app's word about its own copy can come after that copy was read, and the client has to hear it then. It is
         // asked for before the facts: a word that comes in between is about a copy that they may not have.
         let ownCopy = before.ownCopy
+        let followed = options
         let isKnown = occasion == .watched && ownCopy == heardOwnCopy
         // Most looks end here, because nothing was copied.
         guard let facts = await pasteboard.facts(unlike: isKnown ? seen : nil) else { return }
         // The news from the app counts, and the cards that are kept come first. A question from iOS then covers a
         // finished panel.
         await lastStep?.value
+        // iOS may have paused the keyboard here, and Clear all in the app came meanwhile. The facts are older than that, so
+        // it looks again.
+        guard options == followed else {
+            wish = wish ?? occasion
+            return
+        }
         // Nothing is noted yet, so the next look finds the copy again.
         guard isWanted(occasion), let isFieldPrivate = surroundings()?.isFieldPrivate else { return }
         let surroundings = ClipboardSurroundings(ownCopy: ownCopy, isFieldPrivate: isFieldPrivate)
