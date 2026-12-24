@@ -51,6 +51,8 @@ allow_imports Design 'UIKit'
 allow_imports Widgets 'ActivityKit|AppIntents|Foundation|SwiftUI|WidgetKit'
 allow_imports Packages/EzraKit/Sources/EzraIPC 'Foundation|Dispatch|notify|os'
 allow_imports Packages/EzraKit/Sources/EzraFormatting 'CoreGraphics|Foundation'
+# What the introduction shows is decided here, so that it can be tested without a phone.
+allow_imports Packages/EzraKit/Sources/EzraSetup 'Foundation'
 
 # 3. project.yml gives the keyboard no other package product, and the Live Activity none at all.
 linked() {
