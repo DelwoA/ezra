@@ -50,8 +50,6 @@ public final class DictationClient {
     public private(set) var state = State.sessionOff
     public private(set) var hapticsEnabled = true
     public private(set) var hapticStrength = KeyboardOptions.HapticStrength.standard
-    /// The colours the user chose in the app. Nil until the app has said.
-    public private(set) var appearance: KeyboardOptions.Appearance?
     /// Whether the user switched the hidden test on in the app.
     public private(set) var showsKeyboardTest = false
 
@@ -106,7 +104,6 @@ public final class DictationClient {
         status = (try? store.readStatus()) ?? nil
         hapticsEnabled = status?.hapticsEnabled ?? true
         hapticStrength = status?.hapticStrength ?? .standard
-        appearance = status?.appearance
         showsKeyboardTest = status?.showsKeyboardTest ?? false
 
         try insertIfSafe(field: field, now: now, insert: insert)

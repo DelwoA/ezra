@@ -56,7 +56,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 **Look and movement**
 
-- [ ] No edge shows between the keyboard and iOS's grey, in dark and light mode, upright and on its side.
+- [ ] No edge shows between the keyboard and iOS's grey, upright and on its side: in Messages with the phone in light mode, in Messages in dark mode, and in Ezra.
 - [ ] iOS shows no microphone key of its own below the keyboard, with Full Access on and off.
 - [ ] Fast typing, holding the space bar, and opening and closing the listening sheet run without a stutter on the iPhone 12.
 

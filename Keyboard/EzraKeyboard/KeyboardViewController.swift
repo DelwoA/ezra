@@ -5,9 +5,8 @@ import UIKit
 /// Connects the views, the text field and the dictation client. The rules are in the packages.
 final class KeyboardViewController: UIInputViewController {
     private enum DefaultsKey {
-        static let appearance = "appearance"
         /// Written by earlier builds, and read by nobody now.
-        static let unused = ["dictationMode", "appDefaultMode"]
+        static let unused = ["dictationMode", "appDefaultMode", "appearance"]
     }
     /// Fast enough for a smooth waveform.
     private static let tickInterval: TimeInterval = 0.1
@@ -76,9 +75,6 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         view.addSubview(topBar)
-        apply(
-            UserDefaults.standard.string(forKey: DefaultsKey.appearance)
-                .flatMap(KeyboardOptions.Appearance.init) ?? .dark)
         let height = view.heightAnchor.constraint(equalToConstant: metrics.height)
         // iOS adds its own height for a moment while the phone turns.
         height.priority = .defaultHigh
@@ -187,7 +183,6 @@ final class KeyboardViewController: UIInputViewController {
                     insertDictation($0)
                 })
             followHapticSettings(of: client)
-            if let appearance = client.appearance { apply(appearance) }
             updateShortcuts()
             if let link { open(link) }
         }
@@ -495,19 +490,6 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     // MARK: Views
-
-    private func apply(_ appearance: KeyboardOptions.Appearance) {
-        let style: UIUserInterfaceStyle =
-            switch appearance {
-            case .dark: .dark
-            case .system: .unspecified
-            case .light: .light
-            }
-        guard overrideUserInterfaceStyle != style else { return }
-        overrideUserInterfaceStyle = style
-        // The next keyboard process starts in these colours, before it has read what the app says.
-        UserDefaults.standard.set(appearance.rawValue, forKey: DefaultsKey.appearance)
-    }
 
     /// The sheet is in front of the keys exactly as long as a dictation runs.
     private func updateSheet() {
