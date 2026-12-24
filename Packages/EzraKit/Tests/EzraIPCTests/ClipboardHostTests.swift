@@ -209,6 +209,46 @@ import Testing
         #expect(await world.keyboard.content(now: world.now) == (isOn ? .items([]) : .off))
     }
 
+    /// The settings are lost, and `status.json` does not hold the choice either, because it could not be written then
+    /// or cannot be read now. Nobody knows the choice any more, so the switch shows the older "on".
+    ///
+    /// Catches a keyboard that collects copies again after the user has switched the history off, and a switch that
+    /// cannot repair this.
+    @Test(arguments: [false, true], [false, true])
+    func aChoiceThatIsLostEverywhereKeepsNothing(isOn: Bool, isWritten: Bool) async throws {
+        let world = await worldWithACopy()
+        let old = world.processes.options.clipboard
+        if isWritten {
+            #expect(try world.change(isOn: isOn))
+            await world.followApp()
+            // The app starts before the first unlock since the restart, and the user opens it after that.
+            let status = world.processes.directory.appending(path: "ipc/status.json").path
+            try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: status)
+            world.processes.startHost()
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: status)
+        } else {
+            #expect(try !world.withoutStatus { try world.change(isOn: isOn) })
+            world.processes.startHost()
+        }
+        world.processes.options.clipboard = old
+        #expect(try world.visitApp())
+        #expect(world.processes.options.clipboard == old, "the page shows it")
+        #expect(world.published == old)
+
+        await world.restartKeyboard()
+        #expect(await world.keyboard.content(now: world.now) == .off)
+        world.copy("two")
+        #expect(await !world.look(.opened))
+        #expect(world.files.isEmpty)
+
+        #expect(try world.change(isOn: false))
+        #expect(try world.change(isOn: true))
+        await world.followApp()
+        world.copy("three")
+        await world.look(.opened)
+        #expect(await world.cards() == ["three"])
+    }
+
     // MARK: Nothing to follow
 
     /// Nobody has chosen, or iOS could not read anything yet because the iPhone was not unlocked since its restart.
