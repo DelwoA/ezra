@@ -341,11 +341,9 @@ final class ClipboardUITests: KeyboardTestCase {
         func testTwoCopiesJoinByThemselvesOnceIOSNoLongerAsks() throws {
             startWithAnEmptyHistory()
             openClipboardInAnotherApp(afterCopying: ["p", "i", "n", "e"])
-            _ = allowPasteIfAsked(in: settings)
-            waitForCard("pine", in: settings)
-            guard allowPastingFromOtherApps() else {
-                throw XCTSkip("Settings has no row for pasting from other apps here")
-            }
+            // The row in Settings is only there after a first read, also if iOS refuses that one.
+            if allowPasteIfAsked(in: settings) { waitForCard("pine", in: settings) }
+            try allowInSettings()
             // A read without a question shows the keyboard that it may read by itself. On a slow machine, a read can look
             // like a question.
             let words = [["r", "o", "s", "e"], ["f", "e", "r", "n"], ["m", "o", "s", "s"]]
@@ -355,6 +353,10 @@ final class ClipboardUITests: KeyboardTestCase {
                 return !says("iOS asks each time. Stop that", note(in: settings), seconds: 2)
             }
             XCTAssertTrue(isFree, "the keyboard still thinks that iOS asks")
+            // The app's word about its own copy can reach the keyboard a moment before that copy. If the last read was the
+            // only sign that iOS does not ask, the keyboard then takes it back and only offers the copy. So here are two.
+            openClipboardInAnotherApp(afterCopying: ["f", "i", "g"])
+            waitForCard("fig", in: settings)
             settings.terminate()
 
             let field = openSampleField()
@@ -380,6 +382,22 @@ final class ClipboardUITests: KeyboardTestCase {
         private func openClipboardInAnotherApp(afterCopying word: [String]) {
             copy(word, in: openSearchInAnotherApp(), of: settings)
             openClipboard(in: settings)
+        }
+
+        private func allowInSettings() throws {
+            guard allowPastingFromOtherApps() else {
+                throw XCTSkip("Settings has no row for pasting from other apps here")
+            }
+        }
+
+        /// The Simulator of iOS 27.2 cannot show the question of iOS: its log says that the clipboard has no permission to.
+        /// So iOS refuses without asking, and only Settings can allow it. Returns false if iOS did not refuse.
+        private func allowInSettingsIfRefused() throws -> Bool {
+            let refusal = "iOS did not let \(keyboardName) read the last copy. Try again"
+            guard says(refusal, note(in: settings), seconds: 3) else { return false }
+            screenshot("clipboard-refused")
+            try allowInSettings()
+            return true
         }
     #endif
 
@@ -475,6 +493,11 @@ final class ClipboardUITests: KeyboardTestCase {
         openClipboard(in: settings)
         // Whoever has allowed it for good is not asked, and needs no help.
         let wasAsked = allowPasteIfAsked(in: settings)
+        #if targetEnvironment(simulator)
+            if !wasAsked, try allowInSettingsIfRefused() {
+                openClipboardInAnotherApp(afterCopying: ["o", "l", "i", "v", "e"])
+            }
+        #endif
         waitForCard("olive", in: settings)
         if wasAsked { waitForNote("iOS asks each time. Stop that", in: settings) }
         screenshotOfCards("clipboard-in-a-light-app")
