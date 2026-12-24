@@ -121,9 +121,10 @@ class KeyboardTestCase: XCTestCase {
     // MARK: The keyboard
 
     /// Opens the app, which starts on its home page, with the keyboard under the test field.
+    /// - Parameter arguments: more of them, such as a choice that counts for this start only.
     @discardableResult
-    func openSampleField() -> XCUIElement {
-        app.launchArguments = ["--demo"]
+    func openSampleField(_ arguments: String...) -> XCUIElement {
+        app.launchArguments = ["--demo"] + arguments
         app.launch()
         let field = app.descendants(matching: .any)["sample"].firstMatch
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
