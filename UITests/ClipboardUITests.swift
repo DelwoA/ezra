@@ -353,6 +353,10 @@ final class ClipboardUITests: KeyboardTestCase {
                 return !says("iOS asks each time. Stop that", note(in: settings), seconds: 2)
             }
             XCTAssertTrue(isFree, "the keyboard still thinks that iOS asks")
+            // The app's word about its own copy can reach the keyboard a moment before that copy. If the last read was the
+            // only sign that iOS does not ask, the keyboard then takes it back and only offers the copy. So here are two.
+            openClipboardInAnotherApp(afterCopying: ["f", "i", "g"])
+            waitForCard("fig", in: settings)
             settings.terminate()
 
             let field = openSampleField()
