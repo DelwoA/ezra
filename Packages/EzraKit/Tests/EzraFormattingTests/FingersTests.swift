@@ -1,0 +1,220 @@
+import CoreGraphics
+import Foundation
+import Testing
+
+@testable import EzraFormatting
+
+/// Named fingers on the real places of the keys. It keeps the steps, as the view would do them.
+private struct Hands {
+    var fingers = Fingers<String>()
+    private(set) var steps: [FingerStep] = []
+    private let slots: [KeyLayout.Slot]
+    private var points: [String: CGPoint] = [:]
+
+    init(isSplit: Bool = false) {
+        slots = KeyLayout.qwerty(.letters, showsGlobe: false).slots(
+            in: isSplit ? CGSize(width: 692, height: 162) : CGSize(width: 390, height: 216), isSplit: isSplit)
+    }
+
+    private func middle(of key: Key, isSecond: Bool = false) throws -> CGPoint {
+        let slot = try #require(slots.first { $0.place == .init(key, isSecond: isSecond) })
+        return CGPoint(x: slot.frame.midX, y: slot.frame.midY)
+    }
+
+    /// - Parameter offset: how far right of the middle.
+    mutating func land(
+        _ finger: String, on key: Key, offset: CGFloat = 0, chosenInRow: Key? = nil
+    ) throws {
+        var point = try middle(of: key)
+        point.x += offset
+        points[finger] = point
+        steps += fingers.land([.init(finger, on: .init(key), at: point)], chosenInRow: chosenInRow)
+    }
+
+    mutating func slide(_ finger: String, to point: CGPoint) {
+        points[finger] = point
+        let place = slots.first { $0.touchFrame.contains(point) }?.place
+        steps += fingers.move(finger, to: point, on: place)
+    }
+
+    mutating func slide(_ finger: String, to key: Key, isSecond: Bool = false) throws {
+        slide(finger, to: try middle(of: key, isSecond: isSecond))
+    }
+
+    mutating func slide(_ finger: String, by x: CGFloat) throws {
+        let point = try #require(points[finger])
+        slide(finger, to: CGPoint(x: point.x + x, y: point.y))
+    }
+
+    mutating func lift(_ finger: String) { steps += fingers.lift(finger) }
+
+    mutating func holdSpace() throws {
+        let finger = try #require(fingers.typing?.finger)
+        fingers.startTrackpad(at: try #require(points[finger]).x)
+    }
+
+    var typed: [Key] { steps.compactMap { if case .type(let key) = $0 { key } else { nil } } }
+    var words: Int { steps.count { $0 == .deleteWord } }
+    /// Whether the view's timer for a held delete key runs.
+    var isTimerRunning: Bool { steps.last { $0 == .startDeleting || $0 == .stopDeleting } == .startDeleting }
+    /// The key that the view waits for, so that it can be held.
+    var waitsFor: FingerStep? { steps.last { if case .waitForHold = $0 { true } else { false } } }
+}
+
+private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.character("c"), Key.character("e"))
+
+@Suite struct FingersTests {
+    /// Catches a letter of fast typing that is lost, typed twice, or typed after the next one.
+    @Test func overlappingFingersTypeEachLetterOnceAndInOrder() throws {
+        var hands = Hands()
+        try hands.land("left", on: a)
+        try hands.land("right", on: b)
+        #expect(hands.typed == [a])
+        hands.lift("left")
+        try hands.land("left", on: c)
+        hands.lift("left")
+        hands.lift("right")
+        #expect(hands.typed == [a, b, c])
+    }
+
+    /// Catches a shift that waits until the finger lifts, so that the letter after it stays small.
+    @Test func shiftActsWhenTheFingerLands() throws {
+        var hands = Hands()
+        try hands.land("left", on: .shift)
+        try hands.land("right", on: b)
+        hands.lift("left")
+        hands.lift("right")
+        #expect(hands.typed == [.shift, b])
+    }
+
+    /// Catches a slide that types both letters or the first one, and one that starts shift or delete.
+    @Test func aSlideCorrectsALetterAndStartsNeitherShiftNorDelete() throws {
+        var hands = Hands()
+        try hands.land("left", on: a)
+        try hands.slide("left", to: e)
+        #expect(hands.steps.contains(.showPressed), "the finger has to see it")
+        #expect(hands.waitsFor == .waitForHold(e, hasLanded: false))
+        try hands.slide("left", to: .shift)
+        try hands.slide("left", to: .delete)
+        hands.lift("left")
+        #expect(hands.typed == [e])
+        #expect(!hands.isTimerRunning)
+    }
+
+    /// Catches a view that draws the letter above the finger again with every point, which stops it growing.
+    @Test func aFingerThatMovesOnItsKeyChangesNothing() throws {
+        var hands = Hands()
+        try hands.land("left", on: a)
+        let before = hands.steps
+        try hands.slide("left", by: 3)
+        #expect(hands.steps == before)
+    }
+
+    /// Catches a trackpad that starts under a finger that only corrected a miss, and one that never starts because the
+    /// finger went from one space bar to the other.
+    @Test func onlyAFingerThatLandedOnSpaceWaitsForTheTrackpad() throws {
+        var hands = Hands(isSplit: true)
+        try hands.land("left", on: b)
+        try hands.slide("left", to: .space)
+        #expect(hands.waitsFor == .waitForHold(.space, hasLanded: false))
+        hands.lift("left")
+
+        try hands.land("left", on: .space)
+        try hands.slide("left", to: .space, isSecond: true)
+        #expect(hands.fingers.typing?.place == .init(.space, isSecond: true), "this one is drawn as pressed")
+        #expect(hands.waitsFor == .waitForHold(.space, hasLanded: true), "it waits on")
+    }
+
+    /// Catches a swipe that takes no word, more than one, or one when the finger only trembles or has already
+    /// deleted letter by letter.
+    @Test func aQuickSwipeOnDeleteTakesOneWord() throws {
+        var hands = Hands()
+        try hands.land("right", on: .delete, offset: -20)
+        try hands.slide("right", by: -27)
+        #expect(hands.words == 0)
+        #expect(hands.isTimerRunning, "being on the letter beside delete is no reason to stop")
+        try hands.slide("right", by: -2)
+        #expect(hands.words == 1)
+        #expect(!hands.isTimerRunning)
+        try hands.slide("right", by: -40)
+        hands.lift("right")
+        #expect(hands.words == 1)
+        #expect(hands.typed == [.delete])
+
+        try hands.land("right", on: .delete)
+        #expect(hands.fingers.repeatDelete() == 1)
+        try hands.slide("right", by: -40)
+        #expect(hands.words == 1)
+        #expect(!hands.isTimerRunning, "the finger has left delete")
+    }
+
+    /// Catches a delete that goes on without a finger, and one that stops or counts wrongly under it: the count
+    /// decides when whole words go.
+    @Test func heldDeleteRepeatsUntilTheFingerLiftsOrLeaves() throws {
+        var hands = Hands()
+        try hands.land("right", on: .delete)
+        #expect(hands.isTimerRunning)
+        #expect((1...3).map { _ in hands.fingers.repeatDelete() } == [1, 2, 3])
+        hands.lift("right")
+        #expect(!hands.isTimerRunning)
+        #expect(hands.fingers.repeatDelete() == nil)
+
+        try hands.land("right", on: .delete)
+        #expect(hands.fingers.repeatDelete() == 1, "each hold counts from the start")
+        try hands.slide("right", by: 1)
+        #expect(hands.isTimerRunning)
+        try hands.slide("right", to: .enter)
+        #expect(!hands.isTimerRunning)
+    }
+
+    /// Catches a space at the end of every cursor movement, and keys that stay dead after it.
+    @Test func theTrackpadMovesTheCursorAndTypesNoSpace() throws {
+        var hands = Hands()
+        try hands.land("left", on: .space)
+        try hands.holdSpace()
+        #expect(hands.fingers.trackpad?.place == .init(.space))
+        try hands.slide("left", by: -20)
+        #expect(hands.steps.last == .moveCursor(-2))
+        hands.lift("left")
+        #expect(hands.steps.last == .endTrackpad)
+        #expect(hands.typed == [])
+        try hands.land("left", on: a)
+        hands.lift("left")
+        #expect(hands.typed == [a])
+    }
+
+    /// Catches a letter that is lost because it was held a little too long, and one that comes twice: from its key
+    /// and from the Row.
+    @Test func theNextFingerTypesWhatWasChosenInTheRow() throws {
+        var hands = Hands()
+        try hands.land("left", on: e)
+        hands.fingers.moveToRow()
+        #expect(hands.fingers.rowFinger == "left")
+        try hands.land("right", on: a, chosenInRow: .character("é"))
+        #expect(hands.fingers.rowFinger == nil)
+        hands.lift("left")
+        hands.lift("right")
+        #expect(hands.typed == [.character("é"), a])
+    }
+
+    /// Catches a Row that hears nothing when its finger lifts, and a key that types besides.
+    @Test func aFingerThatLiftsInTheRowLeavesTheChoiceToIt() throws {
+        var hands = Hands()
+        try hands.land("left", on: e)
+        hands.fingers.moveToRow()
+        hands.lift("left")
+        #expect(hands.steps.last == .letGoInRow)
+        #expect(hands.typed == [])
+        #expect(hands.fingers.rowFinger == nil)
+    }
+
+    /// Catches a letter that is lost when the phone turns while its Row is open.
+    @Test func whenTheRowHasToCloseItsFingerTypesOnAsOnAKey() throws {
+        var hands = Hands()
+        try hands.land("left", on: e)
+        hands.fingers.moveToRow()
+        hands.fingers.leaveRow(for: .character("é"), at: .zero)
+        hands.lift("left")
+        #expect(hands.typed == [.character("é")])
+    }
+}
