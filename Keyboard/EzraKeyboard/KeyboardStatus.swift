@@ -47,14 +47,16 @@ enum KeyboardStatus: Equatable {
                 localized: "What you said before that is in your text. Tap the microphone to go on."))
     }
 
-    /// - Parameter canOpenApp: false when the handoff is switched off or iOS refused it.
-    func message(appName: String, canOpenApp: Bool) -> Message {
-        var message = text(appName: appName, canOpenApp: canOpenApp)
+    /// - Parameters:
+    ///   - canOpenApp: false when the handoff is switched off or iOS refused it.
+    ///   - isExplanation: a tap on the microphone has just started no dictation.
+    func message(appName: String, canOpenApp: Bool, isExplanation: Bool) -> Message {
+        var message = text(appName: appName, canOpenApp: canOpenApp, isExplanation: isExplanation)
         message.page = state?.page
         return message
     }
 
-    private func text(appName: String, canOpenApp: Bool) -> Message {
+    private func text(appName: String, canOpenApp: Bool, isExplanation: Bool) -> Message {
         switch self {
         case .noFullAccess:
             Message(
@@ -80,6 +82,12 @@ enum KeyboardStatus: Equatable {
         case .dictation(.preparing): Message(title: String(localized: "Connecting mic…"), tone: .neutral)
         case .dictation(.recording): Message(title: String(localized: "Listening…"), tone: .neutral)
         case .dictation(.transcribing): Message(title: String(localized: "Transcribing…"), tone: .neutral)
+        case .dictation(.resultWaiting(let mayBeInserted)) where !isExplanation:
+            Message(
+                title: String(localized: "Text is ready"),
+                advice: mayBeInserted
+                    ? String(localized: "It may already be in your text. Check before you insert it.") : nil,
+                tone: .neutral)
         case .dictation(.resultWaiting(let mayBeInserted)):
             Message(
                 title: String(localized: "Your last text still waits"),

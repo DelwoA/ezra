@@ -66,7 +66,7 @@ Copy this section into "Notes" in App Store Connect.
 | 4.4.1 Keyboards | Does the keyboard launch other apps? | It opens only its own app: to start the microphone, or to show the page that solves a problem. See below. |
 | 2.5.2 Self-contained apps | Does the app download code? | No. Models are data files with a fixed SHA-256, and the code that reads them is in the app. |
 | 5.1.1, 5.1.2 Privacy | What is collected? | Nothing |
-| 5.1.1, 5.1.2 Privacy | Is the voice stored? Does the user know? | On the iPhone only, until its text is ready, and for one day at most after an interruption. The permission text, the introduction and Customize say so. People who update read it once on the home page |
+| 5.1.1, 5.1.2 Privacy | Is the voice stored? Does the user know? | On the iPhone only, until its text is ready, and for one day at most if there is no text yet. The permission text, the introduction and Customize say so. People who update read it once on the home page |
 | 5.1.1, 5.1.2 Privacy | Is the clipboard read without asking? Can the user take it back? | Off by default, and iOS asks as well. The reasons and the time are on the page with the switch. Switching off erases everything |
 
 **The risk in 4.4.1.** The guideline says that keyboards must not launch apps other than Settings. The handoff opens Ezra itself, and a reviewer may reject that. `EzraFeatureFlags.coldHandoffEnabled` turns it off without other changes: the ways to the app's pages go too, and the keyboard asks the user to open Ezra and start a session there. If the build is submitted with the flag off, replace steps 5 to 7 with: "Open Ezra, tap Customize, Setup and Start session, go back to Notes and tap the microphone."

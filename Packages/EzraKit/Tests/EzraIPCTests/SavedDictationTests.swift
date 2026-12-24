@@ -158,6 +158,17 @@ import Testing
         #expect(world.document.isEmpty)
     }
 
+    // Bug: after every dictation whose field is gone, the microphone needs two taps.
+    @Test func anOrdinaryTextThatWaitsStopsNobody() throws {
+        let id = try record()
+        world.field = UUID()
+        world.host?.startedTranscribing(id, now: world.now)
+        world.host?.complete(id, text: "Hello", now: world.now)
+        #expect(world.refresh() == .resultWaiting(mayBeInserted: false))
+        #expect(!world.client.holdsDictation)
+        #expect(world.tapMic() == .started)
+    }
+
     // Bug: the home page says nothing about a text that waits in the keyboard, or still says so once the user has it or
     // its day is over, or says so after every dictation.
     @Test func theAppKnowsWhetherATextWaits() throws {
@@ -638,9 +649,11 @@ import Testing
         guard isKept else { return }
         #expect(isLink(world.client.getText(now: world.now), to: id), "the app says why")
         #expect(world.host?.isExpected(handoff: id, now: world.now) == true)
+        // Also a text right after the last word is kept, because the keyboard has already said that it is saved.
+        world.sounds.put(id, seconds: 3, at: world.now)
         world.runHost()
         #expect(world.commands.last == .recover(requestId: id))
-        world.host?.complete(id, text: "Hello", now: world.now)
+        #expect(world.host?.complete(id, text: "Hello", now: world.now) == world.now + Self.day)
         world.refresh()
         #expect(world.document == ["Hello"])
     }

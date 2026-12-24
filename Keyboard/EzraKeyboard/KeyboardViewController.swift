@@ -976,7 +976,8 @@ final class KeyboardViewController: UIInputViewController {
         case .explanation, .failure, nil:
             status.message(
                 appName: identity?.displayName ?? "",
-                canOpenApp: EzraFeatureFlags.coldHandoffEnabled && !isOpeningRefused)
+                canOpenApp: EzraFeatureFlags.coldHandoffEnabled && !isOpeningRefused,
+                isExplanation: notice.reason == .explanation)
         }
     }
 
