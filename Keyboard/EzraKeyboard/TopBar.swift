@@ -222,6 +222,10 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
             self?.onShortcut?(shortcut)
         }
         button.accessibilityIdentifier = "shortcut-\(name)"
+        // Where both titles do not fit, the longer one gives way. Otherwise the other could lose its whole word.
+        if shortcut == .page(.customize) {
+            button.setContentCompressionResistancePriority(.defaultHigh - 1, for: .horizontal)
+        }
         return button
     }
 
@@ -283,8 +287,10 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         button.configuration?.baseForegroundColor = Theme.text
         button.configuration?.imagePadding = 6
         button.configuration?.contentInsets = .init(top: 0, leading: 11, bottom: 0, trailing: 11)
+        // On the narrowest phones a title ends in "…" instead of breaking inside a word.
+        button.configuration?.titleLineBreakMode = .byTruncatingTail
         button.setShape(cornerRadius: Self.chipRadius, inset: (height - Self.chipHeight) / 2)
-        if showsTitle { button.setTitle(title, size: 14, max: 17) } else { setFingerWidth(of: button) }
+        if showsTitle { button.setTitle(title, size: 14, max: 16) } else { setFingerWidth(of: button) }
         button.setFill(Theme.tool, pressed: Theme.toolPressed)
         connect(button, title: title, action: action)
         return button
