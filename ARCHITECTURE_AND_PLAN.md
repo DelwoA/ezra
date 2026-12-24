@@ -91,7 +91,7 @@ The first time Core ML loads a model for the Neural Engine, it prepares the mode
 - A 0.6 GB speech model reached about [2.4 GB and was killed on a 4 GB iPhone 11](https://arturberkovics.com/blog/ios-neural-engine-model-load-memory-crash/).
 - A [separate test](https://github.com/voiceping-ai/ios-mac-offline-transcribe) saw WhisperKit `base` and larger run out of memory on a 4 GB iPad.
 - iOS kills the process, so no error handler runs. An app that loads at launch can crash in a loop.
-- The prepared model is cached. An iOS update clears the cache, so the peak returns.
+- The prepared model is cached. An iOS update clears the cache, so the peak returns. So does an update of the app: on an iPhone 12 Pro Max, the first load of `small.en` after an install took 60 seconds, and the next ones 1.3.
 
 We found no published figures for Whisper `small` on an iPhone 12.
 
@@ -346,7 +346,7 @@ Sizes include the tokenizer. OpenAI's `v20240930` release of `large-v3` is the o
 
 ### 7.2 Loading guard
 
-The host prepares a model only in the foreground: after a download, and again after an iOS update.
+The host prepares a model only in the foreground: after a download, and again after an update of iOS or of the app.
 
 1. Check `os_proc_available_memory()` against the model's expected peak. Until M1 has measured peaks, the estimate is three times the size of the weights.
 2. Write a marker file with the model, iOS version and app build.
@@ -357,7 +357,7 @@ If the marker is still there at launch, the last load ended the process. Ezra do
 
 A warm session never triggers a first load.
 
-After a load succeeds, the host saves the model and the iOS version. If either differs at the next load, Core ML has to prepare the model again, which can take minutes. Until that is done the host reports that no model is ready, so no dictation starts. After an iOS update it also compares every file with its hash first.
+After a load succeeds, the host saves the model, the iOS version and the folder iOS installed the app in, which is a new one after each update. If one of them differs at the next load, Core ML has to prepare the model again, which can take minutes. Until that is done the host reports that no model is ready, so no dictation starts. After an iOS update it also compares every file with its hash first.
 
 iOS can start the host before the first unlock after a restart, when its files are still closed. The host then reads the settings and the glossary again when it comes to the screen, and never writes over a glossary it could not read.
 

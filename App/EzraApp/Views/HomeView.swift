@@ -92,7 +92,7 @@ struct HomeView: View {
             Text("Getting ready, \(percent(fraction)). \(quiet("You can leave the app."))")
         case .preparing(isAfterUpdate: true):
             Text(
-                "Getting ready again after an iOS update. \(quiet("Keep \(name) open for a minute or two."))")
+                "Getting ready again after an update. \(quiet("Keep \(name) open for a minute or two."))")
         case .preparing, .missing, .ready:
             Text("Getting ready, almost done. \(quiet("Keep \(name) open."))")
         }

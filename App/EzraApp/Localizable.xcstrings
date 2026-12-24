@@ -127,6 +127,9 @@
     "After a dictation the microphone stays on for this long, so that you can dictate again without opening this app. It never stays on for more than an hour. Only what you dictate is kept." : {
 
     },
+    "After an update, iOS prepares the speech model for this iPhone again. Keep the app open for a minute or two." : {
+
+    },
     "After that the mic stays ready for a while, and %@ stays in the background." : {
 
     },
@@ -358,7 +361,7 @@
     "Get the speech model" : {
 
     },
-    "Getting ready again after an iOS update. %@" : {
+    "Getting ready again after an update. %@" : {
 
     },
     "Getting ready, %@. %@" : {
@@ -440,9 +443,6 @@
 
     },
     "iOS did not allow transcription in the background." : {
-
-    },
-    "iOS was updated, so it prepares the speech model for this iPhone again. Keep the app open for a minute or two." : {
 
     },
     "It is at the bottom left." : {

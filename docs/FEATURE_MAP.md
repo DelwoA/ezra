@@ -29,7 +29,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Model catalogue and tier choice | M1 | `EzraInference/ModelCatalog.swift`, `EzraInference/Device.swift`, `scripts/update-model-manifest.py` | `ModelCatalogTests`, `BundledCatalogTests`, `DeviceTests` | | Built |
 | Download, resume and verify | M1 | `EzraInference/ModelDownloader.swift`, `EzraInference/ModelInstaller.swift`, `EzraInference/FileVerifier.swift` | `ModelDownloaderTests`, `ModelInstallerTests` | | Built |
 | Low storage before and during a download | M4 | `EzraInference/ModelStorage.swift`, `EzraInference/ModelInstaller.swift`, `App/EzraApp/Views/ModelsView.swift` | `ModelInstallerTests` | | Built |
-| Model checked and prepared again after an iOS update | M4 | `EzraInference/ModelLoadGuard.swift`, `App/EzraApp/ModelLibrary.swift` | `ModelLoadGuardTests`; the app's message has no test | | Built |
+| Model prepared again after an update of iOS or of the app, and its files checked after one of iOS | M4 | `EzraInference/ModelLoadGuard.swift`, `App/EzraApp/ModelLibrary.swift` | `ModelLoadGuardTests`; the app's message has no test | | Built |
 | Model storage and deletion | M1 | `EzraInference/ModelStorage.swift`, `App/EzraApp/ModelLibrary.swift` | `ModelInstallerTests` | | Built |
 | Offline load, tokenizer included | M1 | `EzraWhisperKit/WhisperKitSpeechEngine.swift`, `EzraWhisperKit/OfflineConfiguration.swift`, `EzraInference/FileVerifier.swift` | `TokenizerPreflightTests`, `OfflineConfigurationTests`, `WhisperKitSpeechEngineTests`; `RealModelTests` on request | | Built |
 | Loading guard and crash marker | M1 | `EzraInference/ModelLoadGuard.swift`, `App/EzraApp/ModelLibrary.swift` | `ModelLoadGuardTests`, `LoadPlanTests` | | Built |
