@@ -226,6 +226,11 @@ public actor ClipboardClient {
             lastNote = nil
             return nil
         }
+        if facts.change == state.change, state.wasClearedInApp == true {
+            // Nothing was copied since Clear all, so whatever comes next is new.
+            state.wasClearedInApp = nil
+            try? memory.save(state)
+        }
         var mayBeOwnCopy = surroundings?.ownCopy == nil
         if let ownCopy = surroundings?.ownCopy, ownCopy != state.ownCopy ?? 0 {
             mayBeOwnCopy = true

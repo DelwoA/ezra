@@ -1,4 +1,4 @@
-# iOS counts copies for the app and the keyboard on their own, 24 December 2026
+# The same copy has another count in the app than in the keyboard, 24 December 2026
 
 ## Setup
 
@@ -17,14 +17,15 @@
 | First test | 91 | 85 |
 | Second test | 93, then 94 | 87, then 88 |
 | Third test | 95, then 96 | 89, then 90 |
-| Fourth test, after four copies from elsewhere | 100 | 94 |
+| Fourth test, after three copies from elsewhere | 100 | 94 |
 
-- The two always differed by 6, also after both had started anew. Why 6 is not known, and nothing may count on it.
+- The two differed by 6 each time, on this one iPhone. Why 6 is not known, and nothing may count on it. The app was started anew before each test. Whether the keyboard was too is not in the log.
 - The build compared them. So it took a copy from the app itself for one from another app, and its quick read for a proof that iOS does not ask. From then on it read new copies by itself.
 
 ## Surprises
 
-- That is how it came out: iOS asked "Ezra" would like to paste from "a Mac" although nobody had tapped anything. The word had been copied on the Mac.
+- That is how it came out: iOS asked whether "Ezra" may paste from a Mac, although nobody had tapped anything. The word had been copied on the Mac.
 - In the Simulator both counts are equal, so every test there passed.
+- After the app in front had been ended, what was left of the old keyboard went on looking for a while.
 
-The keyboard now only looks whether the app's number has changed. The tests give the app another number than the keyboard, as an iPhone does.
+The app now sends a number of its own instead of iOS's count, and the keyboard only looks whether it has changed. In the tests, the app has another count than the keyboard, as on this iPhone.
