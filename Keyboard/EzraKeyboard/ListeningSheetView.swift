@@ -1,10 +1,12 @@
+import EzraFormatting
 import EzraIPC
 import UIKit
 
-/// The sheet in place of the keys during a dictation: what the microphone hears, and below it X on the left and
-/// the check mark on the right, where the thumbs are.
+/// The sheet in place of the keys during a dictation: what the user has said so far, and below it X on the left and
+/// the check mark on the right, where the thumbs are, with the waveform between them.
 ///
-/// It has no background of its own. The keyboard's surface shows through.
+/// When no words come, a large waveform has their place. The sheet has no background of its own. The keyboard's
+/// surface shows through.
 final class ListeningSheetView: UIView {
     enum Content: Equatable {
         case starting
@@ -24,6 +26,9 @@ final class ListeningSheetView: UIView {
     var onCancel: (() -> Void)?
     var onDone: (() -> Void)?
 
+    /// Everything but the words, which can leave in their own way.
+    private let rest = UIView()
+    private let words = WordsView()
     private let waveform = WaveformView()
     private let glow = GlowView()
     private let cancelButton = RoundButton(
@@ -33,18 +38,30 @@ final class ListeningSheetView: UIView {
     private let time = UILabel()
     private let title = UILabel()
     private let hint = UILabel()
+    private let caption = UIStackView()
+
+    private var layout: ListeningLayout
+    private var speech = SpeechHint()
+    /// What the words say is in the text field now.
+    private var isInserted = false
     private var waveformHeight: NSLayoutConstraint?
+    private var forWords: [NSLayoutConstraint] = []
+    private var forWaveform: [NSLayoutConstraint] = []
 
     /// The row with the two buttons.
     private static let dockHeight: CGFloat = 82
 
-    /// - Parameter globe: nil when iOS shows its own.
-    init(globe: UIControl?) {
+    /// - Parameters:
+    ///   - globe: nil when iOS shows its own.
+    ///   - hasWords: the layout to start with, until the app says whether it will send words.
+    init(globe: UIControl?, hasWords: Bool) {
+        layout = ListeningLayout(hasWords: hasWords, now: .now)
         super.init(frame: .zero)
         // The keys behind it stay out of reach for VoiceOver too.
         accessibilityViewIsModal = true
         // Without this, the fade would draw the whole sheet into a second layer first.
         layer.allowsGroupOpacity = false
+        rest.layer.allowsGroupOpacity = false
         maximumContentSizeCategory = .extraExtraExtraLarge
 
         cancelButton.accessibilityIdentifier = "cancel"
@@ -58,7 +75,8 @@ final class ListeningSheetView: UIView {
         doneButton.onTouchDown { [weak self] in self?.onTouchDown?(.recordingDone) }
         doneButton.addAction(UIAction { [weak self] _ in self?.onDone?() }, for: .touchUpInside)
 
-        time.font = .label(.monospacedDigitSystemFont(ofSize: 17, weight: .semibold), max: 24)
+        // In one row with the state, the time is the part that is never cut.
+        time.setContentCompressionResistancePriority(.required, for: .horizontal)
         time.accessibilityTraits.insert(.updatesFrequently)
         time.accessibilityIdentifier = "elapsed"
         title.accessibilityIdentifier = "listening-status"
@@ -72,21 +90,26 @@ final class ListeningSheetView: UIView {
             label.textAlignment = .center
         }
 
-        let caption = UIStackView(arrangedSubviews: [time, title, hint])
-        caption.axis = .vertical
+        for label in [time, title, hint] { caption.addArrangedSubview(label) }
         caption.alignment = .center
-        caption.spacing = 1
         for view in [glow, waveform, cancelButton, doneButton, caption, globe].compactMap(\.self) {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            rest.addSubview(view)
+        }
+        for view in [rest, words] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        let waveformHeight = waveform.heightAnchor.constraint(equalToConstant: 72)
-        self.waveformHeight = waveformHeight
         let dock = UILayoutGuide()
         addLayoutGuide(dock)
         let stage = UILayoutGuide()
         addLayoutGuide(stage)
         NSLayoutConstraint.activate([
+            rest.leadingAnchor.constraint(equalTo: leadingAnchor),
+            rest.trailingAnchor.constraint(equalTo: trailingAnchor),
+            rest.topAnchor.constraint(equalTo: topAnchor),
+            rest.bottomAnchor.constraint(equalTo: bottomAnchor),
+
             dock.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             dock.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
             dock.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6),
@@ -100,16 +123,18 @@ final class ListeningSheetView: UIView {
             doneButton.widthAnchor.constraint(equalToConstant: 60),
             doneButton.heightAnchor.constraint(equalToConstant: 60),
             caption.centerXAnchor.constraint(equalTo: centerXAnchor),
-            caption.centerYAnchor.constraint(equalTo: dock.centerYAnchor),
             caption.trailingAnchor.constraint(
                 lessThanOrEqualTo: doneButton.leadingAnchor, constant: -14),
 
             stage.topAnchor.constraint(equalTo: topAnchor, constant: 10),
             stage.bottomAnchor.constraint(equalTo: dock.topAnchor),
+            // On iPhones with a home button, the globe stands where the words would begin.
+            words.leadingAnchor.constraint(
+                equalTo: globe?.trailingAnchor ?? leadingAnchor, constant: globe == nil ? 20 : 3),
+            words.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -20),
+            words.topAnchor.constraint(equalTo: stage.topAnchor),
+            words.bottomAnchor.constraint(equalTo: stage.bottomAnchor),
             waveform.centerXAnchor.constraint(equalTo: centerXAnchor),
-            waveform.centerYAnchor.constraint(equalTo: stage.centerYAnchor),
-            waveformHeight,
-            waveform.widthAnchor.constraint(equalToConstant: WaveformView.width),
             // As high as the keyboard allows around the waveform, so that no edge cuts through it.
             glow.topAnchor.constraint(equalTo: topAnchor),
             glow.centerXAnchor.constraint(equalTo: centerXAnchor),
@@ -124,6 +149,26 @@ final class ListeningSheetView: UIView {
                 globe.heightAnchor.constraint(equalToConstant: 44),
             ])
         }
+        let waveformHeight = waveform.heightAnchor.constraint(equalToConstant: 72)
+        self.waveformHeight = waveformHeight
+        forWaveform = [
+            waveform.centerYAnchor.constraint(equalTo: stage.centerYAnchor),
+            waveform.widthAnchor.constraint(equalToConstant: WaveformView.width),
+            waveformHeight,
+            caption.centerYAnchor.constraint(equalTo: dock.centerYAnchor),
+        ]
+        // Six points from bar to bar, where the phone is wide enough.
+        let width = waveform.widthAnchor.constraint(equalToConstant: 192)
+        width.priority = .defaultHigh
+        forWords = [
+            waveform.centerYAnchor.constraint(equalTo: dock.topAnchor, constant: 26),
+            waveform.heightAnchor.constraint(equalToConstant: 34),
+            width,
+            waveform.trailingAnchor.constraint(
+                lessThanOrEqualTo: doneButton.leadingAnchor, constant: -14),
+            caption.centerYAnchor.constraint(equalTo: dock.topAnchor, constant: 57.5),
+        ]
+        arrange()
         show(hint: nil)
     }
 
@@ -142,8 +187,86 @@ final class ListeningSheetView: UIView {
     /// - Parameter frame: where the microphone was, in the given view.
     func morphDone(from frame: CGRect, in view: UIView) { doneButton.morph(from: frame, in: view) }
 
+    // MARK: With and without words
+
+    /// For the next sheet, which starts in the same layout.
+    var hasWords: Bool { layout.hasWords }
+
+    private func arrange() {
+        let hasWords = layout.hasWords
+        NSLayoutConstraint.deactivate(hasWords ? forWaveform : forWords)
+        NSLayoutConstraint.activate(hasWords ? forWords : forWaveform)
+        // One row, or the time above the state.
+        caption.axis = hasWords ? .horizontal : .vertical
+        caption.spacing = hasWords ? 5 : 1
+        let size: CGFloat = hasWords ? 13 : 17
+        time.font = .label(
+            .monospacedDigitSystemFont(ofSize: size, weight: .semibold), max: hasWords ? 18 : 24)
+    }
+
+    /// The waveform makes room for the words, or takes its place back.
+    private func rearrange(animated: Bool) {
+        guard animated else {
+            arrange()
+            if !hasWords { words.clear() }
+            return
+        }
+        let old = waveform.frame
+        if Motion.isReduced { Motion.crossfade(rest.layer, 0.25) }
+        arrange()
+        layoutIfNeeded()
+        if !Motion.isReduced {
+            let new = waveform.frame
+            waveform.transform = CGAffineTransform(translationX: old.midX - new.midX, y: old.midY - new.midY)
+                .scaledBy(x: old.width / new.width, y: old.height / new.height)
+            caption.alpha = 0
+        }
+        Motion.ease(0.25) { [self] in
+            waveform.transform = .identity
+            caption.alpha = 1
+            if !hasWords { words.alpha = 0 }
+        } completion: { [self] in
+            if !hasWords { words.clear() }
+            // Empty now, and ready for words that may come back.
+            words.alpha = 1
+        }
+    }
+
+    /// The keyboard is back on screen, and asks the app again for the words.
+    func appear() { layout.appear(now: .now) }
+
+    /// The keyboard goes. Until the app answers again, nobody can say whether these are still the right words.
+    func forgetWords() { words.clear() }
+
+    /// This text is in the field now, so it is what leaves the sheet, also where it differs from the last draft.
+    func showInserted(_ text: String) {
+        guard hasWords else { return }
+        isInserted = true
+        words.show(text, isSolid: true, animated: false)
+    }
+
+    /// Steps back for the keys. Words that were inserted go up instead, to where the text is.
+    func leave(completion: @escaping () -> Void) {
+        let others = isInserted ? rest : self
+        let animator = Motion.ease(0.15) {
+            others.alpha = 0
+            if !Motion.isReduced { others.transform = CGAffineTransform(translationX: 0, y: 6) }
+        }
+        guard isInserted else { return animator.addCompletion { _ in completion() } }
+        Motion.leave(0.21) { [self] in
+            words.alpha = 0
+            guard !Motion.isReduced else { return }
+            words.transform = CGAffineTransform(translationX: 0, y: -70).scaledBy(x: 0.94, y: 0.94)
+        } completion: {
+            completion()
+        }
+    }
+
+    // MARK: State and loudness
+
     /// A new loudness, only for sound that has really arrived.
     func hear(_ level: Float) {
+        speech.hear(level)
         waveform.add(level)
         light(up: 0.55 + 0.45 * CGFloat(level), over: 0.12)
     }
@@ -173,7 +296,10 @@ final class ListeningSheetView: UIView {
         }
     }
 
-    func show(_ content: Content, title text: String) {
+    /// - Parameters:
+    ///   - live: what the app has understood so far. Empty until the first words come, and nil if there are none.
+    ///   - animated: false while the keyboard catches up.
+    func show(_ content: Content, words live: String?, title text: String, animated: Bool) {
         title.text = text
         var elapsed: TimeInterval?
         var isWorking = false
@@ -199,6 +325,14 @@ final class ListeningSheetView: UIView {
         doneButton.alpha = elapsed != nil || isWorking ? 1 : 0.5
         doneButton.look = isWorking ? .quiet : .main
         doneButton.isWorking = isWorking
+
+        switch layout.follow(offersWords: live != nil, isRecording: elapsed != nil, now: .now) {
+        case .none: break
+        case .atOnce: rearrange(animated: false)
+        case .animated: rearrange(animated: animated)
+        }
+        words.isAsking = speech.isShown(elapsed: elapsed, words: live)
+        if let live { words.show(live, isSolid: isWorking, animated: animated) }
     }
 
     private func show(elapsed: TimeInterval) {

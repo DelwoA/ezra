@@ -65,6 +65,7 @@ enum Theme {
     static let secondaryText = UIColor(Palette.secondary)
     /// The light grey of the app would be too weak on the darker keyboard.
     static let mutedText = UIColor(.init(dark: Palette.muted.dark, light: Palette.secondary.light))
+    static let liveWordsSoft = UIColor(Palette.liveSoft)
 
     static let accent = UIColor(Palette.accent)
     static let accentPressed = UIColor(Palette.accentPressed)

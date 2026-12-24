@@ -29,6 +29,28 @@ enum Motion {
         return animator
     }
 
+    /// Slow at first, and faster towards the end: something that goes, and does not come back.
+    static func leave(
+        _ duration: TimeInterval, _ changes: @escaping () -> Void, completion: @escaping () -> Void
+    ) {
+        let animator = UIViewPropertyAnimator(
+            duration: isReduced ? min(duration, 0.1) : duration, controlPoint1: CGPoint(x: 0.5, y: 0),
+            controlPoint2: CGPoint(x: 0.9, y: 0.5), animations: changes)
+        animator.addCompletion { _ in completion() }
+        animator.startAnimation()
+    }
+
+    /// The new picture of a layer fades over the old one. Call it before the layer changes. What looks the same in both
+    /// does not move or flicker.
+    static func crossfade(_ layer: CALayer, _ duration: TimeInterval) {
+        let transition = CATransition()
+        transition.type = .fade
+        transition.duration = isReduced ? min(duration, 0.1) : duration
+        transition.timingFunction = easing
+        // A second one takes the place of the first.
+        layer.add(transition, forKey: kCATransition)
+    }
+
     /// A button under a finger. Letting go has the bounce.
     static func press(_ view: UIView, isDown: Bool) {
         let transform = isDown ? CGAffineTransform(scaleX: 0.92, y: 0.92) : .identity

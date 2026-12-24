@@ -7,8 +7,8 @@ import UIKit
 final class WaveformView: UIView {
     /// On each side of the middle.
     private static let sideBars = 16
-    private static let distance: CGFloat = 9
-    static let width = CGFloat(2 * sideBars) * distance
+    /// Without words. Next to them it is smaller, and the bars are as much closer together.
+    static let width: CGFloat = 288
     /// How much of the way a bar goes in one frame at 60 frames a second.
     private static let glide = 0.28
 
@@ -34,7 +34,6 @@ final class WaveformView: UIView {
         accessibilityTraits = [.image, .updatesFrequently]
         accessibilityIdentifier = "waveform"
         shape.lineCap = .round
-        shape.lineWidth = 3.5
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -118,10 +117,14 @@ final class WaveformView: UIView {
     private func redraw() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        shape.lineWidth = 2 + distance / 6
         shape.strokeColor = color.cgColor
         shape.path = (UIAccessibility.isReduceMotionEnabled ? levelBar : bars).cgPath
         CATransaction.commit()
     }
+
+    /// From one bar to the next.
+    private var distance: CGFloat { bounds.width / CGFloat(2 * Self.sideBars) }
 
     /// Warmer while the user speaks up.
     private var color: UIColor {
@@ -138,7 +141,7 @@ final class WaveformView: UIView {
             let height = drawn[index] * (1 - 0.7 * CGFloat(index) / CGFloat(Self.sideBars - 1))
             let half = max(0.1, height * (bounds.height - shape.lineWidth) / 2)
             for side in [-1, 1] as [CGFloat] {
-                let x = bounds.midX + side * (CGFloat(index) + 0.5) * Self.distance
+                let x = bounds.midX + side * (CGFloat(index) + 0.5) * distance
                 path.move(to: CGPoint(x: x, y: bounds.midY - half))
                 path.addLine(to: CGPoint(x: x, y: bounds.midY + half))
             }

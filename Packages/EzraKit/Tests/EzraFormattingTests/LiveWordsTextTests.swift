@@ -257,5 +257,6 @@ import Testing
         #expect(!hint.isShown(elapsed: 0.1, words: ""))
         #expect(hint.isShown(elapsed: 0.4, words: ""))
         #expect(!hint.isShown(elapsed: 3, words: "quiet words"))
+        #expect(!hint.isShown(elapsed: 3, words: nil), "the app has not answered yet")
     }
 }

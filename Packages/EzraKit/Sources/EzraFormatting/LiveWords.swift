@@ -181,8 +181,10 @@ public struct SpeechHint: Equatable, Sendable {
         if level >= Self.voice { hasHeard = true }
     }
 
-    /// - Parameter elapsed: since the recording began, or nil while nothing is recorded.
-    public func isShown(elapsed: TimeInterval?, words: String) -> Bool {
-        !hasHeard && words.isEmpty && elapsed ?? 0 >= Self.delay
+    /// - Parameters:
+    ///   - elapsed: since the recording began, or nil while nothing is recorded.
+    ///   - words: nil while the app has not said that some will come.
+    public func isShown(elapsed: TimeInterval?, words: String?) -> Bool {
+        !hasHeard && words == "" && elapsed ?? 0 >= Self.delay
     }
 }
