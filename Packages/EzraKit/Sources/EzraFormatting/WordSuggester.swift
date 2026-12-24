@@ -4,7 +4,8 @@ import Foundation
 ///
 /// Each question may take a while, so `WordSuggester` asks only what its own list cannot say.
 public protocol SpellingChecker: Sendable {
-    func isWord(_ word: String) async -> Bool
+    /// Nil if it gives no answer now, because it rests after a slow one.
+    func isWord(_ word: String) async -> Bool?
     /// In no useful order: iOS returns them by the alphabet, whatever its documentation says.
     func completions(of word: String) async -> [String]
     func guesses(for word: String) async -> [String]
@@ -81,7 +82,7 @@ public struct WordSuggester: Sendable {
         let key = context.typedKey
         let own = vocabulary.word(key)
         var candidates = ownCandidates(for: key, own: own, in: context)
-        let isKnown: Bool
+        let isKnown: Bool?
         if let text = own?.text ?? personal.text(for: key) {
             // "monday" is not how it is written, and "MONDAY" is.
             isKnown = [text, context.written(text), text.uppercased()].contains(context.typed)
@@ -154,13 +155,15 @@ public struct WordSuggester: Sendable {
     }
 
     /// For letters that are not in the list. Asks no more than it needs.
+    ///
+    /// - Parameter isKnown: nil if nobody could say. It may be a name then, so nothing is corrected.
     private func otherCandidates(
-        for key: String, isKnown: Bool, found: [Candidate], asking checker: some SpellingChecker
+        for key: String, isKnown: Bool?, found: [Candidate], asking checker: some SpellingChecker
     ) async -> [Candidate] {
         guard key.count > 2 else { return [] }
         var candidates: [Candidate] = []
         let best = found.map(\.score).max() ?? 0
-        if !isKnown, best < Self.commonCompletion {
+        if isKnown == false, best < Self.commonCompletion {
             candidates = vocabulary.corrections(of: key, atMost: 2)
                 .map { Candidate(text: $0.text, kind: .correction, score: $0.level) }
             if let words = vocabulary.withSpace(key) {
@@ -173,7 +176,7 @@ public struct WordSuggester: Sendable {
             candidates += longer.prefix(2).enumerated()
                 .map { Candidate(text: $1, score: Self.fromChecker - $0) }
         }
-        if !isKnown, found.isEmpty, candidates.isEmpty {
+        if isKnown == false, found.isEmpty, candidates.isEmpty {
             candidates += await checker.guesses(for: key).filter(isOffered).prefix(2).enumerated()
                 .map { Candidate(text: $1, kind: .correction, score: Self.fromChecker - $0) }
         }

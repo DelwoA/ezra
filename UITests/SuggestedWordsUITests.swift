@@ -175,7 +175,7 @@ final class SuggestedWordsUITests: KeyboardTestCase {
         assertFingersFit("undo", "word-best", "word-right")
         screenshot("words-after-a-dictation")
         undo.tap()
-        waitForValue("", of: field)
+        waitUntilEmpty(field)
         waitFor("Thanks", in: best)
         XCTAssertTrue(left.waitForExistence(timeout: 5), "its place is free again")
 

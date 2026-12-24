@@ -14,7 +14,8 @@ final class WordLookup {
     private var task: Task<Void, Never>?
     /// What the words on screen belong to. A key press reports the same text up to three times.
     private var shown: WordContext?
-    private var hasShown = false
+    /// False until the first words are there, and while the checker still owes an answer about them.
+    private var isSettled = false
     /// Nil if the word lists are missing. The keyboard then types as ever.
     private var suggester = Vocabulary.bundled.map(WordSuggester.init)
     private let checker = Speller()
@@ -26,17 +27,26 @@ final class WordLookup {
     /// Call after everything that may have changed the text or the cursor. Returns at once.
     func textChanged() {
         guard suggester != nil, turn.textChanged() else { return }
+        // It has finished, or it waits for the checker.
+        task?.cancel()
         task = Task { [weak self] in
             while await self?.lookUp() == .startOver {}
+            // Without this, a mistake would not be corrected until the next key.
+            guard let rest = self?.restBeforeAskingAgain, (try? await Task.sleep(for: .seconds(rest))) != nil
+            else { return }
+            self?.textChanged()
         }
     }
+
+    /// Nil if the checker has said all it was asked.
+    private var restBeforeAskingAgain: TimeInterval? { isSettled ? nil : checker.rest }
 
     /// The keyboard goes. The next field starts with a quiet bar and not with the words of this one.
     func stop() {
         task?.cancel()
         task = nil
         turn = LookupTurn()
-        hasShown = false
+        isSettled = false
         onWords?(nil)
     }
 
@@ -51,7 +61,7 @@ final class WordLookup {
         guard !Task.isCancelled, let suggester else { return nil }
         turn.willRead()
         let context = read()
-        guard !hasShown || context != shown else { return turn.finish() }
+        guard !isSettled || context != shown else { return turn.finish() }
         let words =
             if let context { await suggester.suggestions(for: context, asking: checker) } else {
                 Suggestions?.none
@@ -60,11 +70,10 @@ final class WordLookup {
         let result = turn.finish()
         if result == .show {
             shown = context
-            let isFirst = !hasShown
-            hasShown = true
+            isSettled = words?.isUnsure != true
             onWords?(words)
             // Its first answer takes longest, because iOS loads its dictionary. Better now than under the first key.
-            if isFirst, words != nil { checker.wake() }
+            if words != nil { checker.wake() }
         }
         return result
     }
@@ -86,12 +95,15 @@ private final class Speller: SpellingChecker {
         _ = isWord("hello")
     }
 
-    func isWord(_ word: String) -> Bool {
+    /// How long it gives no answer.
+    var rest: TimeInterval { pace.wait(at: CACurrentMediaTime()) }
+
+    func isWord(_ word: String) -> Bool? {
         ask { checker, language in
             checker.rangeOfMisspelledWord(
                 in: word, range: Self.whole(word), startingAt: 0, wrap: false, language: language
             ).location == NSNotFound
-        } ?? false
+        }
     }
 
     func completions(of word: String) -> [String] {
@@ -110,7 +122,7 @@ private final class Speller: SpellingChecker {
 
     private func ask<Answer>(_ question: (UITextChecker, String) -> Answer?) -> Answer? {
         let start = CACurrentMediaTime()
-        guard pace.isReady(at: start) else { return nil }
+        guard pace.wait(at: start) == 0 else { return nil }
         let answer = question(checker, language)
         pace.answered(from: start, to: CACurrentMediaTime())
         return answer

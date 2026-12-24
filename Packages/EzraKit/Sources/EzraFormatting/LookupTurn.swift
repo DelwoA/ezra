@@ -50,14 +50,19 @@ public struct CheckerPace: Equatable, Sendable {
     static let rest = 20.0
 
     private var restsUntil: TimeInterval = 0
+    private var hasAnswered = false
 
     public init() {}
 
+    /// How long it still rests.
+    ///
     /// - Parameter time: in seconds, from a clock that never goes back.
-    public func isReady(at time: TimeInterval) -> Bool { time >= restsUntil }
+    public func wait(at time: TimeInterval) -> TimeInterval { max(0, restsUntil - time) }
 
     public mutating func answered(from start: TimeInterval, to end: TimeInterval) {
-        guard end - start > Self.free else { return }
+        // For its first answer, iOS loads the dictionary. That happens once, and says nothing about the next one.
+        defer { hasAnswered = true }
+        guard hasAnswered, end - start > Self.free else { return }
         restsUntil = end + (end - start) * Self.rest
     }
 }

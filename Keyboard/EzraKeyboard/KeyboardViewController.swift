@@ -508,6 +508,7 @@ final class KeyboardViewController: UIInputViewController {
 
     /// A suggested word. The finger felt its place when it landed.
     private func type(_ word: SuggestedWord) {
+        let cursor = cursor
         // The cursor has just moved somewhere else. The words follow it.
         guard let edit = word.edit(at: cursor) else { return updateWords() }
         lastInsertion.clear()
@@ -516,7 +517,7 @@ final class KeyboardViewController: UIInputViewController {
         deleteBackward(edit.deletions)
         textDocumentProxy.insertText(edit.insertion)
         if edit.steps > 0 { textDocumentProxy.adjustTextPosition(byCharacterOffset: edit.steps) }
-        automaticSpace = AutomaticSpace(after: edit)
+        automaticSpace = AutomaticSpace(after: edit, before: cursor.before)
         // It was for this word.
         _ = shift.type("")
         grid?.shift = shift.mode
@@ -704,6 +705,7 @@ final class KeyboardViewController: UIInputViewController {
         grid.onCursorStart = { [weak self] in
             self?.haptics.play(.threshold)
             self?.lastInsertion.clear()
+            self?.automaticSpace = AutomaticSpace()
             self?.updateStatus()
         }
         grid.onCursorMove = { [weak self] in self?.moveCursor(by: $0) }

@@ -221,6 +221,14 @@ class KeyboardTestCase: XCTestCase {
         }
     }
 
+    /// An empty field may report its placeholder as its value.
+    func waitUntilEmpty(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let isEmpty = NSPredicate(format: "value == nil OR value == '' OR value == placeholderValue")
+        wait(for: isEmpty, on: element, file: file, line: line) {
+            "text is \"\(element.value ?? "nothing")\", expected none"
+        }
+    }
+
     private func wait(
         for predicate: NSPredicate, on element: XCUIElement, file: StaticString, line: UInt,
         message: () -> String

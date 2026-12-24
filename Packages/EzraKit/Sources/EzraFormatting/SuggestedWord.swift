@@ -5,8 +5,8 @@ public struct SuggestedWord: Equatable, Sendable {
         case word
         /// What was typed looks like a mistake, and this is what was meant.
         case correction
-        /// Exactly what was typed.
-        case typed(isKnown: Bool)
+        /// Exactly what was typed. Nil if nobody could say whether it is a word.
+        case typed(isKnown: Bool?)
         /// Comes after what is there.
         case next
     }
@@ -65,6 +65,9 @@ public struct SuggestedWord: Equatable, Sendable {
 public struct Suggestions: Equatable, Sendable {
     public let words: [SuggestedWord]
 
+    /// Nobody could say whether what was typed is a word. Worth asking again a little later.
+    public var isUnsure: Bool { words.contains { $0.kind == .typed(isKnown: nil) } }
+
     /// The words from left to right. The best guess is in the middle.
     ///
     /// - Parameter hasOffer: Undo, or a dictation that waits, takes the first place. The best guess stays where it is.
@@ -84,14 +87,22 @@ public struct AutomaticSpace: Equatable, Sendable {
         case hasToGo
     }
 
-    /// What the text before the cursor ends with while the space is still the last thing that was typed.
+    /// The word and its space: how the text before the cursor ends while the space is still the last thing that was
+    /// typed.
     private var expected: String?
 
     public init() {}
 
     /// A suggested word was typed.
-    public init(after edit: SuggestedWord.Edit) {
-        expected = edit.steps == 0 && edit.insertion.hasSuffix(" ") ? edit.insertion : nil
+    ///
+    /// - Parameter before: the text before the cursor when the word was tapped.
+    public init(after edit: SuggestedWord.Edit, before: String) {
+        guard edit.steps == 0, edit.insertion.hasSuffix(" ") else { return }
+        // The edit alone may be no more than the space, which stands in many places. More than the word would be too
+        // much, because iOS does not always show the same length of text.
+        let text = (before.dropLast(edit.deletions) + edit.insertion).dropLast()
+        let start = text.lastIndex(where: \.isWhitespace).map(text.index(after:)) ?? text.startIndex
+        expected = text[start...] + " "
     }
 
     /// Call with every key, before it types. Only the first one that types something can meet the space.

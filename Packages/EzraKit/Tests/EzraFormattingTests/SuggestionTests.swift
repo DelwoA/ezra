@@ -19,7 +19,7 @@ private actor Checker: SpellingChecker {
     ]
     private(set) var questions: [String] = []
 
-    func isWord(_ word: String) -> Bool {
+    func isWord(_ word: String) -> Bool? {
         questions.append("isWord")
         return Self.words.contains(word.lowercased())
     }
@@ -31,6 +31,13 @@ private actor Checker: SpellingChecker {
         questions.append("guesses")
         return word == "entreprenuership" ? ["entrepreneurship", "entrepreneurial"] : []
     }
+}
+
+/// Rests, as iOS's checker does after a slow answer.
+private struct RestingChecker: SpellingChecker {
+    func isWord(_ word: String) -> Bool? { nil }
+    func completions(of word: String) -> [String] { [] }
+    func guesses(for word: String) -> [String] { [] }
 }
 
 private func context(
@@ -141,6 +148,10 @@ struct SuggestedWordsWhileTypingTests {
         #expect(try await shown(context("tomor"))[1] == "Tomorrow", "a sentence starts here")
         #expect(try await shown(context("tomor", capitalizesSentences: false))[1] == "tomorrow")
         #expect(try await shown(context("Iphon"))[1] == "iPhone")
+        #expect(try await shown(context("so I'"))[1] == "I'm", "one capital is no caps lock")
+        #expect(try await shown(context("so I’L"))[1] == "I'LL")
+        #expect(
+            try await shown(context("so මම")) == ["and", "“මම”", "the"], "these letters have no capitals")
         #expect(try await shown(context("see you Tomorrow"))[0...1] == ["morning", "Tomorrow"])
     }
 
@@ -187,6 +198,23 @@ struct SuggestedWordsWhileTypingTests {
         #expect(words.count == 3 && !words.contains("") && Set(words).count == 3, "\(words)")
     }
 
+    /// Catches a friend's name that is called a mistake and turned into another word, only because nobody was asked.
+    @Test func whileTheCheckerRestsNothingIsCalledAMistake() async throws {
+        func found(_ text: String) async throws -> Suggestions {
+            await WordSuggester(vocabulary: vocabulary)
+                .suggestions(for: try #require(context(text)), asking: RestingChecker())
+        }
+        let name = try await found("Hi John").words
+        #expect(name.first == SuggestedWord(text: "John", kind: .typed(isKnown: nil), atCursor: "John"))
+        #expect(!name.contains { $0.kind == .correction })
+        // What the list knows by itself stays.
+        #expect(try await found("so tomor").words.first?.text == "tomorrow")
+        #expect(try await found("so dont").words.first?.text == "don't")
+        #expect(try await found("Hi John").isUnsure, "to be asked again after the rest")
+        #expect(try await found("so tomorrow").isUnsure == false)
+        #expect(try await suggestions(context("so teh")).isUnsure == false)
+    }
+
     /// Catches a lookup that keeps the main thread busy: iOS's checker works there, and most words do not need it.
     @Test func theCheckerIsAskedOnlyWhatTheListCannotSay() async throws {
         func questions(_ text: String) async throws -> [String] {
@@ -209,6 +237,7 @@ struct NextWordTests {
         ("", ["I", "Thanks", "The"]), ("Yes. ", ["I", "Thanks", "The"]), ("Yes.\n", ["I", "Thanks", "The"]),
         ("Let me ", ["see", "know", "check"]), ("how are ", ["we", "you", "things"]),
         ("On my ", ["phone", "way", "own"]),
+        ("I am online ", ["for", "and", "is"]),
         ("we have 10 ", ["days", "minutes", "pm"]), ("Well, ", ["but", "and", "I"]),
         ("the zyzzyva ", ["the", "and", "to"]),
     ])
@@ -311,7 +340,8 @@ struct SuggestedWordEditTests {
         /// What the last of these keys finds, after a word was tapped.
         func meeting(_ keys: Key..., before: String = "tomorrow ", steps: Int = 0) -> AutomaticSpace.Meeting {
             var space = AutomaticSpace(
-                after: .init(deletions: 0, insertion: steps == 0 ? "row " : "row", steps: steps))
+                after: .init(deletions: 0, insertion: steps == 0 ? "row " : "row", steps: steps),
+                before: "see tomor")
             return keys.map { space.meets($0, before: before) }.last ?? .nothing
         }
         #expect(meeting(.character(".")) == .hasToGo)
@@ -325,6 +355,18 @@ struct SuggestedWordEditTests {
         #expect(meeting(.delete, .space) == .nothing)
         #expect(meeting(.character("."), before: "see ") == .nothing, "the cursor has moved")
         #expect(meeting(.character("."), before: "row ", steps: 1) == .nothing, "the space was the user's")
+        // The rest of the word counts, also when it was complete and the tap typed only the space.
+        #expect(meeting(.character("."), before: "narrow ") == .nothing, "another word")
+        func afterABareSpace(_ before: String) -> AutomaticSpace.Meeting {
+            var space = AutomaticSpace(after: .init(deletions: 0, insertion: " ", steps: 0), before: "in teh")
+            return space.meets(.space, before: before)
+        }
+        #expect(afterABareSpace("in teh ") == .isAlreadyThere)
+        #expect(afterABareSpace("elsewhere ") == .nothing)
+        // iOS may show less of the text in front than before.
+        #expect(afterABareSpace("teh ") == .isAlreadyThere)
+        var corrected = AutomaticSpace(after: .init(deletions: 2, insertion: "he ", steps: 0), before: "teh")
+        #expect(corrected.meets(.space, before: "the ") == .isAlreadyThere)
         var none = AutomaticSpace()
         #expect(none.meets(.space, before: "tomorrow ") == .nothing)
     }
@@ -347,12 +389,14 @@ struct LookupTurnTests {
     /// Catches a checker that may hold up every key on a slow phone, and one that is put aside for nothing.
     @Test func aSlowCheckerRests() {
         var pace = CheckerPace()
-        #expect(pace.isReady(at: 0))
+        #expect(pace.wait(at: 0) == 0)
+        pace.answered(from: 1, to: 1.1)
+        #expect(pace.wait(at: 1.1) == 0, "it loaded its dictionary, which happens once")
         pace.answered(from: 10, to: 10.003)
-        #expect(pace.isReady(at: 10.003))
+        #expect(pace.wait(at: 10.003) == 0)
         pace.answered(from: 20, to: 20.1)
-        #expect(!pace.isReady(at: 22))
-        #expect(pace.isReady(at: 22.2))
+        #expect(abs(pace.wait(at: 21) - 1.1) < 0.001)
+        #expect(pace.wait(at: 22.2) == 0)
     }
 }
 

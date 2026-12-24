@@ -33,8 +33,11 @@ public struct WordContext: Equatable, Sendable {
         let front = isNext ? cursor.before : String(rest)
         let startsSentence = InsertionSpacing.startsSentence(after: front)
         before = startsSentence ? [Self.sentenceStart] : Self.words(before: front)
-        // What is typed already shows what the user wants. In front of it, the field and shift decide.
-        isAllCapitals = word.count > 1 && !isNext ? word == word.uppercased() : shift == .locked
+        // What is typed already shows what the user wants. In front of it, the field and shift decide. One capital
+        // shows nothing yet, as in "I'", and neither do letters that have no capitals.
+        let hasSmallLetter = typed.contains(where: \.isLowercase)
+        let isShown = hasSmallLetter || typed.filter(\.isUppercase).count > 1
+        isAllCapitals = isShown ? !hasSmallLetter : shift == .locked
         isCapitalised =
             startsSentence && capitalizesSentences || typed.first?.isUppercase ?? (shift == .nextLetter)
     }
