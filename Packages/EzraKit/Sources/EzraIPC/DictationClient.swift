@@ -209,9 +209,10 @@ public final class DictationClient {
     /// The user tapped "Insert last dictation". Returns false if the result is gone or was inserted.
     @discardableResult
     public func insertWaitingResult(now: Date, insert: (String) throws -> Void) rethrows -> Bool {
-        guard case .resultWaiting = state, let requestId = intent?.requestId else { return false }
+        guard case .resultWaiting = state, let intent else { return false }
+        let requestId = intent.requestId
         defer { updateState(now: now) }
-        guard decision(for: requestId, isSameField: false, now: now) == .offer else { return false }
+        guard case .offer = decision(for: intent, isSameField: false, now: now) else { return false }
         do {
             // An existing receipt is fine here: the user can see whether the text is already there.
             _ = try store.claim(requestId, at: now)
@@ -300,19 +301,11 @@ public final class DictationClient {
         let requestId = intent.requestId
         let isSameField = field != nil && memory.field(of: requestId) == field
         guard
-            decision(for: requestId, isSameField: isSameField && !isLate(intent, now: now), now: now)
-                == .insertAutomatically,
+            decision(for: intent, isSameField: isSameField, now: now) == .insertAutomatically,
             // False means another keyboard process got there first. An error means nobody may insert.
             (try? store.claim(requestId, at: now)) == true
         else { return }
         _ = try insertClaimed(requestId, now: now, insert: insert)
-    }
-
-    /// The text of a recording that was cut off can come long after it, and the user has done something else since. Even
-    /// in the same field, it is only offered then.
-    private func isLate(_ intent: IntentRecord, now: Date) -> Bool {
-        guard abs(now.timeIntervalSince(intent.createdAt)) >= ResultRecord.lifetime else { return false }
-        return (try? store.readResult(intent.requestId))??.keepUntil != nil
     }
 
     /// Reads the result again after the claim. If another keyboard delivered it in the meantime, the host has
@@ -331,17 +324,19 @@ public final class DictationClient {
         return true
     }
 
-    private func decision(for requestId: UUID, isSameField: Bool, now: Date) -> DeliveryDecision {
-        guard intent?.desired != .cancel, insertedRequestId != requestId else { return .nothing }
+    private func decision(for intent: IntentRecord, isSameField: Bool, now: Date) -> DeliveryDecision {
+        let requestId = intent.requestId
+        guard intent.desired != .cancel, insertedRequestId != requestId else { return .nothing }
         let result = (try? store.readResult(requestId)) ?? nil
+        let receipt: ReceiptRecord?
         do {
-            let receipt = try store.readReceipt(requestId)
-            return .decide(result: result, receipt: receipt, isSameField: isSameField, now: now)
+            receipt = try store.readReceipt(requestId)
         } catch {
             // A receipt exists but cannot be read, so the text may have been inserted.
-            let doubtful = ReceiptRecord(requestId: requestId, claimedAt: now)
-            return .decide(result: result, receipt: doubtful, isSameField: isSameField, now: now)
+            receipt = ReceiptRecord(requestId: requestId, claimedAt: now)
         }
+        return .decide(
+            result: result, receipt: receipt, isSameField: isSameField, askedAt: intent.createdAt, now: now)
     }
 
     // MARK: State
@@ -383,11 +378,8 @@ public final class DictationClient {
     /// Nil when the request needs no attention any more.
     private func state(of intent: IntentRecord, now: Date) -> State? {
         guard intent.desired != .cancel else { return nil }
-        if decision(for: intent.requestId, isSameField: false, now: now) == .offer {
-            // Without a receipt, "same field" would insert, so nobody has tried yet.
-            let isUntouched =
-                decision(for: intent.requestId, isSameField: true, now: now) == .insertAutomatically
-            return .resultWaiting(mayBeInserted: !isUntouched)
+        if case .offer(let mayBeInserted) = decision(for: intent, isSameField: false, now: now) {
+            return .resultWaiting(mayBeInserted: mayBeInserted)
         }
         guard let status, status.requestId == intent.requestId else {
             let isWaiting = intent.desired == .record && now < intent.expiresAt
