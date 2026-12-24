@@ -45,7 +45,9 @@ final class AppleLookTests: KeyboardTestCase {
     }
 
     private func place(_ element: XCUIElement) -> XCUICoordinate {
-        point(element.frame.midX, element.frame.midY)
+        // From the app in front. The app under test does not run here, and iOS answers nothing about it then.
+        settings.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: element.frame.midX, dy: element.frame.midY))
     }
 
     private func tapApple(_ names: String..., in host: XCUIApplication) {
