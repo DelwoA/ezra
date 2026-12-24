@@ -608,6 +608,25 @@ struct ClipboardKeeperTests {
         #expect(next.world.textsOnDisk == ["one", "two"])
     }
 
+    /// iOS pauses the keyboard in the middle of a look. The user copies a password and clears everything in the app, and
+    /// the same keyboard comes back. Catches old facts taken for a look after Clear all: the password would then join.
+    @Test func aLookFromBeforeAClearIsDoneAgain() async throws {
+        let desk = await Desk.readingByItself("one")
+        desk.keeper.disappear()
+        desk.pasteboard.afterFacts = {
+            desk.world.copy("made-up password")
+            #expect(throws: Never.self) { try desk.world.clearInApp() }
+            desk.keeper.follow(desk.world.published)
+            desk.keeper.appear()
+        }
+        await desk.appear()
+        await desk.pass()
+        #expect(desk.world.textsOnDisk == [])
+        await desk.open()
+        #expect(desk.cards == [])
+        #expect(desk.keeper.note == .lastCopy(.lastCopy), "a tap adds it")
+    }
+
     /// The app copies something while the keyboard looks at the copy before that. Catches its word taken for one about
     /// the older copy: the app's own copy would then prove that iOS does not ask.
     @Test func aWordDuringALookIsAboutTheNextCopy() async {

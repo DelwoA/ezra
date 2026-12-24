@@ -699,8 +699,7 @@ private typealias Occasion = ClipboardClient.Occasion
 
     /// The keyboard has seen the last copy before Clear all in the app, and looks again after it. Catches the next copy
     /// only offered, although it can only be a new one.
-    @Test(arguments: [false, true]) func aCopyAfterAClearThatTookAllKnownOnesJoins(isEmpty: Bool) async throws
-    {
+    @Test(arguments: [false, true]) func aCopyAfterAClearOfKnownOnesJoins(isEmpty: Bool) async throws {
         let world = await ClipboardWorld.on()
         world.copy("one")
         await world.look(.opened)
