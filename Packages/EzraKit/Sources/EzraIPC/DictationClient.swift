@@ -18,13 +18,29 @@ public final class DictationClient {
         case resultWaiting(mayBeInserted: Bool)
         /// The host stopped answering in the middle. iOS may have closed it or only paused it, and the keyboard
         /// cannot tell which. Opening the app finishes the text if it still can.
-        case hostSilent
+        ///
+        /// `wasCutOff` is true if the recording ended before the user stopped it. The app may then still have the sound,
+        /// and a new dictation would throw it away.
+        case hostSilent(wasCutOff: Bool)
         case failed(StatusRecord.Failure)
 
         public var isInProgress: Bool {
             switch self {
             case .preparing, .recording, .transcribing: true
             case .needsSetup, .sessionOff, .ready, .resultWaiting, .hostSilent, .failed: false
+            }
+        }
+
+        /// The page of the app that helps with this state. Nil if opening the app solves nothing.
+        public var page: AppPage? {
+            switch self {
+            case .needsSetup(.needsModel), .failed(.modelMissing), .failed(.outOfMemory): .models
+            case .needsSetup: .setup
+            // Any page would do: the app finishes the text once it is in front.
+            case .hostSilent(wasCutOff: true): .setup
+            case .sessionOff, .ready, .preparing, .recording, .transcribing, .resultWaiting, .hostSilent,
+                .failed:
+                nil
             }
         }
     }
@@ -48,6 +64,11 @@ public final class DictationClient {
     static let hostSilenceLimit: TimeInterval = 3.5
 
     public private(set) var state = State.sessionOff
+    /// What the user has said so far, only for the listening sheet and never to insert. Empty before the first word,
+    /// and nil if this dictation has none to show. After the tick they stay until the text arrives.
+    ///
+    /// Not a part of `state`, because the keyboard speaks and plays haptics when that changes.
+    public private(set) var words: String?
     public private(set) var hapticsEnabled = true
     public private(set) var hapticStrength = KeyboardOptions.HapticStrength.standard
     /// Whether the user switched the hidden test on in the app.
@@ -57,6 +78,8 @@ public final class DictationClient {
     public private(set) var splitsKeys: Bool?
     /// What the app last said about the clipboard history, for `ClipboardClient`. Nil if it has not said anything.
     public private(set) var clipboard: ClipboardOptions?
+    /// iOS's count after the last copy that the app has made, for `ClipboardSurroundings`.
+    public private(set) var ownCopy: Int?
 
     private let store: KeyboardStore
     private let memory: RequestMemory
@@ -93,7 +116,13 @@ public final class DictationClient {
         try? store.writeSeen(at: now)
         try? store.deleteOrphanedReceipts()
         watchingSince = now
+        words = nil
         probe(now: now)
+    }
+
+    /// Call when the keyboard leaves the screen. The same process can come back much later, in another app.
+    public func disappear() {
+        words = nil
     }
 
     /// Reads the files, inserts a finished dictation if that is safe, and updates `state`. Call it after
@@ -104,18 +133,22 @@ public final class DictationClient {
     /// Returns a link if the host did not answer and the app has to be opened.
     @discardableResult
     public func refresh(field: UUID?, now: Date, insert: (String) throws -> Void) rethrows -> HandoffLink? {
+        let followed = intent?.requestId
         // A file that cannot be read is treated like one that is not there.
         intent = (try? store.readIntent()) ?? nil
+        // Another keyboard process can have started a new dictation.
+        if intent?.requestId != followed { words = nil }
         status = (try? store.readStatus()) ?? nil
         hapticsEnabled = status?.hapticsEnabled ?? true
         hapticStrength = status?.hapticStrength ?? .standard
         showsKeyboardTest = status?.showsKeyboardTest ?? false
         splitsKeys = status.map { $0.splitsKeys ?? true }
         clipboard = status?.clipboard
+        ownCopy = status?.ownCopy
 
         try insertIfSafe(field: field, now: now, insert: insert)
         let link = openAppIfUnanswered(now: now)
-        state = derivedState(now: now)
+        updateState(now: now)
         if state.isInProgress, now.timeIntervalSince(lastProbeAt) >= Self.probeInterval { probe(now: now) }
         return link
     }
@@ -134,13 +167,20 @@ public final class DictationClient {
         default: return
         }
         memory.dismissFailure(of: intent.requestId)
-        state = derivedState(now: now)
+        updateState(now: now)
     }
 
     /// True while the microphone is on, so that a dictation starts at once and without opening the app.
     public func isSessionLive(now: Date) -> Bool {
         guard let expiresAt = status?.sessionExpiresAt else { return false }
         return now < expiresAt && isHostAnswering
+    }
+
+    /// Whether the recording of the latest request ended before the user stopped it. Known from the moment on when the app
+    /// writes its text.
+    public var wasCutOff: Bool {
+        guard let intent, let status, status.requestId == intent.requestId else { return false }
+        return status.wasCutOff == true
     }
 
     /// Nil while nothing may open the app.
@@ -189,9 +229,10 @@ public final class DictationClient {
     /// The user tapped "Insert last dictation". Returns false if the result is gone or was inserted.
     @discardableResult
     public func insertWaitingResult(now: Date, insert: (String) throws -> Void) rethrows -> Bool {
-        guard case .resultWaiting = state, let requestId = intent?.requestId else { return false }
-        defer { state = derivedState(now: now) }
-        guard decision(for: requestId, isSameField: false, now: now) == .offer else { return false }
+        guard case .resultWaiting = state, let intent else { return false }
+        let requestId = intent.requestId
+        defer { updateState(now: now) }
+        guard case .offer = decision(for: intent, isSameField: false, now: now) else { return false }
         do {
             // An existing receipt is fine here: the user can see whether the text is already there.
             _ = try store.claim(requestId, at: now)
@@ -241,7 +282,7 @@ public final class DictationClient {
         intent = next
         // The host gets a full silence limit to react to a new step.
         watchingSince = now
-        state = derivedState(now: now)
+        updateState(now: now)
         post(.intentChanged)
         return true
     }
@@ -276,10 +317,11 @@ public final class DictationClient {
     // MARK: Delivery
 
     private func insertIfSafe(field: UUID?, now: Date, insert: (String) throws -> Void) rethrows {
-        guard let requestId = intent?.requestId,
-            decision(
-                for: requestId, isSameField: field != nil && memory.field(of: requestId) == field, now: now)
-                == .insertAutomatically,
+        guard let intent else { return }
+        let requestId = intent.requestId
+        let isSameField = field != nil && memory.field(of: requestId) == field
+        guard
+            decision(for: intent, isSameField: isSameField, now: now) == .insertAutomatically,
             // False means another keyboard process got there first. An error means nobody may insert.
             (try? store.claim(requestId, at: now)) == true
         else { return }
@@ -302,17 +344,19 @@ public final class DictationClient {
         return true
     }
 
-    private func decision(for requestId: UUID, isSameField: Bool, now: Date) -> DeliveryDecision {
-        guard intent?.desired != .cancel, insertedRequestId != requestId else { return .nothing }
+    private func decision(for intent: IntentRecord, isSameField: Bool, now: Date) -> DeliveryDecision {
+        let requestId = intent.requestId
+        guard intent.desired != .cancel, insertedRequestId != requestId else { return .nothing }
         let result = (try? store.readResult(requestId)) ?? nil
+        let receipt: ReceiptRecord?
         do {
-            let receipt = try store.readReceipt(requestId)
-            return .decide(result: result, receipt: receipt, isSameField: isSameField, now: now)
+            receipt = try store.readReceipt(requestId)
         } catch {
             // A receipt exists but cannot be read, so the text may have been inserted.
-            let doubtful = ReceiptRecord(requestId: requestId, claimedAt: now)
-            return .decide(result: result, receipt: doubtful, isSameField: isSameField, now: now)
+            receipt = ReceiptRecord(requestId: requestId, claimedAt: now)
         }
+        return .decide(
+            result: result, receipt: receipt, isSameField: isSameField, askedAt: intent.createdAt, now: now)
     }
 
     // MARK: State
@@ -320,6 +364,28 @@ public final class DictationClient {
     private var isHostAnswering: Bool {
         guard let status else { return false }
         return status.updatedAt >= lastProbeAt && status.canRecord != false
+    }
+
+    /// The only way to a new state, so that the words always belong to it.
+    private func updateState(now: Date) {
+        state = derivedState(now: now)
+        words = currentWords(now: now)
+    }
+
+    private func currentWords(now: Date) -> String? {
+        switch state {
+        case .preparing, .recording:
+            // By the host's own time and not by `watchingSince`. A keyboard that has just opened gives a silent host a few
+            // seconds, but it must not show the words of a dictation that died hours ago.
+            guard let status, status.requestId == intent?.requestId,
+                abs(now.timeIntervalSince(status.updatedAt)) < Self.hostSilenceLimit
+            else { return nil }
+            return status.words
+        case .transcribing:
+            // The host has removed them.
+            return words
+        case .needsSetup, .sessionOff, .ready, .resultWaiting, .hostSilent, .failed: return nil
+        }
     }
 
     private func derivedState(now: Date) -> State {
@@ -332,11 +398,8 @@ public final class DictationClient {
     /// Nil when the request needs no attention any more.
     private func state(of intent: IntentRecord, now: Date) -> State? {
         guard intent.desired != .cancel else { return nil }
-        if decision(for: intent.requestId, isSameField: false, now: now) == .offer {
-            // Without a receipt, "same field" would insert, so nobody has tried yet.
-            let isUntouched =
-                decision(for: intent.requestId, isSameField: true, now: now) == .insertAutomatically
-            return .resultWaiting(mayBeInserted: !isUntouched)
+        if case .offer(let mayBeInserted) = decision(for: intent, isSameField: false, now: now) {
+            return .resultWaiting(mayBeInserted: mayBeInserted)
         }
         guard let status, status.requestId == intent.requestId else {
             let isWaiting = intent.desired == .record && now < intent.expiresAt
@@ -349,7 +412,8 @@ public final class DictationClient {
         if status.phase.isInProgress {
             let lastSign = max(status.updatedAt, watchingSince)
             guard now.timeIntervalSince(lastSign) < Self.hostSilenceLimit else {
-                return memory.isFailureDismissed(of: intent.requestId) ? nil : .hostSilent
+                return memory.isFailureDismissed(of: intent.requestId)
+                    ? nil : .hostSilent(wasCutOff: status.wasCutOff == true)
             }
         }
         switch status.phase {

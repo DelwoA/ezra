@@ -3,7 +3,8 @@ import Foundation
 
 /// Turns audio into text. The rest of the app knows only this protocol, so the engine can be replaced.
 ///
-/// Cancelling the calling task cancels the work.
+/// Cancelling the calling task cancels the work. The call returns only once the model has stopped. Callers must not
+/// transcribe twice at once.
 public protocol SpeechEngine: Sendable {
     func prepare(_ model: InstalledModel) async throws
     func transcribe(_ audio: PCM16kMono, options: TranscriptionOptions) async throws -> Transcript
@@ -33,9 +34,13 @@ public struct InstalledModel: Equatable, Sendable {
 public struct TranscriptionOptions: Equatable, Sendable {
     /// A Whisper language code such as "en".
     public var language: String
+    /// For a look at words that are still being spoken: one short attempt, which the final text replaces. What that
+    /// means is up to the engine.
+    public var isDraft: Bool
 
-    public init(language: String = "en") {
+    public init(language: String = "en", isDraft: Bool = false) {
         self.language = language
+        self.isDraft = isDraft
     }
 }
 

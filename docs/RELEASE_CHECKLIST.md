@@ -32,10 +32,32 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] Leave Ezra during the test, after sentence 2 has started, and come back after a minute. The page does not say that the app closed, and the result says "left the screen". Before the first answer there is nothing to save, so the page then shows the earlier result or none.
 - [ ] Choose another installed speech model during the test. The test stops, the speech model loads, and a dictation works.
 
+**Live words test**
+
+- [ ] The [live words test](#how-to-run-the-live-words-test) ran once, and the result is in `docs/device-runs/`. It says what live words cost on that iPhone, and does not block a release.
+
+**A long dictation**
+
+- [ ] With live words on, speak for 5 minutes behind another app, and then once with the phone locked after the first words. Both give their text, and the live words test page shows less than 50 % of one core over 60 seconds. If Ezra was closed, the page says under "Before the app was opened" how far it came. Then look for the reason in the crash reports before anything else, with the `device-proof` skill.
+
+**Live words**
+
+- [ ] Dictate in Notes and in Messages, in light and in dark mode, upright and on its side, and once at the largest text size. The words are easy to read, nothing jumps, and nothing overlaps.
+- [ ] X and a new dictation right after it still record at once, and only the second text arrives.
+- [ ] Close Ezra by force while words are on screen, and open the keyboard in another app. No old words appear, there or in the next dictation.
+- [ ] Leave the app you dictate in while words are on screen, and come back. The words of the running dictation are there again, and the sheet does not change its layout.
+- [ ] VoiceOver reads the words when a finger touches them, and never by itself.
+- [ ] With the clipboard history off, dictate for a minute, then run the [keyboard test](#how-to-run-the-keyboard-test). "Highest memory before the test" is under 45 MB.
+
 **Real microphone**
 
 - [ ] Dictations of 5, 30 and 120 seconds, in a quiet and in a loud room. No words are lost where chunks meet.
-- [ ] A phone call, Siri, and connecting or removing a headset each end the session with a clear message.
+- [ ] While you dictate behind another app, try each of these: a phone call that you accept, one that you decline, Siri, another app that records, and a headset that connects and one that goes away. What you said before is inserted with "Recording stopped early", or it is there as "Insert" when you come back. If the text only comes after you open Ezra, iOS did not let the model run without the microphone: write that into `docs/device-runs/`, because it decides what is built next.
+- [ ] With calls shown as a banner (Incoming Calls, in the settings of the Phone app), one that rings and is declined does not end the dictation. With calls on the full screen, it does.
+- [ ] With calls shown as a banner and a session on, but no dictation running, the iPhone still rings or vibrates for a call. If it stays silent, Ezra must ask iOS to leave the microphone alone only while a dictation records.
+- [ ] After a call of more than 10 minutes, the keyboard offers the text and does not insert it by itself. In another field it offers it after a short call too.
+- [ ] A muted headset does not end a dictation, and neither does a minute without a word in a quiet room.
+- [ ] In the live words test, the longest gap between two pieces of sound stays under 1 second over ten dictations, also on a warm iPhone. The app ends a dictation at 3 seconds.
 - [ ] Music in another app goes on during a session.
 
 **Handoff (questions 5, 6 and 8)**
@@ -85,9 +107,27 @@ Do not charge the phone while its port is wet. No test has seen water, so write 
 - [ ] A password, an e-mail address, a web address and a number field show no words.
 - [ ] The words, the orange line under a correction and the thin lines can be read in light and dark mode, and at the largest text size.
 
+**Clipboard**
+
+- [ ] Turn it on in Customize. A word copied in Safari is on the first card in Notes, after one question from iOS. The keyboard stays behind the question.
+- [ ] After "Allow" for Paste from Other Apps in Settings, no question comes. Write down on which page of Settings the row is.
+- [ ] After that, copy three words in Notes one after the other while the keyboard stays. The clipboard button is filled for a second each time, and all three are in the clipboard, in that order. Copy one more while the clipboard is open: it slides in at the front.
+- [ ] Set Paste from Other Apps to Ask again, and copy two words in Safari with the keyboard on the screen. iOS asks once at most without a tap, and not a second time.
+- [ ] In a field for a password that is shown, a copy does not join by itself. Write down which apps mark such a field, because most do not.
+- [ ] Hold a card, slide to Delete and let go: that card is gone, and no other. Hold another one, let go, and tap Pin: it is in front with a pin. A short tap still types at once, and scrolling opens nothing. The same in the list, and with the phone on its side.
+- [ ] Ten minutes of typing with the history on, with Ezra's battery use in Settings before and after. The look each second must not show.
+- [ ] Six cards tapped quickly, one after the other, are all in the text, in that order and with a space between them. Undo after ABC takes back the last one.
+- [ ] A card with 30,000 characters goes into Notes and into a chat without a crash or a pause longer than a second.
+- [ ] The memory that the [keyboard test](#how-to-run-the-keyboard-test) shows, with 50 long copies kept and after opening the clipboard, stays inside the budget above.
+- [ ] A copy that became due while the keyboard was closed is gone when the keyboard comes up, and one that becomes due on the screen goes by itself. Set the clock forward by a day to see both. A pinned copy stays.
+- [ ] While the iPhone is locked, for example in an answer from the Lock Screen, the clipboard says that it cannot be read, and shows no copy.
+- [ ] The app switcher shows no card while the clipboard is open.
+- [ ] The cards, the numbers and the line below them can be read in light and dark mode, and at the largest text size.
+
 **Accessibility**
 
 - [ ] With VoiceOver, a suggested word says its word and what a tap does, and typing is not interrupted when the words change.
+- [ ] With VoiceOver, the clipboard starts at its title with the number of copies, reads no copy by itself, and Pin, Unpin and Delete work through the Actions rotor. A copy that joins is announced without its text.
 - [ ] With VoiceOver: download a model, set up the keyboard, dictate, undo, cancel and stop a session. Comma and full stop keys are read aloud, and caps lock, accents, the symbols of 123 and the skin tones of emoji work through the Actions rotor. With the phone on its side, the rows are read from left to right across the gap. Emoji are read by name, and each group can be reached.
 - [ ] At the largest text size, every screen of the app can be read and used, and no text in the keyboard is cut off, upright and on its side.
 - [ ] With Reduce Motion, one level bar replaces the waveform, the swipe hint stands still, and nothing in the keyboard moves or grows.
@@ -146,7 +186,7 @@ The test shows whether the keyboard can record by itself on this iPhone, and how
 2. Further down, under For testing, turn on Show the keyboard test.
 3. Wait until the orange dot is gone. End session does it at once: Customize, then Setup.
 4. Open Notes, start a new note, and switch to the Ezra keyboard with the globe key.
-5. Tap "…" at the top left of the keyboard, then Test. Say a few words until the result appears, after about two seconds.
+5. Tap the clipboard button at the top left of the keyboard, then "…" and Test. Say a few words until the result appears, after about two seconds.
 6. Tap Insert result. The text is now in the note.
 7. Open Ezra, tap Customize and Setup, and tap Start session. Go back to the note within a minute, and repeat steps 5 and 6. This result says "App's microphone session: on".
 8. Check that the orange dot goes away after the session ends, and that a dictation still works.
@@ -167,3 +207,29 @@ The test shows how much memory a language model needs beside Whisper, and how fa
 7. Delete the model on the same page if you need the space.
 
 If Ezra closes during the test, open it and look at the page: it says so, and a result from the processor may still be there. "Started" in the result, in UTC, tells whether it is from this test. That is a result too. Record it with the `device-proof` skill.
+
+## How to run the live words test
+
+The test shows whether this iPhone is fast enough for live words, also behind another app, and what they cost in time, heat and battery. The Simulator can answer none of it. Use a TestFlight build.
+
+1. Open Ezra and wait until the speech model is ready, so that loading does not count. Turn off Low Power Mode, and unplug the iPhone. Let a hot iPhone cool down first, because it makes no drafts.
+2. In Customize, turn Live words off.
+3. Go to Notes. Dictate the same sentences, about 20 seconds long, three times.
+4. Turn Live words on again, and dictate the same sentences in Notes three more times. Do not close Ezra in between, because that drops the numbers.
+5. Still with live words on, speak for a minute without a pause, and then once for 5 minutes. You can read a text aloud.
+6. In Customize, under For testing, open Live words test, tap Copy result, and send the text. It holds times, numbers, error codes, the iPhone model and versions, and nothing that you said. It has room for the last ten dictations. If iOS closed Ezra in the middle of one, its last numbers are below the list, under "Before the app was opened". Copy them before the next dictation, which replaces them.
+7. For the battery: write down the percentage, dictate five times for a minute with live words on, and write it down again. Then the same with live words off.
+
+| Question | Good enough |
+|---|---|
+| Does iOS allow drafts behind another app? | More than 0 "behind another app", and "failed 0" |
+| How far are the words behind the voice? | "Up to 14 s together": at most 2.5 s, longest at most 5 s |
+| Is this iPhone fast enough? | No line "No more drafts with this model" |
+| Does the tick wait for a draft? | "Stopping a draft ... at the tick": at most 0.15 s |
+| Does the text come later? | "Text after the tick": at most 0.2 s more than for the same sentences with live words off |
+| Heat | Never "serious" in the 5 minutes |
+| Could iOS end Ezra for too much work? | "Processor": at most 50 % of one core over 60 s. iOS has ended other apps at 80 % |
+| Does sound arrive all the time? | "Longest gap in the sound": at most 0.3 s |
+| Memory | "used": at most 30 MB more than with live words off |
+
+The other lines and the battery have no mark. "Highest since the app started" includes loading the model. Record the result with the `device-proof` skill.

@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 
 @testable import EzraIPC
 
@@ -20,6 +21,8 @@ final class TwoProcesses {
     private(set) var host: HostSession?
     /// False while iOS would refuse the microphone.
     var canRecord = true
+    /// Whether the app gives the keyboard the words while the user speaks.
+    var offersWords = true
     var losesSignals = false
     /// What the user chose in the app.
     var options = KeyboardOptions()
@@ -104,6 +107,11 @@ final class TwoProcesses {
         refresh()
     }
 
+    /// The process lives on, as iOS often does it.
+    func hideKeyboard() {
+        client.disappear()
+    }
+
     // MARK: Time and signals
 
     func wait(_ seconds: TimeInterval) {
@@ -122,13 +130,20 @@ final class TwoProcesses {
     }
 
     func readIntent() {
-        if let command = host?.handleIntent(canRecord: canRecord, now: now) { commands.append(command) }
+        if let command = host?.handleIntent(canRecord: canRecord, offersWords: offersWords, now: now) {
+            commands.append(command)
+        }
     }
 
     @discardableResult
     func refresh() -> DictationClient.State {
         if let link = client.refresh(field: field, now: now, insert: { document.append($0) }) {
             opened.append(link)
+        }
+        // After the tick they may stay, because the host has removed them by then.
+        if client.words != nil, client.state != .transcribing {
+            let updatedAt = (try? keyboardStore.readStatus())??.updatedAt ?? .distantPast
+            #expect(abs(now.timeIntervalSince(updatedAt)) < 3.5, "these are the words of a dead host")
         }
         return client.state
     }
@@ -168,9 +183,22 @@ final class TwoProcesses {
         refresh()
     }
 
+    /// The host heard something. The keyboard has not looked yet.
+    func say(_ words: String?) {
+        host?.publish(words: words, for: requestId!, now: now)
+    }
+
     /// The host has the text. The keyboard has not looked yet.
     func finishRecording(text: String = "Hello") {
         host?.startedTranscribing(requestId!, now: now)
+        host?.complete(requestId!, text: text, now: now)
+    }
+
+    /// A call takes the microphone and ends the session. The host has the text of what was said until then, and the
+    /// keyboard has not looked yet.
+    func cutOffRecording(text: String = "Hello") {
+        host?.startedTranscribing(requestId!, wasCutOff: true, now: now)
+        setSession(expiresAt: nil)
         host?.complete(requestId!, text: text, now: now)
     }
 }

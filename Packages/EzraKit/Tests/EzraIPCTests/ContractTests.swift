@@ -77,10 +77,14 @@ import Testing
     private let id = UUID()
 
     private func decide(
-        age: TimeInterval = 1, receipt: ReceiptRecord? = nil, isSameField: Bool = true
+        age: TimeInterval = 1, keepUntil: Date? = nil, askedBefore: TimeInterval = 1,
+        receipt: ReceiptRecord? = nil, isSameField: Bool = true
     ) -> DeliveryDecision {
-        let result = ResultRecord(requestId: id, text: "Hi", completedAt: now.addingTimeInterval(-age))
-        return .decide(result: result, receipt: receipt, isSameField: isSameField, now: now)
+        let result = ResultRecord(
+            requestId: id, text: "Hi", completedAt: now.addingTimeInterval(-age), keepUntil: keepUntil)
+        return .decide(
+            result: result, receipt: receipt, isSameField: isSameField,
+            askedAt: now.addingTimeInterval(-askedBefore), now: now)
     }
 
     @Test func insertsAFreshResultInTheSameField() {
@@ -88,13 +92,13 @@ import Testing
     }
 
     @Test func offersInAnotherField() {
-        #expect(decide(isSameField: false) == .offer)
+        #expect(decide(isSameField: false) == .offer(mayBeInserted: false))
     }
 
     @Test(arguments: [true, false])
     func neverRepeatsAnInsertionThatMayHaveHappened(isSameField: Bool) {
         let claimed = ReceiptRecord(requestId: id, claimedAt: now)
-        #expect(decide(receipt: claimed, isSameField: isSameField) == .offer)
+        #expect(decide(receipt: claimed, isSameField: isSameField) == .offer(mayBeInserted: true))
     }
 
     @Test(arguments: [true, false])
@@ -114,7 +118,34 @@ import Testing
         #expect(decide(age: -600) == .nothing)
     }
 
+    // Bug: a text that is written long after the cut is gone at once, or a wrong date keeps one for good.
+    @Test(arguments: [(-60, 10), (1, 10), (60, 60), (1_440, 1_440), (525_600, 1_440)] as [(Double, Double)])
+    func keepUntilGivesTenMinutesAtLeastAndADayAtMost(minutes: Double, expected: Double) {
+        let result = ResultRecord(
+            requestId: id, text: "Hi", completedAt: now, keepUntil: now.addingTimeInterval(minutes * 60))
+        let lifetime = expected * 60
+        #expect(result.expiresAt == now.addingTimeInterval(lifetime))
+        // The clock can also move back.
+        for distance in [lifetime, -lifetime] {
+            #expect(!result.isExpired(at: now.addingTimeInterval(distance * 0.99)))
+            #expect(result.isExpired(at: now.addingTimeInterval(distance)))
+        }
+    }
+
+    // Bug: the text of a cut recording comes long after it and goes in by itself, while the user does something else.
+    @Test(arguments: [(599, true), (600, false), (2_400, false), (-599, true), (-600, false)])
+    func aLateTextOfACutRecordingIsOnlyOffered(askedBefore: TimeInterval, isInserted: Bool) {
+        // Written a second ago, so nothing but the time of the request says that it is late.
+        let keepUntil = now.addingTimeInterval(60 * 60)
+        #expect(
+            decide(keepUntil: keepUntil, askedBefore: askedBefore)
+                == (isInserted ? .insertAutomatically : .offer(mayBeInserted: false)))
+        #expect(decide(askedBefore: askedBefore) == .insertAutomatically, "any other text")
+    }
+
     @Test func doesNothingWithoutAResult() {
-        #expect(DeliveryDecision.decide(result: nil, receipt: nil, isSameField: true, now: now) == .nothing)
+        #expect(
+            DeliveryDecision.decide(result: nil, receipt: nil, isSameField: true, askedAt: now, now: now)
+                == .nothing)
     }
 }

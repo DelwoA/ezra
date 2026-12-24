@@ -93,11 +93,7 @@ final class EmojiPanelView: UIView {
         collection.backgroundColor = .clear
         collection.contentInsetAdjustmentBehavior = .never
         collection.showsVerticalScrollIndicator = false
-        if #available(iOS 26, *) {
-            // iOS blurs what is near an edge, for the bars of an app. Here that is the whole row at the top.
-            collection.topEdgeEffect.isHidden = true
-            collection.bottomEdgeEffect.isHidden = true
-        }
+        collection.hideEdgeEffects()
         // It would draw emoji that nobody looks at yet.
         collection.isPrefetchingEnabled = false
         collection.register(EmojiCell.self, forCellWithReuseIdentifier: EmojiCell.name)
@@ -249,19 +245,13 @@ final class EmojiPanelView: UIView {
     }
 
     @objc private func hold(_ recognizer: UILongPressGestureRecognizer) {
-        let finger = recognizer.location(in: holdRow)
-        switch recognizer.state {
-        case .began:
+        holdRow.follow(recognizer) { finger in
             guard let held = held(at: recognizer.location(in: self)) else { return }
             holdRow.open(
                 held.menu, above: held.cell.bounds, of: held.cell, finger: finger, metrics: metrics
             ) { [weak self] in
                 self?.type($0, held.emoji)
             }
-        case .changed: holdRow.slide(to: finger)
-        case .ended: holdRow.letGo()
-        case .cancelled, .failed: holdRow.close()
-        default: break
         }
     }
 

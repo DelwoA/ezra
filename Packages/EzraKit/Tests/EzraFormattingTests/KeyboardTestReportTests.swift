@@ -14,8 +14,8 @@ import Testing
         recording.memory = .init(used: 20 << 20, left: 40 << 20)
         change(&recording)
         return KeyboardTestReport(
-            recording: recording, memory: .init(used: 15_204_352, left: 45 << 20), isAppSessionLive: false,
-            device: "iPhone13,2", system: "27.3")
+            recording: recording, memory: .init(used: 15_204_352, left: 45 << 20),
+            highestMemory: 31 << 20, isAppSessionLive: false, device: "iPhone13,2", system: "27.3")
     }
 
     /// Catches a line that is missing, in the wrong place or in the wrong unit. The text is all that we get back.
@@ -34,6 +34,7 @@ import Testing
                 App's microphone session: off
                 Memory before: 14.5 MB used, 45.0 MB left
                 Memory while recording: 20.0 MB used, 40.0 MB left
+                Highest memory before the test: 31.0 MB
                 iPhone13,2, iOS 27.3
                 """)
     }
@@ -87,5 +88,21 @@ import Testing
     @Test func memoryThatIOSDoesNotReportIsUnknown() {
         let report = report { $0.memory = .init(used: nil, left: 0) }
         #expect(report.text.contains("Memory while recording: unknown used, unknown left"))
+    }
+}
+
+@Suite struct ProcessMemoryTests {
+    /// Catches another field of the same record, and a value that forgets the peak once the memory is free again.
+    @Test func theHighestMemoryStaysAfterItIsFree() throws {
+        let before = try #require(ProcessMemory.current.used)
+        let size = 64 << 20
+        let block = UnsafeMutableRawBufferPointer.allocate(byteCount: size, alignment: 16_384)
+        // iOS counts memory only once it is used.
+        _ = block.initializeMemory(as: UInt8.self, repeating: 1)
+        block.deallocate()
+        let highest = try #require(ProcessMemory.highest)
+        // Other tests may have freed some of theirs meanwhile.
+        #expect(highest > before + UInt64(size / 2))
+        #expect(highest < before + 4 << 30)
     }
 }

@@ -88,8 +88,8 @@ public final class WarmSource: AudioSource {
             if let capture = state.capture {
                 capture.yield(piece)
             } else {
-                let limit = Int(Self.preRoll / .milliseconds(1)) * PCM16kMono.sampleRate / 1_000
-                state.recent = Array((state.recent + piece).suffix(limit))
+                state.recent = Array(
+                    (state.recent + piece).suffix(PCM16kMono.samples(in: Self.preRoll)))
             }
         }
     }

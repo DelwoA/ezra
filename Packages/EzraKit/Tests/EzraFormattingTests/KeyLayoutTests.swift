@@ -128,6 +128,19 @@ import Testing
         #expect(layout.keys.allSatisfy { layout.menu(for: $0) == nil })
     }
 
+    /// Catches a row below the copies without a way back, and a note that has no room for its words.
+    @Test(arguments: [320, 375, 390, 440, 956] as [CGFloat])
+    func theRowBelowTheCopiesHasRoomForTheNote(width: CGFloat) {
+        let layout = KeyLayout.clipboard
+        #expect(layout.keys == [.layer(.letters), .enter, .delete])
+        let slots = layout.slots(in: CGSize(width: width, height: 54), lineSpacing: 12)
+        #expect(slots.allSatisfy { $0.touchFrame.width >= 44 && $0.touchFrame.height == 54 })
+        #expect(slots[0].touchFrame.minX == 0 && slots[2].touchFrame.maxX == width)
+        #expect(slots[1].touchFrame.maxX == slots[2].touchFrame.minX, "no dead gap between the two")
+        #expect(slots[1].touchFrame.minX - slots[0].touchFrame.maxX >= 170)
+        #expect(layout.keys.allSatisfy { layout.menu(for: $0) == nil })
+    }
+
     @Test(arguments: sizes)
     func keysAreInsideTheViewAndLargeEnough(size: CGSize) {
         let bounds = CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01)
@@ -215,5 +228,27 @@ import Testing
 
     @Test func aSwipeOnASelectionLeavesTheWordBeforeIt() {
         #expect(DeleteRepeat.restOfWord(before: "one two", hadSelection: true) == 0)
+    }
+}
+
+@Suite struct ClipboardLayoutTests {
+    /// Catches a fourth card on a large iPhone, two on a small one, cards that are wider than the screen, and a list
+    /// that turns into cards when the phone turns.
+    @Test(
+        arguments: [
+            (320, 3), (375, 3), (390, 3), (402, 3), (430, 3), (440, 3), (667, 4), (844, 6), (956, 6), (0, 3),
+        ] as [(CGFloat, Int)])
+    func threeCardsOnEveryIPhone(width: CGFloat, expected: Int) {
+        let columns = ClipboardLayout.columns(in: width, isList: false, hasLargeText: false)
+        #expect(columns == expected)
+        #expect(ClipboardLayout.columns(in: width, isList: false, hasLargeText: true) == 1)
+        #expect(ClipboardLayout.columns(in: width, isList: true, hasLargeText: false) == 1)
+        guard width > 0 else { return }
+        for columns in [columns, 1] {
+            let card = ClipboardLayout.cardWidth(in: width, columns: columns)
+            let used = CGFloat(columns) * card + CGFloat(columns - 1) * 6 + 16
+            #expect(used <= width, "nothing sticks out")
+            #expect(used > width - CGFloat(columns), "nothing is wasted")
+        }
     }
 }

@@ -20,6 +20,8 @@ final class ClipboardWorld {
     /// Whether iOS, or the user, says no when Ezra reads.
     var isRefused = false
     var secondsToRead: TimeInterval = 0.01
+    /// Whether the field in front says that it is for a password, a code or a card.
+    var isFieldPrivate = false
     /// How often Ezra has read iOS's clipboard.
     private(set) var reads = 0
 
@@ -70,12 +72,20 @@ final class ClipboardWorld {
     /// Where iOS can end the app, besides the changes that it makes to the folder of the history.
     enum AppCrash: CaseIterable { case beforeSaving, beforePublishing, afterPublishing }
 
-    /// The user switches the history on or off in the app, or clears it. Returns whether nothing is left to do.
+    /// The user taps Clear all in the app. Returns whether nothing is left to do.
     @discardableResult
-    func change(isOn: Bool, _ disk: TestDisk = TestDisk(), dying crash: AppCrash? = nil) throws -> Bool {
+    func clearInApp(_ disk: TestDisk = TestDisk(), dying crash: AppCrash? = nil) throws -> Bool {
+        try change(isOn: true, clearedCount: change, disk, dying: crash)
+    }
+
+    /// The user switches the history on or off in the app. Returns whether nothing is left to do.
+    @discardableResult
+    func change(
+        isOn: Bool, clearedCount: Int? = nil, _ disk: TestDisk = TestDisk(), dying crash: AppCrash? = nil
+    ) throws -> Bool {
         try ClipboardHost(directory: directory, disk: disk.disk).change(
-            isOn: isOn, after: processes.options.clipboard, now: now, save: { try save($0, crash) },
-            publish: { try publish(crash) })
+            isOn: isOn, after: processes.options.clipboard, clearedCount: clearedCount, now: now,
+            save: { try save($0, crash) }, publish: { try publish(crash) })
     }
 
     /// The app comes to the screen. Returns whether nothing is left to do.
@@ -111,6 +121,24 @@ final class ClipboardWorld {
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
         return try run()
+    }
+
+    /// The user chooses another form or another time. Returns whether nothing is left to do.
+    @discardableResult
+    func choose(
+        layout: ClipboardOptions.Layout? = nil, lifetime: ClipboardOptions.Lifetime? = nil,
+        _ disk: TestDisk = TestDisk(), dying crash: AppCrash? = nil
+    ) throws -> Bool {
+        guard let saved = processes.options.clipboard else { return true }
+        return try ClipboardHost(directory: directory, disk: disk.disk).change(
+            saved, layout: layout, lifetime: lifetime, now: now, save: { try save($0, crash) },
+            publish: { try publish(crash) })
+    }
+
+    /// The user copies something in the app, for example in its test field. iOS tells the app.
+    func copyInApp(_ text: String?) {
+        copy(text)
+        processes.host?.publish(ownCopy: change, now: now)
     }
 
     // MARK: Keyboards
@@ -153,6 +181,13 @@ final class ClipboardWorld {
             hasText: copy?.text != nil, hasLink: false)
     }
 
+    /// As the keyboard gets them from a status that it has just read.
+    var surroundings: ClipboardSurroundings {
+        ClipboardSurroundings(
+            ownCopy: ((try? processes.keyboardStore.readStatus()) ?? nil)?.ownCopy,
+            isFieldPrivate: isFieldPrivate)
+    }
+
     var reading: PasteboardReading {
         PasteboardReading(change: change, text: isRefused ? nil : copy?.text, seconds: secondsToRead)
     }
@@ -161,7 +196,8 @@ final class ClipboardWorld {
     @discardableResult
     func look(_ occasion: ClipboardClient.Occasion, with other: ClipboardClient? = nil) async -> Bool {
         let keyboard = other ?? keyboard
-        guard let permit = await keyboard.begin(facts, on: occasion, now: now) else { return false }
+        guard let permit = await keyboard.begin(facts, on: occasion, around: surroundings, now: now)
+        else { return false }
         reads += 1
         await keyboard.finish(reading, permit, now: now)
         return true
@@ -193,5 +229,24 @@ final class ClipboardWorld {
     /// What those files hold.
     var textsOnDisk: [String] {
         files.compactMap { try? String(contentsOf: directory.appending(path: $0), encoding: .utf8) }
+    }
+}
+
+// The user has left the time at 24 hours, as in most tests.
+
+extension ClipboardEraser {
+    @discardableResult
+    func sweep(now: Date) -> Date? { sweep(lifetime: .day, now: now).next }
+}
+
+extension ClipboardStore {
+    func load(_ generation: ClipboardStamp, now: Date) throws -> [ClipboardItem] {
+        try load(generation, lifetime: .day, now: now)
+    }
+
+    @discardableResult
+    func save(_ text: String, as name: ClipboardName, in generation: ClipboardStamp, now: Date) throws -> Bool
+    {
+        try save(text, as: name, in: generation, lifetime: .day, now: now)
     }
 }

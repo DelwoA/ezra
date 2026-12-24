@@ -65,6 +65,7 @@ enum Theme {
     static let secondaryText = UIColor(Palette.secondary)
     /// The light grey of the app would be too weak on the darker keyboard.
     static let mutedText = UIColor(.init(dark: Palette.muted.dark, light: Palette.secondary.light))
+    static let liveWordsSoft = UIColor(Palette.liveSoft)
 
     static let accent = UIColor(Palette.accent)
     static let accentPressed = UIColor(Palette.accentPressed)
@@ -172,6 +173,15 @@ extension UIButton {
     func setTitle(_ title: String, size: CGFloat, max: CGFloat, weight: UIFont.Weight = .medium) {
         let font = UIFont.label(.systemFont(ofSize: size, weight: weight), max: max)
         configuration?.attributedTitle = AttributedString(title, attributes: .init([.font: font]))
+    }
+}
+
+extension UIScrollView {
+    /// iOS blurs what is near an edge, for the bars of an app. In a keyboard that is a whole row.
+    func hideEdgeEffects() {
+        guard #available(iOS 26, *) else { return }
+        topEdgeEffect.isHidden = true
+        bottomEdgeEffect.isHidden = true
     }
 }
 

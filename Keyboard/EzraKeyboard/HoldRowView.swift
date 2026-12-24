@@ -2,7 +2,7 @@ import EzraFormatting
 import EzraIPC
 import UIKit
 
-/// The Row: one straight bar above a held key or emoji. The finger slides to an item, and letting go chooses it.
+/// The Row: one straight bar above a held key, emoji or card. The finger slides to an item, and letting go chooses it.
 ///
 /// The keyboard has one, in front of everything else. The view that was held opens it and passes on what its finger
 /// does, and `HoldMenu` decides what that means. While the Row is open, other fingers land here. Closed, this is an
@@ -14,8 +14,10 @@ final class HoldRowView: UIView {
 
     private var menu: HoldMenu?
     /// From left to right.
-    private var items: [String] = []
-    private var pick: ((String) -> Void)?
+    private var items: [HoldItem] = []
+    /// What the items type. Shift can make them look different. Empty in a Row that types nothing.
+    private var characters: [String] = []
+    private var pick: ((Int) -> Void)?
     private weak var source: UIView?
 
     private static let cornerRadius: CGFloat = 15
@@ -60,6 +62,8 @@ final class HoldRowView: UIView {
 
     // MARK: What the held view calls
 
+    /// For a key or an emoji.
+    ///
     /// - Parameters:
     ///   - offer: what is held, and what else it types.
     ///   - frame: the place of what is held, in the view that was held.
@@ -70,30 +74,58 @@ final class HoldRowView: UIView {
         _ offer: KeyMenu, above frame: CGRect, of source: UIView, finger: CGPoint, metrics: KeyboardMetrics,
         title: (String) -> String = { $0 }, pick: @escaping (String) -> Void
     ) {
-        onFeel?(.menuOpened)
         let key = source.convert(frame, to: self)
         let row = HoldRow(
             count: offer.count, above: key, width: bounds.width, sideMargin: metrics.rowMargin,
             itemSize: metrics.rowItem)
-        let menu = HoldMenu(row: row, hasPlainItem: offer.plain != nil, finger: finger)
-        let items = offer.items(plainAt: row.itemAboveKey)
-        let titles = items.map(title)
+        let characters = offer.items(plainAt: row.itemAboveKey)
+        open(
+            characters.map { HoldItem(character: title($0)) }, typing: characters, in: row,
+            hasPlainItem: offer.plain != nil, above: key, of: source, finger: finger
+        ) {
+            pick(characters[$0])
+        }
+    }
+
+    /// For something else that is held, such as a card. Nothing is chosen at first: letting go without a slide leaves
+    /// the Row open, and a tap chooses.
+    ///
+    /// - Parameters:
+    ///   - itemSize: the items get narrower where they do not all fit.
+    ///   - pick: gets the place of the chosen item. It is not called if the finger chooses nothing.
+    func open(
+        _ items: [HoldItem], above frame: CGRect, of source: UIView, finger: CGPoint,
+        metrics: KeyboardMetrics, itemSize: CGSize, pick: @escaping (Int) -> Void
+    ) {
+        let key = source.convert(frame, to: self)
+        let row = HoldRow(
+            count: items.count, above: key, width: bounds.width, sideMargin: metrics.rowMargin,
+            itemSize: itemSize)
+        open(
+            items, typing: [], in: row, hasPlainItem: false, above: key, of: source, finger: finger,
+            pick: pick)
+    }
+
+    private func open(
+        _ items: [HoldItem], typing characters: [String], in row: HoldRow, hasPlainItem: Bool,
+        above key: CGRect, of source: UIView, finger: CGPoint, pick: @escaping (Int) -> Void
+    ) {
+        onFeel?(.menuOpened)
         // The last one may still be fading.
         closing?.stopAnimation(true)
         empty()
-        self.menu = menu
+        menu = HoldMenu(row: row, hasPlainItem: hasPlainItem, finger: finger)
         self.items = items
+        self.characters = characters
         self.source = source
         self.pick = pick
-        for (index, title) in titles.enumerated() {
-            let label = UILabel(frame: row.itemFrame(index))
-            label.font = .keyboard(24, max: 30, for: traitCollection)
-            label.textAlignment = .center
-            label.text = title
+        for (index, item) in items.enumerated() {
+            let label = makeLabel(for: item)
+            label.frame = row.itemFrame(index)
             content.addSubview(label)
             labels.append(label)
         }
-        accessibilityElements = makeAccessibilityElements(for: titles, in: row)
+        accessibilityElements = makeAccessibilityElements(in: row)
         superview?.bringSubviewToFront(self)
         alpha = 1
         isHidden = false
@@ -101,6 +133,20 @@ final class HoldRowView: UIView {
         reveal(row, fromRight: key.midX > row.frame.midX)
         if !Motion.isReduced { layer.showPulse(at: CGPoint(x: key.midX, y: key.midY), for: traitCollection) }
         onOpenChange?(true)
+    }
+
+    /// Passes on what a finger does that holds something else than a key.
+    ///
+    /// - Parameter open: gets the place of the finger in this view when it has held long enough, and opens the Row.
+    func follow(_ recognizer: UILongPressGestureRecognizer, open: (CGPoint) -> Void) {
+        let finger = recognizer.location(in: self)
+        switch recognizer.state {
+        case .began: open(finger)
+        case .changed: slide(to: finger)
+        case .ended: letGo()
+        case .cancelled, .failed: close()
+        default: break
+        }
     }
 
     /// The finger that opened it moved.
@@ -117,14 +163,18 @@ final class HoldRowView: UIView {
     /// if nothing was chosen, or if nobody holds the Row.
     func take() -> String? {
         guard let menu, menu.isHeld else { return nil }
+        let characters = characters
         close()
-        return menu.chosen.map { items[$0] }
+        return menu.chosen.flatMap { characters.indices.contains($0) ? characters[$0] : nil }
     }
 
     /// Chooses nothing, and the finger feels nothing.
     func close(animated: Bool = true) {
         guard let menu else { return }
         self.menu = nil
+        // They can be about something the user has copied.
+        items = []
+        characters = []
         pick = nil
         source = nil
         onOpenChange?(false)
@@ -189,8 +239,7 @@ final class HoldRowView: UIView {
         showChosen()
         // Someone who holds with VoiceOver on cannot see where the finger is.
         guard isOnItem, let chosen = menu?.chosen else { return }
-        let spoken = NSAttributedString.spokenCharacter(labels[chosen].text ?? "")
-        UIAccessibility.post(notification: .announcement, argument: spoken)
+        UIAccessibility.post(notification: .announcement, argument: spoken(items[chosen]))
     }
 
     private func release() {
@@ -210,10 +259,34 @@ final class HoldRowView: UIView {
         onFeel?(.menuChosen)
         let pick = pick
         close()
-        pick?(items[index])
+        pick?(index)
     }
 
     // MARK: Drawing
+
+    private func makeLabel(for item: HoldItem) -> UILabel {
+        let label = UILabel()
+        label.textAlignment = .center
+        guard !item.isCharacter else {
+            label.font = .keyboard(24, max: 30, for: traitCollection)
+            label.text = item.title
+            return label
+        }
+        let font = UIFont.keyboard(15, max: 19, weight: .semibold, for: traitCollection)
+        let text = NSMutableAttributedString()
+        // The symbol takes the colour of the text, like a letter.
+        if let symbol = item.symbol.flatMap({
+            UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(font: font))
+        }) {
+            text.append(NSAttributedString(attachment: NSTextAttachment(image: symbol)))
+        }
+        if let title = item.title {
+            text.append(NSAttributedString(string: (text.length > 0 ? " " : "") + title))
+        }
+        text.addAttribute(.font, value: font, range: NSRange(location: 0, length: text.length))
+        label.attributedText = text
+        return label
+    }
 
     private func showChosen() {
         guard let menu else { return }
@@ -224,6 +297,7 @@ final class HoldRowView: UIView {
             Motion.ease(0.12) { self.highlight.alpha = 0 }
             return
         }
+        highlight.backgroundColor = items[chosen].isDestructive ? Theme.destructive : Theme.accent
         let frame = menu.row.itemFrame(chosen).insetBy(dx: Self.highlightInset, dy: Self.highlightInset)
         if highlight.alpha > 0, !Motion.isReduced {
             Motion.spring(Self.opening) { self.highlight.frame = frame }
@@ -274,14 +348,14 @@ final class HoldRowView: UIView {
     // MARK: Accessibility
 
     /// A Row that stays open can be used like any row of buttons.
-    private func makeAccessibilityElements(for titles: [String], in row: HoldRow) -> [Any] {
-        let elements = titles.enumerated().map { index, title in
+    private func makeAccessibilityElements(in row: HoldRow) -> [Any] {
+        let elements = items.enumerated().map { index, item in
             let element = KeyElement(accessibilityContainer: self)
             element.accessibilityFrameInContainerSpace =
                 row.itemFrame(index).offsetBy(dx: row.frame.minX, dy: row.frame.minY)
-            element.accessibilityTraits = .keyboardKey
-            element.accessibilityAttributedLabel = .spokenCharacter(title)
-            element.accessibilityIdentifier = "row-\(title)"
+            element.accessibilityTraits = item.isCharacter ? .keyboardKey : .button
+            element.accessibilityAttributedLabel = spoken(item)
+            element.accessibilityIdentifier = item.identifier
             element.activate = { [weak self] in self?.choose(index) }
             return element
         }
@@ -293,6 +367,10 @@ final class HoldRowView: UIView {
         close.accessibilityIdentifier = "row-close"
         close.activate = { [weak self] in self?.close() }
         return elements + [close]
+    }
+
+    private func spoken(_ item: HoldItem) -> NSAttributedString {
+        item.isCharacter ? .spokenCharacter(item.spoken) : NSAttributedString(string: item.spoken)
     }
 
     override func accessibilityPerformEscape() -> Bool {

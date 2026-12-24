@@ -22,7 +22,19 @@ class KeyboardTestCase: XCTestCase {
 
     // MARK: The Settings app
 
+    /// Xcode installs the app when a run starts it for the first time. That fails if the keyboard was switched on in
+    /// Settings just before, so a run that begins in Settings starts the app once first.
+    private static var isInstalled = false
+
     private func openKeyboardSettings() {
+        if !Self.isInstalled {
+            // Not `app`, so that the arguments of the test stay as they are.
+            let first = XCUIApplication()
+            first.launchArguments = ["--demo"]
+            first.launch()
+            first.terminate()
+            Self.isInstalled = true
+        }
         settings.terminate()
         settings.launch()
         tapSettingsRow("General")
@@ -100,6 +112,20 @@ class KeyboardTestCase: XCTestCase {
         Self.fullAccess = true
     }
 
+    /// Settings has this row only after iOS has asked once. Returns false if it is not there.
+    func allowPastingFromOtherApps() -> Bool {
+        settings.terminate()
+        settings.launch()
+        tapSettingsRow("Apps")
+        tapSettingsRow(keyboardName)
+        let row = settingsCell("Paste from Other Apps")
+        guard row.waitForExistence(timeout: 5) else { return false }
+        row.tap()
+        tapSettingsRow("Allow")
+        settings.terminate()
+        return true
+    }
+
     /// As on an iPhone where nobody has added it.
     func removeKeyboard() {
         openKeyboardSettings()
@@ -134,6 +160,17 @@ class KeyboardTestCase: XCTestCase {
         // The keyboard grows once it has loaded, and the page has to follow.
         waitUntilHittable(field, "the keyboard covers the field")
         return field
+    }
+
+    /// The search field of the Settings app stands for any other app.
+    func openSearchInAnotherApp() -> XCUIElement {
+        XCUIDevice.shared.press(.home)
+        settings.launch()
+        let search = settings.searchFields.firstMatch
+        for _ in 0..<3 where !search.waitForExistence(timeout: 3) { settings.swipeDown() }
+        search.tap()
+        showKeyboard(in: settings)
+        return search
     }
 
     /// Something may still cover it, or move away with an animation.

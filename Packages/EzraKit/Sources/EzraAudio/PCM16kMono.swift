@@ -13,4 +13,8 @@ public struct PCM16kMono: Equatable, Sendable {
     public static func duration(ofSamples count: Int) -> Duration {
         .milliseconds(count * 1_000 / sampleRate)
     }
+
+    static func samples(in duration: Duration) -> Int {
+        Int(duration / .milliseconds(1)) * sampleRate / 1_000
+    }
 }

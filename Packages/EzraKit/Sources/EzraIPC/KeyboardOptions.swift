@@ -34,15 +34,77 @@ public struct KeyboardOptions: Equatable, Sendable {
 /// Where this is nil, the app has not said anything: the keyboard keeps nothing new, and nobody erases anything
 /// before its time.
 public struct ClipboardOptions: Codable, Equatable, Sendable {
+    /// How the keyboard shows the copies.
+    public enum Layout: String, Codable, CaseIterable, Sendable {
+        case cards
+        case list
+    }
+
+    /// How long a copy stays, in hours. A pinned one stays until the user unpins it.
+    public enum Lifetime: Int, Codable, CaseIterable, Sendable {
+        case hour = 1
+        case day = 24
+        case week = 168
+
+        /// For whoever does not know what the user has chosen, so that nothing is erased too early.
+        static let longest = Lifetime.week
+
+        var seconds: TimeInterval { TimeInterval(rawValue) * 60 * 60 }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case isOn, generation, clearedCount, layout, revision
+        case lifetime = "hoursKept"
+    }
+
     public let isOn: Bool
     /// The history that counts. Everything from an older generation is to be erased.
     public let generation: ClipboardStamp
+    /// iOS's count when the user last cleared the history, so that nothing that was on its clipboard then joins a later
+    /// one by itself. The switch keeps it, because perhaps no keyboard has seen it yet. Nil if the user has never cleared
+    /// the history, and from an app that does not send it.
+    let clearedCount: Int?
+    public private(set) var layout = Layout.cards
+    public private(set) var lifetime = Lifetime.day
+    /// Goes up when the user changes something else in the same generation. So the app can tell which of two choices
+    /// is the newer one.
+    private var revision = 0
 
     /// Call each time the user switches the history on or off, and for Clear all. Each of them starts a new
     /// generation and so retires what was kept until then. Not public, because the app has to go through
     /// `ClipboardHost`, which also tells the keyboard and erases.
-    init(isOn: Bool, after previous: ClipboardOptions?, now: Date) {
+    init(isOn: Bool, after previous: ClipboardOptions?, clearedCount: Int? = nil, now: Date) {
         self.isOn = isOn
+        self.clearedCount = clearedCount ?? previous?.clearedCount
         generation = ClipboardStamp(after: previous?.generation, now: now)
+        guard let previous else { return }
+        layout = previous.layout
+        lifetime = previous.lifetime
+    }
+
+    /// All but the first two can be missing, or hold what only a later build knows. That must not cost the keyboard the
+    /// whole status, and with it the dictation.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        isOn = try values.decode(Bool.self, forKey: .isOn)
+        generation = try values.decode(ClipboardStamp.self, forKey: .generation)
+        clearedCount = try? values.decode(Int.self, forKey: .clearedCount)
+        layout = (try? values.decode(Layout.self, forKey: .layout)) ?? .cards
+        lifetime = (try? values.decode(Lifetime.self, forKey: .lifetime)) ?? .day
+        revision = (try? values.decode(Int.self, forKey: .revision)) ?? 0
+    }
+
+    /// The same history in another form, or with another time for its copies. Nothing is retired. Not public, for the
+    /// same reason as above.
+    func with(layout: Layout? = nil, lifetime: Lifetime? = nil) -> ClipboardOptions {
+        var next = self
+        next.layout = layout ?? self.layout
+        next.lifetime = lifetime ?? self.lifetime
+        next.revision += 1
+        return next
+    }
+
+    func isOlder(than other: ClipboardOptions) -> Bool {
+        (generation, revision) < (other.generation, other.revision)
     }
 }

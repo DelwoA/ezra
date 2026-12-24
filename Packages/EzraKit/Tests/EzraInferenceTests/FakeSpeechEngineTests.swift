@@ -19,6 +19,23 @@ import Testing
         #expect(await engine.receivedAudio == [audio, audio, audio, audio])
     }
 
+    /// Catches a draft that takes the answer of the final text, so that a test or the demo passes for the wrong reason.
+    @Test func draftsUseUpNoAnswer() async throws {
+        let engine = FakeSpeechEngine(
+            responses: [.text("one")],
+            draft: { audio, earlier in
+                guard earlier == 0 else { throw EngineBroke() }
+                return "\(audio.samples.count) samples"
+            }, isPrepared: true)
+        #expect(try await engine.transcribe(audio, options: .init(isDraft: true)).text == "3 samples")
+        await #expect(throws: EngineBroke.self) {
+            try await engine.transcribe(audio, options: .init(isDraft: true))
+        }
+        #expect(try await engine.transcribe(audio, options: .init()).text == "one")
+        #expect(await engine.receivedDrafts == [audio, audio])
+        #expect(await engine.receivedAudio == [audio])
+    }
+
     @Test func needsAPreparedModel() async throws {
         let engine: any SpeechEngine = FakeSpeechEngine(responses: [.text("one")])
         await #expect(throws: SpeechEngineError.notPrepared) {

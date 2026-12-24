@@ -5,6 +5,8 @@ import SwiftUI
 struct OnboardingView: View {
     let services: AppServices
     @State private var isStalled = false
+    /// The flow is already without a page while the last one fades out.
+    @State private var lastPage = SetupPage.done
     @FocusState private var isTrying: Bool
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
@@ -32,8 +34,7 @@ struct OnboardingView: View {
     }
 
     var body: some View {
-        // Gone already while the last page fades out.
-        let page = onboarding.flow?.page ?? .done
+        let page = onboarding.flow?.page ?? lastPage
         VStack(spacing: 0) {
             // In landscape the keyboard leaves room for the test field alone.
             if !(isTrying && verticalSizeClass == .compact) {
@@ -59,6 +60,9 @@ struct OnboardingView: View {
             value: page
         )
         .watchDownload(services.modelStage, isStalled: $isStalled)
+        .onChange(of: onboarding.flow?.page, initial: true) { _, page in
+            if let page { lastPage = page }
+        }
         .task(id: pause) {
             guard let pause else { return }
             try? await Task.sleep(for: pause.duration)

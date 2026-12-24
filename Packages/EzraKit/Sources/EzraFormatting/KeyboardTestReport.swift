@@ -66,6 +66,9 @@ public struct KeyboardTestReport: Equatable, Sendable {
     public let recording: Recording
     /// Before the test touched the microphone.
     public let memory: ProcessMemory
+    /// The most that the keyboard has used at any moment before the test. This is how the listening panel is measured:
+    /// it is gone again when the test starts. Nil if iOS does not say.
+    public let highestMemory: UInt64?
     /// Whether the app had the microphone on at that moment, which can change the result.
     public let isAppSessionLive: Bool
     /// Such as "iPhone13,2".
@@ -73,10 +76,12 @@ public struct KeyboardTestReport: Equatable, Sendable {
     public let system: String
 
     public init(
-        recording: Recording, memory: ProcessMemory, isAppSessionLive: Bool, device: String, system: String
+        recording: Recording, memory: ProcessMemory, highestMemory: UInt64?, isAppSessionLive: Bool,
+        device: String, system: String
     ) {
         self.recording = recording
         self.memory = memory
+        self.highestMemory = highestMemory
         self.isAppSessionLive = isAppSessionLive
         self.device = device
         self.system = system
@@ -110,6 +115,7 @@ public struct KeyboardTestReport: Equatable, Sendable {
             App's microphone session: \(isAppSessionLive ? "on" : "off")
             Memory before: \(memory.text)
             Memory while recording: \(recording.memory?.text ?? "not measured")
+            Highest memory before the test: \(highestMemory.map(ProcessMemory.megabytes) ?? "unknown")
             \(device), iOS \(system)
             """
     }

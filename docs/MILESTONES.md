@@ -168,7 +168,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 
 - [ ] 10 dictations in a row from other apps, with no app switch.
 - [ ] Time from stop to inserted text for 5, 30 and 120 seconds of speech.
-- [ ] A phone call during recording ends the session with a clear message.
+- [ ] A phone call during recording ends the session. The text of what was said before arrives, with "Recording stopped early".
 - [ ] Stop in the Live Activity turns off the orange indicator.
 - [ ] The session works with Live Activities disabled.
 - [ ] The Live Activity looks right on the Lock Screen and in the Dynamic Island, and says "Session ended" after the app was force-quit.
@@ -193,6 +193,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [x] Colours, haptic strength and shorter sessions as choices in the app.
 - [x] One set of dark and orange colours for the app, the keyboard and the Live Activity.
 - [x] A [look](UX_AND_QOL.md#look) for the keyboard that goes with iOS's own: one surface without a step to the grey around it, lit keys, a quiet bar, the buttons of the listening sheet near the thumbs, and movements that follow Reduce Motion.
+- [x] [Live words](UX_AND_QOL.md#live-words): the listening sheet shows what the app has understood so far, and a switch turns that off.
 - [x] Onboarding: a first launch page by page, with ticks that follow the state of the iPhone, and a home page that shows only what is missing.
 - [x] App icon.
 - [ ] TestFlight build and App Review submission.
@@ -219,6 +220,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - The three pages of the app were looked at in light and dark mode on an iPhone 18 Pro Simulator. The large forms of the Live Activity have not been seen.
 - The new look of the keyboard was compared with the old one on an iPhone 17e Simulator with iOS 27.3: letters, numbers, shift, a pressed key, the shortcuts, Undo and the listening sheet, in light and dark mode, and letters and sheet also in landscape in dark mode. No edge showed between the keyboard and iOS's grey, and iOS's own microphone key was gone. On iOS 18 and 26, iOS draws another grey, and nobody has looked at it there.
 - On an iPhone 12 Pro Max with iOS 27.3.1, the keyboard was light in Settings in light mode and dark in Ezra, which was dark, and no edge showed between it and iOS's grey.
+- `DictationUITests` sees live words in the listening sheet, upright, on its side and in a light app after the handoff, and checks that no part of the sheet covers another. Only the final text is inserted. With the switch off, and when drafts fail in the middle, the large waveform is there instead. The speech and the drafts are made up. The largest text size is not among these tests, and nobody has looked at the movements yet.
 - On a width of 320 points, tried once with the keyboard made narrower by hand, every button measured at least 44 by 44 points, also with the keyboard test in the shortcuts, and nothing overlapped.
 - `leaks` found the same blocks in the keyboard (about 40, under 2 KB) before and after the listening sheet was opened and closed 12 times under a UI test, so the sheet leaks nothing. In an earlier run with allocation stacks on, every block but one of 32 bytes came from iOS: the Objective-C runtime loading Apple's accessibility code, and a closed UIKit session.
 - The new look costs the keyboard no memory in steady use: the same UI test measured 30 MB with the keys, 31 MB after 12 listening sheets and 28 MB with the sheet open, before and after the change. The peak was 35 MB instead of 34. This was one run each, in the Simulator in a Debug build. The Simulator counts memory differently from a phone, so the device check stays open.
