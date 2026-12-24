@@ -171,6 +171,15 @@ extension UIButton {
     }
 }
 
+extension UIScrollView {
+    /// iOS blurs what is near an edge, for the bars of an app. In a keyboard that is a whole row.
+    func hideEdgeEffects() {
+        guard #available(iOS 26, *) else { return }
+        topEdgeEffect.isHidden = true
+        bottomEdgeEffect.isHidden = true
+    }
+}
+
 extension UIImage {
     static func symbol(_ name: String, size: CGFloat, weight: SymbolWeight) -> UIImage? {
         UIImage(systemName: name, withConfiguration: SymbolConfiguration(pointSize: size, weight: weight))

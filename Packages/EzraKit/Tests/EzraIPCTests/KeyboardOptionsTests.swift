@@ -36,11 +36,13 @@ import Testing
         var status = try #require(try world.hostStore.readStatus())
         status.hapticStrength = nil
         status.showsKeyboardTest = nil
+        status.ownCopy = nil
         try world.hostStore.writeStatus(status)
         world.showKeyboard()
         #expect(world.client.state != .needsSetup(nil), "the status was read")
         #expect(world.client.hapticStrength == .standard)
         #expect(!world.client.showsKeyboardTest)
+        #expect(world.client.ownCopy == 0)
         #expect(world.client.clipboard == nil, "the app has not said anything, which is not the same as off")
     }
 
@@ -107,6 +109,7 @@ import Testing
     @Test func aKeyboardFromBeforeTheClipboardReadsTheStatus() throws {
         world.launchHost()
         world.changeClipboard(isOn: true)
+        world.host?.publishOwnCopy(now: world.now)
         world.showKeyboard()
         world.startRecording()
         let data = try Data(contentsOf: world.directory.appending(path: "ipc/status.json"))
@@ -134,6 +137,116 @@ import Testing
         let choice = try #require(world.client.clipboard)
         #expect(!choice.isOn)
         #expect(choice.generation.name == "1778307100000-0F8FAD5B-D9CB-469F-A165-70867728950E")
+    }
+
+    /// Catches a choice that stops at the app, and one that is lost when the user clears the history.
+    @Test func theFormAndTheTimeReachTheKeyboard() throws {
+        world.launchHost()
+        world.changeClipboard(isOn: true)
+        world.showKeyboard()
+        #expect(world.client.clipboard?.layout == .cards)
+        #expect(world.client.clipboard?.lifetime == .day)
+        world.options.clipboard = world.options.clipboard?.with(layout: .list).with(lifetime: .hour)
+        #expect(world.publishOptions())
+        world.refresh()
+        #expect(world.client.clipboard?.layout == .list)
+        #expect(world.client.clipboard?.lifetime == .hour)
+        world.changeClipboard(isOn: true)
+        world.killHost()
+        world.restartKeyboard()
+        #expect(world.client.clipboard?.layout == .list)
+        #expect(world.client.clipboard?.lifetime == .hour)
+    }
+
+    /// Replaces the choice in the file, as another build would have written it.
+    private func writeChoice(_ fields: [String: Any]) throws {
+        let file = world.directory.appending(path: "ipc/status.json")
+        var status = try #require(
+            try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        status["clipboard"] = fields.merging([
+            "isOn": true,
+            "generation": ["milliseconds": 1_778_307_100_000, "id": "0F8FAD5B-D9CB-469F-A165-70867728950E"],
+        ]) { given, _ in given }
+        try JSONSerialization.data(withJSONObject: status).write(to: file)
+    }
+
+    /// The names in the file, and a file from a build that had only `isOn` and `generation`. Catches a change that makes
+    /// an update forget what the user has chosen.
+    @Test func theFormAndTheTimeAreReadFromAFile() throws {
+        world.launchHost()
+        let id = "5D6C5A0E-7A33-4F0B-9C0B-2A4C1D3E5F60"
+        try writeChoice([
+            "layout": "list", "hoursKept": 168, "revision": 3, "cleared": ["milliseconds": 57, "id": id],
+        ])
+        world.refresh()
+        #expect(world.client.clipboard?.cleared?.name == "57-\(id)")
+        #expect(world.client.clipboard?.layout == .list)
+        #expect(world.client.clipboard?.lifetime == .week)
+        try writeChoice([:])
+        world.refresh()
+        #expect(world.client.clipboard?.isOn == true)
+        #expect(world.client.clipboard?.layout == .cards)
+        #expect(world.client.clipboard?.lifetime == .day)
+    }
+
+    /// Catches a value of a later build that costs this one the whole status, and the user his dictation.
+    @Test func aValueThatOnlyALaterBuildKnowsIsNoDamage() throws {
+        world.launchHost()
+        world.showKeyboard()
+        try writeChoice(["layout": "spiral", "hoursKept": 720, "revision": "many", "cleared": "all"])
+        world.refresh()
+        #expect(world.client.state == .ready)
+        #expect(world.client.clipboard?.isOn == true)
+        #expect(world.client.clipboard?.layout == .cards)
+        #expect(world.client.clipboard?.lifetime == .day)
+    }
+
+    /// The choice as the first build with a clipboard history knows it. Catches a new field that takes the history away
+    /// from a keyboard that still runs after an update.
+    @Test func aKeyboardFromBeforeTheFormReadsTheChoice() throws {
+        struct EarlierStatus: Decodable {
+            struct Choice: Decodable {
+                let isOn: Bool
+                let generation: ClipboardStamp
+            }
+            let v: Int
+            let clipboard: Choice?
+        }
+        world.launchHost()
+        world.changeClipboard(isOn: true)
+        world.options.clipboard = ClipboardOptions(
+            isOn: true, after: world.options.clipboard, isClearAll: true, now: world.now
+        ).with(layout: .list, lifetime: .week)
+        #expect(world.publishOptions())
+        world.host?.publishOwnCopy(now: world.now)
+        let data = try Data(contentsOf: world.directory.appending(path: "ipc/status.json"))
+        let status = try JSONDecoder().decode(EarlierStatus.self, from: data)
+        #expect(status.v == IPCVersion.current)
+        #expect(status.clipboard?.isOn == true)
+        #expect(status.clipboard?.generation == world.options.clipboard?.generation)
+    }
+
+    /// Catches a number that the next change of the status takes away, one that does not survive the app, because the
+    /// keyboard may look only much later, and one that comes twice.
+    @Test func theAppsOwnCopyReachesTheKeyboard() {
+        world.launchHost()
+        #expect(world.client.ownCopy == nil, "nobody knows")
+        world.showKeyboard()
+        #expect(world.client.ownCopy == 0, "it has made none")
+        world.host?.publishOwnCopy(now: world.now)
+        world.refresh()
+        let first = world.client.ownCopy
+        #expect(first != 0)
+        world.host?.publishOwnCopy(now: world.now)
+        world.refresh()
+        let second = world.client.ownCopy
+        #expect(second != first, "also in the same moment")
+        world.setSession(expiresAt: world.now + 900)
+        #expect(world.publishOptions())
+        world.killHost()
+        world.launchHost()
+        world.restartKeyboard()
+        #expect(world.client.ownCopy == second)
     }
 
     // MARK: The keyboard test

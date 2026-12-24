@@ -12,6 +12,7 @@ Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech mode
 - Removes "um" and "uh", unless you turn that off.
 - Fixes names and technical terms with a personal glossary.
 - Lets you tap to record or hold to talk, moves the cursor when you slide on the space bar, and undoes a dictation with one tap.
+- Keeps what you copied for 24 hours, if you turn that on, and types it again with one tap. What you pin stays. All of it is on the iPhone only.
 - Uses the app only for setup, the models and your options.
 - Supports VoiceOver, larger text and Reduce Motion. The texts are ready for translation; English is the only language so far.
 - Has no account, analytics or telemetry. See the [privacy policy](docs/PRIVACY.md).

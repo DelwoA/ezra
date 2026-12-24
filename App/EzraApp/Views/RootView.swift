@@ -6,7 +6,8 @@ struct RootView: View {
 
     let services: AppServices
     @State private var page = Page.home
-    @State private var showsGlossary = false
+    /// The page that Customize has opened from its list.
+    @State private var customizePage: CustomizeView.Page?
     @State private var handoffWindow = HandoffWindow()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -87,7 +88,7 @@ struct RootView: View {
                 ModelsView(library: services.library, settings: services.settings).tint(EzraTheme.accent)
             }
             Tab("Customize", systemImage: "slider.horizontal.3", value: .customize) {
-                CustomizeView(services: services, showsGlossary: $showsGlossary) { page = .models }
+                CustomizeView(services: services, openPage: $customizePage) { page = .models }
                     .tint(EzraTheme.accent)
             }
         }
@@ -107,9 +108,14 @@ struct RootView: View {
         switch linked {
         case .setup: page = .home
         case .models: page = .models
-        case .customize, .glossary:
-            showsGlossary = linked == .glossary
-            page = .customize
+        case .customize: showCustomize(nil)
+        case .glossary: showCustomize(.glossary)
+        case .clipboard: showCustomize(.clipboard)
         }
+    }
+
+    private func showCustomize(_ opened: CustomizeView.Page?) {
+        customizePage = opened
+        page = .customize
     }
 }

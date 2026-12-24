@@ -53,8 +53,19 @@ public struct KeyLayout: Sendable {
     /// Beside the space bar, no key reacts on less, however narrow the phone is.
     private static let fingerWidth: CGFloat = 44
 
-    let layer: KeyLayer
+    /// Nil for the row below something else.
+    let layer: KeyLayer?
     private let rows: [Row]
+
+    /// The row below the copies, with room for a note after ABC.
+    public static let clipboard = belowPanel([.enter, .delete])
+
+    /// Below something that stands where the other keys were: ABC at the left, and these keys at the right.
+    private static func belowPanel(_ keys: [Key]) -> KeyLayout {
+        // As wide as the keys at both ends of the third row, and ABC a little wider.
+        let row: [(Key, CGFloat)] = [(.layer(.letters), 64 / 39)] + keys.map { ($0, 51 / 39) }
+        return KeyLayout(layer: nil, rows: [Row(keys: row, fills: true)])
+    }
 
     /// The full keyboard: three rows of characters, and a row with the space bar. For the emoji, only the row below
     /// them, with room for the groups between its two keys.
@@ -67,10 +78,7 @@ public struct KeyLayout: Sendable {
             (characters, left) = (["1234567890", "-/:;()$&@\"", ".,?!'"], .layer(.symbols))
         case .symbols:
             (characters, left) = (["[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'"], .layer(.numbers))
-        case .emoji:
-            // As wide as the keys at both ends of the third row, and ABC a little wider.
-            let keys: [(Key, CGFloat)] = [(.layer(.letters), 64 / 39), (.delete, 51 / 39)]
-            return KeyLayout(layer: layer, rows: [Row(keys: keys, fills: true)])
+        case .emoji: return belowPanel([.delete])
         }
         let third = characters[2]
         // Five punctuation keys share the space of seven letters.

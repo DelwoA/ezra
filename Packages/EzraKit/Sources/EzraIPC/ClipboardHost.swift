@@ -23,13 +23,28 @@ public struct ClipboardHost: Sendable {
     ///
     /// - Parameters:
     ///   - saved: the choice until now.
+    ///   - isClearAll: whether it is that and not the switch. What is on iOS's clipboard then does not join by itself.
+    ///     After the switch the last copy may, as the page says, unless an earlier Clear all covers it.
     ///   - save: keeps the new choice in the app's settings.
     ///   - publish: tells the keyboard what is in the settings. Returns false if it cannot know yet.
     public func change(
-        isOn: Bool, after saved: ClipboardOptions?, now: Date, save: (ClipboardOptions) throws -> Void,
+        isOn: Bool, after saved: ClipboardOptions?, isClearAll: Bool = false, now: Date,
+        save: (ClipboardOptions) throws -> Void, publish: () throws -> Bool
+    ) rethrows -> Bool {
+        let choice = ClipboardOptions(isOn: isOn, after: saved, isClearAll: isClearAll, now: now)
+        try save(choice)
+        return try carryOut(choice, now: now, publish: publish)
+    }
+
+    /// The user chooses how the copies look or how long they stay. Nothing is erased but what is over its time now.
+    ///
+    /// - Parameter saved: the choice until now. The other parameters are those of the function above.
+    public func change(
+        _ saved: ClipboardOptions, layout: ClipboardOptions.Layout? = nil,
+        lifetime: ClipboardOptions.Lifetime? = nil, now: Date, save: (ClipboardOptions) throws -> Void,
         publish: () throws -> Bool
     ) rethrows -> Bool {
-        let choice = ClipboardOptions(isOn: isOn, after: saved, now: now)
+        let choice = saved.with(layout: layout, lifetime: lifetime)
         try save(choice)
         return try carryOut(choice, now: now, publish: publish)
     }
@@ -46,7 +61,7 @@ public struct ClipboardHost: Sendable {
         saved: ClipboardOptions?, published: ClipboardOptions?, now: Date,
         save: (ClipboardOptions) throws -> Void, publish: () throws -> Bool
     ) rethrows -> Bool {
-        let choice = [saved, published].compactMap { $0 }.max { $0.generation < $1.generation }
+        let choice = [saved, published].compactMap { $0 }.max { $0.isOlder(than: $1) }
         if let choice, choice != saved { try save(choice) }
         return try carryOut(choice, now: now, publish: publish)
     }
@@ -57,9 +72,9 @@ public struct ClipboardHost: Sendable {
         _ choice: ClipboardOptions?, now: Date, publish: () throws -> Bool
     ) rethrows -> Bool {
         let isPublished = try publish()
-        eraser.sweep(now: now)
-        guard let choice else { return true }
+        let isSwept = eraser.sweep(lifetime: choice?.lifetime ?? .longest, now: now).isComplete
+        guard let choice else { return isSwept }
         do { try eraser.erase(retiredBy: choice) } catch { return false }
-        return isPublished
+        return isPublished && isSwept
     }
 }

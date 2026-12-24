@@ -112,6 +112,20 @@ class KeyboardTestCase: XCTestCase {
         Self.fullAccess = true
     }
 
+    /// Settings has this row only after iOS has asked once. Returns false if it is not there.
+    func allowPastingFromOtherApps() -> Bool {
+        settings.terminate()
+        settings.launch()
+        tapSettingsRow("Apps")
+        tapSettingsRow(keyboardName)
+        let row = settingsCell("Paste from Other Apps")
+        guard row.waitForExistence(timeout: 5) else { return false }
+        row.tap()
+        tapSettingsRow("Allow")
+        settings.terminate()
+        return true
+    }
+
     /// As on an iPhone where nobody has added it.
     func removeKeyboard() {
         openKeyboardSettings()
@@ -148,6 +162,17 @@ class KeyboardTestCase: XCTestCase {
         return field
     }
 
+    /// The search field of the Settings app stands for any other app.
+    func openSearchInAnotherApp() -> XCUIElement {
+        XCUIDevice.shared.press(.home)
+        settings.launch()
+        let search = settings.searchFields.firstMatch
+        for _ in 0..<3 where !search.waitForExistence(timeout: 3) { settings.swipeDown() }
+        search.tap()
+        showKeyboard(in: settings)
+        return search
+    }
+
     /// Something may still cover it, or move away with an animation.
     func waitUntilHittable(
         _ element: XCUIElement, _ message: String, file: StaticString = #filePath, line: UInt = #line
@@ -159,11 +184,12 @@ class KeyboardTestCase: XCTestCase {
     /// the tap lands on the bar.
     func scroll(to element: XCUIElement) {
         let bar = app.tabBars.firstMatch
-        for _ in 0..<6 {
-            if element.waitForExistence(timeout: 2), element.isHittable, element.frame.maxY < bar.frame.minY {
+        for _ in 0..<12 {
+            if element.waitForExistence(timeout: 1), element.isHittable, element.frame.maxY < bar.frame.minY {
                 return
             }
-            app.swipeUp()
+            // A faster one can fly past it on a small iPhone.
+            app.swipeUp(velocity: .slow)
         }
     }
 

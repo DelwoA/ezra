@@ -1,6 +1,7 @@
 import EzraIPC
 import Foundation
 import Observation
+import UIKit
 
 /// Connects the keyboard to the dictation: carries out its requests and tells it what happens.
 @Observable
@@ -42,6 +43,7 @@ final class KeyboardLink {
         refreshPresence()
         listen(for: .intentChanged, groupID: groupID) { $0.readIntent() }
         listen(for: .probe, groupID: groupID) { $0.answerProbe() }
+        reportOwnCopies()
     }
 
     // MARK: What the app tells the keyboard
@@ -88,6 +90,21 @@ final class KeyboardLink {
     /// iOS is about to end the app.
     func terminate() {
         session?.terminate(now: .now)
+    }
+
+    /// iOS lets the keyboard read what the user has copied in this app without asking. The keyboard must know that, or
+    /// it would take it for a sign that iOS never asks.
+    ///
+    /// iOS posts this only for changes that this process makes. The app looks at the count and never at the copy.
+    private func reportOwnCopies() {
+        guard session != nil else { return }
+        Task { [weak self] in
+            let changes = NotificationCenter.default.notifications(named: UIPasteboard.changedNotification)
+            for await _ in changes {
+                guard let self else { return }
+                session?.publishOwnCopy(now: .now)
+            }
+        }
     }
 
     private func answerProbe() {

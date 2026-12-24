@@ -62,6 +62,15 @@ public final class HostSession {
         save(at: now)
     }
 
+    /// The user has copied something in the app itself. `ownCopy` is then another number than ever before. iOS's own
+    /// count would not do: it starts again with the iPhone.
+    public func publishOwnCopy(now: Date) {
+        let milliseconds = Int(now.timeIntervalSince1970 * 1000)
+        // Two copies can come in one moment, and the clock can be set back.
+        status.ownCopy = max(milliseconds, (status.ownCopy ?? 0) + 1)
+        save(at: now)
+    }
+
     /// iOS is about to end this process. A crash leaves this out, and then the next launch or the keyboard's
     /// probe finds the same thing out later.
     public func terminate(now: Date) {

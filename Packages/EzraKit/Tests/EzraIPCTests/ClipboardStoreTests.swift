@@ -13,6 +13,7 @@ import Testing
     private let generation = ClipboardStamp(Date(timeIntervalSinceReferenceDate: 800_000_000))
     private let store: ClipboardStore
     private var recent: URL { directory.appending(path: generation.name).appending(path: "recent") }
+    private var pinned: URL { directory.appending(path: generation.name).appending(path: "pinned") }
 
     init() throws {
         store = ClipboardStore(directory: directory, disk: ClipboardDisk())
@@ -41,6 +42,24 @@ import Testing
 
     private var files: [String] {
         get throws { try FileManager.default.contentsOfDirectory(atPath: recent.path) }
+    }
+
+    private var pinnedFiles: [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: pinned.path)) ?? []
+    }
+
+    private func id(of text: String) throws -> UUID {
+        let item = try #require(try store.load(generation, now: now).first { $0.text == text })
+        return try #require(UUID(uuidString: item.id))
+    }
+
+    private func move(_ text: String, to place: ClipboardPlace, with store: ClipboardStore? = nil) throws {
+        now += 1
+        try (store ?? self.store).move(try id(of: text), to: place, in: generation, now: now)
+    }
+
+    private func item(_ text: String) -> ClipboardItem {
+        ClipboardItem(id: "", text: text, addedAt: now, isPinned: false)
     }
 
     private func setPermissions(_ permissions: Int, of url: URL) throws {
@@ -93,11 +112,10 @@ import Testing
 
     @Test func aDeletedCopyIsGoneAndTheOthersStay() throws {
         for text in ["one", "two", "three"] { try save(text) }
-        let id = try #require(try store.load(generation, now: now).first { $0.text == "two" }?.id)
-        let name = try #require(ClipboardName(fileName: id))
-        try store.delete(name, in: generation)
+        let id = try id(of: "two")
+        try store.delete(id, in: generation)
         #expect(try texts == ["three", "one"])
-        try store.delete(name, in: generation)
+        try store.delete(id, in: generation)
     }
 
     @Test func deletingAllTakesWhatIsNotShownToo() throws {
@@ -105,7 +123,7 @@ import Testing
         let name = ClipboardName(time: now)
         try Data("half".utf8).write(to: recent.appending(path: name.unfinishedFileName))
         try Data("later".utf8).write(to: recent.appending(path: "\(name.stamp.name).rtf"))
-        try store.deleteAll(in: generation)
+        try store.deleteAllRecent(in: generation)
         #expect(try files.isEmpty)
         #expect(store.exists(generation), "the next copy needs the folder")
     }
@@ -116,6 +134,145 @@ import Testing
         try put("from the future", age: -120)
         try put("young", age: day - 1)
         #expect(try texts == ["young"])
+    }
+
+    // MARK: Pinning
+
+    /// Catches a pinned copy that is hidden behind the others, one that loses its place on the screen because it gets
+    /// another ID, and one that goes away the moment it is unpinned because its time ran on.
+    @Test func aPinnedCopyIsInFrontAndHasNoTime() throws {
+        for text in ["one", "two", "three"] { try save(text) }
+        let before = try store.load(generation, now: now)
+        try move("one", to: .pinned)
+        try move("two", to: .pinned)
+        let after = try store.load(generation, now: now)
+        #expect(after.map(\.text) == ["two", "one", "three"], "the newest pin first")
+        #expect(after.map(\.isPinned) == [true, true, false])
+        #expect(Set(after.map(\.id)) == Set(before.map(\.id)))
+
+        now += 30 * day
+        ClipboardEraser(directory: directory).sweep(now: now)
+        #expect(try texts == ["two", "one"])
+        try move("one", to: .recent)
+        #expect(try texts == ["two", "one"])
+        now += day - 1
+        #expect(try texts == ["two", "one"], "its 24 hours began when it was unpinned")
+        now += 1
+        #expect(try texts == ["two"])
+    }
+
+    /// Catches a second card for a text that is pinned, and a pinned one that is dropped instead of the new one.
+    @Test func aPinnedTextIsNotAddedAgain() throws {
+        try save("one")
+        try move("one", to: .pinned)
+        #expect(try store.save("two", as: ClipboardName(time: now), in: generation, now: now))
+        now += 1
+        #expect(
+            try !store.save("one", as: ClipboardName(time: now), in: generation, now: now), "it says so")
+        let items = try store.load(generation, now: now)
+        #expect(items.map(\.text) == ["one", "two"])
+        #expect(items.map(\.isPinned) == [true, false])
+        #expect(try files.count == 1)
+        #expect(pinnedFiles.count == 1)
+    }
+
+    /// Catches a pin that pushes another one out, and pins that take the room of the other copies.
+    @Test func the21stPinIsRefused() throws {
+        for number in 1...70 {
+            try save("copy \(number)")
+            if number <= 20 { try move("copy \(number)", to: .pinned) }
+        }
+        #expect(try texts.count == 70)
+        #expect(throws: ClipboardStore.TooManyPinned.self) { try move("copy 70", to: .pinned) }
+        try move("copy 1", to: .pinned)
+        #expect(pinnedFiles.count == 20, "pinning a pinned one again is no 21st")
+        #expect(try texts.count == 70)
+        try move("copy 1", to: .recent)
+        try move("copy 70", to: .pinned)
+        #expect(pinnedFiles.count == 20)
+        #expect(try files.count == 49, "50 with the one that came back, and then one was pinned")
+        #expect(try !texts.contains("copy 21"), "the oldest one made room")
+    }
+
+    @Test func onlyTheUserErasesAPinnedCopy() throws {
+        for text in ["one", "two"] { try save(text) }
+        try move("one", to: .pinned)
+        try store.deleteAllRecent(in: generation)
+        #expect(try texts == ["one"])
+        try store.delete(try id(of: "one"), in: generation)
+        #expect(try texts.isEmpty)
+        #expect(pinnedFiles.isEmpty)
+    }
+
+    /// The keyboard dies before each change that pinning or unpinning makes. Catches a copy that is there twice, or
+    /// not at all.
+    @Test(arguments: [ClipboardPlace.pinned, .recent])
+    func aCrashWhilePinningLosesNothing(place: ClipboardPlace) throws {
+        var crashes = 0
+        while true {
+            try save("one")
+            if place == .recent { try move("one", to: .pinned) }
+            let disk = TestDisk()
+            disk.crash(after: crashes)
+            try? move("one", to: place, with: ClipboardStore(directory: directory, disk: disk.disk))
+            #expect(try texts == ["one"], "crash \(crashes)")
+            #expect(try files.count + pinnedFiles.count == 1, "crash \(crashes)")
+            guard disk.hasCrashed else { break }
+            try move("one", to: place)
+            #expect(try store.load(generation, now: now).map(\.isPinned) == [place == .pinned])
+            try store.delete(try id(of: "one"), in: generation)
+            try? FileManager.default.removeItem(at: pinned)
+            crashes += 1
+        }
+        #expect(crashes == (place == .pinned ? 3 : 1), "the folder, its mark, and the rename")
+    }
+
+    /// Another keyboard unpins a copy while this one is between the two folders. Catches a load that meets the copy again,
+    /// takes it for a second one with the same text, and deletes its only file.
+    @Test func anUnpinDuringALoadLosesNothing() throws {
+        try save("one")
+        try move("one", to: .pinned)
+        let id = try id(of: "one")
+        // Two keyboards had pinned the same text. The load deletes the older one, and that is the moment.
+        let older = pinned.appending(path: ClipboardName(time: now - 60).fileName)
+        try Data("one".utf8).write(to: older)
+        let (other, generation, time) = (store, generation, now + 1)
+        let disk = TestDisk()
+        disk.before(.delete) { try? other.move(id, to: .recent, in: generation, now: time) }
+        let items = try ClipboardStore(directory: directory, disk: disk.disk).load(generation, now: time)
+        #expect(items.map(\.text) == ["one"])
+        #expect(pinnedFiles.isEmpty)
+        #expect(try store.load(generation, now: time).map(\.id) == [id.uuidString])
+    }
+
+    /// The time of a card runs out, or the app clears everything, while the user holds it. Catches a pin that makes the
+    /// folder of a retired generation again.
+    @Test(arguments: [ClipboardDisk.Change.makeFolder, .move])
+    func pinningWhatIsGoneFails(change: ClipboardDisk.Change) throws {
+        try save("one")
+        let id = try id(of: "one")
+        let eraser = ClipboardEraser(directory: directory)
+        let off = off
+        let disk = TestDisk()
+        disk.before(change) { try? eraser.erase(retiredBy: off) }
+        let store = ClipboardStore(directory: directory, disk: disk.disk)
+        #expect(throws: (any Error).self) { try store.move(id, to: .pinned, in: generation, now: now) }
+        #expect(throws: (any Error).self) { try store.move(id, to: .pinned, in: generation, now: now) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
+    }
+
+    /// Catches a copy that is lost because there is no room to pin it, and one that cannot be unpinned.
+    @Test func pinningOnAFullDisk() throws {
+        try save("one")
+        let disk = TestDisk()
+        disk.fill()
+        let full = ClipboardStore(directory: directory, disk: disk.disk)
+        #expect(throws: (any Error).self) { try move("one", to: .pinned, with: full) }
+        #expect(try store.load(generation, now: now).map(\.isPinned) == [false])
+        try move("one", to: .pinned)
+        try move("one", to: .recent, with: full)
+        try move("one", to: .pinned, with: full)
+        #expect(try store.load(generation, now: now).map(\.isPinned) == [true])
     }
 
     // MARK: What cannot be read
@@ -150,7 +307,7 @@ import Testing
         let other = ClipboardStamp(now)
         #expect(try store.load(other, now: now).isEmpty)
         #expect(!store.exists(other))
-        try store.deleteAll(in: other)
+        try store.deleteAllRecent(in: other)
     }
 
     // MARK: Two processes, crashes and a full disk
@@ -222,7 +379,7 @@ import Testing
         #expect(throws: (any Error).self) { try save("one", with: full) }
         #expect(try texts == ["one"])
         #expect(try files.count == 1)
-        try full.deleteAll(in: generation)
+        try full.deleteAllRecent(in: generation)
         #expect(try files.isEmpty, "erasing needs no space")
     }
 
@@ -280,10 +437,10 @@ import Testing
         ])
     func aLinkIsOneWholeAddress(rest: String, isLink: Bool) {
         for scheme in ["http", "https", "HTTPS"] {
-            #expect(ClipboardItem(id: "", text: scheme + rest, addedAt: now).isLink == isLink)
+            #expect(item(scheme + rest).isLink == isLink)
         }
         for scheme in ["ftp", "mailto", ""] {
-            #expect(!ClipboardItem(id: "", text: scheme + rest, addedAt: now).isLink)
+            #expect(!item(scheme + rest).isLink)
         }
     }
 }
