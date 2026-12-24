@@ -19,6 +19,15 @@
 				<string>CA92.1</string>
 			</array>
 		</dict>
+		<!-- Finds out whether our own keyboard is switched on, for the setup. -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryActiveKeyboards</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>3EC4.1</string>
+			</array>
+		</dict>
 		<!-- Checks the free space before a model download, and shows how much is missing. -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>

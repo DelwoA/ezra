@@ -22,6 +22,11 @@ enum EzraTheme {
     static let onAccent = Color(Palette.onAccent)
 
     static let destructive = Color(Palette.destructive)
+
+    /// The empty part of a progress ring, a dot still to come, and a switch that is off.
+    static let track = Color(uiColor: UIColor(.init(dark: Palette.popup.dark, light: Palette.tray.light)))
+    /// Above a card, such as an alert in the moving picture of Settings.
+    static let popup = Color(Palette.popup)
 }
 
 /// What a badge, a note or a banner means.
@@ -137,26 +142,29 @@ struct Badge: View {
     }
 }
 
-/// The main action of a card.
+/// The main action of a card or page.
 struct AccentButtonStyle: ButtonStyle {
-    /// Fills the width of the card.
+    /// Fills the width of the card or page.
     var isWide = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(isWide ? .body.weight(.semibold) : .subheadline.weight(.semibold))
             .foregroundStyle(EzraTheme.onAccent)
             .padding(.horizontal, 16)
-            .frame(maxWidth: isWide ? .infinity : nil, minHeight: isWide ? 50 : 36)
+            .frame(maxWidth: isWide ? .infinity : nil, minHeight: isWide ? 54 : 36)
             .background(
                 configuration.isPressed ? EzraTheme.accentPressed : EzraTheme.accent,
-                in: .rect(cornerRadius: isWide ? 14 : 18)
+                in: .rect(cornerRadius: isWide ? 16 : 18)
             )
             // The colour is a little lower than what a finger needs.
             .frame(minHeight: 44)
             .contentShape(.rect)
             .opacity(isEnabled ? 1 : 0.5)
+            .scaleEffect(isWide && configuration.isPressed && !reducesMotion ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.2), value: configuration.isPressed)
     }
 }
 

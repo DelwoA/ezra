@@ -12,6 +12,7 @@ report() { echo "error: $1" >&2; failed=1; }
 
 # Names that a binary contains when it uses an API of that kind.
 categories='UserDefaults _OBJC_CLASS_\$_NSUserDefaults$
+ActiveKeyboards ^activeInputModes$
 FileTimestamp _(fstat|stat|lstat|fstatat|getattrlist|fgetattrlist)$|_NSFile(Creation|Modification)Date$|_NSURL(Creation|ContentModification)DateKey$|^attributesOfItemAtPath:
 DiskSpace _(statfs|fstatfs|statvfs|fstatvfs)$|_NSFileSystem(Free)?Size$|_NSURLVolume(Available|Total)Capacity
 SystemBootTime _mach_absolute_time$|^systemUptime$'

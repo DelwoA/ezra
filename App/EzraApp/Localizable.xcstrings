@@ -7,6 +7,9 @@
     "\"new paragraph\"" : {
 
     },
+    "%@" : {
+
+    },
     "%@ (English)" : {
 
     },
@@ -23,10 +26,22 @@
         }
       }
     },
+    "%@ can hear you." : {
+
+    },
+    "%@ closed while this iPhone prepared the model. Keep it open this time." : {
+
+    },
     "%@ is ready" : {
 
     },
+    "%@ keyboard" : {
+
+    },
     "%@ may need too much memory" : {
+
+    },
+    "%@ needs it to hear you. One switch in Settings turns it on." : {
 
     },
     "%@ of %@" : {
@@ -39,7 +54,16 @@
         }
       }
     },
+    "%@ sees that switch only once its keyboard has opened." : {
+
+    },
+    "%@ works offline from now on." : {
+
+    },
     "%@, Full Access active, mic allowed" : {
+
+    },
+    "%@, the best fit for this iPhone. It downloads while you do the rest." : {
 
     },
     "%@: %@" : {
@@ -76,6 +100,9 @@
     "100% on-device" : {
 
     },
+    "A few things are missing." : {
+
+    },
     "A file is damaged or incomplete. Download it again to repair the model." : {
 
     },
@@ -91,10 +118,25 @@
     "Add entry" : {
 
     },
-    "After a dictation the microphone stays on for this long, but never for more than an hour. Live Activities are off, so the Lock Screen does not show it. You can end the session on the Setup page." : {
+    "Added" : {
+
+    },
+    "After a dictation the microphone stays on for this long, but never for more than an hour. Live Activities are off, so the Lock Screen does not show it. You can end the session in Setup." : {
 
     },
     "After a dictation the microphone stays on for this long, so that you can dictate again without opening this app. It never stays on for more than an hour. Only what you dictate is kept." : {
+
+    },
+    "After that the mic stays ready for a while, and %@ stays in the background." : {
+
+    },
+    "All set" : {
+
+    },
+    "Allow" : {
+
+    },
+    "Allow Full Access" : {
 
     },
     "Allow mic" : {
@@ -109,7 +151,13 @@
     "Allowed" : {
 
     },
+    "Almost ready" : {
+
+    },
     "Appearance" : {
+
+    },
+    "Back" : {
 
     },
     "Basic accuracy" : {
@@ -124,6 +172,9 @@
     "Cannot be read" : {
 
     },
+    "Carry on. It finishes by itself, and you see it at the top." : {
+
+    },
     "Checking files" : {
 
     },
@@ -134,6 +185,12 @@
 
     },
     "Close" : {
+
+    },
+    "Come back to %@" : {
+
+    },
+    "Continue" : {
 
     },
     "Copied" : {
@@ -170,6 +227,18 @@
 
     },
     "Dictation needs one. It is downloaded once and then works offline." : {
+
+    },
+    "Did you switch on Allow Full Access too? The next page checks it." : {
+
+    },
+    "Do this later" : {
+
+    },
+    "Don't Allow" : {
+
+    },
+    "Done" : {
 
     },
     "Download" : {
@@ -220,6 +289,9 @@
     "Entry" : {
 
     },
+    "Every step, and the microphone session" : {
+
+    },
     "Fair accuracy" : {
 
     },
@@ -232,6 +304,9 @@
     "Files are missing or out of date. Tap Repair." : {
 
     },
+    "First words" : {
+
+    },
     "Fixes names and terms after transcription. Whole words only, and capitals do not matter. The list stays on this iPhone." : {
 
     },
@@ -241,10 +316,62 @@
     "For testing" : {
 
     },
+    "Four short steps and you are ready." : {
+
+    },
+    "Free up %@ on this iPhone first." : {
+
+    },
     "Free up %@ to download this." : {
 
     },
+    "Full Access" : {
+
+    },
     "Full Access active, mic allowed" : {
+
+    },
+    "Full Access is off" : {
+
+    },
+    "Full Access is on" : {
+
+    },
+    "Full Access is on too." : {
+
+    },
+    "Full Access is still off. The next page has a button for it." : {
+
+    },
+    "Full Access lets the keyboard talk to this app. iOS warns about every keyboard. This one never goes online." : {
+
+    },
+    "Full Access lets the keyboard talk to this app. The keyboard never uses the internet." : {
+
+    },
+    "Get a smaller model" : {
+
+    },
+    "Get started" : {
+
+    },
+    "Get the speech model" : {
+
+    },
+    "Getting ready again after an iOS update. %@" : {
+
+    },
+    "Getting ready, %@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Getting ready, %1$@. %2$@"
+          }
+        }
+      }
+    },
+    "Getting ready, almost done. %@" : {
 
     },
     "Glossary" : {
@@ -269,16 +396,68 @@
     "Hide setup steps" : {
 
     },
+    "Hold the globe, choose %@" : {
+
+    },
+    "Home" : {
+
+    },
+    "If it closes again, a smaller model needs less memory." : {
+
+    },
+    "If Settings opens on its first page, tap Apps, then %@." : {
+
+    },
+    "In another app, the first tap may open %@. Swipe back and speak." : {
+
+    },
+    "In any app. Your voice never leaves this iPhone." : {
+
+    },
+    "In Settings: Apps, %@, Keyboards, then switch on %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "In Settings: Apps, %1$@, Keyboards, then switch on %2$@."
+          }
+        }
+      }
+    },
+    "In Settings: Apps, %@, Keyboards, then switch on Allow Full Access." : {
+
+    },
+    "In Settings: Apps, %@, then switch on Microphone." : {
+
+    },
     "In use" : {
+
+    },
+    "iOS asks for the microphone next." : {
+
+    },
+    "iOS asks only once, so the switch is in Settings now." : {
 
     },
     "iOS did not allow transcription in the background." : {
 
     },
-    "iOS was updated, so it prepares %@ for this iPhone again. Keep the app open for a minute or two." : {
+    "iOS was updated, so it prepares the speech model for this iPhone again. Keep the app open for a minute or two." : {
+
+    },
+    "It is at the bottom left." : {
 
     },
     "It may come from a newer version of the app. Nothing was changed." : {
+
+    },
+    "It works" : {
+
+    },
+    "Keep %@ open for a minute or two." : {
+
+    },
+    "Keep %@ open." : {
 
     },
     "Keep microphone ready" : {
@@ -293,10 +472,22 @@
     "Key strength" : {
 
     },
+    "Keyboard" : {
+
+    },
+    "Keyboard added" : {
+
+    },
     "Keyboard and dictation haptics" : {
 
     },
     "Keyboard and Full Access" : {
+
+    },
+    "Keyboard is off" : {
+
+    },
+    "Keyboards" : {
 
     },
     "Language model test" : {
@@ -306,6 +497,12 @@
 
     },
     "Last seen %@" : {
+
+    },
+    "Later" : {
+
+    },
+    "Let %@ hear you" : {
 
     },
     "Light" : {
@@ -326,6 +523,9 @@
     "Medium speed" : {
 
     },
+    "Mic" : {
+
+    },
     "Mic armed" : {
 
     },
@@ -338,13 +538,37 @@
     "Microphone" : {
 
     },
+    "Microphone is off" : {
+
+    },
+    "Microphone on" : {
+
+    },
+    "Missing" : {
+
+    },
+    "Model" : {
+
+    },
     "Models" : {
+
+    },
+    "Nearly ready" : {
+
+    },
+    "Nearly there" : {
 
     },
     "Needs an iPhone with %lld GB of memory." : {
 
     },
+    "Next" : {
+
+    },
     "No entries yet" : {
+
+    },
+    "No speech model" : {
 
     },
     "No speech model is loaded, so the test will show less memory than real use takes." : {
@@ -362,13 +586,22 @@
     "Not asked yet" : {
 
     },
+    "Not confirmed yet" : {
+
+    },
     "Not deleted" : {
 
     },
     "Not enough storage. Free up %@ and try again." : {
 
     },
+    "Not ready to dictate. %@" : {
+
+    },
     "Not seen yet. Follow the steps below, then open the keyboard once." : {
+
+    },
+    "Not switched on yet" : {
 
     },
     "Nothing was transcribed" : {
@@ -383,16 +616,43 @@
     "OK" : {
 
     },
+    "On" : {
+
+    },
+    "On its way" : {
+
+    },
     "On-device storage" : {
 
     },
-    "Open **Settings**, then **Keyboards**" : {
+    "One moment" : {
+
+    },
+    "One more try" : {
+
+    },
+    "One thing is missing." : {
+
+    },
+    "One trip to Settings, two switches. When iOS warns you, tap Allow." : {
+
+    },
+    "Open" : {
 
     },
     "Open Keyboard Settings" : {
 
     },
     "Open Settings" : {
+
+    },
+    "Open Settings again" : {
+
+    },
+    "Open the keyboard once" : {
+
+    },
+    "Open the keyboard once to finish." : {
 
     },
     "Opens the entry to change it" : {
@@ -408,6 +668,9 @@
 
     },
     "Permission" : {
+
+    },
+    "Preparing" : {
 
     },
     "Preparing %@" : {
@@ -435,19 +698,25 @@
         }
       }
     },
-    "Quick Test Pad" : {
-
-    },
     "Ready" : {
 
     },
+    "Ready to dictate" : {
+
+    },
     "Ready to dictate. Return to your app." : {
+
+    },
+    "Ready. %@" : {
 
     },
     "Recommended" : {
 
     },
     "Recordings are kept in memory only until they are transcribed." : {
+
+    },
+    "Recordings are never saved or sent. iOS shows an orange dot while the microphone is on." : {
 
     },
     "Remove \"um\" and \"uh\"" : {
@@ -468,10 +737,10 @@
     "Return to your app to insert it." : {
 
     },
-    "Sample text" : {
+    "Save" : {
 
     },
-    "Save" : {
+    "Say anything, then tap the tick." : {
 
     },
     "Sessions are off in Customize, so each dictation opens this app." : {
@@ -492,10 +761,16 @@
     "Slowest" : {
 
     },
+    "Speak. %@ types." : {
+
+    },
     "Speech becomes text on this iPhone, and never leaves it." : {
 
     },
     "Speech model" : {
+
+    },
+    "Speech model ready" : {
 
     },
     "Speed and accuracy compare these models with each other." : {
@@ -519,10 +794,23 @@
     "Staying ready for %@" : {
 
     },
+    "Step %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Step %1$lld of %2$lld"
+          }
+        }
+      }
+    },
     "Stop" : {
 
     },
     "Stop the microphone" : {
+
+    },
+    "Stopped" : {
 
     },
     "Stopped at the 5 minute limit. Return to your app to insert the text." : {
@@ -537,13 +825,46 @@
     "Swipe right on the bottom bar, or tap Back at the top" : {
 
     },
+    "Switch on %@" : {
+
+    },
+    "Switch on Allow Full Access" : {
+
+    },
+    "Switch on Microphone" : {
+
+    },
+    "Switch on the keyboard" : {
+
+    },
     "System" : {
 
     },
-    "Tap here, switch to %@ with the globe key, then tap the orange mic." : {
+    "Tap Allow" : {
+
+    },
+    "Tap here" : {
+
+    },
+    "Tap Keyboards" : {
+
+    },
+    "Tap the field below." : {
+
+    },
+    "Tap the orange mic" : {
+
+    },
+    "Tap the orange mic in any app. If %@ opens first, swipe back and speak." : {
+
+    },
+    "Tap the orange mic on your keyboard." : {
 
     },
     "Test" : {
+
+    },
+    "Test field" : {
 
     },
     "Test here" : {
@@ -558,7 +879,16 @@
     "The app closed while it prepared this model, so it was not tried again." : {
 
     },
+    "The download goes on by itself once this iPhone is online." : {
+
+    },
+    "The download goes on by itself." : {
+
+    },
     "The download server answered with error %lld. Try again later." : {
+
+    },
+    "The download stopped" : {
 
     },
     "The download was interrupted. Tap Resume to continue." : {
@@ -576,10 +906,16 @@
     "The iPhone is full. Free up some space and tap Resume to continue." : {
 
     },
-    "The keyboard is connected and works" : {
+    "The keyboard is still off. The next page has a button for it." : {
 
     },
     "The keyboard test adds Test to the \"…\" button of the keyboard. It listens for about two seconds to find out whether the keyboard can record without this app, and shows how much memory the keyboard uses. No sound is kept or sent." : {
+
+    },
+    "The mic turns orange once it is here." : {
+
+    },
+    "The mic turns orange once the speech model is here." : {
 
     },
     "The microphone is not available. Close other apps that use it and try again." : {
@@ -588,10 +924,16 @@
     "The microphone is off" : {
 
     },
+    "The microphone is still off. The next page has a button for it." : {
+
+    },
     "The microphone turns off after each dictation, and each dictation from the keyboard opens this app." : {
 
     },
     "The model cleans up %lld built-in sentences, first on the processor and then on the graphics chip. Nothing that you dictate is used. Keep this app on the screen." : {
+
+    },
+    "The model did not open" : {
 
     },
     "The model is not ready. Choose one in Models, or wait until it is prepared." : {
@@ -610,6 +952,18 @@
 
     },
     "The Simulator cannot run this model. Use an iPhone." : {
+
+    },
+    "The speech model is almost ready. Keep %@ open for a minute or two." : {
+
+    },
+    "The speech model is still downloading. You can use your iPhone meanwhile." : {
+
+    },
+    "The speech model is still missing. The next page has a button for it." : {
+
+    },
+    "Then say anything." : {
 
     },
     "There is already an entry for \"%@\"." : {
@@ -637,7 +991,13 @@
     "This build is not signed, so the keyboard cannot reach the app." : {
 
     },
+    "This iPhone prepares the model once. Carry on, and keep %@ open." : {
+
+    },
     "This model closed the app the last time it was prepared." : {
+
+    },
+    "This needs the internet once. After it, %@ works in airplane mode." : {
 
     },
     "Throws the recording away" : {
@@ -652,10 +1012,10 @@
     "Try again" : {
 
     },
-    "Turn on **%@**" : {
+    "Try it here" : {
 
     },
-    "Turn on **Allow Full Access**. It lets the keyboard talk to this app. The keyboard never uses the internet." : {
+    "Try it once" : {
 
     },
     "Turn on the keyboard" : {
@@ -694,6 +1054,25 @@
     "Wait until the speech model is ready." : {
 
     },
+    "Waiting" : {
+
+    },
+    "Waiting for the internet" : {
+
+    },
+    "Waiting for the internet, %@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Waiting for the internet, %1$@. %2$@"
+          }
+        }
+      }
+    },
+    "What has arrived is kept." : {
+
+    },
     "When the transcription writes" : {
 
     },
@@ -703,7 +1082,22 @@
     "You can download it again at any time." : {
 
     },
+    "You can leave the app." : {
+
+    },
+    "You can type, but not dictate. %@" : {
+
+    },
+    "You do this once. iOS remembers your last keyboard." : {
+
+    },
     "Your text is ready" : {
+
+    },
+    "Your words are on their way." : {
+
+    },
+    "Your words, typed by %@." : {
 
     }
   },
