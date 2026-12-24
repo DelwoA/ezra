@@ -106,7 +106,7 @@ The Row is one straight bar of items above the held key. `HoldMenu` in `EzraForm
 
 To iOS, a drop of water is a finger like any other, and nothing says "wet". So a finger that only rests must not go on deleting while others type, or keep them from typing. `Fingers` in `EzraFormatting` decides what each finger on the keys means.
 
-- **On delete:** the repeats stop for good when another finger lands on a key, because nobody holds delete and types. The resting finger then takes no word either when it moves away.
+- **On delete:** the repeats stop for good when another finger lands on a key, because nobody holds delete and types. The resting finger then takes no word either when it moves away. They also stop when a dictated text goes in, or a drop would delete what was just inserted.
 - **On the space bar:** if the trackpad has not moved the cursor yet, it ends when another finger lands on a key, and that key counts. Once the cursor has moved, other fingers do nothing until the one on the space bar lifts.
 - **On a letter:** the letter is typed once, when the next finger lands. Nothing can tell it from a real one in time.
 - If iOS takes one touch away, that finger types nothing, and the others go on.
