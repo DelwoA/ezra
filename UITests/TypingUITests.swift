@@ -71,6 +71,21 @@ final class TypingUITests: KeyboardTestCase {
         waitForValue("Hi. Oh. no. OKa", of: field)
     }
 
+    /// Catches a slide from shift that types nothing.
+    func testASlideFromShiftTypesACapital() {
+        let field = openSampleField()
+        type("a")
+        slide(from: "shift", to: "d")
+        type("e")
+        waitForValue("ADe", of: field)
+    }
+
+    /// Quicker than a hold.
+    private func slide(from name: String, to other: String) {
+        middle(of: key(name)).press(
+            forDuration: 0, thenDragTo: middle(of: key(other)), withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
     /// Catches a clipboard that is empty without a word, a button that can do nothing, and a panel that nobody can
     /// leave.
     func testTheClipboardSaysThatItNeedsFullAccess() {

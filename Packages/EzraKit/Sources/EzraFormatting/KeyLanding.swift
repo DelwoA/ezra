@@ -12,9 +12,14 @@ public enum KeyLanding {
     ///     last one lifts, and this types what the last one held.
     ///   - feel: gives the feedback for a key.
     ///   - type: does what a key does.
-    public static func land(on key: Key, held: [Key], feel: (Key) -> Void, type: (Key) -> Void) {
+    ///   - endHeld: ends what the other fingers had begun, such as a slide from shift. After they have typed.
+    public static func land(
+        on key: Key, held: [Key], feel: (Key) -> Void, type: (Key) -> Void,
+        endHeld: () -> Void = {}
+    ) {
         feel(key)
         for key in held where key.typesOnRelease { type(key) }
+        endHeld()
         if !key.typesOnRelease { type(key) }
     }
 }

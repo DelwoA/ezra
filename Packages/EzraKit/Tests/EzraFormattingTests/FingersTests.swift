@@ -68,6 +68,8 @@ private struct Hands {
         fingers.startTrackpad(at: try #require(points[finger]).x)
     }
 
+    /// How the fingers on shift ended: true for a tap.
+    var shiftLifts: [Bool] { steps.compactMap { if case .liftShift(let isTap) = $0 { isTap } else { nil } } }
     var typed: [Key] { steps.compactMap { if case .type(let key) = $0 { key } else { nil } } }
     var words: Int { steps.count { $0 == .deleteWord } }
     /// Whether the view's timer for a held delete key runs.
@@ -383,5 +385,101 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
         hands.fingers.leaveRow(for: .character("é"), at: .zero)
         hands.lift("left")
         #expect(hands.typed == [.character("é")])
+    }
+}
+
+/// Shift under one finger, while it or another one types.
+@Suite struct HeldShiftTests {
+    /// Runs the steps through shift, as the controller does. Returns the text.
+    private func text(_ steps: [FingerStep]) -> String {
+        var shift = ShiftState()
+        var text = ""
+        for step in steps {
+            switch step {
+            case .type(.shift): shift.press(at: 1)
+            case .type(.character(let letter)): text += shift.type(letter)
+            case .liftShift(let isTap): shift.lift(isTap: isTap)
+            default: break
+            }
+        }
+        return text
+    }
+
+    /// Catches a slide that types nothing, a small letter, or two capitals.
+    @Test func aSlideFromShiftTypesOneCapital() throws {
+        var hands = Hands()
+        try hands.land("left", on: .shift)
+        try hands.slide("left", to: a)
+        #expect(hands.steps.contains(.showPressed), "the finger has to see it")
+        #expect(hands.waitsFor == .waitForHold(a, hasLanded: false), "its accents are there too")
+        try hands.slide("left", to: e)
+        hands.lift("left")
+        try hands.land("left", on: b)
+        hands.lift("left")
+        #expect(hands.typed == [.shift, e, b])
+        #expect(text(hands.steps) == "Eb")
+    }
+
+    /// Catches a tap on shift that types Z or A, because the finger rolled over the edge.
+    @Test func aTapThatRollsALittleTypesNothing() throws {
+        var hands = Hands()
+        try hands.land("left", on: .shift, offset: 26)
+        try hands.slide("left", by: 8)
+        hands.lift("left")
+        #expect(hands.typed == [.shift])
+        #expect(hands.shiftLifts == [true])
+    }
+
+    /// Catches a finger that thinks better of it and still types a letter.
+    @Test func aSlideBackToShiftTypesNothing() throws {
+        var hands = Hands()
+        try hands.land("left", on: .shift)
+        try hands.slide("left", to: a)
+        try hands.slide("left", to: .shift)
+        hands.lift("left")
+        #expect(hands.typed == [.shift])
+    }
+
+    /// Catches only one capital while shift is held, and capitals that go on after it.
+    @Test func whileShiftIsHeldAllLettersAreCapitals() throws {
+        var hands = Hands()
+        try hands.land("left", on: .shift)
+        for key in [a, b, c] {
+            try hands.land("right", on: key)
+            hands.lift("right")
+        }
+        hands.lift("left")
+        try hands.land("right", on: e)
+        hands.lift("right")
+        #expect(text(hands.steps) == "ABCe")
+    }
+
+    /// Catches capitals without end: shift under a finger that slid to a letter, when the next finger types that letter,
+    /// when its Row types the accent, or when iOS takes the finger away.
+    @Test func shiftEndsWithItsFinger() throws {
+        var hands = Hands()
+        try hands.land("left", on: .shift)
+        try hands.slide("left", to: a)
+        try hands.land("right", on: b)
+        hands.lift("right")
+        hands.lift("left")
+        #expect(text(hands.steps) == "Ab")
+        #expect(hands.shiftLifts == [false])
+
+        hands = Hands()
+        try hands.land("left", on: .shift)
+        try hands.slide("left", to: e)
+        hands.fingers.moveToRow()
+        hands.lift("left")
+        #expect(hands.steps.suffix(2) == [.letGoInRow, .liftShift(isTap: false)])
+
+        for slides in [false, true] {
+            hands = Hands()
+            try hands.land("left", on: .shift)
+            if slides { try hands.slide("left", to: a) }
+            hands.cancel("left")
+            #expect(hands.typed == [.shift])
+            #expect(hands.shiftLifts == [false])
+        }
     }
 }

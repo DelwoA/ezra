@@ -6,6 +6,8 @@ import UIKit
 /// A key press draws only that key again. The rest of the picture stays.
 final class KeyGridView: UIView {
     var onKey: ((Key) -> Void)?
+    /// The finger that landed on shift has lifted. Not a tap if it slid to a letter, or if iOS took it away.
+    var onShiftLift: ((_ isTap: Bool) -> Void)?
     /// A held delete key. The number counts repeats, starting at 1.
     var onDeleteRepeat: ((Int) -> Void)?
     /// A quick swipe to the left that started on delete.
@@ -20,7 +22,14 @@ final class KeyGridView: UIView {
     var onCapsLock: (() -> Void)?
 
     var layout: KeyLayout { didSet { rebuild() } }
-    var shift = ShiftState.Mode.off { didSet { if shift != oldValue { rebuild() } } }
+    var shift = ShiftState.Mode.off {
+        didSet {
+            guard shift != oldValue else { return }
+            rebuild()
+            // A letter that is above a finger now changes too.
+            if !fingers.presses.isEmpty { pressesChanged() }
+        }
+    }
     var returnTitle = "return" { didSet { if returnTitle != oldValue { rebuild() } } }
     /// Return sends, searches or goes somewhere, so it stands out.
     var isReturnAccented = false { didSet { if isReturnAccented != oldValue { setNeedsDisplay() } } }
@@ -325,6 +334,7 @@ final class KeyGridView: UIView {
             switch step {
             case .feel(let key): onTouchDown?(key)
             case .type(let key): onKey?(key)
+            case .liftShift(let isTap): onShiftLift?(isTap)
             case .startDeleting: startDeleting()
             case .stopDeleting: stopDeleting()
             case .deleteWord: onDeleteWord?()
@@ -524,8 +534,11 @@ final class KeyGridView: UIView {
                 identifier(for: slot.key) + (slot.place.isSecond ? "-right" : "")
             if slot.key == .shift, shift != .off { element.accessibilityTraits.insert(.selected) }
             element.activate = { [weak self] in
-                self?.onTouchDown?(slot.key)
-                self?.onKey?(slot.key)
+                guard let self else { return }
+                onTouchDown?(slot.key)
+                onKey?(slot.key)
+                // VoiceOver has no finger on the key.
+                if slot.key == .shift { onShiftLift?(true) }
             }
             element.makeActions = { [weak self] in self?.makeActions(for: slot.key) ?? [] }
             return element

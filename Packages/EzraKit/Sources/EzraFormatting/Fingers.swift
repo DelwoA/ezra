@@ -7,6 +7,8 @@ public enum FingerStep: Equatable, Sendable {
     case feel(Key)
     /// What a key does.
     case type(Key)
+    /// The finger that landed on shift has lifted. Not a tap if it had slid to a letter, or if iOS took it away.
+    case liftShift(isTap: Bool)
     /// Delete is held, and repeats from now on.
     case startDeleting
     case stopDeleting
@@ -57,6 +59,8 @@ public struct Fingers<Finger: Hashable> {
         public let finger: Finger
         public fileprivate(set) var place: KeyLayout.Place
         fileprivate let start: CGPoint
+        /// The key did what it does when the finger landed, and lifting it types nothing.
+        public fileprivate(set) var hasActed = false
         public var key: Key { place.key }
     }
 
@@ -73,6 +77,8 @@ public struct Fingers<Finger: Hashable> {
     public private(set) var trackpad: Trackpad?
     /// The finger that opened the Row. What it does there is not decided here.
     public private(set) var rowFinger: Finger?
+    /// The newest finger that landed on shift, until it lifts. Also while it slides to a letter.
+    private var shiftFinger: Finger?
     /// The finger that holds delete, and how often that has repeated.
     private var deleting: (finger: Finger, ticks: Int)?
 
@@ -81,7 +87,7 @@ public struct Fingers<Finger: Hashable> {
     public init() {}
 
     /// The finger that types its key when it lifts.
-    public var typing: Press? { presses.last { $0.key.typesOnRelease } }
+    public var typing: Press? { presses.last { !$0.hasActed } }
 
     // MARK: What iOS reports
 
@@ -98,15 +104,23 @@ public struct Fingers<Finger: Hashable> {
                 guard !trackpad.cursor.hasMoved else { continue }
                 self.trackpad = nil
                 steps.append(.endTrackpad)
+                steps += end(trackpad.finger)
             }
             let key = landing.place.key
-            let held = presses.map(\.key) + [chosen].compactMap(\.self)
+            var held = presses.filter { !$0.hasActed }.map { (finger: $0.finger, key: Optional($0.key)) }
+            if let rowFinger { held.append((rowFinger, chosen)) }
             chosen = nil
             rowFinger = nil
-            presses.removeAll { $0.key.typesOnRelease }
-            presses.append(Press(finger: landing.finger, place: landing.place, start: landing.point))
+            presses.removeAll { !$0.hasActed }
+            let endings = held.flatMap { end($0.finger) }
+            presses.append(
+                Press(
+                    finger: landing.finger, place: landing.place, start: landing.point,
+                    hasActed: !key.typesOnRelease))
             KeyLanding.land(
-                on: key, held: held, feel: { steps.append(.feel($0)) }, type: { steps.append(.type($0)) })
+                on: key, held: held.compactMap(\.key), feel: { steps.append(.feel($0)) },
+                type: { steps.append(.type($0)) }, endHeld: { steps += endings })
+            if key == .shift { shiftFinger = landing.finger }
             if key == .delete {
                 deleting = (landing.finger, 0)
                 steps.append(.startDeleting)
@@ -139,8 +153,20 @@ public struct Fingers<Finger: Hashable> {
             // A swipe to the left also leaves the delete key, and is not over yet.
             return point.x < press.start.x && deleting.ticks == 0 ? [] : stopDeleting()
         }
+        if press.hasActed {
+            guard canSlide(finger, to: place.key),
+                // A finger that only rolls a little on a tap is still on its key.
+                hypot(point.x - press.start.x, point.y - press.start.y) >= HoldMenu.slideDistance
+            else { return [] }
+            presses[index].hasActed = false
+        } else if isBack(finger, on: place.key) {
+            // It means none of the letters it came across.
+            presses[index].place = place
+            presses[index].hasActed = true
+            return [.showPressed]
+        }
         // Sliding changes the letter. It never starts shift or delete.
-        guard press.key.typesOnRelease, place.key.typesOnRelease else { return [] }
+        guard place.key.typesOnRelease else { return [] }
         presses[index].place = place
         // From one space bar to the other, the finger goes on as on one.
         return place.key == press.key
@@ -148,30 +174,57 @@ public struct Fingers<Finger: Hashable> {
     }
 
     public mutating func lift(_ finger: Finger) -> [FingerStep] {
+        if trackpad?.finger == finger { return cancel(finger) }
         if rowFinger == finger {
             rowFinger = nil
-            return [.letGoInRow]
+            // What it has chosen, only the Row knows.
+            return [.letGoInRow] + end(finger)
         }
-        let key = presses.first { $0.finger == finger }?.key
-        let steps = cancel(finger)
-        guard let key, key.typesOnRelease else { return steps }
-        return steps + [.type(key)]
+        let typed = presses.first { $0.finger == finger && !$0.hasActed }?.key
+        presses.removeAll { $0.finger == finger }
+        if let typed { return [.type(typed)] + end(finger) }
+        let steps = deleting?.finger == finger ? stopDeleting() : []
+        return steps + liftShift(finger, isTap: true)
     }
 
     /// iOS took this finger away. It types nothing, and the others go on.
     public mutating func cancel(_ finger: Finger) -> [FingerStep] {
         if trackpad?.finger == finger {
             trackpad = nil
-            return [.endTrackpad]
+            return [.endTrackpad] + end(finger)
         }
         if rowFinger == finger {
             rowFinger = nil
-            return [.closeRow]
+            return [.closeRow] + end(finger)
         }
+        let wasTyping = presses.contains { $0.finger == finger && !$0.hasActed }
         presses.removeAll { $0.finger == finger }
+        if wasTyping { return end(finger) }
         // Not if another finger holds delete by now.
-        return deleting?.finger == finger ? stopDeleting() : []
+        let steps = deleting?.finger == finger ? stopDeleting() : []
+        return steps + liftShift(finger, isTap: false)
     }
+
+    // MARK: Shift under a finger
+
+    /// From shift, a finger slides to a letter.
+    private func canSlide(_ finger: Finger, to key: Key) -> Bool {
+        guard shiftFinger == finger, case .character = key else { return false }
+        return true
+    }
+
+    /// Whether a finger has slid back to where it landed.
+    private func isBack(_ finger: Finger, on key: Key) -> Bool { shiftFinger == finger && key == .shift }
+
+    /// A finger lifts that is still on shift.
+    private mutating func liftShift(_ finger: Finger, isTap: Bool) -> [FingerStep] {
+        guard shiftFinger == finger else { return [] }
+        shiftFinger = nil
+        return [.liftShift(isTap: isTap)]
+    }
+
+    /// A finger is done that had to type, in the Row or on a key. If it had slid there from shift, that ends with it.
+    private mutating func end(_ finger: Finger) -> [FingerStep] { liftShift(finger, isTap: false) }
 
     // MARK: What the view's timers report
 

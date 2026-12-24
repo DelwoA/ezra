@@ -75,6 +75,7 @@ Shift works as on Apple's keyboard. `ShiftState` in `EzraFormatting` decides whe
 - **One tap takes the capital back,** and it stays away until the text or the cursor changes.
 - **A single shift** is for the next letter. It ends with a space, delete, Return or a moved cursor too.
 - **Two quick taps** lock it, also when shift was on already. Caps lock ends with a tap, when the letters come back from the numbers, the emoji, the clipboard or a dictation, and in another field.
+- **Slide** from shift to a letter for one capital. **Hold** shift with one finger, and all letters that another one types are capitals. Only lifting the finger from shift takes a capital back, not landing on it.
 - iOS does not tell a keyboard whether the user has turned Auto-Capitalization off in Settings. Ezra has no switch of its own for it yet.
 - Shift that turns itself on is not felt, and VoiceOver says nothing. Its key says "selected".
 
@@ -123,6 +124,7 @@ To iOS, a drop of water is a finger like any other, and nothing says "wet". So a
 
 - **On delete:** the repeats stop for good when another finger lands on a key, because nobody holds delete and types. The resting finger then takes no word either when it moves away. They also stop when a dictated text goes in, or a drop would delete what was just inserted.
 - **On the space bar:** if the trackpad has not moved the cursor yet, it ends when another finger lands on a key, and that key counts. Once the cursor has moved, other fingers do nothing until the one on the space bar lifts.
+- **On shift:** all letters are capitals until the drop goes, because nothing can tell it from a finger that holds shift.
 - **On a letter:** the letter is typed once, when the next finger lands. Nothing can tell it from a real one in time.
 - If iOS takes one touch away, that finger types nothing, and the others go on.
 - Two fingers that iOS reports together type in the order of their times.
@@ -443,7 +445,7 @@ The feedback comes when the finger lands on a key or a button, before the text c
 
 | Event | Feedback | When |
 |---|---|---|
-| Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands. |
+| Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands. None for a slide from shift: the finger has felt that key |
 | Emoji | The same as a letter | It gets larger under the finger. None for a finger that scrolls |
 | Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, a suggested word, the clipboard button, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands. None for shift that turns itself on |
 | Delete | Heavy impact at 50%, 65% or 80% | Finger lands |

@@ -630,12 +630,19 @@ final class KeyboardViewController: UIInputViewController {
             beforeDelete = cursor
             textDocumentProxy.deleteBackward()
             textChanged(from: before, deleting: cursor.hasSelection ? 0 : 1)
-        case .shift: shift.tap(at: ProcessInfo.processInfo.systemUptime)
+        // `liftShift` ends it.
+        case .shift: shift.press(at: ProcessInfo.processInfo.systemUptime)
         case .layer(let layer): show(layer)
         case .globe: break
         }
         grid?.shift = shift.mode
         updateStatus()
+    }
+
+    private func liftShift(isTap: Bool) {
+        shift.lift(isTap: isTap)
+        grid?.shift = shift.mode
+        updateWords()
     }
 
     private func repeatDelete(tick: Int) {
@@ -1021,6 +1028,7 @@ final class KeyboardViewController: UIInputViewController {
         grid.metrics = metrics
         grid.onTouchDown = { [weak self] in self?.haptics.press(.init($0)) }
         grid.onKey = { [weak self] in self?.press($0) }
+        grid.onShiftLift = { [weak self] in self?.liftShift(isTap: $0) }
         grid.onCapsLock = { [weak self, weak grid] in
             self?.shift.lock()
             grid?.shift = .locked
