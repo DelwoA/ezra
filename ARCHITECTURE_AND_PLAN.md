@@ -196,7 +196,7 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt` |
 | `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The keyboard compares the file's modification time, so the last level of a dead host does not look like live audio. |
 
-Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. A small type beside them, `KeyboardNotice`, decides which message the keyboard shows.
+Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. Two small types beside them, `KeyboardNotice` and `KeyboardFeedback`, decide which message the keyboard shows and what the finger feels.
 
 `hapticStrength`, `appearance` and `showsKeyboardTest` are choices made in the app. They are optional, so an older file still counts, and an app that is older than the keyboard simply does not send them.
 

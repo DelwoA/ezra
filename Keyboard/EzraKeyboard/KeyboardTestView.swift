@@ -1,8 +1,11 @@
 import EzraFormatting
+import EzraIPC
 import UIKit
 
 /// The result of the hidden keyboard test, in front of the keys.
 final class KeyboardTestView: UIView {
+    /// A finger landed on one of the buttons.
+    var onTouchDown: ((KeyboardFeedback.Event) -> Void)?
     var onClose: (() -> Void)?
     /// The text of the report, for the field the user types in.
     var onInsert: ((String) -> Void)?
@@ -24,6 +27,7 @@ final class KeyboardTestView: UIView {
         closeButton.setCapsule(inset: 6, stroke: Theme.hairline)
         closeButton.accessibilityIdentifier = "test-close"
         closeButton.accessibilityLabel = String(localized: "Close")
+        closeButton.onTouchDown { [weak self] in self?.onTouchDown?(.functionKey) }
         closeButton.addAction(UIAction { [weak self] _ in self?.onClose?() }, for: .touchUpInside)
 
         insertButton.setTitle(String(localized: "Insert result"), size: 14, max: 20)
@@ -33,6 +37,7 @@ final class KeyboardTestView: UIView {
         insertButton.accessibilityIdentifier = "test-insert"
         insertButton.accessibilityHint = String(localized: "Types the result at the cursor")
         insertButton.isHidden = true
+        insertButton.onTouchDown { [weak self] in self?.onTouchDown?(.functionKey) }
         insertButton.addAction(
             UIAction { [weak self] _ in
                 guard let self, let report else { return }

@@ -51,6 +51,8 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 **Haptics (question 7)**
 
 - [ ] Every event in the [haptics table](UX_AND_QOL.md) is felt, also while the app records.
+- [ ] In fast typing, each key is felt when the finger lands. Subtle can still be felt clearly.
+- [ ] With Keyboard Clicks on in iOS, each key clicks, with Full Access on and off. With it off, nothing does.
 
 **Accessibility**
 

@@ -179,22 +179,36 @@ The keyboard's own insertion also triggers the text-changed callbacks, sometimes
 
 ## Haptics
 
-| Event | Feedback |
-|---|---|
-| Key press | Light impact, at 40%, 65% or 100% for Subtle, Standard and Crisp |
-| Trackpad starts, word deleted, or lifting the finger now cancels | Light impact |
-| Cursor moves by one character | Selection |
-| Recording starts | Medium impact, before capture opens |
-| Recording stops | Rigid impact |
-| Text inserted | Success |
-| Undo | Soft impact |
-| Cancelled | Light impact |
-| Failed | Error |
+The feedback comes when the finger lands on a key or a button, before the text changes and before anything else happens. In fast typing, the next letter is felt before the last one is in the text. `KeyboardFeedback` in `EzraIPC` decides what each event feels like, and `KeyLanding` in `EzraFormatting` keeps the order.
 
-- Call `prepare()` when the keyboard appears and after each event.
+| Event | Feedback | When |
+|---|---|---|
+| Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands |
+| Shift, 123, space, return, globe, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands |
+| Delete | Heavy impact at 50%, 65% or 80% | Finger lands |
+| Each repeat of a held delete | Light impact at 60%, 80% or 100% | Before the text goes. None once the field is empty |
+| Trackpad starts, word deleted, the held microphone records, or lifting the finger now cancels | Rigid impact | At that moment |
+| Cursor moves by one character | Selection | With each character |
+| Microphone | Heavy impact | Finger lands |
+| Check mark, or lifting the finger that held the microphone | Rigid impact | Finger lands, or lifts |
+| X, or lifting the finger to cancel | Soft impact | Finger lands, or lifts |
+| Undo | Soft impact at 70% | Finger lands |
+| Text inserted | Success | The text is there |
+| Failed | Error | The failure is known |
+
+- At Crisp, a letter and the check mark feel the same. They are never on screen together.
+- A finger that slides from one letter to the next feels only the first.
+- A microphone that cannot dictate feels like a small button, and then like a failure.
+- The generators are made once and belong to the keyboard's root view. iOS lets them go idle within seconds. So the likely ones are prepared when the keyboard appears, and after each event the ones that may come next. A moving finger prepares nothing, except when the cursor moves.
 - The app calls `setAllowHapticsAndSystemSoundsDuringRecording(true)`, because iOS mutes haptics during recording by default. Apple documents this for the recording app. M0.5 tests whether it also covers the keyboard, which is a separate process.
 - Sources disagree on whether keyboard haptics need Full Access. M0.5 tests both.
-- A setting turns haptics off, and another sets the strength of the keys. No state may depend on haptics alone.
+- A setting turns all haptics off, and another sets the strength of the keys. No state may depend on haptics alone.
+
+### Key clicks
+
+Each key and button also plays the click of iOS when the finger lands, and so does each repeat of a held delete. Ezra has no sound and no switch of its own for this: iOS plays the click only if the user has Keyboard Clicks on in Settings, under Sounds & Haptics. Turning haptics off in Ezra does not turn the clicks off.
+
+[Apple's guide](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/CustomKeyboard.html) lists clicks among the things that a keyboard gets with Full Access. Whether they are heard without it, and while the app records, has not been tested on an iPhone.
 
 ## Session and Live Activity
 
@@ -297,7 +311,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Listening sheet | A few labels and buttons, in place of the keys |
 | Waveform | One layer and 24 numbers |
 | QWERTY | One view, drawn once per key press or layer change, and one small view for the letter above the finger. It goes when iOS warns about memory |
-| Haptics | Six system generators |
+| Haptics and key clicks | Seven system generators, made once. iOS plays the click |
 | Keyboard test | AVFAudio is linked. The rest exists only while the panel is open, in place of the keys |
 | Glossary, commands, filler words | None; they run in the app |
 | Session countdown | None; the app and Live Activity own it |

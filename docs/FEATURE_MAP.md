@@ -68,7 +68,8 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Keyboard test: can the keyboard record by itself, and its memory | M0.5 | `EzraFormatting/KeyboardTestReport.swift`, `EzraIPC/KeyboardShortcut.swift`, `EzraIPC/KeyboardOptions.swift`, `Keyboard/EzraKeyboard/MicrophoneTest.swift`, `Keyboard/EzraKeyboard/KeyboardTestView.swift`, `App/EzraApp/Views/CustomizeView.swift` | `KeyboardTestReportTests` for the text and the verdict, `KeyboardOptionsTests` and `DictationUITests` for the switch, `scripts/check-boundaries.sh`; nothing here can show what iOS allows | | Built |
 | Insert into the right field | M2 | `EzraIPC/DictationClient.swift`, `EzraFormatting/InsertionSpacing.swift` | `DeliveryTests`, `CrashTests`, `InsertionSpacingTests`, `SentenceStartTests`, `OneLineTests`, `DictationUITests` | | Built |
 | Undo last insertion | M2 | `EzraFormatting/LastInsertion.swift`, `Keyboard/EzraKeyboard/KeyboardViewController.swift` | `LastInsertionTests`, `DictationUITests` | | Built |
-| Haptics | M2 | `Keyboard/EzraKeyboard/Haptics.swift` | None possible in the Simulator | | Built |
+| Haptics when the finger lands, a feel for each kind of key | M2 | `EzraIPC/KeyboardFeedback.swift`, `EzraFormatting/KeyLanding.swift`, `Keyboard/EzraKeyboard/Haptics.swift` | `KeyboardFeedbackTests` for what is played, `KeyLandingTests` for the order; nothing here can show what is felt | | Built |
+| Key clicks that follow the setting in iOS | M2 | `Keyboard/EzraKeyboard/Haptics.swift`, `Keyboard/EzraKeyboard/KeyboardViewController.swift` | None: no test can hear a click | | Built |
 | Memory under 30 MB steady, 45 MB peak | M2 | All keyboard code | None possible in the Simulator | | Planned |
 
 ## Text
