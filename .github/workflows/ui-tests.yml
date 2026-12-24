@@ -56,5 +56,6 @@ jobs:
             build/ui-tests/results.xcresult
             build/ui-tests/build.log
             build/ui-tests/test.log
+            build/ui-tests/video.mp4
           retention-days: 7
           if-no-files-found: ignore

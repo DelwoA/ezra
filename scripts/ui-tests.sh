@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-device=${DEVICE:-iPhone SE (3rd generation)}
+device=${DEVICE:-iPhone 12 Pro Max}
 output=build/ui-tests
 results=$output/results.xcresult
 mkdir -p "$output"
@@ -38,11 +38,14 @@ xcrun simctl bootstatus "$simulator" >/dev/null
 # iOS lists the keyboard in Settings only once the app is installed.
 xcrun simctl install "$simulator" "$output/derived/Build/Products/Debug-iphonesimulator/EzraApp.app"
 
+xcrun simctl io "$simulator" recordVideo --codec h264 --force "$output/video.mp4" >/dev/null 2>&1 &
+film=$!
 # Collecting diagnostics after a failure takes minutes and shows nothing that the result does not.
 status=0
 xcodebuild test-without-building -project Ezra.xcodeproj -scheme EzraApp -configuration Debug \
     -destination "id=$simulator" -derivedDataPath "$output/derived" -resultBundlePath "$results" \
     -collect-test-diagnostics never ${only[@]+"${only[@]}"} >"$output/test.log" 2>&1 || status=$?
+kill -INT $film 2>/dev/null || true; wait $film 2>/dev/null || true
 grep -E "^Test Case .*(passed|failed)|: error: |Executed [0-9]+ tests" "$output/test.log" || tail -40 "$output/test.log"
 # A name that matches no test must not count as a pass.
 for test in ${1+"$@"}; do
