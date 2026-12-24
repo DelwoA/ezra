@@ -51,7 +51,7 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - In the last row, 123 and the emoji key are on the left, Return is on the right, and the space bar between them is the widest key. On an iPhone with a home button, the globe is left of 123 and the space bar gets narrower. Return stays where it is. Each key of this row reacts on at least 44 points, however narrow the iPhone is.
 - The emoji key is beside 123 on every layer. See [Emoji](#emoji).
 - Holding delete removes characters, and after about two seconds whole words. A quick swipe to the left that starts on delete removes one word.
-- Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed.
+- Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed. Until the cursor has moved, [another finger on a key](#water-on-the-screen) ends the trackpad.
 - Holding a letter that has accents, or 123, opens a bar above it. See [Holding a key](#holding-a-key).
 - Two quick spaces after a word type a full stop and a space.
 - Return is orange where it sends, searches, goes somewhere or is done.
@@ -101,6 +101,22 @@ The Row is one straight bar of items above the held key. `HoldMenu` in `EzraForm
 - **Split keys:** the bar is above the key that is held, also for a key beside the gap, where it lies over the gap.
 - **Emoji:** hands and people have skin tones. See [Emoji](#emoji).
 - On the layers with numbers and symbols, no key opens a bar. The microphone has a [hold of its own](#recording), also without one.
+
+### Water on the screen
+
+To iOS, a drop of water is a finger like any other, and nothing says "wet". So a finger that only rests must not go on deleting while others type, or keep them from typing. `Fingers` in `EzraFormatting` decides what each finger on the keys means.
+
+- **On delete:** the repeats stop for good when another finger lands on a key, because nobody holds delete and types. The resting finger then takes no word either when it moves away. They also stop when a dictated text goes in, or a drop would delete what was just inserted.
+- **On the space bar:** if the trackpad has not moved the cursor yet, it ends when another finger lands on a key, and that key counts. Once the cursor has moved, other fingers do nothing until the one on the space bar lifts.
+- **On a letter:** the letter is typed once, when the next finger lands. Nothing can tell it from a real one in time.
+- If iOS takes one touch away, that finger types nothing, and the others go on.
+- Two fingers that iOS reports together type in the order of their times.
+
+What no keyboard can repair: a touch that the screen does not report, a finger whose place the water has moved far, and a drop that looks like a short tap. So Ezra does not promise that typing works in the rain. Three limits of these rules:
+
+- A drop that stays on delete deletes like a held finger, after about two seconds whole words, until another finger lands on a key, a dictated text goes in or the drop goes. One that goes at once takes one character.
+- The suggested words, the emoji and the cards of the clipboard are not keys. A tap on one of them does not stop a drop on delete.
+- A drop that rests on 123 opens the bar of symbols, and the next tap goes to the bar and not to a key.
 
 ### Emoji
 

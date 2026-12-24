@@ -462,6 +462,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func insertDictation(_ text: String) {
+        // Each panel has keys of its own.
+        for keys in [grid, emojiPanel?.keys, clipboardView?.keys] { keys?.giveUpDelete() }
         let context = cursor
         var text = returnActs ? InsertionSpacing.onOneLine(text) : text
         if capitalizesSentences {
