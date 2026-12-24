@@ -17,6 +17,7 @@ final class KeyboardViewController: UIInputViewController {
     private let surface = SurfaceView()
     private let identity = try? AppIdentity()
     private lazy var topBar = TopBar(appName: identity?.displayName ?? "")
+    private lazy var words = WordLookup { [weak self] in self?.wordContext }
     /// Only the one in front exists, apart from the moment when one replaces the other.
     private var grid: KeyGridView?
     private var sheet: ListeningSheetView?
@@ -32,6 +33,8 @@ final class KeyboardViewController: UIInputViewController {
     private var shift = ShiftState()
     private var lastInsertion = LastInsertion()
     private var doubleSpace = DoubleSpace()
+    /// Behind a suggested word, until the next character.
+    private var automaticSpace = AutomaticSpace()
     /// What was at the cursor when the finger landed on delete.
     private var beforeDelete: CursorContext?
 
@@ -69,6 +72,8 @@ final class KeyboardViewController: UIInputViewController {
         topBar.onTouchDown = { [weak self] in self?.haptics.press($0) }
         topBar.onMic = { [weak self] in self?.tapMic() }
         topBar.onMiddle = { [weak self] in self?.perform($0) }
+        topBar.onWord = { [weak self] in self?.type($0) }
+        words.onWords = { [weak self] in self?.topBar.show($0) }
         topBar.canHold = { [weak self] in self?.canHoldToTalk ?? false }
         topBar.onHold = { [weak self] in self?.follow($0) }
         topBar.onShortcut = { [weak self] in
@@ -97,6 +102,7 @@ final class KeyboardViewController: UIInputViewController {
         showKeys()
         updateStatus()
         updateMetrics()
+        requestSupplementaryLexicon { [weak self] in self?.words.use($0) }
         registerForTraitChanges([UITraitVerticalSizeClass.self]) { (controller: KeyboardViewController, _) in
             controller.updateMetrics()
         }
@@ -138,6 +144,7 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillDisappear(animated)
         isOnScreen = false
         animatesChanges = false
+        words.stop()
         lastInsertion.clear()
         // A running dictation keeps its sheet, and goes on without the finger.
         endHold()
@@ -412,13 +419,17 @@ final class KeyboardViewController: UIInputViewController {
             hasSelection: !(proxy.selectedText ?? "").isEmpty, field: fieldID)
     }
 
+    /// Fields for names, addresses and code switch capitals off.
+    private var capitalizesSentences: Bool {
+        textDocumentProxy.autocapitalizationType != UITextAutocapitalizationType.none
+    }
+
     private func insertDictation(_ text: String) {
         let context = cursor
         // Where Return sends or searches, a line break could do the same. Only the user may press Return.
         let returnActs = (textDocumentProxy.returnKeyType ?? .default) != .default
         var text = returnActs ? InsertionSpacing.onOneLine(text) : text
-        // Fields for names, addresses and code switch capitals off.
-        if textDocumentProxy.autocapitalizationType != UITextAutocapitalizationType.none {
+        if capitalizesSentences {
             text = InsertionSpacing.capitalizingSentenceStart(text, before: context.before)
         }
         let fitted = InsertionSpacing.fit(text, before: context.before, after: context.after)
@@ -446,14 +457,17 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func press(_ key: Key) {
+        let space = automaticSpace.meets(key, before: textDocumentProxy.documentContextBeforeInput)
         lastInsertion.clear()
         dismissNotice()
         topBar.closeShortcuts()
         if key != .space { doubleSpace.reset() }
         switch key {
-        case .character(let text): textDocumentProxy.insertText(shift.type(text))
+        case .character(let text):
+            if space == .hasToGo { textDocumentProxy.deleteBackward() }
+            textDocumentProxy.insertText(shift.type(text))
         case .space:
-            typeSpace()
+            typeSpace(isThere: space == .isAlreadyThere)
             // As on Apple's keyboard, a space after a symbol returns to the letters.
             if layer != .letters { show(.letters) }
         case .enter: textDocumentProxy.insertText("\n")
@@ -488,9 +502,44 @@ final class KeyboardViewController: UIInputViewController {
         for _ in 0..<count { textDocumentProxy.deleteBackward() }
     }
 
-    private func typeSpace() {
+    /// A suggested word. The finger felt its place when it landed.
+    private func type(_ word: SuggestedWord) {
+        // The cursor has just moved somewhere else. The words follow it.
+        guard let edit = word.edit(at: cursor) else { return updateWords() }
+        lastInsertion.clear()
+        dismissNotice()
+        doubleSpace.reset()
+        deleteBackward(edit.deletions)
+        textDocumentProxy.insertText(edit.insertion)
+        if edit.steps > 0 { textDocumentProxy.adjustTextPosition(byCharacterOffset: edit.steps) }
+        automaticSpace = AutomaticSpace(after: edit)
+        // It was for this word.
+        _ = shift.type("")
+        grid?.shift = shift.mode
+        // As after the space bar.
+        if layer != .letters { show(.letters) }
+        updateStatus()
+    }
+
+    private var wordContext: WordContext? {
+        guard isOnScreen, textDocumentProxy.wantsWords else { return nil }
+        return WordContext(
+            cursor, isFinished: !lastInsertion.isEmpty,
+            capitalizesSentences: capitalizesSentences, shift: shift.mode)
+    }
+
+    /// The words above the keys follow the text a moment later.
+    private func updateWords() {
+        guard isOnScreen else { return }
+        topBar.hasWords = textDocumentProxy.wantsWords
+        words.textChanged()
+    }
+
+    /// - Parameter isThere: a suggested word brought its space along. A second quick tap still makes the full stop.
+    private func typeSpace(isThere: Bool) {
         let isFullStop = doubleSpace.tap(
             at: ProcessInfo.processInfo.systemUptime, before: textDocumentProxy.documentContextBeforeInput)
+        if isThere { return }
         if isFullStop { textDocumentProxy.deleteBackward() }
         textDocumentProxy.insertText(isFullStop ? ". " : " ")
     }
@@ -718,6 +767,8 @@ final class KeyboardViewController: UIInputViewController {
         sheet?.show(sheetContent, title: message.title)
         topBar.show(status, isLive: client?.isSessionLive(now: .now) ?? false, message: message)
         topBar.show(middle(for: message), animated: animatesChanges)
+        // During a dictation, the sheet is in front of them.
+        if !status.isInProgress { updateWords() }
 
         // The elapsed time changes ten times a second. Only a new step is worth saying.
         guard previous != status, isOnScreen else { return }

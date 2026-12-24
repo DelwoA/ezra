@@ -16,6 +16,12 @@
     "ABC" : {
 
     },
+    "Adds this word" : {
+
+    },
+    "Again?" : {
+      "comment" : "Insert the text again?"
+    },
     "Allow the microphone in %@" : {
 
     },
@@ -35,6 +41,9 @@
 
     },
     "Connecting mic…" : {
+
+    },
+    "Corrects the word you are typing" : {
 
     },
     "Delete" : {
@@ -64,10 +73,16 @@
     "Finish setup in %@" : {
 
     },
+    "Finishes the word you are typing" : {
+
+    },
     "Glossary" : {
 
     },
     "Hides this message" : {
+
+    },
+    "Insert" : {
 
     },
     "Insert again?" : {
@@ -95,6 +110,9 @@
 
     },
     "It starts recording. Swipe back and keep speaking." : {
+
+    },
+    "Keeps the word as you typed it" : {
 
     },
     "Letters" : {

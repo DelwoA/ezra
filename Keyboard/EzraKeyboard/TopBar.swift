@@ -2,9 +2,10 @@ import EzraFormatting
 import EzraIPC
 import UIKit
 
-/// The row above the keys: shortcuts, room for one message or action, and the microphone.
+/// The row above the keys: shortcuts, three suggested words, and the microphone. A message or an action takes the place
+/// of words.
 final class TopBar: UIView, UIGestureRecognizerDelegate {
-    /// What stands in the middle. Nothing most of the time.
+    /// What stands in the middle instead of words. Nothing most of the time.
     enum Middle: Equatable {
         case undo
         case insertLast(mayBeInserted: Bool)
@@ -31,6 +32,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     var onTouchDown: ((KeyboardFeedback.Event) -> Void)?
     var onMic: (() -> Void)?
     var onMiddle: ((Middle) -> Void)?
+    var onWord: ((SuggestedWord) -> Void)?
     /// Whether holding the microphone would record at once. If not, the touch stays a tap.
     var canHold: (() -> Bool)?
     var onHold: ((Hold) -> Void)?
@@ -53,6 +55,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     private let middle = UIButton(configuration: .plain())
     private let mic = RoundButton(
         .main, symbol: "mic.fill", symbolSize: 17, color: Theme.onAccent, diameter: 40, ring: 3, glow: 6)
+    private lazy var words = WordRow(accessory: middle)
     private let row = UIStackView()
     /// Made when the user taps the button on the left, and gone afterwards.
     private var shortcuts: UIStackView?
@@ -79,8 +82,8 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         more.onTouchDown { [weak self] in self?.onTouchDown?(.functionKey) }
         more.addAction(UIAction { [weak self] _ in self?.openShortcuts() }, for: .touchUpInside)
 
-        middle.configuration?.imagePadding = 5
-        middle.configuration?.contentInsets = .init(top: 0, leading: 12, bottom: 0, trailing: 12)
+        words.onTouchDown = { [weak self] in self?.onTouchDown?(.functionKey) }
+        words.onWord = { [weak self] in self?.onWord?($0) }
         middle.configuration?.titleLineBreakMode = .byTruncatingTail
         middle.isHidden = true
         middle.onTouchDown { [weak self] in self?.onTouchDown?(self?.shown == .undo ? .undo : .functionKey) }
@@ -105,10 +108,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
 
         mic.setContentCompressionResistancePriority(.required, for: .horizontal)
         mic.setContentHuggingPriority(.required, for: .horizontal)
-        let space = UIStackView(arrangedSubviews: [middle])
-        space.axis = .vertical
-        space.alignment = .center
-        for view in [more, space, mic] { row.addArrangedSubview(view) }
+        for view in [more, words, mic] { row.addArrangedSubview(view) }
         row.spacing = 4
         row.alignment = .fill
         row.translatesAutoresizingMaskIntoConstraints = false
@@ -120,7 +120,6 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
             row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             row.topAnchor.constraint(equalTo: topAnchor),
             row.bottomAnchor.constraint(equalTo: bottomAnchor),
-            middle.heightAnchor.constraint(equalTo: row.heightAnchor),
             mic.widthAnchor.constraint(equalToConstant: 48),
         ])
         use(.upright)
@@ -160,17 +159,48 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
             }
     }
 
+    /// Whether this field wants words. The places for them are there at once, and the words follow.
+    var hasWords: Bool {
+        get { words.hasPlaces }
+        set {
+            guard newValue != words.hasPlaces else { return }
+            words.hasPlaces = newValue
+            if let shown { fillMiddle(with: shown) }
+        }
+    }
+
+    func show(_ suggestions: Suggestions?) { words.suggestions = suggestions }
+
     func show(_ newMiddle: Middle?, animated: Bool) {
         guard newMiddle != shown else { return }
         let appears = shown == nil
         shown = newMiddle
-        middle.isHidden = newMiddle == nil
+        coverWords()
         guard let newMiddle else { return }
         closeShortcuts()
+        fillMiddle(with: newMiddle)
+        if appears, animated { Motion.appear(middle) }
+    }
+
+    /// Messages and the shortcuts need the whole middle. Undo and a waiting dictation only need the first place.
+    private func coverWords() {
+        middle.isHidden = shown == nil || shortcuts != nil
+        words.hasOffer = shown.map { !$0.isNotice } ?? false
+        words.isCovered = shortcuts != nil || shown?.isNotice ?? false
+    }
+
+    private func fillMiddle(with newMiddle: Middle) {
+        // In the first place there is room for one short word.
+        let isShort = words.hasPlaces && !newMiddle.isNotice
+        let inset: CGFloat = isShort ? 4 : 12
+        middle.configuration?.contentInsets = .init(top: 0, leading: inset, bottom: 0, trailing: inset)
+        middle.configuration?.imagePadding = isShort ? 4 : 5
         if newMiddle.isNotice {
             middle.setTitle(newMiddle.title, size: 13, max: 18)
         } else {
-            middle.setTitle(newMiddle.title, size: 14.5, max: 18, weight: .semibold)
+            middle.setTitle(
+                isShort ? newMiddle.shortTitle : newMiddle.title, size: 14.5, max: isShort ? 16 : 18,
+                weight: .semibold)
         }
         middle.configuration?.image = newMiddle.symbol.flatMap { .symbol($0, size: 13, weight: .semibold) }
         middle.configuration?.imagePlacement = newMiddle.isNotice ? .trailing : .leading
@@ -183,7 +213,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         middle.accessibilityIdentifier = newMiddle.identifier
         middle.accessibilityLabel = newMiddle.label
         middle.accessibilityHint = newMiddle.hint
-        if appears, animated { Motion.appear(middle) }
+        words.setNeedsLayout()
     }
 
     // MARK: Holding
@@ -245,7 +275,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         row.insertArrangedSubview(stack, at: 0)
         shortcuts = stack
         more.isHidden = true
-        middle.isHidden = true
+        coverWords()
         for button in buttons { Motion.appear(button) }
         UIAccessibility.post(notification: .layoutChanged, argument: buttons.first)
     }
@@ -255,7 +285,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         shortcuts.removeFromSuperview()
         self.shortcuts = nil
         more.isHidden = offered.isEmpty
-        middle.isHidden = shown == nil
+        coverWords()
     }
 
     /// A symbol without a background until a finger lands on it.
@@ -323,6 +353,14 @@ extension TopBar.Middle {
         case .insertLast(mayBeInserted: false): String(localized: "Insert last")
         case .insertLast(mayBeInserted: true): String(localized: "Insert again?")
         case .notice(let text, _, _, _): text
+        }
+    }
+    /// For the first of three places, which is 80 points wide on the smaller iPhones.
+    fileprivate var shortTitle: String {
+        switch self {
+        case .insertLast(mayBeInserted: false): String(localized: "Insert")
+        case .insertLast(mayBeInserted: true): String(localized: "Again?", comment: "Insert the text again?")
+        case .undo, .notice: title
         }
     }
     fileprivate var label: String {
