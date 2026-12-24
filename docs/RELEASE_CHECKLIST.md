@@ -68,6 +68,14 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] "Split keys when the phone is on its side" in Customize works in both directions. With Full Access turned off afterwards, the keys stay as they were.
 - [ ] The emoji are sharp, scroll without a stutter, and none is an empty box: look through all nine groups, also on the oldest iOS that a tester has. The bar with the skin tones is right above the finger, also for the first and last emoji of a row.
 
+**Wet screen**
+
+Do not charge the phone while its port is wet. No test has seen water, so write down everything that goes wrong.
+
+- [ ] One larger drop on delete, then type a sentence: the drop takes one character, and nothing more while the letters come. The same drop on the space bar: the letters fade, the first key brings them back and types, and so does every key after it. On G: one g appears, and never a second one.
+- [ ] A sentence with wet thumbs, and one with drops from a wet fingertip on the keys. Nothing is deleted that nobody deleted, and no key stays dead.
+- [ ] Dry, with both thumbs: no two letters change places in fast typing. The cursor still moves when the other thumb touches a key after the slide has begun. Holding delete, and a quick swipe on it, work as before.
+
 **Suggested words**
 
 - [ ] In fast typing on the iPhone 12, no key comes late and no letter is lost while the words change. Try words that the list does not know, such as names of places, because only these ask iOS's spelling checker.
