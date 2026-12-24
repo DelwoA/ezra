@@ -26,6 +26,7 @@ final class AppServices {
     /// iOS does not report a change, so this is read again whenever the app comes to the screen.
     private(set) var microphone = MicrophoneSource.permission
 
+    @ObservationIgnored private let preparedModels: PreparedModels
     /// False if iOS started the app while its files were still closed, as after a restart.
     @ObservationIgnored private var hasReadSavedData = UIApplication.shared.isProtectedDataAvailable
 
@@ -41,12 +42,10 @@ final class AppServices {
             forSecurityApplicationGroupIdentifier: identity.appGroupID)
         glossary = GlossaryLibrary(
             store: GlossaryStore(url: (shared ?? support).appending(path: "glossary.json")))
-        if let bundleID = Bundle.main.bundleIdentifier {
-            PreparedModels(
-                caches: .cachesDirectory, bundleID: bundleID,
-                record: support.appending(path: "PreparedModels/installation.txt")
-            ).removeThoseOfOldInstallations()
-        }
+        preparedModels = PreparedModels(
+            caches: .cachesDirectory, bundleID: Bundle.main.bundleIdentifier ?? identity.bundleIDBase,
+            record: support.appending(path: "PreparedModels/installation.txt"))
+        preparedModels.removeThoseOfOldInstallations()
         let storage = try ModelStorage(root: support.appending(path: "Models"))
         let loadGuard = try ModelLoadGuard(
             directory: support.appending(path: ModelLoadGuard.Folder.speech.rawValue),
@@ -103,6 +102,8 @@ final class AppServices {
         glossary.retryIfUnreadable()
         guard !hasReadSavedData else { return }
         hasReadSavedData = true
+        // Before the model is loaded. Left for the next launch, it would delete what this one prepares.
+        preparedModels.removeThoseOfOldInstallations()
         settings.reload()
         onboarding.reload()
     }

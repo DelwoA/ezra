@@ -22,14 +22,16 @@ public struct PreparedModels {
         self.installation = installation
     }
 
-    /// Call once at launch, before any model is loaded. Best effort: the app works the same with the old copies.
+    /// Call at launch, before any model is loaded, and again once the files are open if they were not. Best effort: the
+    /// app works the same with the old copies.
     public func removeThoseOfOldInstallations() {
         do {
             guard try String(contentsOf: record, encoding: .utf8) != installation else { return }
         } catch CocoaError.fileReadNoSuchFile {
             // The first launch of a version that writes the record. The copies are from before the update.
         } catch {
-            // The files are still closed after a restart of the phone. The copies may be the current ones.
+            // The files are still closed after a restart of the phone. The copies may be the current ones, and the
+            // caller comes back.
             return
         }
         try? FileManager.default.removeItem(at: cache)
