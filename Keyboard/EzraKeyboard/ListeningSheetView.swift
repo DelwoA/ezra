@@ -148,7 +148,8 @@ final class ListeningSheetView: UIView {
         light(up: 0.55 + 0.45 * CGFloat(level), over: 0.12)
     }
 
-    /// The light is there only while the microphone listens. With Reduce Motion it does not follow the voice.
+    /// The light appears with the first audio and changes only when more arrives. With Reduce Motion it does not
+    /// follow the voice.
     private func light(up strength: CGFloat, over duration: TimeInterval) {
         let strength = Motion.isReduced && strength > 0 ? 0.55 : strength
         guard glow.alpha != strength else { return }

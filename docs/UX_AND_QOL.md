@@ -75,7 +75,7 @@ The extension is UIKit only. It shows the keys, or the listening sheet in their 
 
 - It takes the place of the whole keyboard exactly as long as a dictation runs, also when the user comes back from the app in the middle of a recording.
 - X and the check mark are in the bottom corners, where the thumbs are. X discards the recording. The check mark stops it and inserts the text.
-- The light behind the waveform is there only while audio arrives, and gets a little stronger with the voice.
+- The light behind the waveform appears with the first audio and changes only when more arrives. It gets a little stronger with the voice.
 - The time turns amber for the last 10 seconds of the 5 minutes.
 - While a finger holds the microphone, "Swipe left to cancel" stands below the time.
 - The globe is there only on iPhones with a home button. Elsewhere iOS draws its own below the keyboard.
@@ -283,7 +283,7 @@ With VoiceOver, each page starts at its title, and a change is announced. With R
 The keyboard has one deep grey surface. It lies over the grey that iOS draws around every keyboard and ends at nothing at the edges, so no second tone shows between the two. The light set works the same way.
 
 - **Keys** catch light on their top edge: a gradient, a thin bright line along the top, a hard line below and one soft shadow. Function keys are darker than letters. A pressed key is lighter, and a key that was let go stays a little brighter for a fifth of a second.
-- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, and the arrow of Undo. Shift and caps lock turn light instead, and differ by their symbol.
+- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the arrow of Undo, the button for a waiting text, "Transcribing…" with its spinner, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
 - **Buttons** in the bar have no background until a finger lands on them. Messages and offers have one.
 - **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too.
 - **Two sets of colours:** what iOS draws follows the phone, or the app in front. When the keyboard is dark and iOS's grey is light, or the other way round, the grey cannot show through. The keyboard is then a card with round corners and its own grey.
