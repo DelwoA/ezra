@@ -286,7 +286,9 @@ final class KeyGridView: UIView {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         let landings = touches.compactMap { touch in
             let point = touch.location(in: self)
-            return place(at: point).map { Fingers.Landing(touch, on: $0, at: point) }
+            return place(at: point).map {
+                Fingers.Landing(touch, on: $0, at: point, time: touch.timestamp)
+            }
         }
         // There are no keys yet.
         guard !landings.isEmpty else { return }

@@ -28,7 +28,16 @@ private struct Hands {
         var point = try middle(of: key)
         point.x += offset
         points[finger] = point
-        steps += fingers.land([.init(finger, on: .init(key), at: point)], chosenInRow: chosenInRow)
+        steps += fingers.land(
+            [.init(finger, on: .init(key), at: point, time: 0)], chosenInRow: chosenInRow)
+    }
+
+    /// Two or more in one event.
+    mutating func landTogether(_ landings: [(finger: String, key: Key, time: TimeInterval)]) throws {
+        steps += fingers.land(
+            try landings.map {
+                .init($0.finger, on: .init($0.key), at: try middle(of: $0.key), time: $0.time)
+            })
     }
 
     mutating func slide(_ finger: String, to point: CGPoint) {
@@ -78,6 +87,21 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
         hands.lift("left")
         hands.lift("right")
         #expect(hands.typed == [a, b, c])
+    }
+
+    /// Catches "teh": iOS reports two fingers in one event in no order, and their letters came as they liked.
+    @Test(arguments: [false, true]) func twoFingersInOneEventTypeInTheOrderOfTheirTimes(isReversed: Bool)
+        throws
+    {
+        var hands = Hands()
+        try hands.land("left", on: c)
+        let landings = [(finger: "right", key: a, time: 5.001), (finger: "left again", key: b, time: 5.004)]
+        try hands.landTogether(isReversed ? landings.reversed() : landings)
+        hands.lift("right")
+        hands.lift("left again")
+        #expect(hands.typed == [c, a, b])
+        let felt = hands.steps.filter { if case .feel = $0 { true } else { false } }
+        #expect(felt == [.feel(c), .feel(a), .feel(b)])
     }
 
     /// Catches a shift that waits until the finger lifts, so that the letter after it stays small.

@@ -39,11 +39,16 @@ public struct Fingers<Finger: Hashable> {
         let finger: Finger
         let place: KeyLayout.Place
         let point: CGPoint
+        let time: TimeInterval
 
-        public init(_ finger: Finger, on place: KeyLayout.Place, at point: CGPoint) {
+        /// - Parameter time: in seconds, from a clock that never goes back.
+        public init(
+            _ finger: Finger, on place: KeyLayout.Place, at point: CGPoint, time: TimeInterval
+        ) {
             self.finger = finger
             self.place = place
             self.point = point
+            self.time = time
         }
     }
 
@@ -80,12 +85,14 @@ public struct Fingers<Finger: Hashable> {
 
     // MARK: What iOS reports
 
-    /// - Parameter chosenInRow: what the finger in the Row had chosen until now. In fast typing a letter can be held so
-    ///   long that its Row opens. The next finger types it.
+    /// - Parameters:
+    ///   - landings: all that iOS reports at once, in any order. Their times decide which letter comes first.
+    ///   - chosenInRow: what the finger in the Row had chosen until now. In fast typing a letter can be held so long
+    ///     that its Row opens. The next finger types it.
     public mutating func land(_ landings: [Landing], chosenInRow: Key? = nil) -> [FingerStep] {
         var steps: [FingerStep] = []
         var chosen = chosenInRow
-        for landing in landings {
+        for landing in landings.sorted(by: { $0.time < $1.time }) {
             if let trackpad {
                 // The trackpad needs one finger that moves. One that only rests there is a drop.
                 guard !trackpad.cursor.hasMoved else { continue }
