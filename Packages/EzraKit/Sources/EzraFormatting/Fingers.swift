@@ -62,7 +62,7 @@ public struct Fingers<Finger: Hashable> {
 
     /// Oldest first. At most one of them types when it lifts, because the next finger that lands types what it held.
     public private(set) var presses: [Press] = []
-    /// While the space bar is a trackpad. No other key reacts then.
+    /// While the space bar is a trackpad. Once it has moved the cursor, no other key reacts until its finger lifts.
     public private(set) var trackpad: Trackpad?
     /// The finger that opened the Row. What it does there is not decided here.
     public private(set) var rowFinger: Finger?
@@ -83,7 +83,13 @@ public struct Fingers<Finger: Hashable> {
     public mutating func land(_ landings: [Landing], chosenInRow: Key? = nil) -> [FingerStep] {
         var steps: [FingerStep] = []
         var chosen = chosenInRow
-        for landing in landings where trackpad == nil {
+        for landing in landings {
+            if let trackpad {
+                // The trackpad needs one finger that moves. One that only rests there is a drop.
+                guard !trackpad.cursor.hasMoved else { continue }
+                self.trackpad = nil
+                steps.append(.endTrackpad)
+            }
             let key = landing.place.key
             let held = presses.map(\.key) + [chosen].compactMap(\.self)
             chosen = nil

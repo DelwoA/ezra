@@ -219,6 +219,44 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
         #expect(hands.typed == [a])
     }
 
+    /// Catches a dead keyboard: a drop on the space bar makes it the trackpad, and then no key reacted any more.
+    @Test func aRestingTrackpadEndsWhenAnotherFingerLands() throws {
+        var hands = Hands()
+        try hands.land("drop", on: .space)
+        try hands.holdSpace()
+        // A drop is never quite still.
+        try hands.slide("drop", by: 8)
+        try hands.land("thumb", on: a)
+        #expect(hands.fingers.trackpad == nil)
+        #expect(hands.steps.contains(.endTrackpad), "the letters must not stay pale")
+        #expect(hands.steps.contains(.feel(a)))
+        hands.lift("thumb")
+        try hands.land("thumb", on: .space)
+        try hands.slide("drop", by: 40)
+        hands.lift("drop")
+        hands.lift("thumb")
+        #expect(hands.typed == [a, .space], "and the drop types and moves nothing")
+        #expect(!hands.steps.contains { if case .moveCursor = $0 { true } else { false } })
+    }
+
+    /// Catches a cursor that stops under the finger because a second one touches the keys. The cursor can also be back
+    /// where it began.
+    @Test(arguments: [[-20], [-20, 20]] as [[CGFloat]])
+    func aTrackpadThatMovedDoesNotEndWhenAnotherFingerLands(slides: [CGFloat]) throws {
+        var hands = Hands()
+        try hands.land("thumb", on: .space)
+        try hands.holdSpace()
+        for slide in slides { try hands.slide("thumb", by: slide) }
+        try hands.land("other", on: a)
+        try hands.slide("other", to: b)
+        hands.lift("other")
+        #expect(hands.fingers.trackpad != nil)
+        #expect(!hands.steps.contains(.feel(a)))
+        #expect(hands.typed == [])
+        try hands.slide("thumb", by: -30)
+        #expect(hands.steps.last == .moveCursor(-3))
+    }
+
     /// Catches a letter that is lost because it was held a little too long, and one that comes twice: from its key
     /// and from the Row.
     @Test func theNextFingerTypesWhatWasChosenInTheRow() throws {
