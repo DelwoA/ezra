@@ -12,6 +12,7 @@ private struct Hands {
     /// The keys that are on the screen. They follow the steps.
     private(set) var layer: KeyLayer?
     private var isSplit: Bool
+    private var time: TimeInterval = 0
 
     /// - Parameter layer: nil for the row below the emoji.
     init(isSplit: Bool = false, layer: KeyLayer? = .letters) {
@@ -78,7 +79,9 @@ private struct Hands {
     mutating func slide(_ finger: String, to point: CGPoint) {
         points[finger] = point
         let place = slots(on: layer).first { $0.touchFrame.contains(point) }?.place
-        perform(fingers.move(finger, to: point, on: place))
+        // Slow enough for the trackpad to stay exact.
+        time += 10
+        perform(fingers.move(finger, to: point, on: place, at: time))
     }
 
     mutating func slide(_ finger: String, to key: Key, isSecond: Bool = false) throws {
@@ -100,7 +103,7 @@ private struct Hands {
 
     mutating func holdSpace() throws {
         let finger = try #require(fingers.typing?.finger)
-        fingers.startTrackpad(at: try #require(points[finger]).x)
+        fingers.startTrackpad(at: try #require(points[finger]).x, time: time)
     }
 
     /// The key under the newest finger was held long enough.

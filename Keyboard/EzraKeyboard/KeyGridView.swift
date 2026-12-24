@@ -343,7 +343,7 @@ final class KeyGridView: UIView {
                 continue
             }
             let point = touch.location(in: self)
-            perform(fingers.move(touch, to: point, on: place(at: point)))
+            perform(fingers.move(touch, to: point, on: place(at: point), at: touch.timestamp))
         }
     }
 
@@ -489,7 +489,7 @@ final class KeyGridView: UIView {
 
     private func startTrackpad(with press: Fingers<UITouch>.Press) {
         let x = press.finger.location(in: self).x
-        fingers.startTrackpad(at: x)
+        fingers.startTrackpad(at: x, time: press.finger.timestamp)
         pressesChanged()
         setNeedsDisplay()
         if !Motion.isReduced, let slot = slot(at: press.place) {

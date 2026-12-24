@@ -143,7 +143,8 @@ final class TypingUITests: KeyboardTestCase {
         let space = key("space")
         let start = space.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(
-            forDuration: 0.6, thenDragTo: start.withOffset(CGVector(dx: -22, dy: 0)), withVelocity: .slow,
+            forDuration: 0.6, thenDragTo: start.withOffset(CGVector(dx: -22, dy: 0)),
+            withVelocity: Self.exact,
             thenHoldForDuration: 0.1)
         type("x")
         waitForValue("Axbc", of: field)

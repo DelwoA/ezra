@@ -173,12 +173,14 @@ public struct Fingers<Finger: Hashable> {
         return steps
     }
 
-    /// - Parameter place: the key that is under the finger now.
+    /// - Parameters:
+    ///   - place: the key that is under the finger now.
+    ///   - time: on the clock of the landings.
     public mutating func move(
-        _ finger: Finger, to point: CGPoint, on place: KeyLayout.Place?
+        _ finger: Finger, to point: CGPoint, on place: KeyLayout.Place?, at time: TimeInterval
     ) -> [FingerStep] {
         if trackpad?.finger == finger {
-            let characters = trackpad?.cursor.move(to: point.x) ?? 0
+            let characters = trackpad?.cursor.move(to: point.x, at: time) ?? 0
             return characters == 0 ? [] : [.moveCursor(characters)]
         }
         guard let index = presses.firstIndex(where: { $0.finger == finger }) else { return [] }
@@ -312,10 +314,12 @@ public struct Fingers<Finger: Hashable> {
 
     /// The space bar was held long enough. Its finger types no space when it lifts.
     ///
-    /// - Parameter x: where the finger is now.
-    public mutating func startTrackpad(at x: CGFloat) {
+    /// - Parameters:
+    ///   - x: where the finger is now.
+    ///   - time: when iOS last reported it.
+    public mutating func startTrackpad(at x: CGFloat, time: TimeInterval) {
         guard let press = typing, press.key == .space else { return }
-        trackpad = Trackpad(finger: press.finger, place: press.place, cursor: SpaceCursor(at: x))
+        trackpad = Trackpad(finger: press.finger, place: press.place, cursor: SpaceCursor(at: x, time: time))
         presses = []
     }
 

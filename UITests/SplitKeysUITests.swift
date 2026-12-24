@@ -69,10 +69,10 @@ final class SplitKeysUITests: KeyboardTestCase {
         type("a", "space", "b", "space-right", "c")
         waitForValue("A b c", of: field)
 
-        hold("space", slide: -22)
+        hold("space", slide: -22, velocity: Self.exact)
         type("x")
         waitForValue("A bx c", of: field)
-        hold("space-right", slide: -22)
+        hold("space-right", slide: -22, velocity: Self.exact)
         type("y")
         waitForValue("A ybx c", of: field)
         // Back to the end, past which it cannot go.

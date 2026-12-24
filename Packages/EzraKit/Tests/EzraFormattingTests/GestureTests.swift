@@ -5,21 +5,49 @@ import Testing
 @testable import EzraFormatting
 
 @Suite struct SpaceCursorTests {
-    private func moves(from start: CGFloat, to points: [CGFloat]) -> [Int] {
-        var cursor = SpaceCursor(at: start)
+    /// - Parameter pause: between two reports of iOS.
+    private func moves(from start: CGFloat, to points: [CGFloat], pause: TimeInterval) -> [Int] {
+        var cursor = SpaceCursor(at: start, time: 0)
         var moves: [Int] = []
-        for point in points { moves.append(cursor.move(to: point)) }
+        for (index, point) in points.enumerated() {
+            moves.append(cursor.move(to: point, at: TimeInterval(index + 1) * pause))
+        }
         return moves
     }
 
-    /// A finger is never quite still, and a fast one skips no characters.
-    @Test func movesOneCharacterForEachStep() {
-        #expect(moves(from: 100, to: [104, 109, 112, 136, 100, 82]) == [0, 1, 0, 3, -4, -2])
+    /// Slides at this speed, and rests for a moment first, as a finger does that has held the space bar.
+    private func characters(_ distance: CGFloat, speed: CGFloat, reports: CGFloat = 60) -> Int {
+        var cursor = SpaceCursor(at: 0, time: 0)
+        let count = Int((distance.magnitude / speed * reports).rounded(.up))
+        return (1...count).map { step in
+            let part = CGFloat(step) / CGFloat(count)
+            return cursor.move(to: distance * part, at: 0.3 + TimeInterval(part * distance.magnitude / speed))
+        }.reduce(0, +)
     }
 
-    @Test func slowAndFastMovementsEndAtTheSamePlace() {
-        let slow = moves(from: 0, to: Array(stride(from: 0, through: -100, by: -1)))
-        #expect(slow.reduce(0, +) == moves(from: 0, to: [-100])[0])
+    /// Catches a slow finger that is less exact than before.
+    @Test func aSlowFingerMovesOneCharacterForEachStep() {
+        #expect(moves(from: 100, to: [104, 109, 112, 136, 100, 82], pause: 1) == [0, 1, 0, 3, -4, -2])
+        #expect(
+            moves(from: 0, to: Array(stride(from: -1, through: -90, by: -1)), pause: 0.02).reduce(0, +) == -10
+        )
+    }
+
+    /// Catches a quick finger that comes no further, one that flies past the end, and a speed that depends on the
+    /// direction or on how often the screen of this iPhone reports.
+    @Test(arguments: [(50, 8...8), (150, 11...12), (400, 17...20), (1_000, 22...27), (2_000, 25...34)])
+    func aQuickFingerGoesFurther(speed: CGFloat, expected: ClosedRange<Int>) {
+        for reports in [60, 120] as [CGFloat] {
+            let right = characters(80, speed: speed, reports: reports)
+            #expect(expected.contains(right), "\(right) at \(speed), \(reports) Hz")
+            #expect(characters(-80, speed: speed, reports: reports) == -right)
+        }
+    }
+
+    /// Catches a cursor that runs away under a finger that only trembles.
+    @Test func aFingerThatTremblesStaysWhereItIs() {
+        let points = (0..<120).map { $0.isMultiple(of: 2) ? 101 : 99 } as [CGFloat]
+        #expect(moves(from: 100, to: points, pause: 1 / 120).allSatisfy { $0 == 0 })
     }
 }
 
