@@ -4,11 +4,11 @@ import Testing
 
 @Suite struct DraftReportTests {
     private func draft(
-        _ audio: Int, _ took: Int, _ behind: Int, isInFront: Bool = false, followsChunk: Bool = false
+        _ audio: Int, _ took: Int, _ behind: Int?, isInFront: Bool = false, followsChunk: Bool = false
     ) -> DraftSummary.Draft {
         .init(
             audio: .milliseconds(audio), took: .milliseconds(took), isInFront: isInFront,
-            behind: .milliseconds(behind), followsChunk: followsChunk)
+            behind: behind.map { .milliseconds($0) }, followsChunk: followsChunk)
     }
 
     private func entry(_ drafts: DraftSummary?, recorded: Int = 20_300) -> DraftReport.Entry {
@@ -36,10 +36,13 @@ import Testing
             draft(7_000, 1_400, 3_300), draft(13_900, 1_500, 4_100),
             draft(14_000, 2_600, 6_200),
             draft(3_700, 800, 7_900, followsChunk: true),
+            // A piece whose words were on screen already. It has no delay, and its time counts.
+            draft(6_000, 800, nil),
         ]
         summary.failures = ["com.example.first 1", "com.example.last 2"]
         summary.longestStop = .milliseconds(94)
         summary.stopAtTick = .milliseconds(41)
+        summary.end = .slowToStop
         var failed = entry(DraftSummary(), recorded: 1_000)
         failed.modelID = nil
         failed.textAfterTick = nil
@@ -53,9 +56,10 @@ import Testing
                 Times are medians. The number of drafts is in brackets.
 
                 1. Drafts on, small.en. Recorded 42.0 s
-                   Drafts: 10 (in the app 1, behind another app 9), failed 2, last with com.example.last 2
+                   Drafts: 11 (in the app 1, behind another app 10), failed 2, last with com.example.last 2
+                   No more drafts with this model: one was slow to stop
                    Audio up to 3 s: one draft 0.4 s, words 1.4 s behind the voice (3)
-                   3 to 7 s: one draft 0.8 s, words 2.0 s behind the voice (2)
+                   3 to 7 s: one draft 0.8 s, words 2.0 s behind the voice (3)
                    7 to 14 s: one draft 1.4 s, words 3.7 s behind the voice (2)
                    14 s and more: one draft 2.6 s, words 6.2 s behind the voice (1)
                    Up to 14 s together: 1.9 s behind, longest 4.1 s

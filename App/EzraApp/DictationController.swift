@@ -47,6 +47,9 @@ final class DictationController {
     /// After X, the model can still be busy with a dictation that is over. The next one records at once, and waits for
     /// this before it uses the model.
     @ObservationIgnored private var modelIsFree: Task<Void, Never>?
+    /// What the drafts of earlier dictations showed about this iPhone and the model `draftHealthModelID`.
+    @ObservationIgnored private var draftHealth = DraftHealth()
+    @ObservationIgnored private var draftHealthModelID: String?
     @ObservationIgnored private var isStopRequested = false
     @ObservationIgnored private var isActive = true
     @ObservationIgnored private var leftDuringTranscription = false
@@ -163,9 +166,7 @@ final class DictationController {
             phase = .transcribing
             wake()
             report(.transcribing)
-            let dictation = try await processor.finish(
-                formatter: TranscriptFormatter(
-                    removesFillers: settings.removesFillers, glossary: glossary.glossary))
+            let dictation = try await processor.finish(formatter: formatter)
             phase = .finished(reachedLimit: recording.end == .limit)
             report(.finished(text: dictation.text))
             addToLiveWordsTest(
@@ -230,23 +231,44 @@ final class DictationController {
         }
     }
 
-    // MARK: The live words test
+    private var formatter: TranscriptFormatter {
+        TranscriptFormatter(removesFillers: settings.removesFillers, glossary: glossary.glossary)
+    }
 
-    /// What the engine hears in a draft is dropped here. Only the time it took goes on.
+    // MARK: Live words
+
+    /// The words get the same formatting as the final text, so that few of them change at the tick.
     private var drafts: Drafts {
-        Drafts { [weak self] in
+        if draftHealthModelID != settings.activeModelID {
+            draftHealthModelID = settings.activeModelID
+            draftHealth = DraftHealth()
+        }
+        let formatter = self.formatter
+        return Drafts(health: draftHealth) { [weak self] in
             await self?.draftPermission ?? .never
         } transcribe: { [engine] audio in
-            _ = try await engine.transcribe(audio, options: .init(isDraft: true))
+            try await engine.transcribe(audio, options: .init(isDraft: true))
+        } show: { text in
+            // Nobody sees them yet, so they end here. They are formatted all the same, off the main thread, so that the
+            // live words test measures all of the work.
+            _ = text.map { formatter.format($0) }
         }
     }
 
     /// Unlike the final text, a draft waits for nothing: not for the model, and not until the user comes back.
     private var draftPermission: Drafts.Permission {
-        guard phase == .recording, !isStopRequested else { return .never }
+        // Not `never`: between the tick and the end of the recording this is asked again, and the words must stay on
+        // screen then.
+        guard phase == .recording, !isStopRequested else { return .later }
+        let process = ProcessInfo.processInfo
+        guard Drafts.mayRun(at: process.thermalState, isLowPowerMode: process.isLowPowerModeEnabled) else {
+            return .never
+        }
         guard !needsModel || library.readyModelID != nil else { return .later }
         return .now(isInFront: isActive)
     }
+
+    // MARK: The live words test
 
     /// Call after the report of the text has gone out. Dictations without drafts are there to compare.
     private func addToLiveWordsTest(
