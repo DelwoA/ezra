@@ -43,7 +43,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] Close Ezra by force while words are on screen, and open the keyboard in another app. No old words appear, there or in the next dictation.
 - [ ] Leave the app you dictate in while words are on screen, and come back. The words of the running dictation are there again, and the sheet does not change its layout.
 - [ ] VoiceOver reads the words when a finger touches them, and never by itself.
-- [ ] Dictate for a minute, then run the [keyboard test](#how-to-run-the-keyboard-test). "Highest memory before the test" is under 45 MB.
+- [ ] With the clipboard history off, dictate for a minute, then run the [keyboard test](#how-to-run-the-keyboard-test). "Highest memory before the test" is under 45 MB.
 
 **Real microphone**
 

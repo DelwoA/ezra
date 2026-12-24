@@ -194,7 +194,7 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `createdAt`, `expiresAt` |
 | `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `error`, `ownCopy` (optional), `clipboard` (optional): `isOn`, `generation`, `clearedCount`, `layout`, `hoursKept`, `revision` (the last four optional), `words` (optional) |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `error`, `words` (optional), `ownCopy` (optional), `clipboard` (optional): `isOn`, `generation`, `clearedCount`, `layout`, `hoursKept`, `revision` (the last four optional) |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt` |
 | `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The keyboard compares the file's modification time, so the last level of a dead host does not look like live audio. |
 

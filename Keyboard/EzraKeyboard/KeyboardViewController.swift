@@ -995,7 +995,7 @@ extension KeyboardViewController {
     /// A copy has joined the history by itself, and the user has to see that. In an open panel, the new card is the sign.
     private func copyJoined() {
         guard isOnScreen else { return }
-        if clipboardView == nil { topBar.showJoin() }
+        if clipboardView == nil { topBar.showJoin(isCovered: sheet != nil || emojiPanel != nil) }
         // VoiceOver reads the panel anyway while it opens.
         guard clipboard?.isOpening != true else { return }
         UIAccessibility.post(
