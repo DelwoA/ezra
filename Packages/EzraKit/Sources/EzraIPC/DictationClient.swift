@@ -245,9 +245,10 @@ public final class DictationClient {
     /// anything away.
     public func getText(now: Date) -> MicAction {
         guard state == .soundWaiting, let intent else { return .explain }
-        let isAnswering = isHostAnswering
+        // After any other failure the app would most likely fail again. Its page says why, and what helps.
+        let canAskSilently = isHostAnswering && status?.error == .hostRestarted
         guard send(.finish, now: now) else { return .explain }
-        if isAnswering {
+        if canAskSilently {
             unansweredSince = now
             return .fetching
         }

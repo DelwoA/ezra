@@ -78,8 +78,11 @@ import Testing
     }
 
     // Bug: a tap on the microphone starts a new dictation, and the recording of the last one is deleted.
-    @Test func theMicrophoneReplacesNothing() throws {
+    @Test(arguments: [true, false])
+    func theMicrophoneReplacesNothing(hasStartedAgain: Bool) throws {
         let id = try recordAndKill()
+        if hasStartedAgain { launchInTheBackground() }
+        #expect(world.refresh() == .soundWaiting)
         for _ in 0..<3 {
             world.tapMic()
             world.client.handoffFailed(now: world.now)
@@ -211,8 +214,8 @@ import Testing
     // Bug: the app is on the screen or has a session, and is opened all the same, or asked and never answered.
     @Test func anAppThatIsThereNeedsNoLink() throws {
         let id = try record()
-        world.host?.startedTranscribing(id, now: world.now)
-        world.host?.fail(id, error: .engineFailed, now: world.now)
+        world.killHost()
+        world.launchHost()
         #expect(world.refresh() == .soundWaiting)
         #expect(world.client.getText(now: world.now) == .fetching)
         #expect(world.client.state == .transcribing)
@@ -227,7 +230,8 @@ import Testing
     // Bug: the app has just died, and the second step asks it to record under the old request.
     @Test func anAppThatDoesNotAnswerIsOpenedForTheText() throws {
         let id = try record()
-        world.host?.fail(id, error: .engineFailed, now: world.now)
+        world.killHost()
+        world.launchHost()
         world.refresh()
         world.killHost()
         #expect(world.client.getText(now: world.now) == .fetching)
@@ -597,7 +601,8 @@ import Testing
 
     // MARK: Failures
 
-    // Bug: a failure deletes the recording, or the keyboard offers one that has no words.
+    // Bug: a failure deletes the recording, or the keyboard offers one that has no words. Or it asks an app that is there
+    // again and again, and nobody says that the model is missing.
     @Test(arguments: [
         (StatusRecord.Failure.modelMissing, true), (.engineFailed, true), (.outOfMemory, true),
         (.microphoneDenied, true), (.noSpeech, false), (.interrupted, false),
@@ -610,7 +615,8 @@ import Testing
         #expect(world.refresh() == (isKept ? .soundWaiting : .failed(failure)))
         #expect((world.host?.savedSound != nil) == isKept)
         guard isKept else { return }
-        #expect(world.client.getText(now: world.now) == .fetching)
+        #expect(isLink(world.client.getText(now: world.now), to: id), "the app says why")
+        #expect(world.host?.isExpected(handoff: id, now: world.now) == true)
         world.runHost()
         #expect(world.commands.last == .recover(requestId: id))
         world.host?.complete(id, text: "Hello", now: world.now)
