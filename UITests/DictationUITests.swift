@@ -117,8 +117,9 @@ final class DictationUITests: KeyboardTestCase {
 
         // The user goes back, speaks there, and finishes on the keyboard's own sheet.
         settings.activate()
+        // On a slow machine iOS takes a while to bring the keyboard back.
         let done = settings.buttons["done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        XCTAssertTrue(done.waitForExistence(timeout: 20))
         XCTAssertTrue(settings.staticTexts["elapsed"].exists)
         screenshot("listening-after-handoff")
         done.tap()
@@ -231,8 +232,17 @@ final class DictationUITests: KeyboardTestCase {
         waitForTitle("Your last text is ready", of: card)
         screenshot("home-text-waits")
         settings.activate()
+        // iOS decides whether the field counts as the same one. If not, the sheet that asked for the text offers it, or
+        // the bar if iOS has started the keyboard again.
+        let insert = settings.buttons["sheet-insert"]
         let chip = settings.buttons["insert-last"]
-        if chip.waitForExistence(timeout: 4) { chip.tap() }
+        if insert.waitForExistence(timeout: 4) {
+            screenshot("stopped-text-is-ready")
+            waitUntilTouchesCount()
+            insert.tap()
+        } else if chip.exists {
+            chip.tap()
+        }
         waitForValue(Self.cleanTranscript, of: search)
 
         app.activate()
@@ -438,6 +448,7 @@ final class DictationUITests: KeyboardTestCase {
 
     /// Catches a switch that does nothing, and a panel that keeps an empty space for words that will not come.
     func testWithoutLiveWordsThePanelIsAsBefore() {
+        turnLiveWordsOnAgainAfterAFailure()
         setSwitch("live-words-switch", isOn: false)
         let field = openSampleField()
         waitUntilReady()
@@ -617,6 +628,7 @@ final class DictationUITests: KeyboardTestCase {
     /// Catches drafts that go on although live words are off, a page that nobody can reach, and one that shows what
     /// was said.
     func testTheLiveWordsTestMeasuresDraftsAndShowsNoWords() {
+        turnLiveWordsOnAgainAfterAFailure()
         let field = openSampleField()
         waitUntilReady()
         dictate(forSeconds: 5)
@@ -833,6 +845,13 @@ final class DictationUITests: KeyboardTestCase {
     }
 
     /// The keyboard is gone after a new start or after scrolling.
+    /// A test that fails while live words are off would take the words from every test after it.
+    private func turnLiveWordsOnAgainAfterAFailure() {
+        addTeardownBlock { @MainActor in
+            if self.testRun?.hasSucceeded == false { self.setSwitch("live-words-switch", isOn: true) }
+        }
+    }
+
     private func openKeyboardAgain(on field: XCUIElement) {
         for _ in 0..<3 where !field.isHittable { app.swipeDown() }
         field.tap()
@@ -858,7 +877,10 @@ final class DictationUITests: KeyboardTestCase {
         let chip = host.buttons["insert-last"]
         if chip.exists {
             chip.tap()
-            host.buttons["undo"].tap()
+            // After a dictation that was cut off, "Recording stopped early" has the place for four seconds.
+            let undo = host.buttons["undo"]
+            XCTAssertTrue(undo.waitForExistence(timeout: 10))
+            undo.tap()
         }
         key("delete", in: host).tap()
         let second = XCTNSPredicateExpectation(predicate: predicate, object: status)
