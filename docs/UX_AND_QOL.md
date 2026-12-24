@@ -81,6 +81,10 @@ Shift works as on Apple's keyboard. `ShiftState` in `EzraFormatting` decides whe
 
 **What a key costs.** The text is in another process, so the keyboard asks for it as rarely as before: once with each key, and once more when iOS reports the change. What follows from its own keys, it works out itself. So shift is right before the next finger lands, and a report that still has the text from before the last key changes nothing for 0.2 seconds.
 
+### 123 and ABC
+
+- **After** a space, Return or an apostrophe, and in another field, the letters come back by themselves.
+
 ### Split keys
 
 ```

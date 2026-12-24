@@ -71,13 +71,18 @@ final class TypingUITests: KeyboardTestCase {
         waitForValue("Hi. Oh. no. OKa", of: field)
     }
 
-    /// Catches a slide from shift that types nothing.
+    /// Catches a slide from shift that types nothing, and numbers that stay after an apostrophe.
     func testASlideFromShiftTypesACapital() {
         let field = openSampleField()
         type("a")
         slide(from: "shift", to: "d")
         type("e")
         waitForValue("ADe", of: field)
+
+        type("numbers", "'")
+        XCTAssertTrue(key("a").waitForExistence(timeout: 5), "an apostrophe leads back")
+        type("s")
+        waitForValue("ADe's", of: field)
     }
 
     /// Quicker than a hold.

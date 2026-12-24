@@ -148,6 +148,7 @@ final class KeyboardViewController: UIInputViewController {
         hasDictationKey = true
         // The keyboard can come back for another field, with the keys of the last one.
         shift = ShiftState()
+        leaveNumbers()
         followField(cursor)
         updateReturnKey()
         connect()
@@ -617,10 +618,7 @@ final class KeyboardViewController: UIInputViewController {
             let typed = shift.type(text)
             textDocumentProxy.insertText(typed)
             textChanged(from: before, deleting: space == .hasToGo ? 1 : 0, inserting: typed)
-        case .space:
-            typeSpace(isThere: space == .isAlreadyThere, before: before)
-            // As on Apple's keyboard, a space after a symbol returns to the letters.
-            if layer != .letters { show(.letters) }
+        case .space: typeSpace(isThere: space == .isAlreadyThere, before: before)
         case .enter:
             textDocumentProxy.insertText("\n")
             // Where Return sends or searches, only iOS knows what is there afterwards.
@@ -635,6 +633,8 @@ final class KeyboardViewController: UIInputViewController {
         case .layer(let layer): show(layer)
         case .globe: break
         }
+        // As on Apple's keyboard, a space, Return or an apostrophe leads back from the numbers and symbols.
+        if key.leadsToLetters { leaveNumbers() }
         grid?.shift = shift.mode
         updateStatus()
     }
@@ -685,7 +685,7 @@ final class KeyboardViewController: UIInputViewController {
             from: cursor.before, deleting: edit.deletions,
             inserting: edit.insertion + cursor.after.prefix(edit.steps))
         // As after the space bar.
-        if layer != .letters { show(.letters) }
+        leaveNumbers()
         updateStatus()
     }
 
@@ -738,11 +738,12 @@ final class KeyboardViewController: UIInputViewController {
         refresh()
     }
 
-    /// iOS reports the text, the cursor or another field.
+    /// iOS reports the text, the cursor or another field, which starts with the letters.
     private func followField(_ cursor: CursorContext) {
-        _ = shift.follow(
+        let isNewField = shift.follow(
             cursor, hasText: { textDocumentProxy.hasText }, capitals: textDocumentProxy.capitals,
             at: ProcessInfo.processInfo.systemUptime)
+        if isNewField { leaveNumbers() }
         grid?.shift = shift.mode
     }
 
@@ -1014,6 +1015,11 @@ final class KeyboardViewController: UIInputViewController {
         grid?.shift = shift.mode
         grid?.layout = keys(of: newLayer)
         closeEmoji()
+    }
+
+    /// The letters come back from the numbers and symbols. The emoji stay.
+    private func leaveNumbers() {
+        if layer == .numbers || layer == .symbols { show(.letters) }
     }
 
     private func keys(of layer: KeyLayer) -> KeyLayout {

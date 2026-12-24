@@ -21,6 +21,14 @@ public enum Key: Hashable, Sendable {
     case layer(KeyLayer)
     /// Switches to the next keyboard. The view puts a real control here, because iOS needs its touches.
     case globe
+
+    /// After these, the letters come back from the numbers and symbols.
+    public var leadsToLetters: Bool {
+        switch self {
+        case .space, .enter, .character("'"), .character("’"): true
+        case .character, .shift, .delete, .layer, .globe: false
+        }
+    }
 }
 
 /// Which keys there are, and where. Sizes are in points.
