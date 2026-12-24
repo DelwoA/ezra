@@ -323,6 +323,7 @@ import Testing
         }
         #expect(abs(length - 5) < 0.5)
         #expect(screen.alarms == 1)
+        #expect(screen.world.client.saidThatItStopped, "or \"Recording stopped early\" comes after the sheet")
         #expect(screen.tap(.main) == .close)
         #expect(screen.sheet.page == nil)
     }

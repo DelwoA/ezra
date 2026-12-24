@@ -225,6 +225,18 @@ import Testing
         #expect(!world.client.wasCutOff)
     }
 
+    // Bug: the app dies after the check mark, and the phone buzzes three times for somebody who has stopped speaking.
+    @Test func anAppThatDiesAfterTheCheckMarkIsNoAlarm() throws {
+        let id = try record()
+        world.tapMic()
+        world.runHost()
+        world.host?.startedTranscribing(id, now: world.now)
+        world.killHost()
+        pass(3.6)
+        #expect(world.client.state == .soundWaiting)
+        #expect(world.client.stopped?.isUnasked == false)
+    }
+
     // Bug: the five minutes are over, the app ends the recording as it should, and the keyboard cries wolf.
     @Test func theLimitIsNoAlarm() throws {
         let id = try record()
