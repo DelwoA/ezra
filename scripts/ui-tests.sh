@@ -39,16 +39,10 @@ xcrun simctl bootstatus "$simulator" >/dev/null
 xcrun simctl install "$simulator" "$output/derived/Build/Products/Debug-iphonesimulator/EzraApp.app"
 
 # Collecting diagnostics after a failure takes minutes and shows nothing that the result does not.
-run_tests() {
-    xcodebuild test-without-building -project Ezra.xcodeproj -scheme EzraApp -configuration Debug \
-        -destination "id=$simulator" -derivedDataPath "$output/derived" -collect-test-diagnostics never "$@"
-}
-# A test installs the app when it starts it. On a new Simulator, GitHub's Mac can need longer for that than Xcode waits.
-# So the app is started once before the tests, and this result does not count.
-run_tests -only-testing:EzraUITests/AppUITests/testTheAppShowsTheThirdPartyNotices >"$output/first-start.log" 2>&1 || true
-
 status=0
-run_tests -resultBundlePath "$results" ${only[@]+"${only[@]}"} >"$output/test.log" 2>&1 || status=$?
+xcodebuild test-without-building -project Ezra.xcodeproj -scheme EzraApp -configuration Debug \
+    -destination "id=$simulator" -derivedDataPath "$output/derived" -resultBundlePath "$results" \
+    -collect-test-diagnostics never ${only[@]+"${only[@]}"} >"$output/test.log" 2>&1 || status=$?
 grep -E "^Test Case .*(passed|failed)|: error: |Executed [0-9]+ tests" "$output/test.log" || tail -40 "$output/test.log"
 # A name that matches no test must not count as a pass.
 for test in ${1+"$@"}; do
