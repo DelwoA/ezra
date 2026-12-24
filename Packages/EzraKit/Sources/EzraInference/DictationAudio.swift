@@ -104,17 +104,9 @@ struct DictationAudio: Sendable {
 
     /// How long it takes until the next look at the audio makes sense. Nil if it does now.
     func wait(for pace: DraftPace) -> Duration? {
-        // Right after a failure the same would only happen again.
-        if !lastDraftFailed {
-            if pieces?.closed.isEmpty == false { return nil }
-            // The user may say nothing more for a while, and the finished text must not wait for that.
-            if followsChunk, openSpeech == nil { return nil }
-        }
+        // A complete piece needs no more audio. But right after a failure the same would only happen again.
+        if !lastDraftFailed, pieces?.closed.isEmpty == false { return nil }
         return pace.wait(forNewAudio: newAudio)
-    }
-
-    private var openSpeech: SpeechChunk? {
-        pieces?.open.waiting.flatMap { DictationProcessor.mayContainSpeech($0) ? $0 : nil }
     }
 
     /// The audio for the next draft.
@@ -125,7 +117,9 @@ struct DictationAudio: Sendable {
             pieces?.closed.removeFirst()
             liveText.wasQuiet(until: piece.end)
         }
-        if let speech = openSpeech { return start(with: speech, isLast: false) }
+        if let piece = pieces?.open.waiting, DictationProcessor.mayContainSpeech(piece) {
+            return start(with: piece, isLast: false)
+        }
         // Nobody waits for words that were not said.
         seen = recorded
         shown = recorded
