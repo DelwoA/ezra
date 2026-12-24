@@ -111,8 +111,10 @@ public struct StatusRecord: IPCRecord {
     public var error: Failure?
     /// Nil from a host without this field, and from one that could not read the user's choice yet.
     public var clipboard: ClipboardOptions?
-    /// iOS's count after the last copy that the app itself has made. Nil if it has made none. iOS lets the keyboard read
-    /// such a copy without asking, whatever the user has chosen in Settings.
+    /// iOS's count in the app after the last copy that the app itself has made. Nil if it has made none. iOS lets the
+    /// keyboard read such a copy without asking, whatever the user has chosen in Settings.
+    ///
+    /// The keyboard can only see that it has changed. On an iPhone, iOS counts for the app and the keyboard on their own.
     public var ownCopy: Int?
 
     public init(
