@@ -125,6 +125,9 @@ final class OnboardingUITests: KeyboardTestCase {
             waitForPage(title)
         }
         main.tap()
+        // The keyboard has to open once, or the last page says that something is missing.
+        chooseKeyboard()
+        waitForPage("Tap the orange mic")
         side.tap()
         waitForPage("All set")
         // It goes on by itself.
