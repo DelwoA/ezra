@@ -825,7 +825,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func openEmoji() {
-        guard emojiPanel == nil else { return }
+        // A finger can still lift from a key that fades out below a sheet.
+        guard emojiPanel == nil, !isSheetOpen else { return }
         grid?.stopWaiting()
         let panel = EmojiPanelView(
             memory: EmojiMemory(data: UserDefaults.standard.data(forKey: DefaultsKey.emoji)),
