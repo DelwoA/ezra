@@ -27,6 +27,15 @@
 
 The app writes a new loudness for each piece of sound. In these dictations, no two were more than 0.2 seconds apart, so the limit of 1.5 seconds is far away.
 
+## Every way out of the sheet
+
+On the same iPhone, with a made-up sentence in place of the speech model and an app that falls silent in the middle. This shows the sheet and its buttons, not how the model writes.
+
+| What | Result |
+|---|---|
+| In a dark app, upright: the sheet, "Throw away", "Keep" in the place where the finger still is, then "Get the text" | Pass, the text went in once (25 December) |
+| In a light app and on its side: the sheet and its buttons | Pass |
+
 ## Surprises
 
 - An iPhone that nobody touches locks itself, also while the keyboard waits for a text. In a first run that ended the test before anybody had tapped "Insert".
