@@ -223,6 +223,9 @@
     "Deletes what has been downloaded" : {
 
     },
+    "Dictate with the keyboard, then come back here." : {
+
+    },
     "Dictation" : {
 
     },
@@ -263,6 +266,9 @@
 
     },
     "Downloading. You can leave the app." : {
+
+    },
+    "Draft while I speak" : {
 
     },
     "During a session the microphone stays on, so the keyboard can dictate without opening this app." : {
@@ -493,6 +499,9 @@
     "Language model test" : {
 
     },
+    "Last dictations" : {
+
+    },
     "Last result" : {
 
     },
@@ -512,6 +521,9 @@
 
     },
     "Listening" : {
+
+    },
+    "Live words test" : {
 
     },
     "Made-up speech for a demonstration" : {
@@ -759,6 +771,9 @@
 
     },
     "Shows whether this iPhone can run a language model beside the speech model. Dictation does not use the language model." : {
+
+    },
+    "Shows whether this iPhone is fast enough to show words while you speak. Only times and other numbers appear here, never what you said." : {
 
     },
     "Slowest" : {
@@ -1077,6 +1092,9 @@
 
     },
     "When the transcription writes" : {
+
+    },
+    "While you dictate, the speech model also works on what you have said so far, again and again. The drafts are thrown away, and your text stays the same. This uses more battery, and it is off again each time the app starts." : {
 
     },
     "Without Full Access you can still type everywhere, but not dictate." : {
