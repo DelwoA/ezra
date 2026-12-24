@@ -48,6 +48,7 @@ public struct KeyLayout: Sendable {
     /// Two keys beside the space bar need a little more: 44 points each on a screen of 320 points.
     private static let bottomPair: CGFloat = 1.375
 
+    let layer: KeyLayer
     private let rows: [Row]
 
     /// The full keyboard. Three rows of characters, and a row with the space bar.
@@ -68,7 +69,7 @@ public struct KeyLayout: Sendable {
         // Five punctuation keys share the space of seven letters.
         let width = 7 / CGFloat(third.count)
         let other = Key.layer(layer == .letters ? .numbers : .letters)
-        return KeyLayout(rows: [
+        let rows = [
             Row(keys: characters[0].map { (.character(String($0)), 1) }),
             Row(keys: characters[1].map { (.character(String($0)), 1) }),
             Row(
@@ -78,7 +79,8 @@ public struct KeyLayout: Sendable {
                 keys: (showsGlobe ? [(.globe, bottomPair), (other, bottomPair)] : [(other, bottomSide)])
                     + [(.space, 1), (.enter, bottomSide)],
                 fills: true),
-        ])
+        ]
+        return KeyLayout(layer: layer, rows: rows)
     }
 
     public var keys: [Key] { rows.flatMap { $0.keys.map(\.key) } }
@@ -120,6 +122,12 @@ public struct ShiftState: Equatable, Sendable {
         case off
         case nextLetter
         case locked
+
+        /// How a character looks on its key, and what it types.
+        public func apply(to character: String) -> String {
+            // Its capital would be two letters, and nobody expects those from one key.
+            self == .off || character == "ß" ? character : character.uppercased()
+        }
     }
 
     static let doubleTapInterval: TimeInterval = 0.3
@@ -149,7 +157,7 @@ public struct ShiftState: Equatable, Sendable {
     /// Returns what a character key types, and ends a single shift.
     public mutating func type(_ character: String) -> String {
         lastTap = nil
-        let text = mode == .off ? character : character.uppercased()
+        let text = mode.apply(to: character)
         if mode == .nextLetter { mode = .off }
         return text
     }

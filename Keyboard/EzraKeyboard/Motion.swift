@@ -4,6 +4,9 @@ import UIKit
 enum Motion {
     static var isReduced: Bool { UIAccessibility.isReduceMotionEnabled }
 
+    /// Fast at first, and slower towards the end.
+    static let easing = CAMediaTimingFunction(controlPoints: 0.22, 0.8, 0.3, 1)
+
     /// Goes a little too far and comes back, like something that was let go.
     static func spring(
         _ duration: TimeInterval, bounce: CGFloat = 0.35, _ changes: @escaping () -> Void
@@ -13,15 +16,17 @@ enum Motion {
             options: [.allowUserInteraction, .beginFromCurrentState], animations: changes)
     }
 
-    /// Fast at first, and slower towards the end.
+    /// The same easing for views.
+    @discardableResult
     static func ease(
         _ duration: TimeInterval, _ changes: @escaping () -> Void, completion: (() -> Void)? = nil
-    ) {
+    ) -> UIViewPropertyAnimator {
         let animator = UIViewPropertyAnimator(
             duration: isReduced ? min(duration, 0.1) : duration, controlPoint1: CGPoint(x: 0.22, y: 0.8),
             controlPoint2: CGPoint(x: 0.3, y: 1), animations: changes)
         if let completion { animator.addCompletion { _ in completion() } }
         animator.startAnimation()
+        return animator
     }
 
     /// A button under a finger. Letting go has the bounce.
@@ -39,5 +44,32 @@ enum Motion {
             view.alpha = 1
             view.transform = .identity
         }
+    }
+}
+
+extension CALayer {
+    /// A ring that leaves the finger: holding has changed what the finger does. Gone right after.
+    func showPulse(at point: CGPoint, for traits: UITraitCollection) {
+        let ring = CALayer()
+        ring.frame = CGRect(x: point.x - 27, y: point.y - 27, width: 54, height: 54)
+        ring.cornerRadius = 27
+        ring.borderWidth = 2.5
+        ring.borderColor = Theme.accent.resolvedColor(with: traits).cgColor
+        ring.opacity = 0
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { ring.removeFromSuperlayer() }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+        let growth = CABasicAnimation(keyPath: "transform.scale")
+        growth.fromValue = 0.6
+        growth.toValue = 1.7
+        let animation = CAAnimationGroup()
+        animation.animations = [fade, growth]
+        animation.duration = 0.42
+        animation.timingFunction = Motion.easing
+        ring.add(animation, forKey: nil)
+        addSublayer(ring)
+        CATransaction.commit()
     }
 }
