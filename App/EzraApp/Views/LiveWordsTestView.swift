@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Measures whether this iPhone is fast enough to show words while the user speaks, before anything shows them.
+/// Shows whether this iPhone is fast enough for live words, and what they cost.
 struct LiveWordsTestView: View {
-    @Bindable var test: LiveWordsTest
+    let test: LiveWordsTest
 
     var body: some View {
         ScrollView {
@@ -13,7 +13,6 @@ struct LiveWordsTestView: View {
                 .font(.footnote)
                 .foregroundStyle(EzraTheme.muted)
                 .padding(.horizontal, 4)
-                drafts
                 if test.report.entries.isEmpty {
                     Note("Dictate with the keyboard, then come back here.", "waveform", .neutral)
                         .padding(.horizontal, 4)
@@ -28,18 +27,5 @@ struct LiveWordsTestView: View {
         .background(EzraTheme.page)
         .navigationTitle("Live words test")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var drafts: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("Draft while I speak", isOn: $test.draftsWhileSpeaking)
-                .accessibilityIdentifier("draft-while-speaking")
-            Text(
-                "While you dictate, the speech model also works on what you have said so far, again and again. The drafts are thrown away, and your text stays the same. This uses more battery, and it is off again each time the app starts."
-            )
-            .font(.footnote)
-            .foregroundStyle(EzraTheme.muted)
-        }
-        .card()
     }
 }

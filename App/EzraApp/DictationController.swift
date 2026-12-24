@@ -150,7 +150,7 @@ final class DictationController {
         let heat = ProcessInfo.processInfo.thermalState
         let processor = DictationProcessor(
             previous: modelIsFree,
-            drafts: withWords || liveWordsTest.draftsWhileSpeaking ? drafts(for: requestId) : nil
+            drafts: withWords ? drafts(for: requestId) : nil
         ) { [weak self] audio in
             guard let self else { throw CancellationError() }
             return try await transcribe(audio)
@@ -255,8 +255,7 @@ final class DictationController {
         } transcribe: { [engine] audio in
             try await engine.transcribe(audio, options: .init(isDraft: true))
         } show: { [weak self] text in
-            // Off the main thread. Also when the keyboard expects no words and `HostSession` drops them, so that the live
-            // words test measures all of the work.
+            // Off the main thread.
             let words = text.map { formatter.format($0) }
             await self?.report(words: words, for: requestId)
         }

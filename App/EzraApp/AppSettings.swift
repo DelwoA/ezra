@@ -65,9 +65,8 @@ final class AppSettings {
     var showsKeyboardTest: Bool {
         didSet { defaults.set(showsKeyboardTest, forKey: Key.showsKeyboardTest) }
     }
-    /// Whether the keyboard gets the words while the user speaks. Off, and no page has a switch for it, because the
-    /// keyboard does not show them yet.
-    private(set) var showsLiveWords: Bool
+    /// Whether the keyboard shows the words while the user speaks. Read when a dictation starts.
+    var showsLiveWords: Bool { didSet { defaults.set(showsLiveWords, forKey: Key.showsLiveWords) } }
     /// What the language model test found last. It holds no dictated text.
     var languageModelReport: String? {
         didSet { defaults.set(languageModelReport, forKey: Key.languageModelReport) }
@@ -104,7 +103,7 @@ final class AppSettings {
         hapticStrength = Self.choice(Key.hapticStrength, in: defaults) ?? .standard
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
         showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
-        showsLiveWords = defaults.bool(forKey: Key.showsLiveWords)
+        showsLiveWords = Self.isOn(Key.showsLiveWords, in: defaults)
         languageModelReport = defaults.string(forKey: Key.languageModelReport)
         clipboard = Self.clipboard(in: defaults)
     }
@@ -119,7 +118,7 @@ final class AppSettings {
         hapticStrength = Self.choice(Key.hapticStrength, in: defaults) ?? .standard
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
         showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
-        showsLiveWords = defaults.bool(forKey: Key.showsLiveWords)
+        showsLiveWords = Self.isOn(Key.showsLiveWords, in: defaults)
         languageModelReport = defaults.string(forKey: Key.languageModelReport)
         clipboard = Self.clipboard(in: defaults)
     }
