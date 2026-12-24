@@ -332,7 +332,8 @@ final class ListeningSheetView: UIView {
         case .animated: rearrange(animated: animated)
         }
         words.isAsking = speech.isShown(elapsed: elapsed, words: live)
-        if let live { words.show(live, isSolid: isWorking, animated: animated) }
+        // The app writes the result before it says that it is done. Until then, the last draft must not come back.
+        if let live, !isInserted { words.show(live, isSolid: isWorking, animated: animated) }
     }
 
     private func show(elapsed: TimeInterval) {
