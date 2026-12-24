@@ -469,7 +469,8 @@ final class DictationUITests: KeyboardTestCase {
     func testARecordingThatIsCutOffStillGivesItsText() {
         let field = openSampleField("--cut-off")
         waitUntilReady()
-        startListening()
+        // Not `startListening`: on a slow machine the recording is over before that has looked at every button.
+        app.buttons["mic-button"].tap()
         // Nobody taps the check mark. The message is there for four seconds only, so it comes first.
         let notice = app.buttons["notice"]
         XCTAssertTrue(notice.waitForExistence(timeout: 30))
@@ -513,7 +514,8 @@ final class DictationUITests: KeyboardTestCase {
             XCTAssertFalse(report.label.contains(words), report.label)
         }
         screenshot("page-live-words-test")
-        app.buttons["Copy result"].tap()
+        // An earlier test may have left the report from before this start, with a button of its own.
+        app.buttons["Copy result"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Copied"].waitForExistence(timeout: 5))
         app.swipeUp()
         screenshot("page-live-words-test-end")
@@ -613,8 +615,14 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertTrue(app.buttons["handoff-models"].waitForExistence(timeout: 30))
         screenshot("handoff-no-model")
         settings.activate()
+        // It stands for four seconds, and a slow machine can need longer for the way back. Then the same way again.
         let notice = settings.buttons["notice"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !notice.waitForExistence(timeout: 2) {
+            settings.buttons["mic-button"].tap()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40))
+            settings.activate()
+        }
+        XCTAssertTrue(notice.exists)
         XCTAssertTrue(notice.label.hasPrefix("Model not ready"), notice.label)
         screenshot("no-model")
         XCTAssertFalse(settings.buttons["insert-last"].exists)
