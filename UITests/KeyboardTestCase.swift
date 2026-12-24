@@ -164,6 +164,19 @@ class KeyboardTestCase: XCTestCase {
         XCTAssertTrue(app.navigationBars["Setup"].waitForExistence(timeout: 5))
     }
 
+    /// A switch on the Customize page.
+    func setSwitch(_ identifier: String, isOn: Bool) {
+        app.launchArguments = ["--demo"]
+        app.launch()
+        app.tabBars.buttons["Customize"].tap()
+        let toggle = app.switches[identifier].firstMatch
+        scroll(to: toggle)
+        XCTAssertTrue(toggle.exists)
+        let value = isOn ? "1" : "0"
+        if toggle.value as? String != value { flip(toggle) }
+        waitForValue(value, of: toggle)
+    }
+
     /// Switches from whatever keyboard iOS shows.
     func showKeyboard(in host: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let mic = host.buttons["mic-button"]

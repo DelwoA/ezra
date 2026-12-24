@@ -320,19 +320,6 @@ final class DictationUITests: KeyboardTestCase {
             line: line)
     }
 
-    /// A switch on the Customize page.
-    private func setSwitch(_ identifier: String, isOn: Bool) {
-        app.launchArguments = ["--demo"]
-        app.launch()
-        app.tabBars.buttons["Customize"].tap()
-        let toggle = app.switches[identifier].firstMatch
-        scroll(to: toggle)
-        XCTAssertTrue(toggle.exists)
-        let value = isOn ? "1" : "0"
-        if toggle.value as? String != value { flip(toggle) }
-        waitForValue(value, of: toggle)
-    }
-
     /// The keyboard is gone after a new start or after scrolling.
     private func openKeyboardAgain(on field: XCUIElement) {
         for _ in 0..<3 where !field.isHittable { app.swipeDown() }
