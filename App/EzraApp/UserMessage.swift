@@ -17,6 +17,11 @@ enum UserMessage {
         }
     }
 
+    /// The recording is saved, and its text cannot be.
+    static var noRoomForText: String {
+        String(localized: "The iPhone is full. Free up some space, then get the text.")
+    }
+
     static func text(for error: any Error) -> String {
         switch error {
         case AudioError.interrupted:

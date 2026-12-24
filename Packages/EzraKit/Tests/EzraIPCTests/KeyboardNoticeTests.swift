@@ -14,7 +14,7 @@ import Testing
         #expect(notice.reason == nil)
     }
 
-    @Test(arguments: [DictationClient.State.failed(.noSpeech), .hostSilent(wasCutOff: true)])
+    @Test(arguments: [DictationClient.State.failed(.noSpeech), .hostSilent])
     mutating func aFailureIsShownOnceAndForFourSeconds(failure: DictationClient.State) {
         notice.follow(.transcribing, now: start)
         notice.follow(failure, now: start)

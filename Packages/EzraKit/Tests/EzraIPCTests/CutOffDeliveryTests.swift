@@ -62,7 +62,7 @@ import Testing
         world.hideKeyboard()
         world.cutOffRecording()
         world.wait(40 * 60)
-        world.host?.deleteFinishedResults(now: world.now)
+        world.host?.cleanUp(now: world.now)
         if !isSameField { world.field = UUID() }
         if isSameProcess { world.showKeyboard() } else { world.restartKeyboard() }
         #expect(world.client.state == .resultWaiting(mayBeInserted: false))
@@ -113,7 +113,7 @@ import Testing
         world.wait(1)
         #expect(world.refresh() == .sessionOff)
         #expect(!world.tapChip())
-        world.host?.deleteFinishedResults(now: world.now)
+        world.host?.cleanUp(now: world.now)
         #expect(try result(id) == nil)
     }
 
@@ -151,42 +151,50 @@ import Testing
         world.wait(3 * 60)
         if isSameProcess { world.showKeyboard() } else { world.restartKeyboard() }
         world.wait(4)
-        #expect(world.refresh() == .hostSilent(wasCutOff: true))
+        #expect(world.refresh() == .soundWaiting)
         // The user opens the app, which goes on where it was.
         world.host?.complete(id, text: "Hello", now: world.now)
         world.refresh()
         #expect(world.document == ["Hello"])
     }
 
-    // Bug: "Open the app for the text" only hides itself, or a tap on it gives the text up, also when iOS refuses to
-    // open the app.
-    @Test(arguments: [true, false])
-    func aTapOnTheMessageOpensTheAppAndKeepsTheText(isRefused: Bool) throws {
+    // Bug: "Get the text" gives the text up, because it looks like a second dictation to the paused app, or because iOS
+    // refuses to open the app.
+    @Test(arguments: [true, false], [true, false])
+    func getTheTextWakesAPausedApp(isRefused: Bool, byMicrophone: Bool) throws {
         let id = try record()
         world.host?.startedTranscribing(id, wasCutOff: true, now: world.now)
         world.setSession(expiresAt: nil)
         world.losesSignals = true
         world.wait(4)
-        let page = try #require(world.refresh().page)
+        #expect(world.refresh() == .soundWaiting)
         world.client.dismissFailure(now: world.now)
-        #expect(world.client.link(to: page) != nil)
-        if isRefused { world.client.handoffFailed(now: world.now) }
-        // The app comes to the front, by the tap or by hand.
+        #expect(world.client.state == .soundWaiting, "typing does not hide it")
+        let action = byMicrophone ? world.tapMic() : world.client.getText(now: world.now)
+        guard case .open = action else { return #expect(Bool(false), "the app has to come to the front") }
+        #expect(world.client.state == .transcribing)
+        if isRefused {
+            world.client.handoffFailed(now: world.now)
+            #expect(world.client.state == .soundWaiting)
+        }
+        // The app comes to the front, by the link or by hand, and goes on where it was.
         world.wait(5)
         world.losesSignals = false
-        world.readIntent()
+        #expect(world.host?.isExpected(handoff: id, now: world.now) == true)
+        #expect(world.openApp() == nil, "its own run has the sound")
         world.host?.complete(id, text: "Hello", now: world.now)
         world.showKeyboard()
         #expect(world.document == ["Hello"])
         #expect(world.client.wasCutOff)
     }
 
-    // Bug: the keyboard sends the user to the app for a text that died with it.
+    // Bug: the keyboard sends the user to the app for a text that died with it, because the iPhone was too full to save
+    // the sound.
     @Test func anAppThatDiesBeforeItReportsTheCutHasNothing() throws {
         _ = try record()
         world.killHost()
         world.wait(4)
-        #expect(world.refresh() == .hostSilent(wasCutOff: false))
+        #expect(world.refresh() == .hostSilent)
     }
 
     @Test func theHostDiesBeforeTheText() throws {
@@ -194,7 +202,7 @@ import Testing
         world.host?.startedTranscribing(id, wasCutOff: true, now: world.now)
         world.killHost()
         world.wait(4)
-        #expect(world.refresh() == .hostSilent(wasCutOff: true))
+        #expect(world.refresh() == .soundWaiting, "the app may only be paused")
         world.launchHost()
         #expect(world.host?.status.wasCutOff == nil, "there is no text to explain")
         world.client.dismissFailure(now: world.now)
@@ -260,9 +268,12 @@ import Testing
             // The keyboard has not seen the text when the user taps X.
             #expect(world.client.cancel(now: world.now))
         } else {
-            world.field = UUID()
-            world.refresh()
+            // A keyboard has died around the insertion, so only the user knows whether the text is there. The first tap
+            // on the microphone says so.
+            world.refresh(crashingAt: .beforeInserting)
             #expect(world.client.wasCutOff)
+            #expect(world.tapMic() == .explain)
+            #expect(world.client.state == .resultWaiting(mayBeInserted: true))
             world.tapMic()
         }
         #expect(isCancelled || !world.client.wasCutOff, "the new dictation is not cut off")

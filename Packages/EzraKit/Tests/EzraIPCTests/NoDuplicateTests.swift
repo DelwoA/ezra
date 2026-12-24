@@ -36,7 +36,10 @@ import Testing
                 case 4, 5: world.tapMic()
                 case 6: world.readIntent()
                 case 7, 8: world.runHost()
-                case 9: if let id = world.requestId { world.host?.startedRecording(id, now: world.now) }
+                case 9:
+                    if let id = world.requestId {
+                        world.host?.startedRecording(id, savesSound: nil, now: world.now)
+                    }
                 case 10, 11:
                     guard world.requestId != nil else { break }
                     dictation += 1
@@ -102,6 +105,110 @@ import Testing
         }
         #expect(
             insertedAnything && showedAnything && insertedACutOne, "a test that never does it proves nothing")
+    }
+
+    /// The same for recordings that outlive the app: it dies at every point, also between the text and its recording,
+    /// starts while its files are closed, fails, and cannot always delete. A recording that is transcribed twice gives
+    /// the same text, so a repeated insertion is a repeated text again.
+    @Test(arguments: 0..<4 as Range<UInt64>)
+    func noSequenceInsertsASavedRecordingTwice(batch: UInt64) throws {
+        var recovered = 0
+        for seed in (batch * 25)..<(batch * 25 + 25) {
+            var random = SplitMix(state: seed)
+            let world = TwoProcesses(isHandoffEnabled: seed % 2 == 0)
+            world.savesSound = true
+            var trace: [Int] = []
+            var thrownAway: Set<String> = []
+            func text(_ id: UUID) -> String { "Text \(id)" }
+            func close(_ isClosed: Bool) {
+                let folder = world.directory.appending(path: "ipc")
+                let receipts =
+                    (try? FileManager.default.contentsOfDirectory(atPath: folder.path + "/receipts"))
+                for file in ["intent.json", "status.json"] + (receipts ?? []).map({ "receipts/" + $0 }) {
+                    try? FileManager.default.setAttributes(
+                        [.posixPermissions: isClosed ? 0 : 0o600],
+                        ofItemAtPath: folder.appending(path: file).path)
+                }
+            }
+            for _ in 0..<80 {
+                let step = Int.random(in: 0..<20, using: &random)
+                trace.append(step)
+                let typed = world.document.count
+                let id = world.requestId
+                switch step {
+                case 0, 1, 2:
+                    world.setSession(expiresAt: world.now + 900)
+                    if world.host == nil { world.launchHost() }
+                    world.showKeyboard()
+                    let holds = world.client.holdsDictation
+                    let isInDoubt = world.client.state == .resultWaiting(mayBeInserted: true)
+                    let isRunning = world.client.state.isInProgress
+                    world.tapMic()
+                    #expect(
+                        !holds || isInDoubt || world.requestId == id,
+                        "seed \(seed), steps \(trace): the microphone replaced a dictation")
+                    guard !isRunning, world.requestId != id else { break }
+                    world.runHost()
+                    guard let id = world.requestId, world.host?.status.requestId == id else { break }
+                    world.sounds.append(id, seconds: 3, at: world.now)
+                    world.host?.startedRecording(id, savesSound: true, now: world.now)
+                case 3, 4: world.killHost()
+                case 5, 6: if case .recover = world.openApp() { recovered += 1 }
+                case 7, 8:
+                    guard let id else { break }
+                    if world.host?.status.phase == .recording {
+                        let wasCutOff = Bool.random(using: &random)
+                        world.host?.startedTranscribing(id, wasCutOff: wasCutOff, now: world.now)
+                    }
+                    guard world.host?.status.phase == .transcribing else { break }
+                    if Bool.random(using: &random) {
+                        world.host?.complete(id, text: text(id), now: world.now)
+                    } else {
+                        // It dies before the recording goes.
+                        let result = ResultRecord(requestId: id, text: text(id), completedAt: world.now)
+                        try world.hostStore.writeResult(result)
+                        world.killHost()
+                    }
+                case 9: if let id { world.host?.fail(id, error: .engineFailed, now: world.now) }
+                case 10: if let id { world.sounds.mark(id, wasTried: Bool.random(using: &random)) }
+                case 11: world.sounds.refusesToDelete.toggle()
+                case 12:
+                    // iOS starts the app before the first unlock.
+                    close(true)
+                    world.killHost()
+                    world.canRecord = false
+                    world.launchHost()
+                    world.killHost()
+                    close(false)
+                case 13: _ = world.client.getText(now: world.now)
+                case 14:
+                    guard let id, Int.random(in: 0..<3, using: &random) == 0 else { break }
+                    if world.client.cancel(now: world.now) { thrownAway.insert(text(id)) }
+                case 15:
+                    guard let id, Int.random(in: 0..<3, using: &random) == 0 else { break }
+                    if world.host?.status.requestId == id {
+                        _ = world.host?.throwAway(id, now: world.now)
+                        thrownAway.insert(text(id))
+                    }
+                case 16: world.restartKeyboard()
+                case 17:
+                    world.refresh(
+                        crashingAt: Bool.random(using: &random) ? .beforeInserting : .afterInserting)
+                case 18: world.runHost()
+                default:
+                    world.wait([0.5, 5, 700, 90_000].randomElement(using: &random)!)
+                    if Int.random(in: 0..<4, using: &random) == 0 { world.field = UUID() }
+                }
+                let isGone = id.map { thrownAway.contains(text($0)) } ?? false
+                world.refresh()
+                guard world.document.count > typed else { continue }
+                #expect(!isGone, "seed \(seed), steps \(trace): what was thrown away came back")
+            }
+            #expect(
+                Set(world.document).count == world.document.count,
+                "seed \(seed), steps \(trace), typed \(world.document)")
+        }
+        #expect(recovered > 20, "a test that never does it proves nothing")
     }
 
     /// Several keyboards deliver and clean up the same results while the host deletes them. This runs on real

@@ -17,7 +17,7 @@ import Testing
         let id = try #require(world.requestId)
         #expect(world.commands == [.start(requestId: id)])
 
-        world.host?.startedRecording(id, now: world.now)
+        world.host?.startedRecording(id, savesSound: nil, now: world.now)
         #expect(world.refresh() == .recording(since: world.now))
 
         #expect(world.tapMic() == .stopped)
@@ -91,7 +91,7 @@ import Testing
         world.showKeyboard()
         world.tapMic()
         world.readIntent()
-        world.host?.startedRecording(world.requestId!, now: world.now)
+        world.host?.startedRecording(world.requestId!, savesSound: nil, now: world.now)
         // The keyboard asks again because it has not looked at the answer yet.
         world.wait(0.5)
         world.runHost()
@@ -108,7 +108,8 @@ import Testing
         let beforeTheAnswer = try #require(try world.hostStore.readStatus())
         world.tapMic()
         world.runHost()
-        world.host?.startedRecording(try #require(world.requestId), now: world.now)
+        world.host?.startedRecording(
+            try #require(world.requestId), savesSound: nil, now: world.now)
         let answer = try #require(world.host?.status)
         try world.hostStore.writeStatus(beforeTheAnswer)
         world.wait(0.45)
@@ -287,7 +288,7 @@ import Testing
         world.wait(3)
         #expect(world.refresh().isInProgress, "three seconds of silence can still be a lost signal")
         world.wait(1)
-        #expect(world.refresh() == .hostSilent(wasCutOff: false))
+        #expect(world.refresh() == .hostSilent)
         guard case .open = world.tapMic() else {
             return #expect(Bool(false), "a new dictation opens the app")
         }
@@ -301,7 +302,7 @@ import Testing
         world.wait(5)
         world.restartKeyboard()
         world.wait(5)
-        #expect(world.refresh() == .hostSilent(wasCutOff: false))
+        #expect(world.refresh() == .hostSilent)
         world.wait(30)
         world.finishRecording()
         world.restartKeyboard()
@@ -543,7 +544,7 @@ import Testing
         if step >= 1 { world.tapMic() }
         if step >= 2 { world.runHost() }
         guard step >= 3, let id = world.requestId else { return }
-        world.host?.startedRecording(id, now: world.now)
+        world.host?.startedRecording(id, savesSound: nil, now: world.now)
         world.say("Draft")
         switch step {
         case 4: world.host?.startedTranscribing(id, now: world.now)
@@ -631,8 +632,8 @@ import Testing
             (.failed(.modelMissing), .models),
             (.failed(.outOfMemory), .models),
             (.failed(.interrupted), nil),
-            (.hostSilent(wasCutOff: true), .setup),
-            (.hostSilent(wasCutOff: false), nil),
+            (.soundWaiting, nil),
+            (.hostSilent, nil),
             (.sessionOff, nil),
         ] as [(DictationClient.State, AppPage?)])
     func aStateLeadsToThePageThatSolvesIt(state: DictationClient.State, page: AppPage?) {

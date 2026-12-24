@@ -243,13 +243,28 @@ final class KeyboardViewController: UIInputViewController {
         guard let client else { return explain() }
         lastInsertion.clear()
         isOpeningRefused = false
-        switch client.tapMic(field: fieldID, now: .now) {
+        carryOut(client.tapMic(field: fieldID, now: .now))
+    }
+
+    private func getText() {
+        guard let client else { return }
+        isOpeningRefused = false
+        carryOut(client.getText(now: .now))
+    }
+
+    private func carryOut(_ action: DictationClient.MicAction) {
+        switch action {
         // The finger felt the button when it landed.
-        case .started, .stopped, .cancelled: break
+        case .started, .stopped, .cancelled, .fetching: break
+        case .insert: insertWaitingResult()
         case .open(let link): open(link)
         case .explain: return explain()
         }
         updateStatus()
+    }
+
+    private func insertWaitingResult() {
+        client?.insertWaitingResult(now: .now, insert: { insertResult($0) })
     }
 
     /// Nothing can be recorded now. The message above the keys says why.
@@ -278,6 +293,8 @@ final class KeyboardViewController: UIInputViewController {
             guard await !HostLauncher.open(link, from: self) else { return stayIfAppIsHere() }
             isOpeningRefused = true
             client?.handoffFailed(now: .now)
+            // Before the message, which the finger feels too. Otherwise it would feel the end of the dictation as well.
+            if let client { status = .dictation(client.state) }
             explain()
         }
     }
@@ -303,8 +320,9 @@ final class KeyboardViewController: UIInputViewController {
     private func perform(_ middle: TopBar.Middle) {
         switch middle {
         case .undo: undo()
-        case .insertLast:
-            client?.insertWaitingResult(now: .now, insert: { insertResult($0) })
+        case .insertLast: insertWaitingResult()
+        // Its own end, because the app may come to the front.
+        case .getText: return getText()
         case .notice(_, _, _, let opensApp):
             let page = message.page
             dismissNotice()
@@ -315,9 +333,10 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Hold to talk
 
-    /// Only while the microphone is on. Anything else first opens the app, and the finger would lose its touch.
+    /// Only while the microphone is on. Anything else first opens the app, and the finger would lose its touch. And only
+    /// if a tap would start a dictation.
     private var canHoldToTalk: Bool {
-        guard let client, client.isSessionLive(now: .now) else { return false }
+        guard let client, client.isSessionLive(now: .now), !client.holdsDictation else { return false }
         return !status.isInProgress
     }
 
@@ -864,14 +883,18 @@ final class KeyboardViewController: UIInputViewController {
         updateSheet()
         let message = message
         sheet?.show(sheetContent, words: client?.words, title: message.title, animated: animatesChanges)
-        topBar.show(status, isLive: client?.isSessionLive(now: .now) ?? false, message: message)
+        topBar.show(
+            status, isLive: client?.isSessionLive(now: .now) ?? false,
+            holdsDictation: client?.holdsDictation ?? false, message: message)
         topBar.show(middle(for: message), animated: animatesChanges)
         // During a dictation, the sheet is in front of them.
         if !status.isInProgress { updateWords() }
 
         // The elapsed time changes ten times a second. Only a new step is worth saying.
         guard previous != status, isOnScreen else { return }
-        if status.isFailure { haptics.play(.failed) }
+        // A recording that waits is no news when the keyboard opens, but it is when a dictation ends like that.
+        let hasJustStopped = status.state == .soundWaiting && previous.isInProgress
+        if status.isFailure || hasJustStopped { haptics.play(.failed) }
         announce()
     }
 
@@ -894,7 +917,7 @@ final class KeyboardViewController: UIInputViewController {
         if case .dictation(.resultWaiting(let mayBeInserted)) = status {
             return .insertLast(mayBeInserted: mayBeInserted)
         }
-        return nil
+        return status.state == .soundWaiting ? .getText : nil
     }
 
     // MARK: Messages
@@ -940,7 +963,8 @@ final class KeyboardViewController: UIInputViewController {
 
     private func announce() {
         // Otherwise the change from the sheet to the keys would cut a failure off.
-        let priority = notice.reason == nil ? UIAccessibilityPriority.default : .high
+        let isUrgent = notice.reason != nil || status.state == .soundWaiting
+        let priority = isUrgent ? UIAccessibilityPriority.high : .default
         UIAccessibility.post(
             notification: .announcement,
             argument: NSAttributedString(

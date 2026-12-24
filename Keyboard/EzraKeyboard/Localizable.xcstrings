@@ -154,6 +154,18 @@
     "Food" : {
 
     },
+    "Get text" : {
+
+    },
+    "Get the text" : {
+
+    },
+    "Get the text of your last dictation" : {
+
+    },
+    "Gets the text of your last dictation" : {
+
+    },
     "Glossary" : {
 
     },
@@ -196,13 +208,13 @@
     "iOS did not let %@ read the last copy. Try again" : {
 
     },
-    "It finishes what you said. A new dictation would replace it." : {
-
-    },
     "It is not signed, so it cannot reach the app." : {
 
     },
     "It may already be in your text. Check before you insert it." : {
+
+    },
+    "It may already be in your text. Insert it again, or tap the microphone again to dictate." : {
 
     },
     "It starts recording. Swipe back and keep speaking." : {
@@ -352,6 +364,9 @@
     "Symbols" : {
 
     },
+    "Tap Get the text, and %@ writes it." : {
+
+    },
     "Tap the microphone to go on." : {
 
     },
@@ -368,6 +383,9 @@
 
     },
     "Text is ready" : {
+
+    },
+    "The app writes it from the saved recording" : {
 
     },
     "The clipboard needs Full Access." : {
@@ -448,6 +466,15 @@
 
     },
     "What you said before that is in your text. Tap the microphone to go on." : {
+
+    },
+    "What you said is saved" : {
+
+    },
+    "What you said is saved there." : {
+
+    },
+    "Your last text still waits" : {
 
     },
     "call" : {

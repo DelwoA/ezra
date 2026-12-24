@@ -60,7 +60,7 @@ public struct KeyboardNotice: Equatable, Sendable {
             hasReachedLimit = false
             hasStoppedEarly = false
             if state != lastState { show(.failure, now: now) }
-        case .ready, .sessionOff, .needsSetup, .resultWaiting, nil:
+        case .ready, .sessionOff, .needsSetup, .resultWaiting, .soundWaiting, nil:
             // The user dealt with it, for example by typing.
             if reason == .failure { reason = nil }
             // Text that still waits is more important than the reason why it is short.

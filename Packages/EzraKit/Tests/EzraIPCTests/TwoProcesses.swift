@@ -24,6 +24,10 @@ final class TwoProcesses {
     /// Whether the app gives the keyboard the words while the user speaks.
     var offersWords = true
     var losesSignals = false
+    /// The recordings that the app keeps. They outlive it.
+    let sounds = TestSounds()
+    /// Whether the app keeps one of each dictation. Not in the tests from before it did.
+    var savesSound = false
     /// What the user chose in the app.
     var options = KeyboardOptions()
     private(set) var commands: [HostSession.Command] = []
@@ -68,7 +72,22 @@ final class TwoProcesses {
 
     /// A new process of the app, which has not come to the screen yet.
     func startHost() {
-        host = HostSession(store: hostStore, now: now, post: { _ in })
+        host = HostSession(store: hostStore, sounds: sounds, now: now, post: { _ in })
+    }
+
+    /// The user brings the app to the front, launched or not, and it does what is left to do. Returns what that is.
+    @discardableResult
+    func openApp() -> HostSession.Command? {
+        if host == nil { startHost() }
+        canRecord = true
+        host?.publish(canRecord: true, sessionExpiresAt: nil, now: now)
+        host?.cleanUp(now: now)
+        let count = commands.count
+        readIntent()
+        if commands.count == count, let command = host?.recoverSavedSound(isAsked: false, now: now) {
+            commands.append(command)
+        }
+        return commands.count > count ? commands.last : nil
     }
 
     /// The session starts or ends while the app is in the background.
@@ -179,7 +198,8 @@ final class TwoProcesses {
     func startRecording() {
         tapMic()
         runHost()
-        host?.startedRecording(requestId!, now: now)
+        if savesSound { sounds.append(requestId!, seconds: 3, at: now) }
+        host?.startedRecording(requestId!, savesSound: savesSound ? true : nil, now: now)
         refresh()
     }
 
@@ -200,6 +220,48 @@ final class TwoProcesses {
         host?.startedTranscribing(requestId!, wasCutOff: true, now: now)
         setSession(expiresAt: nil)
         host?.complete(requestId!, text: text, now: now)
+    }
+}
+
+/// The files with the recordings, on a disk that goes wrong when the test wants it.
+final class TestSounds: SavedSounds {
+    struct Refused: Error {}
+
+    private(set) var files: [UUID: SavedSound] = [:]
+    var cannotBeListed = false
+    var refusesToDelete = false
+    /// Called before a recording goes.
+    var willDelete: (UUID) -> Void = { _ in }
+
+    /// The app hears more.
+    func append(_ id: UUID, seconds: TimeInterval, at date: Date) {
+        put(id, seconds: (files[id]?.duration ?? 0) + seconds, at: date)
+    }
+
+    func put(_ id: UUID, seconds: TimeInterval, at date: Date, wasTried: Bool = false) {
+        files[id] = SavedSound(requestId: id, changedAt: date, duration: seconds, wasTried: wasTried)
+    }
+
+    /// The app starts to write the text, or has an outcome.
+    func mark(_ id: UUID, wasTried: Bool) {
+        guard let file = files[id] else { return }
+        put(id, seconds: file.duration, at: file.changedAt, wasTried: wasTried)
+    }
+
+    func all() throws -> [SavedSound] {
+        if cannotBeListed { throw Refused() }
+        return files.values.sorted { $0.changedAt < $1.changedAt }
+    }
+
+    func delete(_ requestId: UUID) throws {
+        if refusesToDelete { throw Refused() }
+        if files[requestId] != nil { willDelete(requestId) }
+        files[requestId] = nil
+    }
+
+    func setDate(_ date: Date, of requestId: UUID) throws {
+        guard let file = files[requestId] else { return }
+        put(requestId, seconds: file.duration, at: date, wasTried: file.wasTried)
     }
 }
 

@@ -28,6 +28,10 @@ public struct HostStore: Sendable {
         try files.write(result, to: files.result(result.requestId))
     }
 
+    public func readResult(_ requestId: UUID) throws -> ResultRecord? {
+        try files.read(ResultRecord.self, at: files.result(requestId))
+    }
+
     public func deleteResult(_ requestId: UUID) throws {
         try files.delete(files.result(requestId))
     }
@@ -40,10 +44,13 @@ public struct HostStore: Sendable {
     /// version. One file that cannot be read does not keep the others.
     ///
     /// A result that is kept for a day goes at once when nobody can insert it any more.
-    public func deleteFinishedResults(now: Date) throws {
+    ///
+    /// - Parameter saved: the requests whose recording is still there. Without its result, a recording would become the
+    ///   same text again.
+    public func deleteFinishedResults(now: Date, except saved: Set<UUID> = []) throws {
         // Nil while iOS keeps the files closed. Then nobody knows what the user wants, and everything stays.
         let intent = (try? readIntent()) ?? nil
-        for id in try files.requestIds(in: files.results) {
+        for id in try files.requestIds(in: files.results) where !saved.contains(id) {
             let result: ResultRecord?
             do {
                 result = try files.read(ResultRecord.self, at: files.result(id))
@@ -53,7 +60,7 @@ public struct HostStore: Sendable {
                 // After a restart iOS keeps files closed until the first unlock. Try again later.
                 continue
             }
-            let receipt = (try? files.read(ReceiptRecord.self, at: files.receipt(id))) ?? nil
+            let receipt = (try? readReceipt(id)) ?? nil
             let isWanted = intent.map { $0.requestId == id && $0.desired != .cancel } ?? true
             let isUseless = result?.keepUntil != nil && !isWanted
             if receipt?.deliveredAt != nil || isUseless || result?.isExpired(at: now) ?? true {
@@ -72,6 +79,10 @@ public struct HostStore: Sendable {
 
     public func readIntent() throws -> IntentRecord? {
         try files.read(IntentRecord.self, at: files.intent)
+    }
+
+    public func readReceipt(_ requestId: UUID) throws -> ReceiptRecord? {
+        try files.read(ReceiptRecord.self, at: files.receipt(requestId))
     }
 
     public func readKeyboardSeen() throws -> KeyboardSeenRecord? {

@@ -5,12 +5,16 @@ import EzraInference
 import Foundation
 import Observation
 
-/// One dictation: record, transcribe, report. Only the keyboard starts one.
+/// One dictation: record, transcribe, report. Only the keyboard starts one. Also writes the text of a recording that an
+/// earlier run has left behind.
 @Observable
 final class DictationController {
     /// What the keyboard needs to know about its request.
     enum Report {
-        case recording
+        /// `saved` is how much of the recording is in its file.
+        case recording(saved: SoundWriter.Extent)
+        /// How much of it is there now. On a full iPhone, the rest is only in memory.
+        case saved(SoundWriter.Extent)
         case level(Float)
         /// What was said so far, or nil if there will be no more words in this dictation. It can come after the end.
         case words(String?)
@@ -33,10 +37,23 @@ final class DictationController {
         case microphoneDenied
     }
 
+    private struct Recovery {
+        var done = Duration.zero
+        var total = Duration.zero
+    }
+
+    /// One piece of a recording, after it was saved.
+    nonisolated private struct Heard: Sendable {
+        let update: RecordingUpdate
+        let saved: SoundWriter.Extent
+    }
+
     private(set) var phase = Phase.idle
     /// The latest one, also after it ended.
     private(set) var requestId: UUID?
     private(set) var elapsed = Duration.zero
+    /// How much of a saved recording is a text already. Nil for a dictation that was recorded just now.
+    private var recovery: Recovery?
 
     @ObservationIgnored private let recorder: DictationRecorder
     @ObservationIgnored private let engine: any SpeechEngine
@@ -45,6 +62,7 @@ final class DictationController {
     @ObservationIgnored private let glossary: GlossaryLibrary
     @ObservationIgnored private let session: SessionController
     @ObservationIgnored private let liveWordsTest: LiveWordsTest
+    @ObservationIgnored private let sounds: SoundFolder
     @ObservationIgnored var onReport: ((UUID, Report) -> Void)?
     private var work: Task<Void, Never>?
     /// After X, the model can still be busy with a dictation that is over. The next one records at once, and waits for
@@ -65,7 +83,8 @@ final class DictationController {
 
     init(
         session: SessionController, engine: any SpeechEngine, settings: AppSettings, library: ModelLibrary,
-        glossary: GlossaryLibrary, liveWordsTest: LiveWordsTest, needsMicrophone: Bool = true
+        glossary: GlossaryLibrary, liveWordsTest: LiveWordsTest, sounds: SoundFolder,
+        needsMicrophone: Bool = true
     ) {
         recorder = DictationRecorder(
             source: session.source, maximumDuration: .seconds(DictationLimit.duration))
@@ -75,6 +94,7 @@ final class DictationController {
         self.library = library
         self.glossary = glossary
         self.liveWordsTest = liveWordsTest
+        self.sounds = sounds
         self.needsMicrophone = needsMicrophone
         needsModel = !(engine is FakeSpeechEngine)
     }
@@ -82,10 +102,45 @@ final class DictationController {
     /// From the request until its text is ready, or it failed or was cancelled.
     var isRunning: Bool { work != nil }
 
+    /// The latest dictation is a saved recording and not a new one.
+    var isRecovery: Bool { recovery != nil }
+
+    /// How much of it is a text already, from 0 to 1.
+    var recovered: Double {
+        guard let recovery, recovery.total > .zero else { return 0 }
+        return min(recovery.done / recovery.total, 1)
+    }
+
     /// The latest request wins, so a running dictation is discarded.
     ///
     /// - Parameter withWords: whether the keyboard was told to expect words.
     func start(_ newRequestId: UUID, withWords: Bool) {
+        begin(newRequestId) { await self.run(for: newRequestId, withWords: withWords) }
+    }
+
+    /// Whether the text of a saved recording can be written, now or once the model is loaded. Not while iOS prepares it
+    /// for minutes: nothing should wait for that, and whoever wants the text asks again when `hasUsableModel` changes.
+    var canRecover: Bool { !needsModel || library.hasUsableModel }
+
+    /// Writes the text of a saved recording. Needs no microphone. A run of the same request that is still busy, as after
+    /// iOS has paused the app, ends first.
+    func recover(_ requestId: UUID) {
+        begin(requestId) { await self.writeText(of: requestId) }
+        // At once, so that nobody sees a microphone that starts.
+        recovery = Recovery()
+        phase = .transcribing
+    }
+
+    /// As after every request that opened the app: the work goes on after the swipe back, and the rest can be said as a new
+    /// dictation at once.
+    func startSessionForRecovery() {
+        guard isRecovery, isRunning, canRecover, isActive, settings.sessionTimeout != .off,
+            !needsMicrophone || MicrophoneSource.permission == .granted
+        else { return }
+        session.start()
+    }
+
+    private func begin(_ newRequestId: UUID, _ run: @escaping () async -> Void) {
         work?.cancel()
         // Set now and not when the work starts, so that a stop or cancel that follows at once is not lost.
         requestId = newRequestId
@@ -93,10 +148,11 @@ final class DictationController {
         // Nobody should see how the previous one ended.
         phase = .idle
         elapsed = .zero
+        recovery = nil
         let previous = work
         let next = Task {
             await previous?.value
-            await run(for: newRequestId, withWords: withWords)
+            await run()
         }
         work = next
         Task {
@@ -169,8 +225,11 @@ final class DictationController {
         }
         do {
             try session.beginUse()
-            let recorded = try await record(into: processor, cost: cost, report: report)
+            let sound = sounds.writer(for: requestId)
+            let recorded = try await record(into: processor, sound: sound, cost: cost, report: report)
             recording = recorded
+            // The last pieces may not have come that far.
+            report(.saved(sound.extent))
             cost.recordingEnded()
             // The full time for the text. People tap Stop and swipe back at once, and after a call there is no microphone
             // that keeps the app going.
@@ -184,7 +243,7 @@ final class DictationController {
             addToLiveWordsTest(
                 processor, cost: cost, recorded: recorded.duration, textAfterTick: dictation.latency,
                 heatBefore: heat)
-        } catch is CancellationError {
+        } catch is CancellationError where Task.isCancelled {
             phase = .idle
             report(.cancelled)
         } catch {
@@ -202,29 +261,104 @@ final class DictationController {
         }
     }
 
+    /// Everything here that touches the disk runs on the task that records: not in the tap of the microphone, and not on
+    /// the main actor.
     private func record(
-        into processor: DictationProcessor, cost: DictationCostRecorder, report: @escaping (Report) -> Void
+        into processor: DictationProcessor, sound: SoundWriter, cost: DictationCostRecorder,
+        report: @escaping (Report) -> Void
     ) async throws -> Recording {
         // A stream instead of a task for each update, so that updates stay in order.
-        let (updates, continuation) = AsyncStream.makeStream(of: RecordingUpdate.self)
+        let (updates, continuation) = AsyncStream.makeStream(of: Heard.self)
         let display = Task {
-            for await update in updates {
+            var lastSaved: SoundWriter.Extent?
+            for await heard in updates {
                 // The user stopped while the microphone was still starting, when there was nothing to stop.
                 if isStopRequested { recorder.stop() }
-                if elapsed == .zero { report(.recording) }
-                elapsed = update.duration
-                if let level = update.level { report(.level(level)) }
+                if lastSaved == nil {
+                    report(.recording(saved: heard.saved))
+                } else if heard.saved != lastSaved {
+                    report(.saved(heard.saved))
+                }
+                lastSaved = heard.saved
+                elapsed = heard.update.duration
+                if let level = heard.update.level { report(.level(level)) }
             }
         }
         defer {
+            sound.close()
             continuation.finish()
             display.cancel()
         }
         return try await recorder.record {
+            // First, so that nobody sees or hears of a sound that is not safe. A full iPhone changes nothing for the
+            // text of a dictation that comes to its end.
+            sound.append($0.samples)
             processor.append($0.samples)
             cost.heard(recorded: $0.duration)
-            continuation.yield($0)
+            continuation.yield(Heard(update: $0, saved: sound.extent))
         }
+    }
+
+    // MARK: Saved recordings
+
+    private func writeText(of requestId: UUID) async {
+        let report = { [onReport] (report: Report) -> Void in
+            onReport?(requestId, report)
+        }
+        guard !Task.isCancelled else { return report(.cancelled) }
+        guard canRecover else {
+            phase = .modelMissing
+            return report(.failed(.modelMissing))
+        }
+        phase = .transcribing
+        // People go back at once, and there may be no session.
+        takeBackgroundTime("transcription")
+        let processor = DictationProcessor(previous: modelIsFree) { [weak self] audio in
+            guard let self else { throw CancellationError() }
+            let transcript = try await transcribe(audio)
+            // The model can come back to a run that is over, while the next one is counting.
+            try Task.checkCancellation()
+            await advance(by: audio.duration)
+            return transcript
+        }
+        modelIsFree = processor.modelIsFree
+        defer {
+            processor.cancel()
+            // After every outcome. Only an app that ends in the middle leaves it there.
+            try? sounds.removeMark(of: requestId)
+            endBackgroundTime()
+        }
+        do {
+            // Before the mark: a model that ends the app is not the recording's fault.
+            if needsModel { try await library.waitUntilReady() }
+            try Task.checkCancellation()
+            try sounds.markAsTried(requestId)
+            let sound = try await Task.detached { [sounds] in try sounds.samples(of: requestId) }.value
+            try Task.checkCancellation()
+            recovery = Recovery(total: sound.duration)
+            await Task.detached { processor.append(sound.samples) }.value
+            let dictation = try await processor.finish(formatter: formatter)
+            phase = .finished(.stopped)
+            report(.finished(text: dictation.text))
+        } catch is CancellationError where Task.isCancelled {
+            phase = .idle
+            report(.cancelled)
+        } catch SpeechEngineError.notPrepared {
+            phase = .modelMissing
+            report(.failed(.modelMissing))
+        } catch  where ModelStorage.isOutOfSpace(error) {
+            phase = .failed(message: UserMessage.noRoomForText)
+            report(.failed(UserMessage.failure(for: error)))
+        } catch {
+            phase = .failed(message: UserMessage.text(for: error))
+            report(.failed(UserMessage.failure(for: error)))
+        }
+    }
+
+    private func advance(by duration: Duration) {
+        recovery?.done += duration
+        // The session would end after its usual time, although the app still works.
+        session.extend()
     }
 
     /// Transcribes one chunk, often while the user is in another app. iOS may refuse the Neural Engine there.

@@ -37,7 +37,7 @@ import Testing
         world.runHost()
         world.refresh()
         #expect(world.client.words == "", "the sheet has to know its layout before the first word")
-        world.host?.startedRecording(world.requestId!, now: world.now)
+        world.host?.startedRecording(world.requestId!, savesSound: nil, now: world.now)
         for words in ["one", "one two", "won too three"] {
             world.say(words)
             world.refresh()
@@ -77,7 +77,7 @@ import Testing
         world.say(nil)
         world.refresh()
         #expect(world.client.words == nil)
-        world.host?.startedRecording(world.requestId!, now: world.now)
+        world.host?.startedRecording(world.requestId!, savesSound: nil, now: world.now)
         world.refresh()
         #expect(world.client.words == nil, "the sheet would keep an empty space for them")
     }
@@ -139,7 +139,7 @@ import Testing
         case .cancelled:
             world.client.cancel(now: world.now)
             world.runHost()
-        case .closedInTheApp: world.host?.cancelled(id, now: world.now)
+        case .closedInTheApp: _ = world.host?.throwAway(id, now: world.now)
         case .failed: world.host?.fail(id, error: .interrupted, now: world.now)
         case .noMoreWords: world.say(nil)
         case .replaced:
@@ -240,7 +240,7 @@ import Testing
         world.tapMic()
         #expect(world.client.words == nil, "the host still says that the old one is being recorded")
         world.runHost()
-        world.host?.startedRecording(world.requestId!, now: world.now)
+        world.host?.startedRecording(world.requestId!, savesSound: nil, now: world.now)
         world.client.finish(now: world.now)
         world.runHost()
         world.host?.startedTranscribing(world.requestId!, now: world.now)
@@ -304,7 +304,7 @@ import Testing
             world.refresh()
             #expect(!world.tapChip())
         }
-        #expect(world.client.state == .hostSilent(wasCutOff: false))
+        #expect(world.client.state == .hostSilent)
         world.restartKeyboard()
         #expect(!world.tapChip())
         world.launchHost()
