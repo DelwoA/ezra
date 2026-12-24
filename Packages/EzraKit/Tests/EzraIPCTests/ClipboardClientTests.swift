@@ -109,16 +109,18 @@ private typealias Occasion = ClipboardClient.Occasion
             "com.agilebits.onepassword",
         ])
     func aMarkedCopyIsNeverRead(type: String) async {
-        let world = await ClipboardWorld.on()
-        world.copy("hidden", types: ["public.utf8-plain-text", type])
         for occasion in Occasion.allCases {
+            // A world of its own, because the first look settles it for all later ones.
+            let world = await ClipboardWorld.on()
+            world.copy("hidden", types: ["public.utf8-plain-text", type])
             #expect(await !world.look(occasion))
             #expect(await world.keyboard.note == .secret)
+            #expect(await !world.look(.asked))
+            await world.restartPhone()
+            #expect(await !world.look(.asked))
+            #expect(world.reads == 0)
+            #expect(world.files.isEmpty)
         }
-        await world.restartPhone()
-        #expect(await !world.look(.asked))
-        #expect(world.reads == 0)
-        #expect(world.files.isEmpty)
     }
 
     /// Catches a text for the user that promises more than the code can do. Most password apps set no mark, and in
