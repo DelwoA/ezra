@@ -15,6 +15,7 @@ This document defines how Ezra behaves for the person using it. The [architectur
 | QWERTY | Three layers, shift, repeat delete, globe, two halves with the phone on its side | Autocorrect, swipe typing |
 | Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one | Learning from the user, other languages |
 | Emoji | All that this iOS can draw, the last ones used, skin tones | Search, two people with two skin tones |
+| Clipboard | What was copied, kept for 24 hours, as cards or as a list. A tap types one, and holding one pins or deletes it. New copies join by themselves once iOS does not ask. Off until the user turns it on | Pictures, search |
 | Session | 1 minute since last use, 60-minute cap, Live Activity | Action Button shortcut |
 
 ## The app and the keyboard
@@ -25,19 +26,19 @@ The keyboard is the product. The app sets it up and holds the models, and has no
 |---|---|
 | Home (opens first) | One line that says whether dictation works. If something is missing, one row names the first thing and has a button for it. Below it, a field to try the keyboard, and four small ticks: Model, Mic, Keyboard, Full Access |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
-| Customize | Colours, filler words, the glossary, a switch for [split keys](#split-keys), haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
+| Customize | Colours, live words, filler words, the glossary, the [clipboard history](#clipboard), a switch for [split keys](#split-keys), haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the introduction once more, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
 
 Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the home page shows only the field with two lines, because the title and the keyboard leave less than 100 points between them.
 
 ## Keyboard views
 
-The extension is UIKit only. It shows the keys, or in their place the emoji or the listening sheet. All of them lie on one deep grey surface, described under [Look](#look).
+The extension is UIKit only. It shows the keys, or in their place the emoji, the clipboard or the listening sheet. All of them lie on one deep grey surface, described under [Look](#look).
 
 ### Keys (default)
 
 ```
 +------------------------------------------------+
-|  ...    "tomor" |  tomorrow  |  and      (mic) |
+| [clip]  "tomor" |  tomorrow  |  and      (mic) |
 |  q   w   e   r   t   y   u   i   o   p         |
 |    a   s   d   f   g   h   j   k   l           |
 | [shift]  z   x   c   v   b   n   m   [delete]  |
@@ -55,11 +56,10 @@ The extension is UIKit only. It shows the keys, or in their place the emoji or t
 - Two quick spaces after a word type a full stop and a space.
 - Return is orange where it sends, searches, goes somewhere or is done.
 - Not in v1: automatic capitals while typing.
-- The bar above the keys has a small button on the left and the orange microphone on the right. Neither ever moves. Between them are three [suggested words](#suggested-words). When there is a reason, Undo or a waiting dictation takes the first place, or one short message takes all three.
+- The bar above the keys has the button of the [clipboard](#clipboard) on the left and the orange microphone on the right. Neither ever moves. Between them are three [suggested words](#suggested-words). When there is a reason, Undo or a waiting dictation takes the first place, or one short message takes all three.
 - A green dot on the microphone means that a session is running, so a dictation starts at once and without opening the app.
 - iOS leaves out its own microphone key below the keyboard, because the keyboard says that it has one (`hasDictationKey`). It does so also without Full Access, when Ezra's microphone can only say what is missing.
-- The button on the left shows two shortcuts into the app: its settings and the glossary. X closes them, and so does the next key. The shortcuts are there only while the keyboard may open the app, so not without Full Access and not with the handoff turned off.
-- With "Show the keyboard test" on in Customize, the same button also offers Test. The two shortcuts then show only their symbols, so that every button stays at least 44 points wide on a screen of 320 points. See [Keyboard test](#keyboard-test).
+- The ways into the app and the keyboard test are not in the bar. They are behind the "…" at the top of the clipboard.
 - The space bar shows the keyboard's name, except where there are [two of them](#split-keys). VoiceOver says "space".
 - The keys must work without Full Access and without a model. App Review guideline 4.4.1 requires this.
 - The globe key appears when `needsInputModeSwitchKey` is true.
@@ -89,11 +89,11 @@ With the phone on its side, the letters, numbers and symbols stand in two halves
 
 ### Holding a key
 
-The Row is one straight bar of items above the held key. `HoldMenu` in `EzraFormatting` decides where it is and what each step of the finger means, and `HoldRowView` draws it. The keyboard has one, and every key that opens a menu uses it.
+The Row is one straight bar of items above the held key. `HoldMenu` in `EzraFormatting` decides where it is and what each step of the finger means, and `HoldRowView` draws it. The keyboard has one, and every key that opens a menu uses it. An item can also be a word with a symbol, as over a card of the [clipboard](#clipboard): then nothing is chosen at first, and letting go without a slide leaves the bar open.
 
 - It opens after 0.35 seconds, inside the keyboard. The rest of the keyboard goes to half its strength.
 - Sliding moves the highlight. Only the sideways position counts, because the finger is on its key, below the bar. Letting go chooses.
-- More than one item past an end of the bar, or more than 96 points above or below its middle, nothing is highlighted. Letting go there chooses nothing, and coming back highlights again.
+- More than one item past an end of the bar, or more than 96 points above or below its middle, nothing is highlighted. A finger that landed low on a card may go 24 points lower than where it landed. Letting go there chooses nothing, and coming back highlights again.
 - **Letters:** a, c, e, i, l, n, o, s, u, y and z have accents. The plain letter is above the finger and highlighted from the start, so holding a letter and letting go types it once. The accents keep one order, and near the left and right edge the plain letter moves instead. Capitals follow shift, which then ends as after any letter. ß stays ß, because its capital would be two letters. Any other letter is typed when the finger lifts, however long that takes.
 - **123:** full stop, comma, question mark, exclamation mark, @, hyphen and apostrophe. Nothing is highlighted until the finger moves by 9 points. Sliding to a symbol and letting go types it, and the letters stay. Letting go without a slide leaves the bar open: a tap on a symbol types it, and a tap beside the bar closes it. A short tap on 123 still shows the numbers.
 - **Fast typing:** if a letter is held so long that its bar opens, the next finger on the keys first types what is highlighted, and then its own key.
@@ -126,6 +126,50 @@ The Row is one straight bar of items above the held key. `HoldMenu` in `EzraForm
 - The globe is not here. ABC leads back to it.
 - When the phone turns, the panel stays at its group. When the keyboard goes or a dictation starts, the panel closes.
 
+### Clipboard
+
+```
++------------------------------------------------+
+|  Clipboard                     [delete]  [...] |
+|  +------------+ +------------+ +------------+  |
+|  | the start  | | another    | | a link     |  |
+|  | of a copy  | | copy       | |            |  |
+|  | Just now   | | 4 min      | | 2 hr    [1]|  |
+|  +------------+ +------------+ +------------+  |
+|  more cards, which scroll up and down          |
+| [ABC]  Kept for 24 hours     [return] [delete] |
++------------------------------------------------+
+```
+
+A tap on the clipboard button puts what was copied in place of the keys and of the bar above them. ABC leads back. `ClipboardKeeper` in `EzraIPC` decides when the keyboard looks at iOS's clipboard and what the panel shows, `ClipboardClient` what may be read and kept, and `ClipboardView` draws it.
+
+- **One tap types a card** at the cursor, and the panel stays for the next one. Nothing is copied again, and nobody has to choose Paste. Each tapped card gets a number, which says in which order the texts went in. The line below counts them.
+- **Fits in:** in a field for sentences, a copy gets the spaces it needs around it. Elsewhere, such as in a field for a web address or a code, it goes in as it was copied. Its letters never change. Where Return would send or search, a line break in a copy becomes a space.
+- **Undo** is in the bar after ABC. It takes back the last card, if the text around it is unchanged. A copy of more than 2,000 characters has no Undo, because the keyboard can only delete one character after the other.
+- **Cards** are the pinned ones first, then the others, each with the newest first. Three are beside each other, and four or more with the phone on its side. Each shows up to three lines and how old it is, longer texts also how many words they have if the line has room for it, and links a small symbol. With the accessibility text sizes there is one card in each row.
+- **As a list,** if the user has chosen that in the app, each copy has a row as wide as the keyboard, also with the phone on its side: two longer lines of text, and beside them how old it is and how many words it has. Three rows fit upright. The number of a tapped row takes the place of its words. The panel changes as soon as the choice reaches the keyboard. With the accessibility text sizes a row looks like a card, because beside the facts there would be no room for the text.
+- **Holding a card** opens the [Row](#holding-a-key) above the finger with Pin, or Unpin, and Delete. Slide to one and let go, or let go and then tap it. A tap beside the bar closes it, and a finger that starts to scroll opens nothing. The held card stays as it is and everything else goes to half its strength, because the finger covers the card and the user has to see which one it is.
+- **A pinned card** has a small orange pin and the word Pinned where the others say how old they are. It has no time. The keyboard keeps at most 20, and says on the line below when one more does not fit. An unpinned card is the newest of the others, and its time starts again.
+- **What is added:** opening the clipboard adds the last text or link that was copied. The keyboard also looks for a newer copy once a second, from the moment it comes on the screen until it goes, but not behind the listening sheet. While iOS may ask, it only offers the copy, on the line below the cards: "New copy. Add it". Once a read has shown that iOS does not ask any more, new copies join by themselves, also with the clipboard closed. While the history is off, it does not look at all.
+- **The sign:** when a copy has joined by itself, the symbol of the clipboard button is filled for a second. If something else is in place of the bar then, such as the emoji, it is filled as soon as the bar is back. In the open clipboard, the new card is the sign.
+- **Nothing moves under a finger.** While a finger is on the cards or the Row is open, a new or erased copy waits until it has gone. Otherwise the user would tap or delete another card than the one he aimed at.
+- **In a private field** nothing joins by itself: one that says it is for a password, a code or a card. The copy is offered instead. Most fields do not say what they are for, so no text promises this.
+- **iOS asks** before the keyboard may read what was copied in another app. The question comes over the panel, and the cards that are there already can be used right after it. A second tap never brings the question twice. If a read took so long that iOS probably asked, the line offers the page that says how to stop it.
+- **What is not added** is said on the same line: a copy marked as secret, one that is too long (more than 30,000 bytes), and anything but text and links. So is a copy that iOS refused or that could not be saved, and a tap then tries again.
+- **24 hours, 50 copies,** and 20 pinned ones. The user can choose 1 hour or 7 days instead, and the line below the cards says which. While the keyboard is on the screen, a copy goes at the moment it is due. Otherwise it goes the next time the keyboard or the app is opened. Without Full Access, only the app can erase it.
+- **At the top** are a button that deletes everything that is not pinned, after one more tap on Delete, and the "…". If there are pinned copies, the question is "Delete all but pinned?", and with nothing else left the button is gone. The "…" opens the ways into the app: its settings and the glossary. With "Show the keyboard test" on in Customize, it also has Test, and the other two show only their symbols, so that every button stays at least 44 points wide on a screen of 320 points. See [Keyboard test](#keyboard-test).
+- **The "…" is also there while the history is off.** Without Full Access it is not, because iOS then does not let the keyboard open the app, and nothing behind it could work.
+- When the keyboard goes, a dictation starts or the user opens a page of the app, the panel closes. When the phone turns, it stays.
+
+| Instead of cards | When | What the user can do |
+|---|---|---|
+| "Nothing here yet." | The history is on and empty | "Copy something while this keyboard is open, or just before you open it." |
+| "Clipboard history is off." | From the start, until the user turns it on | One button opens the page with the switch. It does not turn anything on by itself |
+| "The clipboard needs Full Access." | Full Access is off | The way through Settings, in words |
+| "The history cannot be read now." | For example while the iPhone is locked | Unlock it |
+
+**The page in the app** (Customize, Clipboard) says what is kept before the user can turn it on, and that most passwords are kept like any other text, because apps on iPhone rarely mark them. It has the switch, cards or list, how long copies stay, Clear all, and the way to stop iOS from asking. Turning the history off erases it with the pinned copies, after a question. So does Clear all. A shorter time erases what is older, also after a question. The page never shows a copy and does not say how many there are, because the app never opens them.
+
 ### Suggested words
 
 The middle of the bar has three places, always equally wide, with a thin line between them. Nothing moves when the words change: the new ones fade in where the old ones were. `WordSuggester` in `EzraFormatting` decides which words stand there, `SuggestedWord` what a tap does to the text, and `WordRow` draws them.
@@ -143,7 +187,7 @@ The middle of the bar has three places, always equally wide, with a thin line be
 - **Nothing corrects itself.** The space bar types a space. A word that was typed stays as it is until the user taps another one.
 - **No words** while text is selected or the cursor is inside a word. The places stay empty then, and do not move.
 - **Fields that ask for no help** get none, and the bar is empty as before: autocorrection or spell checking off, web and e-mail addresses, numbers, user names, passwords and codes. Undo then stands alone in the middle.
-- **Priority:** a message covers all three places for its four seconds. Undo and a waiting dictation need only the first, with one word: "Undo", "Insert", or "Again?" if the text may already be there. The shortcuts cover everything until they close.
+- **Priority:** a message covers all three places for its four seconds. Undo and a waiting dictation need only the first, with one word: "Undo", "Insert", or "Again?" if the text may already be there.
 - **Capitals** follow shift, caps lock, what was typed, and the start of a sentence, unless the field switches capitals off. "Monday", "iPhone" and "I'm" keep their form.
 
 **Where the words come from.** The keyboard has two lists, made by `scripts/update-words.py` from English sentences of Tatoeba: 22,704 words with how common each is, and which words usually follow one or two others. They decide the order, so a rare word never stands in front of a common one. iOS's spelling checker (`UITextChecker`) is asked only about letters that the list does not know. Its order is no help, because it returns completions by the alphabet. Names from the contacts and the user's text replacements come from iOS too (`UILexicon`), which gives them to every keyboard. Swear words are known, so they are not called wrong, but never offered.
@@ -156,27 +200,44 @@ Nothing that is typed is kept, logged or learned. All of this works the same wit
 
 ```
 +------------------------------------------------+
-| [globe]                                        |
+|  write a function that parses the date and     |
+|  returns nothing when the text is empty        |
 |                                                |
-|         orange waveform, with a soft light     |
 |                                                |
-|                     0:07                       |
-|  (X)             Listening…               (✓)  |
+|  (X)         ||||||||||||||||||||         (✓)  |
+|                0:07  Listening…                |
 +------------------------------------------------+
 ```
 
+- What the user has said so far stands above the buttons, with an orange waveform between them. See [Live words](#live-words). Without words, a large waveform takes their place, and the time stands above "Listening…".
 - It takes the place of the whole keyboard exactly as long as a dictation runs, also when the user comes back from the app in the middle of a recording.
 - X and the check mark are in the bottom corners, where the thumbs are. X discards the recording. The check mark stops it and inserts the text.
 - The light behind the waveform appears with the first audio and changes only when more arrives. It gets a little stronger with the voice.
 - The time turns amber for the last 10 seconds of the 5 minutes.
-- While a finger holds the microphone, "Swipe left to cancel" stands below the time.
-- The globe is there only on iPhones with a home button. Elsewhere iOS draws its own below the keyboard.
+- While a finger holds the microphone, "Swipe left to cancel" takes the place of "Listening…".
+- The globe is there only on iPhones with a home button, at the top left, and the words begin to the right of it. Elsewhere iOS draws its own below the keyboard.
+
+### Live words
+
+While the user speaks, the sheet shows what the app has understood so far. The final text is made separately and is often better, so only that is inserted. The switch "Live words" in Customize is on at first. It costs battery, and the switch says so.
+
+- **Grey, then solid.** The words are grey while they can still change, and the last two are softer, because the next draft changes those most often. At the tick all of them turn solid.
+- **New words** come in groups, about every one or two seconds, and fade in where they stand.
+- **A corrected word** with words after it that stay is orange for 0.7 seconds. If more than eight change at once, as when a finished part replaces its drafts, none is marked. Commas and capitals do not count, because the model sets them anew almost every time.
+- **Lines:** six upright and four on its side, or four and three at the largest text size. The newest line is always there. When it needs room, all lines move up by one, and the top line is softer while there is more above it. If a draft is one line shorter again, the lines stay where they are. Nobody can scroll here.
+- **"Say something"** stands in the place of the first word until the microphone has heard a voice, and does not come back in this dictation. After that the place stays empty until the first words, a second or two later.
+- **When words end during a dictation**, because the iPhone is too slow, too hot or saving power, they fade out and the waveform grows back to its large size. Nothing is announced, because nothing is lost.
+- **The text that was inserted** takes the place of the words, and leaves through the top edge while the keys come back. After X or a failure, the words fade with the sheet.
+- **When the keyboard leaves the screen**, it forgets the words. If the dictation still runs when it comes back, the app sends them again.
+- The sheet opens in the layout of the last dictation, and changes it at once if the app says something else in the first 0.3 seconds. After that the change is a movement.
+
+`LiveWords`, `LineWindow`, `ListeningLayout` and `SpeechHint` in `EzraFormatting` decide all of this, and `WordsView` in the keyboard draws it.
 
 ### Keyboard test
 
 A diagnostic for TestFlight, not a feature. It is off until the user turns it on in Customize, under "For testing". It answers two questions on a real iPhone: can the keyboard record by itself, and how much memory does it have?
 
-- A tap on Test covers the keys with a panel and listens for about 1.5 seconds. The panel then shows each step in plain words: the permission, the audio session, the start of the recording, how many buffers arrived and the loudest sample. It also shows the memory before and during the recording, whether the app had its microphone on, the iPhone model and the iOS version.
+- A tap on Test covers the keys with a panel and listens for about 1.5 seconds. The panel then shows each step in plain words: the permission, the audio session, the start of the recording, how many buffers arrived and the loudest sample. It also shows the memory before and during the recording and the highest since iOS started the keyboard, whether the app had its microphone on, the iPhone model and the iOS version.
 - "Insert result" types that text at the cursor. X closes the panel, and also stops a test that is still running. So does leaving the keyboard.
 - Each buffer is measured and dropped. Nothing is written, logged or sent, and the result is gone when the panel closes.
 - The result is in English on every phone, because it goes back to the people who build the app.
@@ -194,18 +255,21 @@ If a dictation cannot start or has failed, the bar above the keys says so in a f
 | Setup unfinished | Keys | Starts the handoff, if enabled. The app then says what is missing |
 | Session off | Keys | Starts the handoff |
 | Ready | Keys; green dot during a session | Starts recording; during a session it can also be held |
-| Preparing | Sheet, faint dots, "Connecting mic…" | X cancels; the check mark waits |
-| Recording | Sheet, live waveform, elapsed time, "Listening…" | X cancels; the check mark stops and inserts |
-| Transcribing | Sheet, faint dots, "Transcribing…", progress in the check mark | X cancels |
+| Preparing | Sheet without words, faint dots, "Connecting mic…" | X cancels; the check mark waits |
+| Recording | Sheet, the words so far or "Say something", live waveform, elapsed time, "Listening…" | X cancels; the check mark stops and inserts |
+| Transcribing | Sheet, the words in solid colour, faint dots, "Transcribing…", progress in the check mark | X cancels |
 | Inserted | Keys, "Undo" beside two next words | Starts recording |
 | Stopped at 5 minutes | The text is inserted, and a message says why it ended | Starts recording |
+| Recording stopped early: a call, Siri, a headset, or a microphone that went silent | What was said until then is transcribed and inserted, and a message says "Recording stopped early" | Starts the handoff, because the session has ended |
+| The same, and more than 10 minutes later or in another field | "Insert", as for any text that waits, for up to one day. The message comes after the tap | Starts a new dictation, and the text that waited is gone |
 | Result waiting | Keys, "Insert" beside two words, or "Again?" if it may already be in the text. In a field without words, "Insert last" or "Insert again?" | Starts recording |
 | App stopped answering | "Session ended, tap the mic" | Starts again |
+| The same after a recording that stopped early, before its text was there | "Open Ezra for the text", because the app may still have the sound. A tap on the message opens Ezra, which then finishes the text | Starts again, and what was said is gone |
 | Failed | The reason in a few words | Tries again |
 
 The waveform and the light behind it move only when real audio arrives, so a dead microphone never looks alive.
 
-Every failure names its cause: microphone permission missing, model missing, interrupted by a call, no speech heard, not enough memory, or Ezra was closed.
+Every failure names its cause: microphone permission missing, model missing, interrupted by a call in the first moment, no speech heard, not enough memory, or Ezra was closed.
 
 ## Recording
 
@@ -213,8 +277,10 @@ Every failure names its cause: microphone permission missing, model missing, int
 - **Hold:** holding the microphone for 0.35 seconds starts recording, and lifting the finger stops it and inserts the text. Sliding more than 60 points to the left first throws the recording away instead. It works only during a session, because the handoff would leave the app under the finger. Without a session, a long press is a tap. If iOS takes the touch away, the recording goes on without the finger.
 - **First word:** during a session the app keeps the last 0.4 seconds of audio in memory, so the first word is not cut off. This audio is never written to disk unless a dictation starts.
 - **Length:** one dictation can last 5 minutes. Ezra then stops and transcribes what it has.
+- **Cut off:** when a call, Siri or a headset takes the microphone away, Ezra does the same. It also does so when the microphone delivers nothing for 3 seconds without a notice from iOS. Nothing that was said before is thrown away. "Recording stopped early" names no cause, because iOS does not always tell it. Only a cut in the first moment after the tap says "Interrupted, tap to try again", because there is no word in it. So does one after which no speech was found.
+- **A muted headset** does not end a dictation. After 3 seconds of complete silence the waveform gets no new loudness, and the recording goes on.
 - **Fits in:** the keyboard adds the spaces a dictation needs around it, and a capital at the start of a sentence, unless the field switches capitals off. Names and code such as "iPhone" or "parseDate()" keep their form.
-- **Text arrives once:** the app transcribes while you speak to shorten the wait, but the keyboard inserts only the final text.
+- **Text arrives once:** the app transcribes while you speak to shorten the wait, but the keyboard inserts only the final text. The [live words](#live-words) are never inserted.
 - Ezra never presses Return or Send. In a field where Return sends, searches or goes on, a dictated line break becomes a space.
 
 ## Opening Ezra when no session is active
@@ -226,7 +292,7 @@ Every failure names its cause: microphone permission missing, model missing, int
 
 Since iOS 26.4 an app cannot return the user automatically, so no text in Ezra may promise that.
 
-`EzraFeatureFlags.coldHandoffEnabled` controls this route. When it is off, the mic says "Open Ezra to arm the mic" and launches nothing, and the arrows and the button for the shortcuts are gone. The same message appears if iOS refuses to open the app. The keyboard must be complete enough to ship that way.
+`EzraFeatureFlags.coldHandoffEnabled` controls this route. When it is off, the mic says "Open Ezra to arm the mic" and launches nothing, and the arrows are gone. So are the ways into the app at the top of the clipboard, and its button to the page with the switch: it then says in words where that is. The same message appears if iOS refuses to open the app. The keyboard must be complete enough to ship that way.
 
 ## Formatting
 
@@ -264,7 +330,7 @@ The list is one file in the App Group, written and read only by the app. Replace
 
 ## Undo last insertion
 
-After an insertion, a button above the keys offers one-tap undo.
+After a dictation or a card of the [clipboard](#clipboard), a button above the keys offers one-tap undo.
 
 - It removes exactly the inserted characters, and only when the text before the cursor still ends with them. iOS may show the keyboard only part of a long text, so Ezra compares the part it can see.
 - The text after the cursor and the field must be the same too, and nothing may be selected.
@@ -281,20 +347,22 @@ The feedback comes when the finger lands on a key or a button, before the text c
 |---|---|---|
 | Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands |
 | Emoji | The same as a letter | It gets larger under the finger. None for a finger that scrolls |
-| Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, a suggested word, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands |
+| Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, a suggested word, the clipboard button, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands |
 | Delete | Heavy impact at 50%, 65% or 80% | Finger lands |
 | Each repeat of a held delete | Light impact at 60%, 80% or 100% | Before the text goes. None once the field is empty |
 | Trackpad starts, word deleted, the held microphone records, or lifting the finger now cancels | Rigid impact | At that moment |
 | Cursor moves by one character | Selection | With each character |
-| A held key or emoji opens its bar | Heavy impact at 60%, 80% or 100% | As it opens |
+| A held key, emoji or card opens its bar | Heavy impact at 60%, 80% or 100% | As it opens |
 | The finger is on another item of the bar, or slides to the symbol of another group | Selection | With each item. None beside the bar |
-| An item is chosen | Light impact at 80%, 90% or 100% | Finger lifts, before the text |
+| An item is chosen | Light impact at 80%, 90% or 100% | Finger lifts, before the text. A pinned or deleted card has no other feel |
 | Letting go beside every item | Soft impact at 50%, 65% or 80% | Finger lifts |
 | Microphone | Heavy impact | Finger lands |
 | Check mark, or lifting the finger that held the microphone | Rigid impact | Finger lands, or lifts |
 | X, or lifting the finger to cancel | Soft impact | Finger lands, or lifts |
 | Undo | Soft impact at 70% | Finger lands |
 | Text inserted | Success | The text is there |
+| A card of the clipboard inserted | Medium impact at 100% | The text is there. None for a finger that scrolls |
+| All copies deleted, but for the pinned ones | Rigid impact at 80% | They are gone. A copy that joins by itself is not felt |
 | Failed | Error | The failure is known |
 
 - At Crisp, a letter and the check mark feel the same. They are never on screen together.
@@ -321,7 +389,7 @@ Each key and button also plays the click of iOS when the finger lands, and so do
 - During a dictation the Live Activity counts up and says "Listening". It never shows what was said.
 - If the user has disabled Live Activities, the session still works, and the app and keyboard show its state. Customize says that the Lock Screen does not show the session.
 - If the user swipes the Live Activity away, the session goes on and the activity stays away until the next session.
-- A phone call, Siri or a change of the microphone, such as a headset being connected, ends the session. iOS may not let the app restart the microphone from the background, so Ezra says the session ended.
+- A phone call, Siri or a change of the microphone, such as a headset being connected, ends the session. A dictation that is running keeps what was said, see [Recording](#recording). iOS may not let the app restart the microphone from the background, so the next dictation opens Ezra again. For a call that shows only as a banner, Ezra asks iOS to leave the microphone alone until the user accepts it. Apple's header says that iOS silences system audio then, and Ezra asks for the whole session, so the iPhone may not ring for such a call until the session ends **(unproven)**.
 - Music in other apps goes on during a session.
 
 ## Language model test
@@ -335,6 +403,20 @@ A diagnostic for TestFlight, not a feature. It is in Customize, under "For testi
 - If too little memory is free, the test does not load anything, and the message says how much it needs and how much is left.
 - If the app closed during the last test, the page says so and does not try again by itself.
 - The last result stays on the page, and "Copy result" copies it as text. It is in English on every phone, like the keyboard test. It holds the time of the start, the iPhone model, versions, memory, heat, times and the six answers.
+
+## Live words test
+
+A diagnostic for TestFlight, not a feature. It is in Customize, under "For testing", and answers one question on a real iPhone: is the speech model fast enough for [live words](#live-words), and what do they cost?
+
+- With live words on, the speech model also works on what was said so far, again and again, while the user dictates. Each time is a draft. The text that is inserted stays the same, and it always comes first: a draft stops when a part of the dictation is ready for the model, and at the tick.
+- Drafts use more battery. They run only while a dictation records, and not in Low Power Mode or on an iPhone that is seriously hot.
+- If the iPhone turns out to be too slow for drafts, there are no more until Ezra starts again or another speech model is chosen. The page then says "No more drafts with this model" and why.
+- The page lists the last ten dictations, with live words and without them, so that the two can be compared. A dictation that was cancelled with X is not listed.
+- For each dictation it shows how long it was, how many drafts ran and failed, how long they took, how far behind the voice their words were, how long a running draft took to stop, how long the text took after the tick, heat and memory.
+- "Copy result" copies the list as text. It is in English on every phone, like the keyboard test, and it never holds a word that was said.
+- The list is kept in memory only. It is gone when the app closes.
+- It also shows how close iOS was to ending the app: the highest processor use over 60 seconds, and the longest gap between two pieces of sound. iOS ended another app after 48 seconds of work within 60, which is 80 %.
+- These numbers of the last dictation are written to a small file once a second. If iOS ends the app in the middle, the page shows them under "Before the app was opened", with how long the recording was by then and what the app was doing.
 
 ## Onboarding
 
@@ -354,7 +436,8 @@ The first launch is a short walk with one thing per page. `SetupFlow` in `EzraSe
 - A tick is never remembered. Each time the app comes to the screen it asks iOS again, and the ticks on the home page follow.
 - Only the page is saved, so the flow goes on where the user left it. This matters even without leaving on purpose: iOS ends the app when Full Access or the microphone changes in Settings.
 - A step that is done already is left out. Back shows it anyway, and then nothing moves by itself.
-- Whoever used Ezra before it had an introduction does not see it. The sign is a marker from the keyboard and an answered question for the microphone.
+- Whoever used Ezra before it had an introduction does not see it by itself. The sign is a marker from the keyboard and an answered question for the microphone.
+- "Show the introduction" in Customize goes through every page again, also the ones that are done, and each of them waits for Next. It ends on the home page too. It is not saved, and a link from the keyboard ends it early.
 - After a tick the page goes on by itself. With VoiceOver or Switch Control it waits for Next.
 - Every step can be left for later, except the first download and the question for the microphone, which take one tap. Try it offers "Do this later" until the user speaks. The last page then says what is missing, and the home page has the button for it.
 - The microphone page says Continue and not Allow, because the next thing on screen is iOS's own question.
@@ -381,7 +464,7 @@ With VoiceOver, each page starts at its title, and a change is announced. With R
 The keyboard has one deep grey surface. It lies over the grey that iOS draws around every keyboard. That grey is glass, so the surface covers it wherever words, keys or emoji stand, and nothing of the app in front shines through there. At the edges it has iOS's own grey and ends at nothing, so no second tone shows between the two. The light set works the same way.
 
 - **Keys** catch light on their top edge: a gradient, a thin bright line along the top, a hard line below and one soft shadow. Function keys are darker than letters. A pressed key is lighter, and a key that was let go stays a little brighter for a fifth of a second.
-- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the symbol of the emoji group on screen, the arrow of Undo, the line under a correction, the button for a waiting text, "Transcribing…" with its spinner, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
+- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the symbol of the emoji group on screen, a card that was tapped and its number, the line below the cards where a tap does something, the arrow of Undo, the line under a correction, the button for a waiting text, "Transcribing…" with its spinner, for a moment a corrected word among the live words, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
 - **Buttons** and suggested words in the bar have no background until a finger lands on them. Messages and offers have one.
 - **The bar above a held key** is lighter than the keys, with the same bright line on its top edge. Everything behind it is at half strength.
 - **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too. From 14 points inside the edges it covers everything: both halves of the keys, the gap between them and the words. The grey behind the keys is even, and gets lighter only towards the edges: over 118 points on the left and the right, behind the words at the top, and over 54 points at the bottom. The bar above a held key stays 20 points away from the left and right edges, so that its shadow is not cut off.
@@ -400,12 +483,23 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 | The bar closes | Fades out in 0.13 seconds | A fade of 0.1 seconds |
 | The emoji open | The keys step back while the emoji come up from 12 points below, within 0.26 seconds | A fade of 0.1 seconds |
 | ABC | The same way back | A fade of 0.1 seconds |
+| The clipboard opens and closes | The same as the emoji | A fade of 0.1 seconds |
+| Card under a finger | Lighter at once, and back within 0.2 seconds | Back within 0.1 seconds |
+| A tapped card gets its number | It grows with a small bounce in 0.28 seconds | It is there at once |
+| A new card | It slides in from 40 points to the left, and the others glide to their places | It is there at once |
+| A deleted card | It shrinks to 85% and fades, and the others close the gap | It is gone at once |
+| A copy joins by itself with the clipboard closed | The filled symbol of the button fades in within 0.17 seconds, and after a second the other one | A fade of 0.1 seconds |
 | Emoji under a finger | 116% of its size at once, and back with a small bounce in 0.3 seconds | Only a light behind it |
 | Another group of emoji | The mark glides to its symbol with a small bounce. The emoji are there at once | The mark is there at once |
 | Dictation starts | The keys step back while the sheet comes up from 12 points below, and the microphone turns into the check mark, within 0.35 seconds | A fade of 0.1 seconds |
 | Dictation ends | The same way back | A fade of 0.1 seconds |
 | New suggested words | Fade in within 0.17 seconds. The places stay | A fade of 0.1 seconds |
-| Undo, a message, the shortcuts | Fade in from 3 points below in 0.17 seconds | A fade of 0.1 seconds |
+| New words, and the tick | A fade of 0.2 seconds | A fade of 0.1 seconds |
+| The words need one more line | All lines move up by one in 0.26 seconds | The same fade, without movement |
+| A word is corrected | Orange, and grey again within 0.7 seconds | The same, with a shorter fade |
+| The inserted text leaves the sheet | Up by 70 points in 0.21 seconds, while it fades | A fade of 0.1 seconds |
+| Words begin or end during a dictation | The waveform changes its place and size in 0.25 seconds | A fade of 0.1 seconds |
+| Undo, a message, what the "…" of the clipboard opens | Fade in from 3 points below in 0.17 seconds | A fade of 0.1 seconds |
 
 `Motion` in the keyboard holds the durations and springs. No animation delays a key or a tap.
 
@@ -425,23 +519,26 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 - [Split keys](#split-keys) are read row by row, across the gap. The two G keys, V keys and space bars have the same name, because they do the same.
 - Accents and the symbols of 123 are actions on their keys, in VoiceOver and in Switch Control, so nobody has to hold a key. If someone does, each item under the finger is announced. A bar that stays open is a row of keys with a Close button, and the escape gesture closes it.
 - VoiceOver reads each emoji by the name that iOS has for it. The skin tones are actions on the emoji, the names of the groups are headings, the symbols are buttons with the name of their group, and the escape gesture leads back to the keys.
+- A card of the clipboard reads its text, how old it is or that it is pinned, whether it is a link, and its number after a tap. Pin, Unpin and Delete are actions on the card, and VoiceOver says when one is done or why it did not work. A copy that joins by itself is announced as "Added to the clipboard", without its text and without interrupting. The title says how many copies there are, and the escape gesture leads back to the keys. The keyboard never reads out a copy by itself.
 - Each suggested word is a button that says its word and what a tap does. New words are not announced, because they change with every key.
 - Text follows the chosen text size. A suggested word grows to 19 points, then gets smaller to fit its place, and ends in "…" if it is still too long. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
 - In the app, rows become columns and screens scroll at the largest sizes. In the introduction the buttons then scroll with the text.
 - Reduce Motion replaces the waveform with a level bar, holds the light behind it still, and stops the ring, the arc and the arrows on the handoff page, and everything that moves in the introduction. [Motion](#motion) lists the rest of the keyboard.
 - Every control in the keyboard's bar and on the listening sheet reacts on at least 44 by 44 points, upright and on its side. An emoji is at least 44 points wide and 41 high, or 37 in the row at the top with the phone on its side. The symbols of the groups are narrower on an upright iPhone, as [Emoji](#emoji) says.
 - Recording is shown by shape and text as well as colour.
+- Live words are one element for VoiceOver, and it reads them when the user goes there. VoiceOver never reads them by itself: the phone would hear its own voice and write that down too. The focus starts on the check mark, and the text is announced once it is inserted.
+- The words have a contrast of at least 4.4 to 1 in both sets of colours, and the last two and the top line about 3 to 1. This was computed from the greys of a real iPhone's keyboard, with the light behind the words at its strongest. The final text is never that soft.
 
 ## Keyboard memory rules
 
 The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not publish its limit; reports range from about 30 to 90 MB. An iPhone 12 Pro Max allowed about 77 MB, and the keyboard used 19 MB while typing and 50 MB at most, after a scroll through every emoji ([Debug build](device-runs/2026-12-24-keyboard-memory.md)). A Release build is still to be measured.
 
 1. UIKit only. No SwiftUI, WebKit or Core ML in the extension. AVFAudio is there for the [keyboard test](#keyboard-test) alone, in one file. The keyboard links it even while the test is off, and what that costs has not been measured on an iPhone.
-2. Only the view in front exists. The key grid is released once the emoji or the listening sheet have replaced it, and drawn again when they leave.
+2. Only the view in front exists. The key grid is released once the emoji, the clipboard or the listening sheet have replaced it, and drawn again when they leave.
 3. QWERTY is one view that draws its keys and finds touches itself, not a view per key. A key press draws only that key and the edges of its neighbours again. The keys of a row share one shadow. One for each key would take longer, and one for all rows would need a buffer as large as the keyboard.
-4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. The upright surface, the round buttons and the letter above the finger are gradient layers, which need none. With the phone on its side, a gradient layer cannot end at nothing on all four edges, and a mask would need a buffer as large as the keyboard. So the surface is then one small picture, of which iOS stretches only the pixels in the middle. A shadow on a layer always has a path, and nothing is masked.
+4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. The upright surface, the round buttons and the letter above the finger are gradient layers, which need none. With the phone on its side, a gradient layer cannot end at nothing on all four edges, and a mask would need a buffer as large as the keyboard. So the surface is then one small picture, of which iOS stretches only the pixels in the middle. A shadow on a layer always has a path, and nothing is masked. The live words are one picture, only of the lines that can be seen and one more.
 5. The waveform is one shape layer fed from a small fixed buffer. It is redrawn for each frame only while the bars move to a new level.
-6. Audio, models, glossary, formatting and history stay in the app.
+6. Audio, models, the glossary and formatting stay in the app. The clipboard history is the keyboard's, and is in memory only while its panel is open, and for the moment in which a new copy is compared with the others and saved.
 7. No images where an SF Symbol works, and no custom fonts.
 8. The process is reused, so leaks add up. The memory test shows and hides the keyboard 50 times.
 9. Emoji are drawn in one size, at two pixels for each point, and only when they come on screen. The panel, its cells and their pictures go when it closes. But iOS keeps something of every emoji that a process has drawn, and offers no way to release it. On a Mac, all 1,923 emoji left about 16 MB that count against the limit, so about 8 KB each, and larger pictures that the system took back by itself. Drawing at three pixels took more than three times as long. So the cost grows with the number of different emoji that were on screen, and has an end. On an iPhone 12 Pro Max it was about 29 MB, and a second scroll added nothing ([measured](device-runs/2026-12-24-keyboard-memory.md) in a Debug build). The [release checklist](RELEASE_CHECKLIST.md) says how to measure it in a Release build.
@@ -449,13 +546,15 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Feature | Cost in the keyboard |
 |---|---|
 | Surface | One gradient layer, and one picture of about 90 KB once the phone was on its side |
-| Top bar | Three buttons, plus the last inserted text. The two shortcuts exist only while they are shown |
+| Top bar | Two buttons, plus the last inserted text |
 | Suggested words | Three labels and two lines. The two lists, 520 KB together, are mapped from their files, so iOS loads only the pages that a search touches and can drop them again. At most 4,000 names and replacements from iOS. What iOS's spelling checker needs has not been measured on an iPhone |
 | Listening sheet | A few labels, two buttons and one gradient layer for the light, in place of the keys |
 | Waveform | One layer and 32 numbers |
+| Live words | One picture of 2.8 MB upright and at most 4.5 MB on its side, computed for an iPhone 12 Pro Max, and a second one during a fade. TextKit for the text. Drawn again only when a draft differs, and gone with the sheet |
 | QWERTY | One view, and one small view for the letter above the finger. It goes when iOS warns about memory |
 | Bar above a held key | One view, empty and hidden. One label for each item, at most eight, only while it is open |
 | Emoji | Only while they are open, in place of the keys: the list as text (16 KB in the binary), one cell and one picture of about 17 KB for each emoji on screen and for the few cells that wait to be used again, nine symbols and two keys. What iOS keeps afterwards is in rule 9 |
+| Clipboard | Only while it is open, in place of the keys: the texts, at most 70 with 30,000 bytes each, so 2.1 MB, one cell with three labels for each card on screen, and three keys. A card shows no more than the first 200 characters. Closed, it keeps the time of the next copy that is due and the last facts from iOS. The look each second asks iOS for two numbers. On a Mac it took about 0.03 milliseconds of the main thread |
 | Motion | A plain layer for each key that was let go, for 0.2 seconds |
 | Haptics and key clicks | Seven system generators, made once. iOS plays the click |
 | Keyboard test | AVFAudio is linked. The rest exists only while the panel is open, in place of the keys |

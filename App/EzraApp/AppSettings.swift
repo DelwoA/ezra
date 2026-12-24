@@ -28,6 +28,7 @@ final class AppSettings {
         static let appearance = "appearance"
         static let showsKeyboardTest = "showsKeyboardTest"
         static let splitsKeys = "splitsKeys"
+        static let showsLiveWords = "showsLiveWords"
         static let languageModelReport = "languageModelReport"
         static let clipboard = "clipboard"
         /// Written by earlier builds, and read by nobody now.
@@ -67,6 +68,8 @@ final class AppSettings {
     }
     /// Whether the keyboard has its keys in two halves while the phone is on its side.
     var splitsKeys: Bool { didSet { defaults.set(splitsKeys, forKey: Key.splitsKeys) } }
+    /// Whether the keyboard shows the words while the user speaks. Read when a dictation starts.
+    var showsLiveWords: Bool { didSet { defaults.set(showsLiveWords, forKey: Key.showsLiveWords) } }
     /// What the language model test found last. It holds no dictated text.
     var languageModelReport: String? {
         didSet { defaults.set(languageModelReport, forKey: Key.languageModelReport) }
@@ -104,6 +107,7 @@ final class AppSettings {
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
         showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
         splitsKeys = Self.isOn(Key.splitsKeys, in: defaults)
+        showsLiveWords = Self.isOn(Key.showsLiveWords, in: defaults)
         languageModelReport = defaults.string(forKey: Key.languageModelReport)
         clipboard = Self.clipboard(in: defaults)
     }
@@ -119,6 +123,7 @@ final class AppSettings {
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
         showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
         splitsKeys = Self.isOn(Key.splitsKeys, in: defaults)
+        showsLiveWords = Self.isOn(Key.showsLiveWords, in: defaults)
         languageModelReport = defaults.string(forKey: Key.languageModelReport)
         clipboard = Self.clipboard(in: defaults)
     }

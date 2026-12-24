@@ -8,6 +8,7 @@ import EzraWhisperKit
 import Foundation
 import Observation
 import SwiftUI
+import UIKit
 
 /// Everything that lives as long as the app.
 @Observable
@@ -22,6 +23,7 @@ final class AppServices {
     /// Nil if its files cannot be made or read, as on a full phone. A page for testing must not keep the app from
     /// starting.
     let languageModelTester: LanguageModelTester?
+    let liveWordsTest: LiveWordsTest
     let onboarding: Onboarding
     /// iOS does not report a change, so this is read again whenever the app comes to the screen.
     private(set) var microphone = MicrophoneSource.permission
@@ -76,9 +78,10 @@ final class AppServices {
             }
         #endif
         session = SessionController(microphone: source, timeout: settings.sessionTimeout.duration)
+        liveWordsTest = LiveWordsTest(file: support.appending(path: "LiveWordsTest/last-dictation.json"))
         dictation = DictationController(
             session: session, engine: speech, settings: settings, library: library, glossary: glossary,
-            needsMicrophone: needsMicrophone)
+            liveWordsTest: liveWordsTest, needsMicrophone: needsMicrophone)
         keyboard = KeyboardLink(identity: identity, dictation: dictation, microphone: session)
 
         let testGuard = try? ModelLoadGuard(
@@ -120,7 +123,8 @@ final class AppServices {
         onboarding.start(setup)
         onboarding.settle(setup)
         // iOS ends the app when the user changes Full Access, in the middle of the first download. What was still
-        // to come then waits for the app.
+        // to come then waits for the app. On a second look the user may have paused it on purpose.
+        guard onboarding.flow?.isSecondLook != true else { return }
         let isAfterDownloadPage = [.microphone, .keyboard, .tryIt, .done].contains(onboarding.flow?.page)
         if isAfterDownloadPage, modelStage == .missing(.stopped(message: nil)) { getModel() }
     }
@@ -156,11 +160,27 @@ final class AppServices {
         openURL(.appSettings)
     }
 
-    /// Switches the clipboard history on or off, or clears it with `isOn: true`. Erases what was kept until now.
-    func changeClipboard(isOn: Bool) {
+    /// Erases what was kept until now, and the history stays on. iOS tells the count without asking the user.
+    func clearClipboard() {
+        changeClipboard(isOn: true, clearedCount: UIPasteboard.general.changeCount)
+    }
+
+    /// Switches the clipboard history on or off. Erases what was kept until now.
+    func changeClipboard(isOn: Bool, clearedCount: Int? = nil) {
         guard let clipboard else { return }
         isClipboardUnfinished = !clipboard.change(
-            isOn: isOn, after: settings.clipboard, now: .now, save: { settings.save($0) },
+            isOn: isOn, after: settings.clipboard, clearedCount: clearedCount, now: .now,
+            save: { settings.save($0) }, publish: { publishStatus() })
+    }
+
+    /// Changes how the copies look, or how long they stay. A shorter time erases at once what is older. Does nothing
+    /// while the user has not chosen whether there is a history.
+    func changeClipboard(
+        layout: ClipboardOptions.Layout? = nil, lifetime: ClipboardOptions.Lifetime? = nil
+    ) {
+        guard let clipboard, let saved = settings.clipboard else { return }
+        isClipboardUnfinished = !clipboard.change(
+            saved, layout: layout, lifetime: lifetime, now: .now, save: { settings.save($0) },
             publish: { publishStatus() })
     }
 
@@ -196,8 +216,13 @@ final class AppServices {
 #if DEBUG
     /// Replaces the microphone, for the Simulator and for screenshots.
     ///
-    /// `--demo` uses made-up audio and a made-up transcript, and needs no model. With `--onboarding` next to it, the
-    /// app starts like the first time, with a made-up download and the real question for the microphone.
+    /// `--demo` uses made-up audio and a made-up transcript, and needs no model. Next to it,
+    /// - `--onboarding` starts the app like the first time, with a made-up download and the real question for the
+    ///   microphone.
+    /// - `--late-voice` begins with eight seconds of silence, and no draft finds words in what follows.
+    /// - `--drafts-end` lets every draft after the fifth one fail, so that live words end during the dictation.
+    /// - `--cut-off` takes the microphone away after ten seconds, like a call.
+    ///
     /// `--audio <file>` plays a recording to the real engine.
     private struct Demo {
         let source: FixtureAudioSource
@@ -206,17 +231,32 @@ final class AppServices {
 
         init?(arguments: [String]) throws {
             if arguments.contains("--demo") {
+                let isVoiceLate = arguments.contains("--late-voice")
+                let doDraftsEnd = arguments.contains("--drafts-end")
+                let isCutOff = arguments.contains("--cut-off")
                 // Loudness that rises and falls like speech.
-                let samples = (0..<PCM16kMono.sampleRate * 60).map { index in
+                let samples = (0..<PCM16kMono.sampleRate * (isCutOff ? 10 : 60)).map { index in
                     let time = Double(index) / Double(PCM16kMono.sampleRate)
+                    guard !isVoiceLate || time > 8 else { return Float(0) }
                     return Float(0.3 * sin(time * 1_400) * abs(sin(time * 2.3) * sin(time * 7.1)))
                 }
-                source = FixtureAudioSource(PCM16kMono(samples: samples), isRealTime: true, repeats: true)
+                source = FixtureAudioSource(
+                    PCM16kMono(samples: samples), isRealTime: true, repeats: !isCutOff,
+                    failure: isCutOff ? AudioError.interrupted : nil)
                 engine = FakeSpeechEngine(
                     responses: Array(
                         repeating: .text(
                             " Um, write a function that parses the date, uh, and add a test for it."),
-                        count: 100), delay: .milliseconds(600), isPrepared: true)
+                        count: 100),
+                    draft: { audio, earlier in
+                        if isVoiceLate { return "" }
+                        if doDraftsEnd, earlier > 4 { throw CocoaError(.featureUnsupported) }
+                        // Three words a second. A later draft corrects "passes", and only the final text "data".
+                        let count = Int(audio.duration / .seconds(1) * 3)
+                        let verb = count > 7 ? "parses" : "passes"
+                        return "Write a function that \(verb) the data and add a test for it"
+                            .split(separator: " ").prefix(count).joined(separator: " ")
+                    }, delay: .milliseconds(600), isPrepared: true)
             } else if let index = arguments.firstIndex(of: "--audio"), index + 1 < arguments.count {
                 let audio = try FixtureAudioSource.samples(contentsOf: URL(filePath: arguments[index + 1]))
                 source = FixtureAudioSource(audio, isRealTime: true)

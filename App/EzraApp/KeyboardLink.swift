@@ -1,6 +1,7 @@
 import EzraIPC
 import Foundation
 import Observation
+import UIKit
 
 /// Connects the keyboard to the dictation: carries out its requests and tells it what happens.
 @Observable
@@ -42,6 +43,7 @@ final class KeyboardLink {
         refreshPresence()
         listen(for: .intentChanged, groupID: groupID) { $0.readIntent() }
         listen(for: .probe, groupID: groupID) { $0.answerProbe() }
+        reportOwnCopies()
     }
 
     // MARK: What the app tells the keyboard
@@ -90,6 +92,21 @@ final class KeyboardLink {
         session?.terminate(now: .now)
     }
 
+    /// iOS lets the keyboard read what the user has copied in this app without asking. The keyboard must know that, or
+    /// it would take it for a sign that iOS never asks.
+    ///
+    /// iOS posts this only for changes that this process makes. The app looks at the count and never at the copy.
+    private func reportOwnCopies() {
+        guard session != nil else { return }
+        Task { [weak self] in
+            let changes = NotificationCenter.default.notifications(named: UIPasteboard.changedNotification)
+            for await _ in changes {
+                guard let self else { return }
+                session?.publish(ownCopy: UIPasteboard.general.changeCount, now: .now)
+            }
+        }
+    }
+
     private func answerProbe() {
         // The keyboard writes its marker just before it asks, for example in the app's own test field.
         if isActive { refreshPresence() }
@@ -103,26 +120,27 @@ final class KeyboardLink {
         switch report {
         case .recording: session.startedRecording(id, now: .now)
         case .level(let level): session.writeLevel(level, for: id)
-        case .transcribing: session.startedTranscribing(id, now: .now)
+        case .words(let words): session.publish(words: words, for: id, now: .now)
+        case .transcribing(let wasCutOff):
+            session.startedTranscribing(id, wasCutOff: wasCutOff, now: .now)
         case .finished(let text):
-            session.complete(id, text: text, now: .now)
-            deleteResultsLater()
+            if let end = session.complete(id, text: text, now: .now) { deleteResults(at: end) }
         case .failed(let failure): session.fail(id, error: failure, now: .now)
         case .cancelled: session.cancelled(id, now: .now)
         }
         switch report {
         // The user went back while it was running, and the keyboard shows how it ended.
         case .finished, .failed, .cancelled: if !isActive, handoff == id { handoff = nil }
-        case .recording, .level, .transcribing: break
+        case .recording, .level, .words, .transcribing: break
         }
     }
 
     /// The keyboard may never fetch a result. While the app is suspended this waits, and the next launch or
     /// return deletes what is left.
-    private func deleteResultsLater() {
+    private func deleteResults(at end: Date) {
         cleanUp?.cancel()
         cleanUp = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(ResultRecord.lifetime))
+            try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))
             guard !Task.isCancelled else { return }
             self?.session?.deleteFinishedResults(now: .now)
         }
@@ -159,11 +177,13 @@ final class KeyboardLink {
     }
 
     private func readIntent() {
-        switch session?.handleIntent(canRecord: canRecord, now: .now) {
+        // Asked once, so that the keyboard and the dictation hear the same.
+        let offersWords = dictation.offersWords
+        switch session?.handleIntent(canRecord: canRecord, offersWords: offersWords, now: .now) {
         case .start(let id):
             // A newer request from the keyboard in the app itself, whose own sheet shows it.
             if handoff != id { handoff = nil }
-            dictation.start(id)
+            dictation.start(id, withWords: offersWords)
         case .finish(let id): if dictation.requestId == id { dictation.stop() }
         case .cancel(let id): if dictation.requestId == id { dictation.cancel() }
         case nil: break

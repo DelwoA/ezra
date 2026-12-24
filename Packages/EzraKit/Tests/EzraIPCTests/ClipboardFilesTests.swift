@@ -66,7 +66,7 @@ import Testing
         ])
     func aNameFromSomewhereElseHasNoTime(file: String) {
         #expect(ClipboardName(fileName: file) == nil)
-        #expect(ClipboardName.dueDate(ofFile: file, now: now) == nil)
+        #expect(ClipboardName.dueDate(ofFile: file, lifetime: .week, now: now) == nil)
     }
 
     /// Catches an order that follows the clock. After it was set back, the keyboard would take the new history
@@ -82,13 +82,23 @@ import Testing
     // MARK: What is over its time
 
     /// Catches a text that outlives the promise, and one that goes early.
-    @Test func aCopyGoesAfter24Hours() throws {
+    @Test(arguments: [(ClipboardOptions.Lifetime.hour, 3600), (.day, 86_400), (.week, 604_800)])
+    func aCopyGoesWhenItsTimeIsOver(lifetime: ClipboardOptions.Lifetime, seconds: TimeInterval) throws {
         let copy = name(age: 0)
         let path = try put(copy.fileName, in: ClipboardStamp(now))
-        #expect(eraser.sweep(now: copy.stamp.time + day - 1) == copy.stamp.time + day)
+        let due = copy.stamp.time + seconds
+        #expect(eraser.sweep(lifetime: lifetime, now: due - 1).next == due)
         #expect(exists(path))
-        #expect(eraser.sweep(now: copy.stamp.time + day) == nil)
+        #expect(eraser.sweep(lifetime: lifetime, now: due).next == nil)
         #expect(!exists(path))
+    }
+
+    /// Catches a new choice that is longer than `longest`. An app that cannot read the choice yet would erase copies
+    /// too early.
+    @Test func noChoiceIsLongerThanTheLongest() {
+        #expect(
+            ClipboardOptions.Lifetime.allCases.max { $0.seconds < $1.seconds }
+                == ClipboardOptions.Lifetime.longest)
     }
 
     /// Catches 24 hours that are really 48, because the time of the folder or of the newest copy counts for all.
@@ -110,7 +120,7 @@ import Testing
         let old = try generations.map { try put(name(age: day).fileName, in: $0) }
         let young = try generations.map { try put(name(age: 5).fileName, in: $0) }
         let pinned = try put(name(age: 9 * day).fileName, in: generations[1], folder: "pinned")
-        eraser.sweep(now: now)
+        #expect(eraser.sweep(now: now) == name(age: 5).stamp.time + day, "a pinned copy is never due")
         #expect(!old.contains(where: exists))
         #expect(young.allSatisfy(exists))
         #expect(exists(pinned))

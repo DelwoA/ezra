@@ -1,4 +1,4 @@
-/// A button behind the "…" at the top of the keyboard.
+/// A button behind the "…" at the top of the clipboard.
 public enum KeyboardShortcut: Equatable, Sendable {
     case page(AppPage)
     /// The hidden test of what iOS lets the keyboard do. It stays in the keyboard.

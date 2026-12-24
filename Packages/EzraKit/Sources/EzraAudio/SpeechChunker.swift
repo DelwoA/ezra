@@ -3,6 +3,7 @@ public struct SpeechChunk: Equatable, Sendable {
     public let audio: PCM16kMono
     /// From the start of the recording.
     public let start: Duration
+    public var end: Duration { start + audio.duration }
     /// Nothing here comes near the loudness of the speech before it. Whisper invents text for such audio.
     public let isQuiet: Bool
 }
@@ -45,6 +46,11 @@ public struct SpeechChunker: Sendable {
     /// How much audio waits for the next cut.
     public var pendingSamples: Int { samples.count }
 
+    /// That audio, exactly as `finish` would return it now. Looking at it changes nothing. Nil if there is none.
+    public var waiting: SpeechChunk? {
+        samples.isEmpty ? nil : front(samples: samples.count, frames: frames.count).chunk
+    }
+
     /// Adds audio and returns the chunks it completes.
     public mutating func append(_ piece: [Float]) -> [SpeechChunk] {
         samples += piece
@@ -63,6 +69,17 @@ public struct SpeechChunker: Sendable {
         samples.isEmpty ? nil : cut(samples: samples.count, frames: frames.count)
     }
 
+    /// Another chunker that goes on from here with its own limits. It has the audio that waits here, and knows how loud
+    /// the recording was so far. What it cuts changes nothing here.
+    /// - Returns: also the chunks that are complete already.
+    public func following(limits: Limits) -> (chunker: SpeechChunker, chunks: [SpeechChunk]) {
+        var next = SpeechChunker(limits: limits)
+        next.loudest = loudest
+        next.cutSamples = cutSamples
+        let chunks = next.append(samples)
+        return (next, chunks)
+    }
+
     private var framesToCut: Int? {
         if frames.count >= shortest, frames.suffix(pause).allSatisfy({ $0 < loudest * Self.pauseRatio }) {
             // In the middle of the pause, so that both sides keep some silence.
@@ -74,18 +91,27 @@ public struct SpeechChunker: Sendable {
     }
 
     private mutating func cut(samples count: Int, frames frameCount: Int) -> SpeechChunk {
-        // The last samples may not fill a frame. They count too.
-        let level = max(
-            frames.prefix(frameCount).max() ?? 0,
-            Self.loudness(of: samples[min(frameCount * Self.frame, count)..<count]))
+        let (chunk, level) = front(samples: count, frames: frameCount)
         loudest = max(loudest, level)
-        let chunk = SpeechChunk(
-            audio: PCM16kMono(samples: Array(samples.prefix(count))),
-            start: PCM16kMono.duration(ofSamples: cutSamples), isQuiet: level < loudest * Self.quietRatio)
         samples.removeFirst(count)
         frames.removeFirst(frameCount)
         cutSamples += count
         return chunk
+    }
+
+    /// The first samples, and the loudness of their loudest tenth of a second.
+    private func front(
+        samples count: Int, frames frameCount: Int
+    ) -> (chunk: SpeechChunk, level: Float) {
+        // The last samples may not fill a frame. They count too.
+        let level = max(
+            frames.prefix(frameCount).max() ?? 0,
+            Self.loudness(of: samples[min(frameCount * Self.frame, count)..<count]))
+        let chunk = SpeechChunk(
+            audio: PCM16kMono(samples: Array(samples.prefix(count))),
+            start: PCM16kMono.duration(ofSamples: cutSamples),
+            isQuiet: level < max(loudest, level) * Self.quietRatio)
+        return (chunk, level)
     }
 
     private static func loudness(of samples: ArraySlice<Float>) -> Float {

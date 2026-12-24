@@ -34,6 +34,14 @@ final class TestClock: Clock, Sendable {
         }
     }
 
+    /// Returns once somebody sleeps, so that the next `advance` wakes them. False if nobody does, so that a test fails
+    /// and does not hang.
+    func hasSleeper() async -> Bool {
+        let end = ContinuousClock.now + .seconds(2)
+        while state.withLock({ $0.sleepers.isEmpty }), ContinuousClock.now < end { await Task.yield() }
+        return state.withLock { !$0.sleepers.isEmpty }
+    }
+
     func advance(by duration: Duration) {
         let due = state.withLock { state in
             state.now = state.now.advanced(by: duration)

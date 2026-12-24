@@ -29,6 +29,11 @@ public struct KeyboardFeedback: Equatable, Sendable {
         case cancel
         case undo
         case inserted
+        /// A card of the clipboard was tapped, and its text is in the field. Not when the finger lands, because it may
+        /// be about to scroll.
+        case clipInserted
+        /// All copies are gone.
+        case clipsErased
         case failed
     }
 
@@ -92,6 +97,8 @@ public struct KeyboardFeedback: Equatable, Sendable {
         case .cancel: return .impact(.soft, intensity: 1)
         case .undo: return .impact(.soft, intensity: 0.7)
         case .inserted: return .success
+        case .clipInserted: return .impact(.medium, intensity: 1)
+        case .clipsErased: return .impact(.rigid, intensity: 0.8)
         case .failed: return .error
         }
     }
@@ -123,6 +130,8 @@ public struct KeyboardFeedback: Equatable, Sendable {
         case .cancel, .failed: [.letter, .functionKey, .recordingStart]
         case .undo: [.letter, .functionKey, .failed]
         case .inserted: [.letter, .functionKey, .undo]
+        // The keys below the cards.
+        case .clipInserted, .clipsErased: [.functionKey, .delete]
         }
     }
 

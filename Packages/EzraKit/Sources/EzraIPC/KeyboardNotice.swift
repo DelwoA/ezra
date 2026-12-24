@@ -16,6 +16,8 @@ public struct KeyboardNotice: Equatable, Sendable {
         case failure
         /// The dictation reached `DictationLimit`, and its text was inserted.
         case limitReached
+        /// The recording ended before the user stopped it, as with a call. What was said until then was inserted.
+        case stoppedEarly
     }
 
     public static let duration: TimeInterval = 4
@@ -28,8 +30,14 @@ public struct KeyboardNotice: Equatable, Sendable {
     private var lastState: DictationClient.State?
     private var recordingSince: Date?
     private var hasReachedLimit = false
+    private var hasStoppedEarly = false
 
     public init() {}
+
+    /// The text of a dictation went into the field. Call before `follow`.
+    public mutating func inserted(wasCutOff: Bool) {
+        hasStoppedEarly = wasCutOff
+    }
 
     /// Call after every change of the dictation's state. Nil means that the keyboard cannot dictate at all.
     public mutating func follow(_ state: DictationClient.State?, now: Date) {
@@ -50,13 +58,22 @@ public struct KeyboardNotice: Equatable, Sendable {
             recordingSince = nil
         case .failed, .hostSilent:
             hasReachedLimit = false
+            hasStoppedEarly = false
             if state != lastState { show(.failure, now: now) }
         case .ready, .sessionOff, .needsSetup, .resultWaiting, nil:
             // The user dealt with it, for example by typing.
             if reason == .failure { reason = nil }
             // Text that still waits is more important than the reason why it is short.
-            if hasReachedLimit, state == .ready || state == .sessionOff { show(.limitReached, now: now) }
+            if state == .ready || state == .sessionOff {
+                // A call in the last second can look like both.
+                if hasStoppedEarly {
+                    show(.stoppedEarly, now: now)
+                } else if hasReachedLimit {
+                    show(.limitReached, now: now)
+                }
+            }
             hasReachedLimit = false
+            hasStoppedEarly = false
             recordingSince = nil
         }
     }
@@ -101,5 +118,6 @@ public struct KeyboardNotice: Equatable, Sendable {
         reason = nil
         recordingSince = nil
         hasReachedLimit = false
+        hasStoppedEarly = false
     }
 }

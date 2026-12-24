@@ -6,6 +6,7 @@ public enum AppPage: String, Sendable {
     case models
     case customize
     case glossary
+    case clipboard
 }
 
 /// A link that opens the app: `<scheme>://dictate?id=<requestId>` for one request, or `<scheme>://open?page=<page>`.

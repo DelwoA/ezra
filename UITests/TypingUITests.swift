@@ -15,7 +15,6 @@ final class TypingUITests: KeyboardTestCase {
         XCTAssertTrue(key("q").exists, "typing comes first")
         let notice = app.buttons["notice"]
         XCTAssertFalse(notice.exists)
-        XCTAssertFalse(app.buttons["shortcuts"].exists, "the keyboard cannot open the app")
         screenshot("no-full-access")
 
         // The microphone explains, and does nothing else.
@@ -50,6 +49,27 @@ final class TypingUITests: KeyboardTestCase {
         key("delete").press(forDuration: 3)
         type("z")
         waitForValue("z", of: field)
+    }
+
+    /// Catches a clipboard that is empty without a word, a button that can do nothing, and a panel that nobody can
+    /// leave.
+    func testTheClipboardSaysThatItNeedsFullAccess() {
+        let field = openSampleField()
+        type("a")
+        app.buttons["clipboard"].tap()
+        XCTAssertTrue(app.staticTexts["The clipboard needs Full Access."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["clipboard-turn-on"].exists)
+        XCTAssertFalse(app.buttons["shortcuts"].exists, "the keyboard cannot open the app")
+        XCTAssertFalse(app.descendants(matching: .any)["clip-0"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["clipboard-note"].exists)
+        screenshot("clipboard-no-full-access")
+        // The keys below it work.
+        type("delete")
+        waitUntilEmpty(field)
+        type("letters")
+        waitForKeys()
+        type("b")
+        waitForValue("b", of: field)
     }
 
     func testTheSpaceBarMovesTheCursorAndTypesAFullStop() {

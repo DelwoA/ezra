@@ -13,7 +13,7 @@ final class DictationUITests: KeyboardTestCase {
         let field = openSampleField()
         waitUntilReady()
         type("h", "i")
-        assertFingersFit("shortcuts", "mic-button")
+        assertFingersFit("clipboard", "mic-button")
         startListening()
         assertFingersFit("cancel", "done")
         screenshot("listening")
@@ -223,8 +223,8 @@ final class DictationUITests: KeyboardTestCase {
         app.tabBars.buttons["Home"].tap()
         openKeyboardAgain(on: field)
         let shortcuts = app.buttons["shortcuts"]
-        // It appears a moment after the keys, once the keyboard knows that it may open the app.
-        XCTAssertTrue(shortcuts.waitForExistence(timeout: 5))
+        XCTAssertFalse(shortcuts.exists, "the bar has the clipboard, the words and the microphone")
+        openTopOfClipboard()
         shortcuts.tap()
         let glossary = app.buttons["shortcut-glossary"]
         XCTAssertTrue(glossary.waitForExistence(timeout: 5))
@@ -245,6 +245,7 @@ final class DictationUITests: KeyboardTestCase {
         setSwitch("keyboard-test", isOn: false)
         openSampleField()
         waitUntilReady()
+        openTopOfClipboard()
         app.buttons["shortcuts"].tap()
         XCTAssertTrue(app.buttons["shortcut-glossary"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["shortcut-test"].exists)
@@ -252,15 +253,202 @@ final class DictationUITests: KeyboardTestCase {
         setSwitch("keyboard-test", isOn: true)
         openSampleField()
         waitUntilReady()
+        openTopOfClipboard()
         app.buttons["shortcuts"].tap()
         XCTAssertTrue(app.buttons["shortcut-test"].waitForExistence(timeout: 5))
         assertFingersFit("shortcuts-close", "shortcut-customize", "shortcut-glossary", "shortcut-test")
         XCTAssertLessThanOrEqual(
-            app.buttons["shortcut-test"].frame.maxX, app.buttons["mic-button"].frame.minX)
+            app.buttons["shortcut-test"].frame.maxX, app.buttons["shortcuts-close"].frame.minX)
         screenshot("shortcuts-with-test")
 
         // Leave it as it was for the other tests.
         setSwitch("keyboard-test", isOn: false)
+    }
+
+    // MARK: Live words
+
+    /// Catches a panel without words, words that cover a button, and a draft that ends up in the text.
+    func testWordsAppearAndTheFinalTextIsInserted() {
+        let field = openSampleField()
+        waitUntilReady()
+        startListening()
+        waitForWords(in: app)
+        assertNothingOverlaps(in: app)
+        assertFingersFit("cancel", "done")
+        screenshot("live-words")
+        XCTAssertFalse((field.value as? String ?? "").contains("function"), "drafts are only shown")
+        app.buttons["done"].tap()
+        screenshot("live-words-after-the-tick")
+        waitForValue(Self.cleanTranscript, of: field)
+        waitForKeys()
+        XCTAssertTrue(element("live-words", in: app).waitForNonExistence(timeout: 5))
+        screenshot("live-words-inserted")
+    }
+
+    /// Catches a panel that is made for one height only.
+    func testTheWordsFitWithThePhoneOnItsSide() {
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        openSampleField()
+        waitUntilReady()
+        startListening()
+        waitForWords(in: app)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        // The buttons are as far apart as the keyboard is wide.
+        let cancel = app.buttons["cancel"]
+        let done = app.buttons["done"]
+        let hasTurned = NSPredicate { _, _ in
+            MainActor.assumeIsolated { done.frame.minX - cancel.frame.maxX > 400 }
+        }
+        let turned = XCTNSPredicateExpectation(predicate: hasTurned, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [turned], timeout: 10), .completed, "\(done.frame)")
+        assertNothingOverlaps(in: app)
+        assertFingersFit("cancel", "done")
+        screenshot("live-words-on-its-side")
+        app.buttons["cancel"].tap()
+        waitForKeys()
+    }
+
+    /// Catches words that do not reach a keyboard in another app, and greys that nobody can read on iOS's light one.
+    func testWordsAppearInALightApp() {
+        XCUIDevice.shared.appearance = .light
+        app.launchArguments = ["--demo"]
+        app.launch()
+        _ = openSearchInAnotherApp()
+        waitForStatus(beginningWith: "Tap to open", in: settings)
+        settings.buttons["mic-button"].tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        waitForTitle("Mic armed", of: app.staticTexts["handoff-title"])
+        settings.activate()
+        XCTAssertTrue(settings.buttons["done"].waitForExistence(timeout: 10))
+        waitForWords(in: settings)
+        assertNothingOverlaps(in: settings)
+        screenshot("live-words-light")
+        settings.buttons["done"].tap()
+        screenshot("live-words-light-after-the-tick")
+        XCTAssertTrue(settings.buttons["mic-button"].waitForExistence(timeout: 10))
+    }
+
+    /// Catches a switch that does nothing, and a panel that keeps an empty space for words that will not come.
+    func testWithoutLiveWordsThePanelIsAsBefore() {
+        setSwitch("live-words-switch", isOn: false)
+        let field = openSampleField()
+        waitUntilReady()
+        startListening()
+        // Long enough for words, if there were any.
+        waitUntilElapsed(3)
+        XCTAssertFalse(element("live-words", in: app).exists)
+        waitForWaveform(isLarge: true)
+        assertFingersFit("cancel", "done")
+        screenshot("listening-without-live-words")
+        app.buttons["done"].tap()
+        waitForValue(Self.cleanTranscript, of: field)
+        waitForKeys()
+
+        // Leave it as it was for the other tests.
+        setSwitch("live-words-switch", isOn: true)
+    }
+
+    /// Catches words that stand still for the rest of a dictation once the iPhone has become too slow or too warm.
+    func testThePanelGoesBackToTheWaveformWhenWordsEnd() {
+        let field = openSampleField("--drafts-end")
+        waitUntilReady()
+        startListening()
+        let words = element("live-words", in: app)
+        XCTAssertTrue(words.waitForExistence(timeout: 10))
+        waitForWaveform(isLarge: false)
+        XCTAssertTrue(words.waitForNonExistence(timeout: 20), "they end with the second draft that fails")
+        waitForWaveform(isLarge: true)
+        screenshot("live-words-ended")
+        app.buttons["done"].tap()
+        waitForValue(Self.cleanTranscript, of: field)
+        waitForKeys()
+    }
+
+    /// Catches "Say something" in front of somebody who is already speaking, because the first words take a while.
+    func testSaySomethingGoesWhenTheVoiceIsHeard() {
+        openSampleField("--late-voice")
+        waitUntilReady()
+        startListening()
+        let prompt = app.staticTexts["say-something"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 4))
+        screenshot("say-something")
+        XCTAssertTrue(prompt.waitForNonExistence(timeout: 12))
+        XCTAssertFalse(element("live-words", in: app).exists, "no draft had words here")
+        waitForWaveform(isLarge: false)
+        app.buttons["cancel"].tap()
+        waitForKeys()
+    }
+
+    /// Catches a call that throws away what was said, and half a text that looks like all of it.
+    func testARecordingThatIsCutOffStillGivesItsText() {
+        let field = openSampleField("--cut-off")
+        waitUntilReady()
+        startListening()
+        // Nobody taps the check mark. The message is there for four seconds only, so it comes first.
+        let notice = app.buttons["notice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 30))
+        XCTAssertTrue(notice.label.hasPrefix("Recording stopped early"), notice.label)
+        screenshot("stopped-early")
+        waitForValue(Self.cleanTranscript, of: field)
+        waitForKeys()
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 20), "it stays")
+        waitForValue(Self.cleanTranscript, of: field)
+    }
+
+    /// Catches drafts that go on although live words are off, a page that nobody can reach, and one that shows what
+    /// was said.
+    func testTheLiveWordsTestMeasuresDraftsAndShowsNoWords() {
+        let field = openSampleField()
+        waitUntilReady()
+        dictate(forSeconds: 5)
+        waitForValue(Self.cleanTranscript, of: field)
+        openLiveWordsTest()
+        let report = app.staticTexts["live-words-report"]
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        XCTAssertTrue(report.label.contains("1. Drafts on"), report.label)
+        XCTAssertNotNil(report.label.firstMatch(of: /Drafts: [1-9].*, failed 0/), report.label)
+        XCTAssertTrue(report.label.contains("Audio up to 3 s: one draft "), report.label)
+        XCTAssertNotNil(report.label.firstMatch(of: /Longest gap in the sound: [0-9]/), report.label)
+
+        // Without live words, to compare. The app keeps running, because the report ends with it.
+        app.navigationBars.buttons.firstMatch.tap()
+        let toggle = app.switches["live-words-switch"].firstMatch
+        for _ in 0..<5 where !(toggle.waitForExistence(timeout: 1) && toggle.isHittable) { app.swipeDown() }
+        flip(toggle)
+        waitForValue("0", of: toggle)
+        app.tabBars.buttons["Home"].tap()
+        openKeyboardAgain(on: field)
+        waitUntilReady()
+        dictate(forSeconds: 3)
+        waitForValue(Self.cleanTranscript + " " + Self.cleanTranscript, of: field)
+        openLiveWordsTest()
+        XCTAssertTrue(report.label.contains("2. Drafts off"), report.label)
+        for words in ["function", "passes", "parses", "data"] {
+            XCTAssertFalse(report.label.contains(words), report.label)
+        }
+        screenshot("page-live-words-test")
+        app.buttons["Copy result"].tap()
+        XCTAssertTrue(app.buttons["Copied"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        screenshot("page-live-words-test-end")
+        setAppearance("light")
+        openLiveWordsTest()
+        screenshot("page-live-words-test-light")
+        app.swipeUp()
+        screenshot("page-live-words-test-light-end")
+        // Leave it as it was for the other tests.
+        setAppearance("dark")
+
+        setSwitch("live-words-switch", isOn: true)
+
+        // The list ends with the app. What the last dictation cost is in a file.
+        openLiveWordsTest()
+        XCTAssertFalse(report.exists)
+        let last = app.staticTexts["live-words-before-this-start"]
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        XCTAssertTrue(last.label.contains("It was over before the app ended"), last.label)
+        XCTAssertNotNil(last.label.firstMatch(of: /Processor: highest [0-9]+ % of one core/), last.label)
+        screenshot("page-live-words-test-after-a-start")
     }
 
     /// The app is in front already, so its link leads nowhere. Catches a message that waits for a return that never
@@ -277,6 +465,51 @@ final class DictationUITests: KeyboardTestCase {
         let notice = app.buttons["notice"]
         XCTAssertTrue(notice.waitForExistence(timeout: 10))
         XCTAssertTrue(notice.waitForNonExistence(timeout: 20), "it stays")
+    }
+
+    /// Whatever kind of view it is.
+    private func element(_ name: String, in host: XCUIApplication) -> XCUIElement {
+        host.descendants(matching: .any)[name].firstMatch
+    }
+
+    /// Until most of the made-up sentence stands in the panel. "data" is in the drafts only.
+    private func waitForWords(
+        in host: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let words = element("live-words", in: host)
+        let hasWords = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS 'data'"), object: words)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [hasWords], timeout: 15), .completed, "the panel shows no words",
+            file: file, line: line)
+    }
+
+    /// Large in the middle of the panel, or small between the two buttons. It may still be on its way.
+    private func waitForWaveform(isLarge: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let waveform = element("waveform", in: app)
+        let isThere = NSPredicate { _, _ in
+            MainActor.assumeIsolated { isLarge == (waveform.frame.height > 45) }
+        }
+        let done = XCTNSPredicateExpectation(predicate: isThere, object: nil)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [done], timeout: 10), .completed, "it is \(waveform.frame)", file: file,
+            line: line)
+    }
+
+    /// Each part of the panel has its own place, however the phone is held.
+    private func assertNothingOverlaps(
+        in host: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let names = ["cancel", "done", "live-words", "waveform", "elapsed", "listening-status"]
+        let frames = names.map { element($0, in: host).frame }
+        for (index, frame) in frames.enumerated() {
+            XCTAssertFalse(frame.isEmpty, names[index], file: file, line: line)
+            for other in frames.indices.dropFirst(index + 1) {
+                XCTAssertFalse(
+                    frame.intersects(frames[other]), "\(names[index]) and \(names[other])", file: file,
+                    line: line)
+            }
+        }
     }
 
     /// The app is not running at all.
@@ -318,6 +551,59 @@ final class DictationUITests: KeyboardTestCase {
             XCTWaiter().wait(for: [done], timeout: 30), .completed,
             "title is \"\(title.exists ? title.label : "nothing")\", expected \"\(text)\"", file: file,
             line: line)
+    }
+
+    /// The top of the clipboard has the "…" with what leads into the app.
+    private func openTopOfClipboard(file: StaticString = #filePath, line: UInt = #line) {
+        app.buttons["clipboard"].tap()
+        XCTAssertTrue(app.buttons["shortcuts"].waitForExistence(timeout: 5), file: file, line: line)
+    }
+
+    /// From any page and with the keyboard open or not. The page may still be there from the last time.
+    private func openLiveWordsTest() {
+        if app.buttons["clipboard"].exists {
+            // The keyboard covers the tab bar.
+            openTopOfClipboard()
+            app.buttons["shortcuts"].tap()
+            app.buttons["shortcut-customize"].tap()
+        }
+        let customize = app.tabBars.buttons["Customize"]
+        waitUntilHittable(customize, "the keyboard is still there")
+        customize.tap()
+        let page = app.navigationBars["Live words test"]
+        if !page.waitForExistence(timeout: 2) {
+            let row = app.buttons["live-words-test"]
+            for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp() }
+            row.tap()
+        }
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+    }
+
+    /// From a page that Customize leads to.
+    private func setAppearance(_ name: String) {
+        app.navigationBars.buttons.firstMatch.tap()
+        let choice = app.buttons["appearance-\(name)"]
+        for _ in 0..<5 where !(choice.waitForExistence(timeout: 1) && choice.isHittable) { app.swipeDown() }
+        choice.tap()
+        XCTAssertTrue(choice.isSelected)
+    }
+
+    /// Records until the sheet shows at least this time, and stops.
+    private func dictate(forSeconds seconds: Int) {
+        startListening()
+        waitUntilElapsed(seconds)
+        app.buttons["done"].tap()
+        waitForKeys()
+    }
+
+    /// - Parameter seconds: from one to nine.
+    private func waitUntilElapsed(_ seconds: Int) {
+        let time = app.staticTexts["elapsed"]
+        let shown = XCTNSPredicateExpectation(
+            predicate: NSPredicate(
+                format: "label MATCHES %@", "Recording, ([\(seconds)-9]|[1-5][0-9]) seconds"),
+            object: time)
+        XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 20), .completed, time.label)
     }
 
     /// The keyboard is gone after a new start or after scrolling.
@@ -381,17 +667,6 @@ final class DictationUITests: KeyboardTestCase {
         else { return .nan }
         context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return CGFloat(grey) / 255
-    }
-
-    /// The search field of the Settings app stands for any other app.
-    private func openSearchInAnotherApp() -> XCUIElement {
-        XCUIDevice.shared.press(.home)
-        settings.launch()
-        let search = settings.searchFields.firstMatch
-        for _ in 0..<3 where !search.waitForExistence(timeout: 3) { settings.swipeDown() }
-        search.tap()
-        showKeyboard(in: settings)
-        return search
     }
 
     private func addEntry(_ spoken: String, _ replacement: String) {

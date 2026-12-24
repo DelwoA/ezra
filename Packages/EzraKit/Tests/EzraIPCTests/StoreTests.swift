@@ -172,10 +172,28 @@ import Testing
                     requestId: id, seq: 7, desired: .record, createdAt: created, expiresAt: created + 2))
         let status = try #require(try keyboard.readStatus())
         #expect(status.acknowledges(intent))
+        #expect(status.words == nil && status.wasCutOff == nil, "fields that were added later")
         #expect(status.setup == .ready)
         #expect(!status.hapticsEnabled)
         #expect(status.hapticStrength == .crisp)
         #expect(status.clipboard == nil)
+    }
+
+    /// An update can come while a text waits.
+    @Test func aResultWithoutKeepUntilExpiresAsItAlwaysDid() throws {
+        let id = try #require(UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"))
+        let url = directory.appending(path: "results/\(id.uuidString).json")
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(
+            #"""
+            {"v": 1, "requestId": "E621E1F8-C36C-495A-93FC-0C247A3E6E5F", "text": "Hi", "completedAt": 800000000}
+            """#.utf8
+        ).write(to: url)
+        let result = try #require(try keyboard.readResult(id))
+        let completed = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        #expect(result == ResultRecord(requestId: id, text: "Hi", completedAt: completed))
+        #expect(!result.isExpired(at: completed + 599) && result.isExpired(at: completed + 600))
     }
 
     @Test func aResultFromAnotherVersionIsDeleted() throws {
@@ -213,6 +231,35 @@ import Testing
 
         #expect(!FileManager.default.fileExists(atPath: unfinished.path))
         #expect(try keyboard.readResult(fresh.requestId) == fresh)
+    }
+
+    /// The status can hold dictated words too. This is what a crash between the two steps of its write leaves.
+    @Test func aRelaunchReplacesAStatusThatWasStillBeingWritten() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("dictated words".utf8).write(to: IPCFiles(root: directory).unfinishedStatus)
+
+        _ = HostSession(store: host, now: now, post: { _ in })
+
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(files == ["status.json"])
+    }
+
+    @Test func aStatusThatCannotBeWrittenLeavesNothingBehind() throws {
+        // A folder in the place of the file lets the first step of the write succeed, and not the second.
+        try FileManager.default.createDirectory(
+            at: directory.appending(path: "status.json"), withIntermediateDirectories: true)
+        #expect(throws: POSIXError.self) {
+            try host.writeStatus(StatusRecord(hostLaunchId: UUID(), updatedAt: now, setup: .ready))
+        }
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(files == ["status.json"])
+    }
+
+    /// A copy in a backup would outlive every rule for dictated text.
+    @Test func theFolderIsLeftOutOfBackups() throws {
+        _ = HostSession(store: host, now: now, post: { _ in })
+        let values = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(values.isExcludedFromBackup == true)
     }
 
     @Test func aRelaunchRepairsADamagedStatus() throws {

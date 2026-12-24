@@ -25,7 +25,10 @@ public actor WhisperKitSpeechEngine: SpeechEngine {
     {
         guard let whisper else { throw SpeechEngineError.notPrepared }
         let results = try await whisper.transcribe(
-            audioArray: audio.samples, decodeOptions: .dictation(language: options.language))
+            audioArray: audio.samples,
+            decodeOptions: options.isDraft
+                ? .draft(language: options.language, audio: audio.duration)
+                : .dictation(language: options.language))
         try Task.checkCancellation()
         let segments = results.flatMap(\.segments).map {
             Transcript.Segment(start: TimeInterval($0.start), end: TimeInterval($0.end), text: $0.text)
@@ -48,5 +51,17 @@ extension DecodingOptions {
             skipSpecialTokens: true,
             // One window after another. Splitting at pauses drops a piece that fails, without an error.
             chunkingStrategy: ChunkingStrategy.none)
+    }
+
+    /// As for the final text, but with less work, because the next draft or the final text replaces it.
+    static func draft(language: String, audio: Duration) -> DecodingOptions {
+        var options = dictation(language: language)
+        // Fewer tokens, and one window is enough: without timestamps, WhisperKit goes on after the whole window.
+        options.withoutTimestamps = true
+        // WhisperKit would repeat a weak result up to five times.
+        options.temperatureFallbackCount = 0
+        // For text that repeats itself without an end. Fast speech has four to five tokens a second.
+        options.sampleLength = min(options.sampleLength, 10 + Int(audio / .seconds(1) * 8))
+        return options
     }
 }

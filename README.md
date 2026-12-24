@@ -8,10 +8,11 @@ Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech mode
 
 - Transcribes on the phone with [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift). The network is used only to download models.
 - Keeps the microphone ready for a limited time, so you can dictate again without leaving the app you are typing in.
-- Is a full QWERTY keyboard first, which also works without Full Access. The orange microphone turns it into a listening view with a waveform, and the text goes where your cursor is.
+- Is a full QWERTY keyboard first, which also works without Full Access. The orange microphone turns it into a listening view that shows your words while you speak, and the final text goes where your cursor is.
 - Removes "um" and "uh", unless you turn that off.
 - Fixes names and technical terms with a personal glossary.
 - Lets you tap to record or hold to talk, moves the cursor when you slide on the space bar, and undoes a dictation with one tap.
+- Keeps what you copied for 24 hours, if you turn that on, and types it again with one tap. What you pin stays. All of it is on the iPhone only.
 - Uses the app only for setup, the models and your options.
 - Supports VoiceOver, larger text and Reduce Motion. The texts are ready for translation; English is the only language so far.
 - Has no account, analytics or telemetry. See the [privacy policy](docs/PRIVACY.md).
@@ -42,7 +43,7 @@ Read the [architecture document](ARCHITECTURE_AND_PLAN.md) for the full design a
 
 ## Privacy
 
-Audio stays in memory and is dropped once it is transcribed. Text waits in a private folder until it is inserted. If it is not inserted, it expires after 10 minutes. The keyboard makes no network requests, and the app makes only one kind: the download of a model you choose. The app and both extensions ship privacy manifests that declare no tracking and no collected data, and every build is checked against them. The full text is in [PRIVACY.md](docs/PRIVACY.md).
+Audio stays in memory and is dropped once it is transcribed. Text waits in a private folder until it is inserted. If it is not inserted, it expires after 10 minutes, or one day after a call that cut the recording off. The keyboard makes no network requests, and the app makes only one kind: the download of a model you choose. The app and both extensions ship privacy manifests that declare no tracking and no collected data, and every build is checked against them. The full text is in [PRIVACY.md](docs/PRIVACY.md).
 
 ## Build and verify
 

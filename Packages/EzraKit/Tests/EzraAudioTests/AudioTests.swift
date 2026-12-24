@@ -126,7 +126,7 @@ extension DictationRecorder {
         #expect(recording.end == .stopped)
         updates.withLock {
             #expect($0.map(\.duration) == (1...10).map { .milliseconds($0 * 100) })
-            #expect($0.allSatisfy { $0.level > 0.5 })
+            #expect($0.allSatisfy { ($0.level ?? 0) > 0.5 })
         }
     }
 
@@ -157,7 +157,8 @@ extension DictationRecorder {
     }
 
     @Test func aFailureStopsTheSource() async throws {
-        let source = SpySource(FixtureAudioSource(second, failure: AudioError.interrupted))
+        let short = PCM16kMono(samples: Array(second.samples.prefix(8_000)))
+        let source = SpySource(FixtureAudioSource(short, failure: AudioError.interrupted))
         await #expect(throws: AudioError.interrupted) {
             try await DictationRecorder(source: source).collect()
         }

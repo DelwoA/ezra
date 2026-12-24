@@ -9,6 +9,9 @@ struct IPCFiles: Sendable {
 
     var intent: URL { root.appending(path: "intent.json") }
     var status: URL { root.appending(path: "status.json") }
+    /// The status can hold dictated words. Its unfinished file always has this name, so the next write replaces what
+    /// a crash left behind.
+    var unfinishedStatus: URL { root.appending(path: ".status.tmp") }
     var keyboardSeen: URL { root.appending(path: "keyboard-seen.json") }
     var meter: URL { root.appending(path: "meter.bin") }
     var results: URL { root.appending(path: "results", directoryHint: .isDirectory) }
@@ -35,6 +38,19 @@ struct IPCFiles: Sendable {
     func write(_ record: some IPCRecord, to url: URL) throws {
         try makeParent(of: url)
         try JSONEncoder().encode(record).write(to: url, options: .atomic)
+    }
+
+    /// The same, through a file with a known name. Only for a file that one process writes, one write after another.
+    func write(_ record: some IPCRecord, to url: URL, through unfinished: URL) throws {
+        do {
+            try makeParent(of: url)
+            try JSONEncoder().encode(record).write(to: unfinished)
+            guard rename(unfinished.path, url.path) == 0 else { throw Self.lastError() }
+        } catch {
+            // A full disk can take a part of the text.
+            try? FileManager.default.removeItem(at: unfinished)
+            throw error
+        }
     }
 
     /// Writes the file only if it does not exist. Returns false if it does.
@@ -123,6 +139,15 @@ struct IPCFiles: Sendable {
         let records = Set(try requestIds(in: directory).map { "\($0.uuidString).json" })
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return }
         for name in names where !records.contains(name) { try delete(directory.appending(path: name)) }
+    }
+
+    /// Dictated text must not live on in a backup of the phone. For iOS this is guidance and not a promise.
+    func excludeFromBackup() throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var folder = root
+        try folder.setResourceValues(values)
     }
 
     private func makeParent(of url: URL) throws {

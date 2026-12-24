@@ -6,7 +6,8 @@ struct RootView: View {
 
     let services: AppServices
     @State private var page = Page.home
-    @State private var showsGlossary = false
+    /// The page that Customize has opened from its list.
+    @State private var customizePage: CustomizeView.Page?
     @State private var handoffWindow = HandoffWindow()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -67,6 +68,10 @@ struct RootView: View {
         .onChange(of: services.languageModelTester?.obstacle) {
             services.languageModelTester?.makeWayForDictation()
         }
+        .onChange(of: services.onboarding.flow?.page == nil) { _, isThrough in
+            // Started from Customize, it still ends on the home page, which has the button for what is missing.
+            if !isThrough { page = .home }
+        }
         .onChange(of: services.library.hasUsableModel) { services.publishStatus() }
         .onChange(of: services.settings.keyboardOptions) { services.publishStatus() }
         .onChange(of: services.settings.sessionTimeout) { _, timeout in
@@ -83,7 +88,7 @@ struct RootView: View {
                 ModelsView(library: services.library, settings: services.settings).tint(EzraTheme.accent)
             }
             Tab("Customize", systemImage: "slider.horizontal.3", value: .customize) {
-                CustomizeView(services: services, showsGlossary: $showsGlossary) { page = .models }
+                CustomizeView(services: services, openPage: $customizePage) { page = .models }
                     .tint(EzraTheme.accent)
             }
         }
@@ -92,8 +97,10 @@ struct RootView: View {
     }
 
     /// A shortcut from the keyboard, or the way out of the handoff. During the introduction there are no tabs, but it
-    /// has a page for the model. It ends on the home page, so the tab stays as it is.
+    /// has a page for the model. It ends on the home page, so the tab stays as it is. Whoever only looks at the
+    /// introduction again gets the page they asked for.
     private func show(_ linked: AppPage) {
+        services.onboarding.endSecondLook()
         guard services.onboarding.flow?.page == nil else {
             if linked == .models { services.onboarding.open(.model) }
             return
@@ -101,9 +108,14 @@ struct RootView: View {
         switch linked {
         case .setup: page = .home
         case .models: page = .models
-        case .customize, .glossary:
-            showsGlossary = linked == .glossary
-            page = .customize
+        case .customize: showCustomize(nil)
+        case .glossary: showCustomize(.glossary)
+        case .clipboard: showCustomize(.clipboard)
         }
+    }
+
+    private func showCustomize(_ opened: CustomizeView.Page?) {
+        customizePage = opened
+        page = .customize
     }
 }
