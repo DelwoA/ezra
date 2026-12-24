@@ -192,13 +192,13 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `createdAt`, `expiresAt` |
 | `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `appearance` (optional), `showsKeyboardTest` (optional), `error` |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `error` |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt` |
 | `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The keyboard compares the file's modification time, so the last level of a dead host does not look like live audio. |
 
 Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. Two small types beside them, `KeyboardNotice` and `KeyboardFeedback`, decide which message the keyboard shows and what the finger feels.
 
-`hapticStrength`, `appearance` and `showsKeyboardTest` are choices made in the app. They are optional, so an older file still counts, and an app that is older than the keyboard simply does not send them.
+`hapticStrength` and `showsKeyboardTest` are choices made in the app. They are optional, so an older file still counts, and an app that is older than the keyboard simply does not send them.
 
 `glossary.json` is in the App Group too, next to this folder and not in it. Only the host reads or writes it, because replacement runs in the host after transcription. It has its own version number: the words were typed by the user, and an update of the IPC files must not lose them. The keyboard never loads it, and `check-boundaries.sh` enforces that.
 

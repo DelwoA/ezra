@@ -12,8 +12,12 @@ struct CustomizeView: View {
         @Bindable var settings = services.settings
         NavigationStack {
             Form {
-                Section("Appearance") {
+                Section {
                     AppearancePicker(choice: $settings.appearance)
+                } header: {
+                    Text("Appearance")
+                } footer: {
+                    Text("The keyboard always matches the app you type in.")
                 }
                 .themedRows()
 
@@ -172,7 +176,7 @@ struct CustomizeView: View {
 
 /// Three cards that show a few keys in the colours of each choice.
 private struct AppearancePicker: View {
-    @Binding var choice: KeyboardOptions.Appearance
+    @Binding var choice: AppSettings.Appearance
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -188,7 +192,7 @@ private struct AppearancePicker: View {
         .padding(.vertical, 4)
     }
 
-    private func card(_ appearance: KeyboardOptions.Appearance, _ title: LocalizedStringKey) -> some View {
+    private func card(_ appearance: AppSettings.Appearance, _ title: LocalizedStringKey) -> some View {
         let isChosen = choice == appearance
         return Button {
             choice = appearance
@@ -213,7 +217,7 @@ private struct AppearancePicker: View {
         .accessibilityIdentifier("appearance-\(appearance.rawValue)")
     }
 
-    @ViewBuilder private func preview(_ appearance: KeyboardOptions.Appearance) -> some View {
+    @ViewBuilder private func preview(_ appearance: AppSettings.Appearance) -> some View {
         switch appearance {
         case .dark: Keys().environment(\.colorScheme, .dark)
         case .light: Keys().environment(\.colorScheme, .light)

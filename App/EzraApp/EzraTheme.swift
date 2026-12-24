@@ -53,7 +53,7 @@ extension Color {
     fileprivate init(_ shade: Palette.Shade) { self.init(uiColor: UIColor(shade)) }
 }
 
-extension KeyboardOptions.Appearance {
+extension AppSettings.Appearance {
     /// Nil follows the phone.
     var colorScheme: ColorScheme? {
         switch self {
