@@ -90,12 +90,4 @@ import Testing
         #expect(notice.expire(now: start + 63.9) == nil)
         #expect(notice.expire(now: start + 64) == .failure)
     }
-
-    // Bug: a message about the dictation before stands there again after the trip.
-    @Test mutating func theTripKeepsNothingFromBefore() {
-        notice.explain(now: start)
-        notice.leaveForApp()
-        notice.comeBack(now: start + 1)
-        #expect(notice.reason == nil)
-    }
 }

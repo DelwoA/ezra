@@ -263,6 +263,22 @@ final class DictationUITests: KeyboardTestCase {
         setSwitch("keyboard-test", isOn: false)
     }
 
+    /// The app is in front already, so its link leads nowhere. Catches a message that waits for a return that never
+    /// comes.
+    func testAMessageLeavesByItselfInTheAppToo() {
+        // Without the made-up engine, and this Simulator has no model.
+        app.launchArguments = ["-onboardingPage", "finished"]
+        app.launch()
+        let field = app.descendants(matching: .any)["sample"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        showKeyboard(in: app)
+        app.buttons["mic-button"].tap()
+        let notice = app.buttons["notice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 20), "it stays")
+    }
+
     /// The app is not running at all.
     func testAColdStartFromTheKeyboard() {
         // Once with `--demo`, so that the introduction is over.

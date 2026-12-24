@@ -76,7 +76,6 @@ public struct KeyboardNotice: Equatable, Sendable {
     /// The keyboard opens the app. What arrives from now on waits.
     public mutating func leaveForApp() {
         isWaitingForUser = true
-        reason = nil
     }
 
     /// The keyboard is on screen again. A message that waited gets its full time.

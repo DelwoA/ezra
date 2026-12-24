@@ -118,7 +118,10 @@ final class KeyboardViewController: UIInputViewController {
         connect()
         client?.appear(now: .now)
         notice.comeBack(now: .now)
+        let hasWaited = notice.reason != nil
         refresh()
+        // It was announced while the app came to the front, if at all.
+        if hasWaited, notice.reason != nil { announce() }
         // After the settings have been read, and before the first finger lands.
         haptics.prepare()
         animatesChanges = true
@@ -227,16 +230,23 @@ final class KeyboardViewController: UIInputViewController {
     private func open(_ link: HandoffLink) {
         // The app takes over. Lifting the finger must not end the recording it is about to start.
         endHold()
-        noticeExpiry?.cancel()
-        noticeExpiry = nil
+        dismissNotice()
         notice.leaveForApp()
         Task {
-            guard await !HostLauncher.open(link, from: self) else { return }
+            guard await !HostLauncher.open(link, from: self) else { return await stayIfAppIsHere() }
             isOpeningRefused = true
             client?.handoffFailed(now: .now)
             updateShortcuts()
             explain()
         }
+    }
+
+    /// In the app's own fields there is no trip: the keyboard stays, and a message has to leave as always.
+    private func stayIfAppIsHere() async {
+        try? await Task.sleep(for: .seconds(3))
+        guard isOnScreen, notice.isWaitingForUser else { return }
+        notice.comeBack(now: .now)
+        updateStatus()
     }
 
     private func open(_ page: AppPage) {
