@@ -242,7 +242,7 @@ import Testing
         #expect(world.openApp() == nil)
     }
 
-    // The same in the app, which cannot write the intent. Bug: the app dies before the file is gone, and the next start
+    // Row 14. The same in the app, which cannot write the intent. Bug: the app dies before the file is gone, and the next start
     // writes the text all the same.
     @Test(arguments: [true, false])
     func whatWasThrownAwayInTheAppStaysAway(diesBeforeDeleting: Bool) throws {
@@ -629,7 +629,7 @@ import Testing
         #expect(world.refresh() == .failed(.hostRestarted))
     }
 
-    // Bug: a clock that was set back gives the recording more than a day.
+    // Row 20. Bug: a clock that was set back gives the recording more than a day.
     @Test func aRecordingFromTheFutureStartsItsDayNow() throws {
         let id = try recordAndKill()
         world.wait(-30 * Self.day)

@@ -511,7 +511,8 @@ import Testing
         var reached: Set<String> = []
         for setup in [StatusRecord.Setup?.none, .needsMicrophone, .needsModel, .ready] {
             for isHostAlive in [true, false] {
-                for step in 0..<8 {
+                // The last one again, with a recording that outlives the app.
+                for step in 0..<9 {
                     let world = TwoProcesses(isHandoffEnabled: false)
                     if let setup { world.launchHost(setup: setup) }
                     world.showKeyboard()
@@ -520,7 +521,10 @@ import Testing
                     world.restartKeyboard()
                     reached.insert(name(of: world.client.state))
                     for _ in 0..<3 {
-                        if case .open = world.tapMic() { Issue.record("opened from \(world.client.state)") }
+                        let getText = world.client.getText(now: world.now)
+                        for case .open in [getText, world.tapMic()] {
+                            Issue.record("opened from \(world.client.state)")
+                        }
                         world.runHost()
                         world.wait(0.5)
                         world.refresh()
@@ -535,8 +539,7 @@ import Testing
         #expect(
             reached == [
                 "needsSetup", "sessionOff", "ready", "preparing", "recording", "transcribing",
-                "resultWaiting",
-                "hostSilent", "failed",
+                "resultWaiting", "soundWaiting", "hostSilent", "failed",
             ], "the walk must reach every state")
     }
 
@@ -544,7 +547,7 @@ import Testing
         if step >= 1 { world.tapMic() }
         if step >= 2 { world.runHost() }
         guard step >= 3, let id = world.requestId else { return }
-        world.host?.startedRecording(id, savesSound: nil, now: world.now)
+        world.host?.startedRecording(id, savesSound: step == 8 ? true : nil, now: world.now)
         world.say("Draft")
         switch step {
         case 4: world.host?.startedTranscribing(id, now: world.now)
