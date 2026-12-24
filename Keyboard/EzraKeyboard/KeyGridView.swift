@@ -121,34 +121,35 @@ final class KeyGridView: UIView {
         setNeedsDisplay(reach(of: slot))
     }
 
-    private func path(_ frame: CGRect) -> UIBezierPath {
-        UIBezierPath(roundedRect: frame, cornerRadius: metrics.cornerRadius)
+    private func path(_ frames: [CGRect]) -> UIBezierPath {
+        let path = UIBezierPath()
+        for frame in frames {
+            path.append(UIBezierPath(roundedRect: frame, cornerRadius: metrics.cornerRadius))
+        }
+        return path
     }
 
-    /// One shadow for all keys together, because the blur is what costs time.
+    /// One shadow for the keys of a row together. One for each key would take longer, and one for the whole keyboard
+    /// needs a buffer as large as the keyboard while it is drawn, up to 4 MB.
     private func drawShadows(of slots: [KeyLayout.Slot], in context: CGContext) {
-        let shapes = UIBezierPath()
-        let lines = UIBezierPath()
-        for slot in slots {
-            // The key covers this later, and half a point less leaves nothing of it at the edges.
-            shapes.append(path(slot.frame.insetBy(dx: 0.5, dy: 0.5)))
-            lines.append(path(slot.frame.offsetBy(dx: 0, dy: 1)))
-        }
         context.saveGState()
         context.setShadow(
             offset: CGSize(width: 0, height: 3), blur: 6,
             color: Theme.keyShadow.resolvedColor(with: traitCollection).cgColor)
         Theme.key.bottom.setFill()
-        shapes.fill()
+        for row in Dictionary(grouping: slots, by: \.frame.minY).values {
+            // The keys cover this later, and half a point less leaves nothing of it at the edges.
+            path(row.map { $0.frame.insetBy(dx: 0.5, dy: 0.5) }).fill()
+        }
         context.restoreGState()
         Theme.keyLine.setFill()
-        lines.fill()
+        path(slots.map { $0.frame.offsetBy(dx: 0, dy: 1) }).fill()
     }
 
     private func draw(_ slot: KeyLayout.Slot, in context: CGContext) {
         let look = look(of: slot.key, isPressed: pressedKeys.contains(slot.key))
         context.saveGState()
-        path(slot.frame).addClip()
+        path([slot.frame]).addClip()
         let colors = look.fill.colors(for: traitCollection)
         if let gradient = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: nil) {
             context.drawLinearGradient(
