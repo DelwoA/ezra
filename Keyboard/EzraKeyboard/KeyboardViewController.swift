@@ -224,7 +224,7 @@ final class KeyboardViewController: UIInputViewController {
                     // The client has read the settings by now. Without this, the first text after the keyboard
                     // starts would be felt although haptics are off.
                     followHapticSettings(of: client)
-                    insertDictation($0)
+                    insertResult($0)
                 })
             followHapticSettings(of: client)
             clipboard?.follow(client.clipboard)
@@ -302,7 +302,7 @@ final class KeyboardViewController: UIInputViewController {
         switch middle {
         case .undo: undo()
         case .insertLast:
-            client?.insertWaitingResult(now: .now, insert: { insertDictation($0) })
+            client?.insertWaitingResult(now: .now, insert: { insertResult($0) })
         case .notice(_, _, _, let opensApp):
             let page = message.page
             dismissNotice()
@@ -451,6 +451,12 @@ final class KeyboardViewController: UIInputViewController {
 
     /// Where Return sends or searches, a line break could do the same. Only the user may press Return.
     private var returnActs: Bool { (textDocumentProxy.returnKeyType ?? .default) != .default }
+
+    /// The text of the latest dictation, by itself or on a tap.
+    private func insertResult(_ text: String) {
+        insertDictation(text)
+        notice.inserted(wasCutOff: client?.wasCutOff ?? false)
+    }
 
     private func insertDictation(_ text: String) {
         let context = cursor
@@ -920,10 +926,14 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private var message: KeyboardStatus.Message {
-        if notice.reason == .limitReached { return KeyboardStatus.limitReached }
-        return status.message(
-            appName: identity?.displayName ?? "",
-            canOpenApp: EzraFeatureFlags.coldHandoffEnabled && !isOpeningRefused)
+        switch notice.reason {
+        case .limitReached: KeyboardStatus.limitReached
+        case .stoppedEarly: KeyboardStatus.stoppedEarly
+        case .explanation, .failure, nil:
+            status.message(
+                appName: identity?.displayName ?? "",
+                canOpenApp: EzraFeatureFlags.coldHandoffEnabled && !isOpeningRefused)
+        }
     }
 
     private func announce() {

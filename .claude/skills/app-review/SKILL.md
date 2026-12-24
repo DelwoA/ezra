@@ -19,7 +19,7 @@ description: Use when preparing a TestFlight or App Store submission, answering 
 | The Live Activity carries no words | `SessionAttributes` | `check-boundaries.sh` |
 | The language model test runs only on screen, after a tap, and on built-in sentences | `LanguageModelTester`, `FixedSentence` | `LanguageModelTestTests` for the sentences and the report; an iPhone for the rest |
 | Live words are only shown and never inserted, and they leave the shared folder when the recording ends | `Drafts`, `HostSession.save`, `DictationClient` | `DraftTests`, `LiveWordsTests`, `DictationUITests` |
-| The live words test keeps numbers and no words, in memory only | `LiveWordsTest`, `DraftReport` | `DraftReportTests`, `DictationUITests` |
+| The live words test keeps numbers and no words: a list in memory, and the last dictation in a file | `LiveWordsTest`, `DraftReport`, `DictationCost` | `DraftReportTests`, `DictationCostTests`, `DictationUITests` |
 | Clipboard history is off until turned on, every text about it says that passwords without a mark are kept, and the app never opens a copy. Nothing joins by itself while iOS may ask, and a filled button shows each copy that does | `ClipboardOptions`, `ClipboardClient`, `ClipboardKeeper`, `TopBar.showJoin`, `ClipboardSettingsView` | `ClipboardClientTests`, `ClipboardKeeperTests`, `ClipboardUITests`, `check-boundaries.sh`; read the page, `PRIVACY.md` and the notes for the texts |
 | Only the model downloader uses the network | `ModelDownloader` | `check-boundaries.sh` |
 | The background mode is `audio` and nothing else | `App/EzraApp/Info.plist` | `check-live-activity-binary.sh` |

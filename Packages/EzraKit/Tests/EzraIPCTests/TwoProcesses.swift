@@ -193,6 +193,14 @@ final class TwoProcesses {
         host?.startedTranscribing(requestId!, now: now)
         host?.complete(requestId!, text: text, now: now)
     }
+
+    /// A call takes the microphone and ends the session. The host has the text of what was said until then, and the
+    /// keyboard has not looked yet.
+    func cutOffRecording(text: String = "Hello") {
+        host?.startedTranscribing(requestId!, wasCutOff: true, now: now)
+        setSession(expiresAt: nil)
+        host?.complete(requestId!, text: text, now: now)
+    }
 }
 
 /// The same seed gives the same sequence, so a failure can be repeated.

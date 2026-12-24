@@ -39,8 +39,22 @@ enum KeyboardStatus: Equatable {
             advice: String(localized: "Tap the microphone to go on."))
     }
 
+    /// Names no cause, because iOS does not always tell it.
+    static var stoppedEarly: Message {
+        Message(
+            title: String(localized: "Recording stopped early"),
+            advice: String(
+                localized: "What you said before that is in your text. Tap the microphone to go on."))
+    }
+
     /// - Parameter canOpenApp: false when the handoff is switched off or iOS refused it.
     func message(appName: String, canOpenApp: Bool) -> Message {
+        var message = text(appName: appName, canOpenApp: canOpenApp)
+        message.page = state?.page
+        return message
+    }
+
+    private func text(appName: String, canOpenApp: Bool) -> Message {
         switch self {
         case .noFullAccess:
             Message(
@@ -72,10 +86,15 @@ enum KeyboardStatus: Equatable {
                 advice: mayBeInserted
                     ? String(localized: "It may already be in your text. Check before you insert it.") : nil,
                 tone: .neutral)
-        case .dictation(.hostSilent):
-            Message(
-                title: String(localized: "Session ended, tap the mic"),
-                advice: String(localized: "Open \(appName) to finish the text, or tap to start again."))
+        case .dictation(.hostSilent(let wasCutOff)):
+            // A tap on the microphone would throw away what was said before a call.
+            wasCutOff
+                ? Message(
+                    title: String(localized: "Open \(appName) for the text"),
+                    advice: String(localized: "It finishes what you said. A new dictation would replace it."))
+                : Message(
+                    title: String(localized: "Session ended, tap the mic"),
+                    advice: String(localized: "Open \(appName) to finish the text, or tap to start again."))
         case .dictation(.failed(let failure)): Self.message(for: failure, appName: appName)
         }
     }
@@ -83,14 +102,13 @@ enum KeyboardStatus: Equatable {
     private static func message(for setup: StatusRecord.Setup?, appName: String) -> Message {
         switch setup {
         case .needsMicrophone:
-            Message(title: String(localized: "Allow the microphone in \(appName)"), page: .setup)
+            Message(title: String(localized: "Allow the microphone in \(appName)"))
         case .needsModel:
             Message(
                 title: String(localized: "Model not ready, open \(appName)"),
-                advice: String(localized: "Download a speech model there, or wait until it is ready."),
-                page: .models)
+                advice: String(localized: "Download a speech model there, or wait until it is ready."))
         case .ready, nil:
-            Message(title: String(localized: "Finish setup in \(appName)"), page: .setup)
+            Message(title: String(localized: "Finish setup in \(appName)"))
         }
     }
 
@@ -103,8 +121,7 @@ enum KeyboardStatus: Equatable {
         case .modelMissing:
             Message(
                 title: String(localized: "Model not ready, open \(appName)"),
-                advice: String(localized: "Download a speech model there, or wait until it is ready."),
-                page: .models)
+                advice: String(localized: "Download a speech model there, or wait until it is ready."))
         case .interrupted:
             Message(
                 title: String(localized: "Interrupted, tap to try again"),
@@ -116,8 +133,7 @@ enum KeyboardStatus: Equatable {
         case .outOfMemory:
             Message(
                 title: String(localized: "Not enough memory"),
-                advice: String(localized: "Close other apps, or use a smaller model."), tone: .error,
-                page: .models)
+                advice: String(localized: "Close other apps, or use a smaller model."), tone: .error)
         case .engineFailed:
             Message(
                 title: String(localized: "Transcription failed"),

@@ -168,7 +168,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 
 - [ ] 10 dictations in a row from other apps, with no app switch.
 - [ ] Time from stop to inserted text for 5, 30 and 120 seconds of speech.
-- [ ] A phone call during recording ends the session with a clear message.
+- [ ] A phone call during recording ends the session. The text of what was said before arrives, with "Recording stopped early".
 - [ ] Stop in the Live Activity turns off the orange indicator.
 - [ ] The session works with Live Activities disabled.
 - [ ] The Live Activity looks right on the Lock Screen and in the Dynamic Island, and says "Session ended" after the app was force-quit.

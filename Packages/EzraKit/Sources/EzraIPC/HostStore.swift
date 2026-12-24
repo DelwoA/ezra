@@ -38,7 +38,11 @@ public struct HostStore: Sendable {
 
     /// Deletes every result that was delivered, has expired, is damaged, or was written by an incompatible
     /// version. One file that cannot be read does not keep the others.
+    ///
+    /// A result that is kept for a day goes at once when nobody can insert it any more.
     public func deleteFinishedResults(now: Date) throws {
+        // Nil while iOS keeps the files closed. Then nobody knows what the user wants, and everything stays.
+        let intent = (try? readIntent()) ?? nil
         for id in try files.requestIds(in: files.results) {
             let result: ResultRecord?
             do {
@@ -50,7 +54,9 @@ public struct HostStore: Sendable {
                 continue
             }
             let receipt = (try? files.read(ReceiptRecord.self, at: files.receipt(id))) ?? nil
-            if receipt?.deliveredAt != nil || result?.isExpired(at: now) ?? true {
+            let isWanted = intent.map { $0.requestId == id && $0.desired != .cancel } ?? true
+            let isUseless = result?.keepUntil != nil && !isWanted
+            if receipt?.deliveredAt != nil || isUseless || result?.isExpired(at: now) ?? true {
                 try files.delete(files.result(id))
             }
         }

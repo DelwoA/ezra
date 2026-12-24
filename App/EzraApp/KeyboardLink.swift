@@ -121,10 +121,10 @@ final class KeyboardLink {
         case .recording: session.startedRecording(id, now: .now)
         case .level(let level): session.writeLevel(level, for: id)
         case .words(let words): session.publish(words: words, for: id, now: .now)
-        case .transcribing: session.startedTranscribing(id, now: .now)
+        case .transcribing(let wasCutOff):
+            session.startedTranscribing(id, wasCutOff: wasCutOff, now: .now)
         case .finished(let text):
-            session.complete(id, text: text, now: .now)
-            deleteResultsLater()
+            if let end = session.complete(id, text: text, now: .now) { deleteResults(at: end) }
         case .failed(let failure): session.fail(id, error: failure, now: .now)
         case .cancelled: session.cancelled(id, now: .now)
         }
@@ -137,10 +137,10 @@ final class KeyboardLink {
 
     /// The keyboard may never fetch a result. While the app is suspended this waits, and the next launch or
     /// return deletes what is left.
-    private func deleteResultsLater() {
+    private func deleteResults(at end: Date) {
         cleanUp?.cancel()
         cleanUp = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(ResultRecord.lifetime))
+            try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))
             guard !Task.isCancelled else { return }
             self?.session?.deleteFinishedResults(now: .now)
         }

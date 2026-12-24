@@ -196,6 +196,9 @@
     "iOS did not let %@ read the last copy. Try again" : {
 
     },
+    "It finishes what you said. A new dictation would replace it." : {
+
+    },
     "It is not signed, so it cannot reach the app." : {
 
     },
@@ -265,6 +268,9 @@
     "Only text and links are kept" : {
 
     },
+    "Open %@ for the text" : {
+
+    },
     "Open %@ to arm the mic" : {
 
     },
@@ -293,6 +299,9 @@
 
     },
     "Recently used" : {
+
+    },
+    "Recording stopped early" : {
 
     },
     "Recording, %@" : {
@@ -436,6 +445,9 @@
 
     },
     "Unpinned" : {
+
+    },
+    "What you said before that is in your text. Tap the microphone to go on." : {
 
     },
     "call" : {

@@ -20,6 +20,11 @@ struct LiveWordsTestView: View {
                     ReportCard(
                         title: "Last dictations", report: test.report.text, identifier: "live-words-report")
                 }
+                if let cost = test.beforeThisStart {
+                    ReportCard(
+                        title: "Before the app was opened", report: cost.text,
+                        identifier: "live-words-before-this-start")
+                }
             }
             .padding(16)
         }

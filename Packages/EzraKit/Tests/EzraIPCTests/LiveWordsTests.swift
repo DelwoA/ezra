@@ -304,7 +304,7 @@ import Testing
             world.refresh()
             #expect(!world.tapChip())
         }
-        #expect(world.client.state == .hostSilent)
+        #expect(world.client.state == .hostSilent(wasCutOff: false))
         world.restartKeyboard()
         #expect(!world.tapChip())
         world.launchHost()

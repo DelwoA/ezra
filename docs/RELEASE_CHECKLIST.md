@@ -36,6 +36,10 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] The [live words test](#how-to-run-the-live-words-test) ran once, and the result is in `docs/device-runs/`. It says what live words cost on that iPhone, and does not block a release.
 
+**A long dictation**
+
+- [ ] With live words on, speak for 5 minutes behind another app, and then once with the phone locked after the first words. Both give their text, and the live words test page shows less than 50 % of one core over 60 seconds. If Ezra was closed, the page says under "Before the app was opened" how far it came. Then look for the reason in the crash reports before anything else, with the `device-proof` skill.
+
 **Live words**
 
 - [ ] Dictate in Notes and in Messages, in light and in dark mode, upright and on its side, and once at the largest text size. The words are easy to read, nothing jumps, and nothing overlaps.
@@ -48,7 +52,12 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 **Real microphone**
 
 - [ ] Dictations of 5, 30 and 120 seconds, in a quiet and in a loud room. No words are lost where chunks meet.
-- [ ] A phone call, Siri, and connecting or removing a headset each end the session with a clear message.
+- [ ] While you dictate behind another app, try each of these: a phone call that you accept, one that you decline, Siri, another app that records, and a headset that connects and one that goes away. What you said before is inserted with "Recording stopped early", or it is there as "Insert" when you come back. If the text only comes after you open Ezra, iOS did not let the model run without the microphone: write that into `docs/device-runs/`, because it decides what is built next.
+- [ ] With calls shown as a banner (Incoming Calls, in the settings of the Phone app), one that rings and is declined does not end the dictation. With calls on the full screen, it does.
+- [ ] With calls shown as a banner and a session on, but no dictation running, the iPhone still rings or vibrates for a call. If it stays silent, Ezra must ask iOS to leave the microphone alone only while a dictation records.
+- [ ] After a call of more than 10 minutes, the keyboard offers the text and does not insert it by itself. In another field it offers it after a short call too.
+- [ ] A muted headset does not end a dictation, and neither does a minute without a word in a quiet room.
+- [ ] In the live words test, the longest gap between two pieces of sound stays under 1 second over ten dictations, also on a warm iPhone. The app ends a dictation at 3 seconds.
 - [ ] Music in another app goes on during a session.
 
 **Handoff (questions 5, 6 and 8)**
@@ -195,7 +204,7 @@ The test shows whether this iPhone is fast enough for live words, also behind an
 3. Go to Notes. Dictate the same sentences, about 20 seconds long, three times.
 4. Turn Live words on again, and dictate the same sentences in Notes three more times. Do not close Ezra in between, because that drops the numbers.
 5. Still with live words on, speak for a minute without a pause, and then once for 5 minutes. You can read a text aloud.
-6. In Customize, under For testing, open Live words test, tap Copy result, and send the text. It holds times, numbers, error codes, the iPhone model and versions, and nothing that you said. It has room for the last ten dictations.
+6. In Customize, under For testing, open Live words test, tap Copy result, and send the text. It holds times, numbers, error codes, the iPhone model and versions, and nothing that you said. It has room for the last ten dictations. If iOS closed Ezra in the middle of one, its last numbers are below the list, under "Before the app was opened". Copy them before the next dictation, which replaces them.
 7. For the battery: write down the percentage, dictate five times for a minute with live words on, and write it down again. Then the same with live words off.
 
 | Question | Good enough |
@@ -206,6 +215,8 @@ The test shows whether this iPhone is fast enough for live words, also behind an
 | Does the tick wait for a draft? | "Stopping a draft ... at the tick": at most 0.15 s |
 | Does the text come later? | "Text after the tick": at most 0.2 s more than for the same sentences with live words off |
 | Heat | Never "serious" in the 5 minutes |
+| Could iOS end Ezra for too much work? | "Processor": at most 50 % of one core over 60 s. iOS has ended other apps at 80 % |
+| Does sound arrive all the time? | "Longest gap in the sound": at most 0.3 s |
 | Memory | "used": at most 30 MB more than with live words off |
 
 The other lines and the battery have no mark. "Highest since the app started" includes loading the model. Record the result with the `device-proof` skill.

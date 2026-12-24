@@ -178,6 +178,9 @@
     "Basic accuracy" : {
 
     },
+    "Before the app was opened" : {
+
+    },
     "Best accuracy" : {
 
     },
@@ -1051,6 +1054,9 @@
 
     },
     "The model is ready" : {
+
+    },
+    "The recording stopped early. Return to your app to insert the text." : {
 
     },
     "The recording was interrupted by a call or another app. Try again." : {

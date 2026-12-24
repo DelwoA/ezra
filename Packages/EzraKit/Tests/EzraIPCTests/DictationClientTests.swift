@@ -287,7 +287,7 @@ import Testing
         world.wait(3)
         #expect(world.refresh().isInProgress, "three seconds of silence can still be a lost signal")
         world.wait(1)
-        #expect(world.refresh() == .hostSilent)
+        #expect(world.refresh() == .hostSilent(wasCutOff: false))
         guard case .open = world.tapMic() else {
             return #expect(Bool(false), "a new dictation opens the app")
         }
@@ -301,7 +301,7 @@ import Testing
         world.wait(5)
         world.restartKeyboard()
         world.wait(5)
-        #expect(world.refresh() == .hostSilent)
+        #expect(world.refresh() == .hostSilent(wasCutOff: false))
         world.wait(30)
         world.finishRecording()
         world.restartKeyboard()
@@ -510,7 +510,7 @@ import Testing
         var reached: Set<String> = []
         for setup in [StatusRecord.Setup?.none, .needsMicrophone, .needsModel, .ready] {
             for isHostAlive in [true, false] {
-                for step in 0..<7 {
+                for step in 0..<8 {
                     let world = TwoProcesses(isHandoffEnabled: false)
                     if let setup { world.launchHost(setup: setup) }
                     world.showKeyboard()
@@ -551,6 +551,9 @@ import Testing
         case 6:
             world.finishRecording()
             world.field = UUID()
+        case 7:
+            world.cutOffRecording()
+            world.wait(40 * 60)
         default: break
         }
     }
@@ -617,6 +620,23 @@ import Testing
         #expect(HandoffLink.requestId(in: link.url, scheme: "test") == nil)
         let unknown = try #require(URL(string: "test://open?page=else"))
         #expect(HandoffLink.page(in: unknown, scheme: "test") == nil)
+    }
+
+    // Bug: a message that names the app does not open it, or one that the app cannot solve does.
+    @Test(
+        arguments: [
+            (.needsSetup(nil), .setup),
+            (.needsSetup(.needsMicrophone), .setup),
+            (.needsSetup(.needsModel), .models),
+            (.failed(.modelMissing), .models),
+            (.failed(.outOfMemory), .models),
+            (.failed(.interrupted), nil),
+            (.hostSilent(wasCutOff: true), .setup),
+            (.hostSilent(wasCutOff: false), nil),
+            (.sessionOff, nil),
+        ] as [(DictationClient.State, AppPage?)])
+    func aStateLeadsToThePageThatSolvesIt(state: DictationClient.State, page: AppPage?) {
+        #expect(state.page == page)
     }
 
     @Test func aRefusedHandoffEndsTheRequest() {

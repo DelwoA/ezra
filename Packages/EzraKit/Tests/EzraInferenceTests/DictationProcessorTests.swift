@@ -128,6 +128,24 @@ import Testing
         #expect(await transcriber.received.map(\.duration) == [.milliseconds(16_300), .milliseconds(3_700)])
     }
 
+    // Bug: after a call, the last words are missing, or a part that was already transcribed comes twice.
+    @Test func aCutLosesNoSampleAndDoublesNone() async throws {
+        let transcriber = Transcriber([Transcript(text: " We ship on"), Transcript(text: " Friday, and")])
+        // The microphone is cut off in the middle of a piece.
+        let said = speech(seconds: 16) + pause + speech(seconds: 3).dropLast(700)
+        let processor = DictationProcessor { await transcriber.transcribe($0) }
+        let source = FixtureAudioSource(PCM16kMono(samples: said), failure: AudioError.interrupted)
+        let recording = try await DictationRecorder(source: source).record { processor.append($0.samples) }
+        #expect(recording.end == .cutOff)
+        let dictation = try await processor.finish(formatter: .init(removesFillers: true))
+        #expect(dictation.text == "We ship on Friday, and")
+        let heard = await transcriber.received
+        #expect(heard.count == 2)
+        // Not compared directly, because a failure would print every sample.
+        let isAllThere = heard.flatMap(\.samples) == said
+        #expect(isAllThere)
+    }
+
     @Test func aRestWithoutSpeechIsNotTranscribed() async throws {
         let transcriber = Transcriber([
             Transcript(text: "Done."), Transcript(text: "Thank you for watching."),

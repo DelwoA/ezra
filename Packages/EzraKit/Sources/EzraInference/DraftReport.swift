@@ -22,11 +22,12 @@ public struct DraftReport: Equatable, Sendable {
         public var memory: ProcessMemory
         /// Since the app started, which includes loading the model.
         public var highestMemory: UInt64?
+        public var cost: DictationCost?
 
         public init(
             modelID: String?, recorded: Duration, drafts: DraftSummary?, textAfterTick: Duration?,
             heatBefore: ProcessInfo.ThermalState, heatAfter: ProcessInfo.ThermalState, isLowPowerMode: Bool,
-            memory: ProcessMemory, highestMemory: UInt64?
+            memory: ProcessMemory, highestMemory: UInt64?, cost: DictationCost? = nil
         ) {
             self.modelID = modelID
             self.recorded = recorded
@@ -37,6 +38,7 @@ public struct DraftReport: Equatable, Sendable {
             self.isLowPowerMode = isLowPowerMode
             self.memory = memory
             self.highestMemory = highestMemory
+            self.cost = cost
         }
     }
 
@@ -88,7 +90,7 @@ extension DraftReport.Entry {
             "Memory: \(memory.used.map(ProcessMemory.megabytes) ?? "unknown") used, "
                 + "highest since the app started \(highestMemory.map(ProcessMemory.megabytes) ?? "unknown")",
         ]
-        return ([head] + (drafts?.lines ?? []) + tail).joined(separator: "\n   ")
+        return ([head] + (drafts?.lines ?? []) + tail + (cost?.lines ?? [])).joined(separator: "\n   ")
     }
 }
 
@@ -155,9 +157,4 @@ extension DraftHealth.End {
         case .failing(let error): "two in a row failed or were slow, last with \(error)"
         }
     }
-}
-
-extension Duration {
-    fileprivate var inTenths: String { String(format: "%.1f s", self / .seconds(1)) }
-    fileprivate var inHundredths: String { String(format: "%.2f s", self / .seconds(1)) }
 }

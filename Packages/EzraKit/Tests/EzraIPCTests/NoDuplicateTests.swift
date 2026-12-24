@@ -4,7 +4,7 @@ import Testing
 @testable import EzraIPC
 
 @Suite struct NoDuplicateTests {
-    /// Crashes, repeats, lost signals, other fields and time, in random order. Each dictation has its own
+    /// Crashes, repeats, lost signals, recordings that are cut off, other fields and time, in random order. Each dictation has its own
     /// text, so a repeated insertion is a repeated text. Words on their way to the keyboard are "Draft n", so an old
     /// one on screen, an inserted one and one that stays in the file can be told apart.
     ///
@@ -14,15 +14,18 @@ import Testing
     func noSequenceInsertsAResultTwice(batch: UInt64) {
         var insertedAnything = false
         var showedAnything = false
+        var insertedACutOne = false
         for seed in (batch * 40)..<(batch * 40 + 40) {
             var random = SplitMix(state: seed)
             let world = TwoProcesses(isHandoffEnabled: seed % 2 == 0)
             var trace: [Int] = []
             var dictation = 0
             var requests: [String: UUID] = [:]
+            var cutTexts: Set<String> = []
             for _ in 0..<100 {
-                let step = Int.random(in: 0..<21, using: &random)
+                let step = Int.random(in: 0..<25, using: &random)
                 trace.append(step)
+                let typed = world.document.count
                 switch step {
                 case 0: world.launchHost()
                 case 1:
@@ -38,6 +41,16 @@ import Testing
                     guard world.requestId != nil else { break }
                     dictation += 1
                     world.finishRecording(text: "Text \(dictation)")
+                case 21, 22:
+                    // The single steps seldom lead to a recording.
+                    world.setSession(expiresAt: world.now + 900)
+                    world.tapMic()
+                    world.runHost()
+                case 23, 24:
+                    guard world.requestId != nil else { break }
+                    dictation += 1
+                    cutTexts.insert("Text \(dictation)")
+                    world.cutOffRecording(text: "Text \(dictation)")
                 case 12: world.refresh()
                 case 13:
                     world.refresh(
@@ -56,7 +69,7 @@ import Testing
                     if Bool.random(using: &random) { world.refresh() }
                 case 19: world.hideKeyboard()
                 default:
-                    world.wait([0.1, 0.5, 5, 700].randomElement(using: &random)!)
+                    world.wait([0.1, 0.5, 5, 700, 90_000].randomElement(using: &random)!)
                     if Int.random(in: 0..<4, using: &random) == 0 { world.field = UUID() }
                 }
 
@@ -70,6 +83,16 @@ import Testing
                 #expect(
                     status?.words == nil || [.preparing, .recording].contains(status?.phase),
                     "seed \(seed), steps \(trace): words outlive their recording")
+                #expect(
+                    status?.wasCutOff == nil || [.transcribing, .ready].contains(status?.phase),
+                    "seed \(seed), steps \(trace): a cut without a text")
+                if world.document.count > typed, let text = world.document.last, cutTexts.contains(text) {
+                    insertedACutOne = true
+                    let asked = (try? world.keyboardStore.readIntent())??.createdAt ?? .distantPast
+                    #expect(
+                        abs(world.now.timeIntervalSince(asked)) < 600,
+                        "seed \(seed), steps \(trace): an old text went in by itself")
+                }
             }
             #expect(!world.document.contains { $0.hasPrefix("Draft") }, "seed \(seed), steps \(trace)")
             insertedAnything = insertedAnything || !world.document.isEmpty
@@ -77,7 +100,8 @@ import Testing
                 Set(world.document).count == world.document.count,
                 "seed \(seed), steps \(trace), typed \(world.document)")
         }
-        #expect(insertedAnything && showedAnything, "a test that never does it proves nothing")
+        #expect(
+            insertedAnything && showedAnything && insertedACutOne, "a test that never does it proves nothing")
     }
 
     /// Several keyboards deliver and clean up the same results while the host deletes them. This runs on real

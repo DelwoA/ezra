@@ -18,13 +18,29 @@ public final class DictationClient {
         case resultWaiting(mayBeInserted: Bool)
         /// The host stopped answering in the middle. iOS may have closed it or only paused it, and the keyboard
         /// cannot tell which. Opening the app finishes the text if it still can.
-        case hostSilent
+        ///
+        /// `wasCutOff` is true if the recording ended before the user stopped it. The app may then still have the sound,
+        /// and a new dictation would throw it away.
+        case hostSilent(wasCutOff: Bool)
         case failed(StatusRecord.Failure)
 
         public var isInProgress: Bool {
             switch self {
             case .preparing, .recording, .transcribing: true
             case .needsSetup, .sessionOff, .ready, .resultWaiting, .hostSilent, .failed: false
+            }
+        }
+
+        /// The page of the app that helps with this state. Nil if opening the app solves nothing.
+        public var page: AppPage? {
+            switch self {
+            case .needsSetup(.needsModel), .failed(.modelMissing), .failed(.outOfMemory): .models
+            case .needsSetup: .setup
+            // Any page would do: the app finishes the text once it is in front.
+            case .hostSilent(wasCutOff: true): .setup
+            case .sessionOff, .ready, .preparing, .recording, .transcribing, .resultWaiting, .hostSilent,
+                .failed:
+                nil
             }
         }
     }
@@ -157,6 +173,13 @@ public final class DictationClient {
         return now < expiresAt && isHostAnswering
     }
 
+    /// Whether the recording of the latest request ended before the user stopped it. Known from the moment on when the app
+    /// writes its text.
+    public var wasCutOff: Bool {
+        guard let intent, let status, status.requestId == intent.requestId else { return false }
+        return status.wasCutOff == true
+    }
+
     /// Nil while nothing may open the app.
     public func link(to page: AppPage) -> HandoffLink? {
         HandoffLink(page: page, scheme: urlScheme, isEnabled: isHandoffEnabled)
@@ -203,9 +226,10 @@ public final class DictationClient {
     /// The user tapped "Insert last dictation". Returns false if the result is gone or was inserted.
     @discardableResult
     public func insertWaitingResult(now: Date, insert: (String) throws -> Void) rethrows -> Bool {
-        guard case .resultWaiting = state, let requestId = intent?.requestId else { return false }
+        guard case .resultWaiting = state, let intent else { return false }
+        let requestId = intent.requestId
         defer { updateState(now: now) }
-        guard decision(for: requestId, isSameField: false, now: now) == .offer else { return false }
+        guard case .offer = decision(for: intent, isSameField: false, now: now) else { return false }
         do {
             // An existing receipt is fine here: the user can see whether the text is already there.
             _ = try store.claim(requestId, at: now)
@@ -290,10 +314,11 @@ public final class DictationClient {
     // MARK: Delivery
 
     private func insertIfSafe(field: UUID?, now: Date, insert: (String) throws -> Void) rethrows {
-        guard let requestId = intent?.requestId,
-            decision(
-                for: requestId, isSameField: field != nil && memory.field(of: requestId) == field, now: now)
-                == .insertAutomatically,
+        guard let intent else { return }
+        let requestId = intent.requestId
+        let isSameField = field != nil && memory.field(of: requestId) == field
+        guard
+            decision(for: intent, isSameField: isSameField, now: now) == .insertAutomatically,
             // False means another keyboard process got there first. An error means nobody may insert.
             (try? store.claim(requestId, at: now)) == true
         else { return }
@@ -316,17 +341,19 @@ public final class DictationClient {
         return true
     }
 
-    private func decision(for requestId: UUID, isSameField: Bool, now: Date) -> DeliveryDecision {
-        guard intent?.desired != .cancel, insertedRequestId != requestId else { return .nothing }
+    private func decision(for intent: IntentRecord, isSameField: Bool, now: Date) -> DeliveryDecision {
+        let requestId = intent.requestId
+        guard intent.desired != .cancel, insertedRequestId != requestId else { return .nothing }
         let result = (try? store.readResult(requestId)) ?? nil
+        let receipt: ReceiptRecord?
         do {
-            let receipt = try store.readReceipt(requestId)
-            return .decide(result: result, receipt: receipt, isSameField: isSameField, now: now)
+            receipt = try store.readReceipt(requestId)
         } catch {
             // A receipt exists but cannot be read, so the text may have been inserted.
-            let doubtful = ReceiptRecord(requestId: requestId, claimedAt: now)
-            return .decide(result: result, receipt: doubtful, isSameField: isSameField, now: now)
+            receipt = ReceiptRecord(requestId: requestId, claimedAt: now)
         }
+        return .decide(
+            result: result, receipt: receipt, isSameField: isSameField, askedAt: intent.createdAt, now: now)
     }
 
     // MARK: State
@@ -368,11 +395,8 @@ public final class DictationClient {
     /// Nil when the request needs no attention any more.
     private func state(of intent: IntentRecord, now: Date) -> State? {
         guard intent.desired != .cancel else { return nil }
-        if decision(for: intent.requestId, isSameField: false, now: now) == .offer {
-            // Without a receipt, "same field" would insert, so nobody has tried yet.
-            let isUntouched =
-                decision(for: intent.requestId, isSameField: true, now: now) == .insertAutomatically
-            return .resultWaiting(mayBeInserted: !isUntouched)
+        if case .offer(let mayBeInserted) = decision(for: intent, isSameField: false, now: now) {
+            return .resultWaiting(mayBeInserted: mayBeInserted)
         }
         guard let status, status.requestId == intent.requestId else {
             let isWaiting = intent.desired == .record && now < intent.expiresAt
@@ -385,7 +409,8 @@ public final class DictationClient {
         if status.phase.isInProgress {
             let lastSign = max(status.updatedAt, watchingSince)
             guard now.timeIntervalSince(lastSign) < Self.hostSilenceLimit else {
-                return memory.isFailureDismissed(of: intent.requestId) ? nil : .hostSilent
+                return memory.isFailureDismissed(of: intent.requestId)
+                    ? nil : .hostSilent(wasCutOff: status.wasCutOff == true)
             }
         }
         switch status.phase {

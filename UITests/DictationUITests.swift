@@ -379,6 +379,23 @@ final class DictationUITests: KeyboardTestCase {
         waitForKeys()
     }
 
+    /// Catches a call that throws away what was said, and half a text that looks like all of it.
+    func testARecordingThatIsCutOffStillGivesItsText() {
+        let field = openSampleField("--cut-off")
+        waitUntilReady()
+        // Not `startListening`: on a slow machine the recording is over before that has looked at every button.
+        app.buttons["mic-button"].tap()
+        // Nobody taps the check mark. The message is there for four seconds only, so it comes first.
+        let notice = app.buttons["notice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 30))
+        XCTAssertTrue(notice.label.hasPrefix("Recording stopped early"), notice.label)
+        screenshot("stopped-early")
+        waitForValue(Self.cleanTranscript, of: field)
+        waitForKeys()
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 20), "it stays")
+        waitForValue(Self.cleanTranscript, of: field)
+    }
+
     /// Catches drafts that go on although live words are off, a page that nobody can reach, and one that shows what
     /// was said.
     func testTheLiveWordsTestMeasuresDraftsAndShowsNoWords() {
@@ -392,6 +409,7 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertTrue(report.label.contains("1. Drafts on"), report.label)
         XCTAssertNotNil(report.label.firstMatch(of: /Drafts: [1-9].*, failed 0/), report.label)
         XCTAssertTrue(report.label.contains("Audio up to 3 s: one draft "), report.label)
+        XCTAssertNotNil(report.label.firstMatch(of: /Longest gap in the sound: [0-9]/), report.label)
 
         // Without live words, to compare. The app keeps running, because the report ends with it.
         app.navigationBars.buttons.firstMatch.tap()
@@ -410,7 +428,8 @@ final class DictationUITests: KeyboardTestCase {
             XCTAssertFalse(report.label.contains(words), report.label)
         }
         screenshot("page-live-words-test")
-        app.buttons["Copy result"].tap()
+        // An earlier test may have left the report from before this start, with a button of its own.
+        app.buttons["Copy result"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Copied"].waitForExistence(timeout: 5))
         app.swipeUp()
         screenshot("page-live-words-test-end")
@@ -424,10 +443,14 @@ final class DictationUITests: KeyboardTestCase {
 
         setSwitch("live-words-switch", isOn: true)
 
-        // The numbers end with the app.
+        // The list ends with the app. What the last dictation cost is in a file.
         openLiveWordsTest()
         XCTAssertFalse(report.exists)
-        screenshot("page-live-words-test-empty")
+        let last = app.staticTexts["live-words-before-this-start"]
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        XCTAssertTrue(last.label.contains("It was over before the app ended"), last.label)
+        XCTAssertNotNil(last.label.firstMatch(of: /Processor: highest [0-9]+ % of one core/), last.label)
+        screenshot("page-live-words-test-after-a-start")
     }
 
     /// The app is in front already, so its link leads nowhere. Catches a message that waits for a return that never
@@ -506,8 +529,14 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertTrue(app.buttons["handoff-models"].waitForExistence(timeout: 30))
         screenshot("handoff-no-model")
         settings.activate()
+        // It stands for four seconds, and a slow machine can need longer for the way back. Then the same way again.
         let notice = settings.buttons["notice"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !notice.waitForExistence(timeout: 2) {
+            settings.buttons["mic-button"].tap()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40))
+            settings.activate()
+        }
+        XCTAssertTrue(notice.exists)
         XCTAssertTrue(notice.label.hasPrefix("Model not ready"), notice.label)
         screenshot("no-model")
         XCTAssertFalse(settings.buttons["insert-last"].exists)

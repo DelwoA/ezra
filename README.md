@@ -43,7 +43,7 @@ Read the [architecture document](ARCHITECTURE_AND_PLAN.md) for the full design a
 
 ## Privacy
 
-Audio stays in memory and is dropped once it is transcribed. Text waits in a private folder until it is inserted. If it is not inserted, it expires after 10 minutes. The keyboard makes no network requests, and the app makes only one kind: the download of a model you choose. The app and both extensions ship privacy manifests that declare no tracking and no collected data, and every build is checked against them. The full text is in [PRIVACY.md](docs/PRIVACY.md).
+Audio stays in memory and is dropped once it is transcribed. Text waits in a private folder until it is inserted. If it is not inserted, it expires after 10 minutes, or one day after a call that cut the recording off. The keyboard makes no network requests, and the app makes only one kind: the download of a model you choose. The app and both extensions ship privacy manifests that declare no tracking and no collected data, and every build is checked against them. The full text is in [PRIVACY.md](docs/PRIVACY.md).
 
 ## Build and verify
 

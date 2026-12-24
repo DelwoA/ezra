@@ -14,7 +14,7 @@ import Testing
         #expect(notice.reason == nil)
     }
 
-    @Test(arguments: [DictationClient.State.failed(.noSpeech), .hostSilent])
+    @Test(arguments: [DictationClient.State.failed(.noSpeech), .hostSilent(wasCutOff: true)])
     mutating func aFailureIsShownOnceAndForFourSeconds(failure: DictationClient.State) {
         notice.follow(.transcribing, now: start)
         notice.follow(failure, now: start)
@@ -75,6 +75,57 @@ import Testing
         notice.follow(.transcribing, now: start + 300)
         notice.follow(.resultWaiting(mayBeInserted: false), now: start + 301)
         notice.follow(.ready, now: start + 302)
+        #expect(notice.reason == nil)
+    }
+
+    // Bug: half a text looks like all of it, or the message comes back with every look at the state.
+    @Test(arguments: [DictationClient.State.ready, .sessionOff])
+    mutating func saysThatTheRecordingStoppedEarlyOnceTheTextIsThere(state: DictationClient.State) {
+        notice.follow(.recording(since: start), now: start)
+        notice.follow(.transcribing, now: start + 30)
+        #expect(notice.reason == nil)
+        notice.inserted(wasCutOff: true)
+        // The app can be a moment behind its own text.
+        notice.follow(.transcribing, now: start + 31)
+        #expect(notice.reason == nil)
+        notice.follow(state, now: start + 32)
+        #expect(notice.reason == .stoppedEarly)
+        notice.follow(state, now: start + 35)
+        #expect(notice.expire(now: start + 36) == .stoppedEarly)
+        notice.follow(state, now: start + 37)
+        #expect(notice.reason == nil)
+    }
+
+    // Bug: the user inserts the text after a long call, and nothing says that it is not all.
+    @Test mutating func aTextThatWaitedSaysItToo() {
+        notice.follow(.resultWaiting(mayBeInserted: false), now: start)
+        #expect(notice.reason == nil)
+        notice.inserted(wasCutOff: true)
+        notice.follow(.sessionOff, now: start + 5)
+        #expect(notice.reason == .stoppedEarly)
+    }
+
+    // Bug: a call in the last second of the five minutes says that the limit was reached.
+    @Test mutating func aCutComesBeforeTheLimit() {
+        notice.follow(.recording(since: start), now: start)
+        notice.follow(.transcribing, now: start + 299.5)
+        notice.inserted(wasCutOff: true)
+        notice.follow(.sessionOff, now: start + 303)
+        #expect(notice.reason == .stoppedEarly)
+        // The next one is not cut off.
+        notice.follow(.recording(since: start + 400), now: start + 400)
+        notice.follow(.transcribing, now: start + 410)
+        notice.inserted(wasCutOff: false)
+        notice.follow(.ready, now: start + 411)
+        #expect(notice.reason == nil)
+    }
+
+    // Bug: an old cut is reported after a dictation that failed or never had a text.
+    @Test(arguments: [DictationClient.State.failed(.noSpeech), .preparing])
+    mutating func nothingIsLeftOfACutAfterwards(state: DictationClient.State) {
+        notice.inserted(wasCutOff: true)
+        notice.follow(state, now: start)
+        notice.follow(.ready, now: start + 1)
         #expect(notice.reason == nil)
     }
 

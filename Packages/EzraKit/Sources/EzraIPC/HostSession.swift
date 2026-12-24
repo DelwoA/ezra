@@ -18,6 +18,8 @@ public final class HostSession {
     public private(set) var status: StatusRecord
     private let store: HostStore
     private let post: (DarwinNotification.Kind) -> Void
+    /// When the recording that was transcribed last was cut off. Nil if it was not.
+    private var cutOffAt: Date?
 
     /// Marks work that an earlier process left unfinished as failed, and deletes old results.
     public init(
@@ -159,8 +161,14 @@ public final class HostSession {
         }
     }
 
-    public func startedTranscribing(_ requestId: UUID, now: Date) {
-        update(requestId, now: now) { $0.phase = .transcribing }
+    /// - Parameter wasCutOff: whether the recording ended before the user stopped it.
+    public func startedTranscribing(_ requestId: UUID, wasCutOff: Bool = false, now: Date) {
+        guard isRunning(requestId) else { return }
+        cutOffAt = wasCutOff ? now : nil
+        update(requestId, now: now) {
+            $0.phase = .transcribing
+            $0.wasCutOff = wasCutOff ? true : nil
+        }
     }
 
     public func fail(_ requestId: UUID, error: StatusRecord.Failure, now: Date) {
@@ -175,14 +183,22 @@ public final class HostSession {
     }
 
     /// Writes the result before the status, so that a keyboard that sees `ready` also finds the text.
-    public func complete(_ requestId: UUID, text: String, now: Date) {
-        guard isRunning(requestId) else { return }
+    ///
+    /// Returns when the text expires, or nil if there is none.
+    @discardableResult
+    public func complete(_ requestId: UUID, text: String, now: Date) -> Date? {
+        guard isRunning(requestId) else { return nil }
+        let result = ResultRecord(
+            requestId: requestId, text: text, completedAt: now,
+            keepUntil: cutOffAt?.addingTimeInterval(ResultRecord.longestLifetime))
         do {
-            try store.writeResult(ResultRecord(requestId: requestId, text: text, completedAt: now))
-            update(requestId, now: now) { $0.phase = .ready }
+            try store.writeResult(result)
         } catch {
             fail(requestId, error: .engineFailed, now: now)
+            return nil
         }
+        update(requestId, now: now) { $0.phase = .ready }
+        return result.expiresAt
     }
 
     /// For the listening sheet. Nil means that there are no more words in this dictation, and is final.
@@ -232,6 +248,7 @@ public final class HostSession {
     private func save(at now: Date) -> Bool {
         // Here and nowhere else, so that nobody who ends a recording can forget the words.
         if !isRecording { status.words = nil }
+        if status.phase != .transcribing, status.phase != .ready { status.wasCutOff = nil }
         status.updatedAt = now
         defer { post(.statusChanged) }
         return (try? store.writeStatus(status)) != nil

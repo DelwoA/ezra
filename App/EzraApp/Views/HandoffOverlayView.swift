@@ -1,3 +1,4 @@
+import EzraAudio
 import EzraInference
 import SwiftUI
 
@@ -15,7 +16,7 @@ struct HandoffOverlayView: View {
         /// The first audio has arrived. Never claims this before.
         case armed
         case transcribing
-        case finished(reachedLimit: Bool)
+        case finished(Recording.End)
         case noModel
         case preparingModel(String)
         /// The dictation came too early, and the next one will work.
@@ -29,7 +30,7 @@ struct HandoffOverlayView: View {
         case .idle: .arming
         case .recording: dictation.elapsed > .zero ? .armed : .arming
         case .transcribing: .transcribing
-        case .finished(let reachedLimit): .finished(reachedLimit: reachedLimit)
+        case .finished(let end): .finished(end)
         case .modelMissing:
             if library.hasUsableModel {
                 .modelReady
@@ -173,9 +174,11 @@ struct HandoffOverlayView: View {
         switch stage {
         case .arming, .transcribing: nil
         case .armed: Text("Ready to dictate. Return to your app.")
-        case .finished(reachedLimit: true):
+        case .finished(.stopped): Text("Return to your app to insert it.")
+        case .finished(.limit):
             Text("Stopped at the 5 minute limit. Return to your app to insert the text.")
-        case .finished(reachedLimit: false): Text("Return to your app to insert it.")
+        case .finished(.cutOff):
+            Text("The recording stopped early. Return to your app to insert the text.")
         case .noModel: Text("Dictation needs one. It is downloaded once and then works offline.")
         case .preparingModel:
             library.isAfterUpdate
