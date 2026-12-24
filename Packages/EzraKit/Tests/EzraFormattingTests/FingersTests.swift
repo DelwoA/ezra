@@ -60,6 +60,9 @@ private struct Hands {
     /// iOS takes the finger away.
     mutating func cancel(_ finger: String) { steps += fingers.cancel(finger) }
 
+    /// A text goes in without a key.
+    mutating func insertText() { steps += fingers.stopDeleting() }
+
     mutating func holdSpace() throws {
         let finger = try #require(fingers.typing?.finger)
         fingers.startTrackpad(at: try #require(points[finger]).x)
@@ -213,6 +216,18 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
         hands.lift("thumb")
         #expect(hands.words == 0)
         #expect(hands.typed == [.delete, key, .delete, b])
+    }
+
+    /// Catches a drop on delete that takes a dictation away again, right after "Insert" has put it into the field.
+    @Test func deleteStopsForGoodWhenATextGoesIn() throws {
+        var hands = Hands()
+        try hands.land("drop", on: .delete)
+        #expect(hands.fingers.repeatDelete() == 1)
+        hands.insertText()
+        #expect(!hands.isTimerRunning)
+        #expect(hands.fingers.repeatDelete() == nil)
+        try hands.slide("drop", by: -40)
+        #expect(hands.words == 0)
     }
 
     /// Catches a drop on delete that keeps a real finger there from deleting on, when the drop goes away.

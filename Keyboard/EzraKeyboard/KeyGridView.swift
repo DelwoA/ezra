@@ -500,6 +500,9 @@ final class KeyGridView: UIView {
         onDeleteRepeat?(tick)
     }
 
+    /// A dictation goes in now. What still rests on delete is a drop of water, or it would take the text away.
+    func giveUpDelete() { perform(fingers.stopDeleting()) }
+
     private func stopDeleting() {
         deleteTimer?.invalidate()
         deleteTimer = nil

@@ -206,7 +206,9 @@ public struct Fingers<Finger: Hashable> {
         if let key { presses.append(Press(finger: finger, place: .init(key), start: point)) }
     }
 
-    private mutating func stopDeleting() -> [FingerStep] {
+    /// Also for text that goes in without a key, as with "Insert": the drop on delete would take it away again. For good,
+    /// so the resting finger takes no word either when it moves away.
+    public mutating func stopDeleting() -> [FingerStep] {
         guard deleting != nil else { return [] }
         deleting = nil
         return [.stopDeleting]

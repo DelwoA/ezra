@@ -464,6 +464,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func insertDictation(_ text: String) {
+        grid?.giveUpDelete()
         let context = cursor
         var text = returnActs ? InsertionSpacing.onOneLine(text) : text
         if capitalizesSentences {
