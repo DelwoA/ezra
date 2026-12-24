@@ -122,7 +122,8 @@ final class AppServices {
         onboarding.start(setup)
         onboarding.settle(setup)
         // iOS ends the app when the user changes Full Access, in the middle of the first download. What was still
-        // to come then waits for the app.
+        // to come then waits for the app. On a second look the user may have paused it on purpose.
+        guard onboarding.flow?.isSecondLook != true else { return }
         let isAfterDownloadPage = [.microphone, .keyboard, .tryIt, .done].contains(onboarding.flow?.page)
         if isAfterDownloadPage, modelStage == .missing(.stopped(message: nil)) { getModel() }
     }

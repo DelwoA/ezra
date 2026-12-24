@@ -21,10 +21,10 @@ nonisolated enum Palette {
     static let track = Shade(dark: 0x3A3A40, light: 0xC9CAD1)
 
     // The keyboard. Its keys are lit from above, so each has a colour for the top and one for the bottom.
-    /// What iOS 27 draws around a keyboard, as measured in the Simulator.
-    static let strip = Shade(dark: 0x202020, light: 0xE2E3E8)
-    /// Lies over iOS's own grey, and lets it through at the edges.
-    static let graphite = Shade(dark: 0x08080A, light: 0x787A86)
+    /// What iOS 27 draws around a keyboard, as measured on an iPhone.
+    static let strip = Shade(dark: 0x1F1F1F, light: 0xE2E3E8)
+    /// The middle of the keyboard. Towards the edges it becomes iOS's grey.
+    static let graphite = Shade(dark: 0x111113, light: 0xCFD0D7)
     static let keyTop = Shade(dark: 0x45454C, light: 0xFFFFFF)
     static let keyBottom = Shade(dark: 0x37373C, light: 0xF7F7F9)
     static let keyPressed = Shade(dark: 0x5C5C64, light: 0xC9CAD1)

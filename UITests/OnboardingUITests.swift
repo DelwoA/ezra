@@ -106,6 +106,40 @@ final class OnboardingUITests: KeyboardTestCase {
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
     }
 
+    /// Whoever was set up before the introduction existed never saw it. Catches a row that leads nowhere, pages that
+    /// are left out because they have a tick, and an introduction that comes again at the next start.
+    func testSomeoneWhoIsSetUpCanSeeTheIntroduction() {
+        setFullAccess(true)
+        app.launchArguments = ["--demo"]
+        app.launch()
+        let customize = app.tabBars.buttons["Customize"]
+        XCTAssertTrue(customize.waitForExistence(timeout: 10))
+        customize.tap()
+        let row = app.buttons["introduction"]
+        for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
+        row.tap()
+
+        waitForPage("Speak. \(keyboardName) types.")
+        for title in ["Speech model ready", "Microphone on", "Keyboard added"] {
+            main.tap()
+            waitForPage(title)
+        }
+        main.tap()
+        // The keyboard has to open once, or the last page says that something is missing.
+        chooseKeyboard()
+        waitForPage("Tap the orange mic")
+        side.tap()
+        waitForPage("All set")
+        // It goes on by itself.
+        let state = app.descendants(matching: .any)["home-state"].firstMatch
+        XCTAssertTrue(state.waitForExistence(timeout: 10), "it ends on the home page")
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(
+            app.tabBars.buttons["Home"].waitForExistence(timeout: 10), "the introduction came again")
+    }
+
     // MARK: Helpers
 
     private func startOver() {

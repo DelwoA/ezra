@@ -20,10 +20,10 @@ enum Theme {
         }
     }
 
-    /// What iOS draws around the keyboard. It shows through, so this is needed only where it cannot.
+    /// What iOS draws around the keyboard.
     static let strip = UIColor(Palette.strip)
-    /// The depth of the keyboard itself, over iOS's grey.
-    static let graphite = UIColor(Palette.graphite, opacity: 1, inLight: 0.31)
+    /// The depth of the keyboard itself.
+    static let graphite = UIColor(Palette.graphite)
 
     /// White keys on a light keyboard, as people know them.
     static let key = Fill(top: Palette.keyTop, bottom: Palette.keyBottom)
