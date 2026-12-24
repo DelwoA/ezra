@@ -298,7 +298,8 @@ final class DictationUITests: KeyboardTestCase {
         let done = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label == %@", text), object: title)
         XCTAssertEqual(
-            XCTWaiter().wait(for: [done], timeout: 10), .completed,
+            // The app comes to the front and starts to record. That took more than 10 seconds on a machine of GitHub.
+            XCTWaiter().wait(for: [done], timeout: 30), .completed,
             "title is \"\(title.exists ? title.label : "nothing")\", expected \"\(text)\"", file: file,
             line: line)
     }
