@@ -109,6 +109,26 @@ private let added = KeyboardEvidence(isListed: true)
         flow.open(.model)
         #expect(flow.page == nil)
     }
+
+    // Bug: someone who is set up asks for the introduction and gets only the pages without a tick.
+    @Test func whoAsksForItSeesEveryPage() {
+        let done = facts(.ready, .allowed, working)
+        var flow = SetupFlow(saved: "finished", facts: done)
+        flow.startAgain()
+        #expect(walk(flow, done) == SetupPage.allCases)
+        // Still nothing to try without the keyboard.
+        #expect(walk(flow, facts(.ready, .allowed)) == [.welcome, .model, .microphone, .keyboard, .done])
+    }
+
+    // Bug: iOS ends the app during the second look, and the next start is stuck in the introduction.
+    @Test func aSecondLookEndsWithTheApp() {
+        let done = facts(.ready, .allowed, working)
+        var flow = SetupFlow(saved: "finished", facts: done)
+        flow.startAgain()
+        flow.goOn(done)
+        #expect(flow.page == .model)
+        #expect(SetupFlow(saved: flow.saved, facts: done).page == nil)
+    }
 }
 
 @Suite struct PauseTests {
@@ -144,5 +164,18 @@ private let added = KeyboardEvidence(isListed: true)
         flow.goOn(facts)
         flow.open(.microphone)
         #expect(flow.pause(facts, hasDictated: false) != nil)
+    }
+
+    // Bug: every step is ticked already, so the second look runs through the pages by itself.
+    @Test func aSecondLookWaitsOnEachTick() {
+        let facts = facts(.downloading, .allowed, working)
+        var flow = SetupFlow(saved: "finished", facts: facts)
+        flow.startAgain()
+        flow.goOn(facts)
+        #expect(flow.page == .model)
+        #expect(flow.pause(facts, hasDictated: false) == nil)
+        flow.goOn(facts)
+        #expect(flow.page == .microphone)
+        #expect(flow.pause(facts, hasDictated: false) == nil)
     }
 }

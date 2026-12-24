@@ -18,6 +18,8 @@ public struct SetupFlow: Equatable, Sendable {
     /// Nil once the user is through. The app then shows its home page.
     public private(set) var page: SetupPage?
     public private(set) var isGoingBack = false
+    /// Someone who is set up looks at the introduction again.
+    private var isSecondLook = false
 
     /// - Parameter saved: what `saved` was when the app last ran, or nil on the first launch with this flow.
     public init(saved: String?, facts: SetupFacts) {
@@ -35,12 +37,20 @@ public struct SetupFlow: Equatable, Sendable {
         if page == .tryIt, !facts.keyboard.isAdded { page = .keyboard }
     }
 
-    public var saved: String { page?.rawValue ?? Self.finished }
+    /// A second look is not saved: the next start of the app shows the home page.
+    public var saved: String { isSecondLook ? Self.finished : page?.rawValue ?? Self.finished }
 
     public mutating func goOn(_ facts: SetupFacts) {
         guard let page else { return }
         isGoingBack = false
-        self.page = Self.next(after: page, facts)
+        self.page = Self.next(after: page, facts, showsDoneSteps: isSecondLook)
+    }
+
+    /// From the first page through every step, also the ones that are done.
+    public mutating func startAgain() {
+        page = .welcome
+        isGoingBack = false
+        isSecondLook = true
     }
 
     public mutating func goBack() {
@@ -57,13 +67,15 @@ public struct SetupFlow: Equatable, Sendable {
     }
 
     /// Leaves out what needs no attention. The user may have done it earlier, or outside the app.
-    private static func next(after page: SetupPage, _ facts: SetupFacts) -> SetupPage? {
+    private static func next(
+        after page: SetupPage, _ facts: SetupFacts, showsDoneSteps: Bool = false
+    ) -> SetupPage? {
         SetupPage.allCases.drop { $0 != page }.dropFirst().first { page in
             switch page {
             case .welcome, .done: true
-            case .model: facts.model != .ready
-            case .microphone: facts.microphone != .allowed
-            case .keyboard: !facts.keyboard.isAdded
+            case .model: showsDoneSteps || facts.model != .ready
+            case .microphone: showsDoneSteps || facts.microphone != .allowed
+            case .keyboard: showsDoneSteps || !facts.keyboard.isAdded
             // Without the keyboard there is nothing to try.
             case .tryIt: facts.keyboard.isAdded
             }
@@ -71,12 +83,13 @@ public struct SetupFlow: Equatable, Sendable {
     }
 
     /// How long the page stays before the flow goes on by itself: long enough to see the tick. Nil if it waits
-    /// for the user, as it always does after Back.
+    /// for the user, as it always does after Back. On a second look every step has its tick already, and the user
+    /// came to read.
     public func pause(_ facts: SetupFacts, hasDictated: Bool) -> Duration? {
         guard !isGoingBack else { return nil }
         switch page {
-        case .model: return facts.model == .downloading ? .seconds(1.3) : nil
-        case .microphone: return facts.microphone == .allowed ? .seconds(1.5) : nil
+        case .model: return facts.model == .downloading && !isSecondLook ? .seconds(1.3) : nil
+        case .microphone: return facts.microphone == .allowed && !isSecondLook ? .seconds(1.5) : nil
         case .tryIt: return hasDictated ? .seconds(1.5) : nil
         case .done: return facts.gap == nil ? .seconds(3.6) : nil
         case .welcome, .keyboard, nil: return nil
