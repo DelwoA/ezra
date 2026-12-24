@@ -120,6 +120,8 @@ final class Onboarding {
         flow?.startAgain()
     }
 
+    func endSecondLook() { flow?.endSecondLook() }
+
     func settle(_ facts: SetupFacts) { flow?.settle(facts) }
 
     /// Call just before the Settings app opens.

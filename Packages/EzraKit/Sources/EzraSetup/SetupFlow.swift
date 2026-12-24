@@ -19,7 +19,7 @@ public struct SetupFlow: Equatable, Sendable {
     public private(set) var page: SetupPage?
     public private(set) var isGoingBack = false
     /// Someone who is set up looks at the introduction again.
-    private var isSecondLook = false
+    public private(set) var isSecondLook = false
 
     /// - Parameter saved: what `saved` was when the app last ran, or nil on the first launch with this flow.
     public init(saved: String?, facts: SetupFacts) {
@@ -51,6 +51,11 @@ public struct SetupFlow: Equatable, Sendable {
         page = .welcome
         isGoingBack = false
         isSecondLook = true
+    }
+
+    /// The user asked for something else meanwhile. A first launch goes on.
+    public mutating func endSecondLook() {
+        if isSecondLook { page = nil }
     }
 
     public mutating func goBack() {

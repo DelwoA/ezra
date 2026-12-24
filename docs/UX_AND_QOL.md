@@ -257,7 +257,7 @@ The first launch is a short walk with one thing per page. `SetupFlow` in `EzraSe
 - Only the page is saved, so the flow goes on where the user left it. This matters even without leaving on purpose: iOS ends the app when Full Access or the microphone changes in Settings.
 - A step that is done already is left out. Back shows it anyway, and then nothing moves by itself.
 - Whoever used Ezra before it had an introduction does not see it by itself. The sign is a marker from the keyboard and an answered question for the microphone.
-- "Show the introduction" in Customize goes through every page again, also the ones that are done, and each of them waits for Next. It is not saved: the next start of the app shows the home page.
+- "Show the introduction" in Customize goes through every page again, also the ones that are done, and each of them waits for Next. It ends on the home page too. It is not saved, and a link from the keyboard ends it early.
 - After a tick the page goes on by itself. With VoiceOver or Switch Control it waits for Next.
 - Every step can be left for later, except the first download and the question for the microphone, which take one tap. Try it offers "Do this later" until the user speaks. The last page then says what is missing, and the home page has the button for it.
 - The microphone page says Continue and not Allow, because the next thing on screen is iOS's own question.

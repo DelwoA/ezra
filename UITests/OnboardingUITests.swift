@@ -124,6 +124,12 @@ final class OnboardingUITests: KeyboardTestCase {
             main.tap()
             waitForPage(title)
         }
+        main.tap()
+        side.tap()
+        waitForPage("All set")
+        // It goes on by itself.
+        let state = app.descendants(matching: .any)["home-state"].firstMatch
+        XCTAssertTrue(state.waitForExistence(timeout: 10), "it ends on the home page")
         app.terminate()
         app.launchArguments = []
         app.launch()

@@ -120,6 +120,17 @@ private let added = KeyboardEvidence(isListed: true)
         #expect(walk(flow, facts(.ready, .allowed)) == [.welcome, .model, .microphone, .keyboard, .done])
     }
 
+    // Bug: a link from the keyboard leaves the user in the introduction, or throws a new user out of it.
+    @Test func onlyASecondLookEndsEarly() {
+        var flow = SetupFlow(saved: "finished", facts: facts(.ready, .allowed, working))
+        flow.startAgain()
+        flow.endSecondLook()
+        #expect(flow.page == nil)
+        flow = SetupFlow(saved: "microphone", facts: facts())
+        flow.endSecondLook()
+        #expect(flow.page == .microphone)
+    }
+
     // Bug: iOS ends the app during the second look, and the next start is stuck in the introduction.
     @Test func aSecondLookEndsWithTheApp() {
         let done = facts(.ready, .allowed, working)
