@@ -236,11 +236,13 @@ final class DictationUITests: KeyboardTestCase {
         // the bar if iOS has started the keyboard again.
         let insert = settings.buttons["sheet-insert"]
         let chip = settings.buttons["insert-last"]
-        if insert.waitForExistence(timeout: 4) {
+        // On a slow machine iOS puts its own keyboard there.
+        if !insert.waitForExistence(timeout: 4), !chip.exists { showKeyboard(in: settings) }
+        if insert.exists {
             screenshot("stopped-text-is-ready")
             waitUntilTouchesCount()
             insert.tap()
-        } else if chip.exists {
+        } else if chip.waitForExistence(timeout: 2) {
             chip.tap()
         }
         waitForValue(Self.cleanTranscript, of: search)
