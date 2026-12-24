@@ -12,7 +12,7 @@ This document defines how Ezra behaves for the person using it. The [architectur
 | Undo | Last insertion | History |
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
-| QWERTY | Three layers, shift, repeat delete, globe, two halves with the phone on its side | Autocorrect, swipe typing |
+| QWERTY | Three layers, shift, capitals that come by themselves, repeat delete, globe, two halves with the phone on its side | Autocorrect, swipe typing |
 | Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one | Learning from the user, other languages |
 | Emoji | All that this iOS can draw, the last ones used, skin tones | Search, two people with two skin tones |
 | Clipboard | What was copied, kept for 24 hours, as cards or as a list. A tap types one, and holding one pins or deletes it. New copies join by themselves once iOS does not ask. Off until the user turns it on | Pictures, search |
@@ -55,7 +55,7 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - Holding a letter that has accents, or 123, opens a bar above it. See [Holding a key](#holding-a-key).
 - Two quick spaces after a word type a full stop and a space.
 - Return is orange where it sends, searches, goes somewhere or is done.
-- Not in v1: automatic capitals while typing.
+- Shift [turns itself on](#capitals-and-shift) where a sentence starts.
 - The bar above the keys has the button of the [clipboard](#clipboard) on the left and the orange microphone on the right. Neither ever moves. Between them are three [suggested words](#suggested-words). When there is a reason, Undo or a waiting dictation takes the first place, or one short message takes all three. "Recording saved" is wider than one place: beside it two words stay where each still gets 56 points, and otherwise the best guess alone.
 - A green dot on the microphone means that a session is running, so a dictation starts at once and without opening the app.
 - iOS leaves out its own microphone key below the keyboard, because the keyboard says that it has one (`hasDictationKey`). It does so also without Full Access, when Ezra's microphone can only say what is missing.
@@ -64,6 +64,21 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - The keys must work without Full Access and without a model. App Review guideline 4.4.1 requires this.
 - The globe key appears when `needsInputModeSwitchKey` is true.
 - Keys never gain a hidden second job, such as holding Return to dictate. Guideline 4.4.1 forbids it. What a held letter or 123 offers is typing: characters, and nothing else.
+
+### Capitals and shift
+
+Shift works as on Apple's keyboard. `ShiftState` in `EzraFormatting` decides when it is on, and `InsertionSpacing` where a sentence starts, for the keys, the suggested words and a dictation alike.
+
+- **By itself,** shift is on at the start of a field, on a new line, and after a full stop, question mark or exclamation mark with a space. A quotation mark, a bracket or an emoji there is no first word, so the letter after it is the capital. "e.g. ", "3.5" and "example.org" start no sentence. Other abbreviations do, such as "Dr. " and "approx. ".
+- **The field decides:** some want a capital on each word, some want only capitals, and some want none. Fields for web and e-mail addresses and for passwords never get one.
+- It follows the text: a deleted full stop, Return, a moved cursor, another field, a suggested word, a dictation, a copy and Undo. Where iOS does not say what is in front of the cursor, there is no capital.
+- **One tap takes the capital back,** and it stays away until the text or the cursor changes.
+- **A single shift** is for the next letter. It ends with a space, delete, Return or a moved cursor too.
+- **Two quick taps** lock it, also when shift was on already. Caps lock ends with a tap, when the letters come back from the numbers, the emoji, the clipboard or a dictation, and in another field.
+- iOS does not tell a keyboard whether the user has turned Auto-Capitalization off in Settings. Ezra has no switch of its own for it yet.
+- Shift that turns itself on is not felt, and VoiceOver says nothing. Its key says "selected".
+
+**What a key costs.** The text is in another process, so the keyboard asks for it as rarely as before: once with each key, and once more when iOS reports the change. What follows from its own keys, it works out itself. So shift is right before the next finger lands, and a report that still has the text from before the last key changes nothing for 0.2 seconds.
 
 ### Split keys
 
@@ -204,7 +219,7 @@ The middle of the bar has three places, always equally wide, with a thin line be
 - **No words** while text is selected or the cursor is inside a word. The places stay empty then, and do not move.
 - **Fields that ask for no help** get none, and the bar is empty as before: autocorrection or spell checking off, web and e-mail addresses, numbers, user names, passwords and codes. Undo then stands alone in the middle.
 - **Priority:** a message covers all three places for its four seconds. Undo and a waiting dictation need only the first, with one word: "Undo", "Insert", or "Again?" if the text may already be there.
-- **Capitals** follow shift, caps lock, what was typed, and the start of a sentence, unless the field switches capitals off. "Monday", "iPhone" and "I'm" keep their form.
+- **Capitals** follow shift, caps lock, what was typed, and the start of a sentence, unless the field switches capitals off or the user has just taken the capital back. "Monday", "iPhone" and "I'm" keep their form.
 
 **Where the words come from.** The keyboard has two lists, made by `scripts/update-words.py` from English sentences of Tatoeba: 22,704 words with how common each is, and which words usually follow one or two others. They decide the order, so a rare word never stands in front of a common one. iOS's spelling checker (`UITextChecker`) is asked only about letters that the list does not know. Its order is no help, because it returns completions by the alphabet. Names from the contacts and the user's text replacements come from iOS too (`UILexicon`), which gives them to every keyboard. Swear words are known, so they are not called wrong, but never offered.
 
@@ -428,9 +443,9 @@ The feedback comes when the finger lands on a key or a button, before the text c
 
 | Event | Feedback | When |
 |---|---|---|
-| Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands |
+| Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands. |
 | Emoji | The same as a letter | It gets larger under the finger. None for a finger that scrolls |
-| Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, a suggested word, the clipboard button, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands |
+| Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, a suggested word, the clipboard button, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands. None for shift that turns itself on |
 | Delete | Heavy impact at 50%, 65% or 80% | Finger lands |
 | Each repeat of a held delete | Light impact at 60%, 80% or 100% | Before the text goes. None once the field is empty |
 | Trackpad starts, word deleted, the held microphone records, or lifting the finger now cancels | Rigid impact | At that moment |

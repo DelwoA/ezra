@@ -91,7 +91,7 @@ NOT_WORDS = set("th st nd rd hie thy thee thou hath doth er em id".split())
 # follow. "^" is the start of a sentence, "," follows a comma, "0" a number, and "*" everything that the list does not
 # have.
 BY_HAND = {
-    "^": "Thanks I The", ",": "and but I", "0": "minutes days pm", "*": "and the to",
+    "^": "thanks I the", ",": "and but I", "0": "minutes days pm", "*": "and the to",
     "i": "have will don't", "the": "same other best", "my": "phone way friend", "we": "can are should",
     "hi": "there everyone I'm", "hello": "there everyone I'm", "hey": "there guys I'm", "yes": "I please that's",
     "yeah": "I that's it's", "no": "I problem need", "ok": "I thanks so", "okay": "I thanks so", "lol": "I that's yeah",

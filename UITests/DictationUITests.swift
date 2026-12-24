@@ -18,25 +18,25 @@ final class DictationUITests: KeyboardTestCase {
         assertFingersFit("cancel", "done")
         screenshot("listening")
         app.buttons["done"].tap()
-        waitForValue("hi " + Self.cleanTranscript, of: field)
+        waitForValue("Hi " + Self.cleanTranscript, of: field)
         waitForKeys()
         screenshot("inserted")
 
         // Undo removes the dictation, its space, and nothing else.
         app.buttons["undo"].tap()
-        waitForValue("hi", of: field)
+        waitForValue("Hi", of: field)
         XCTAssertFalse(app.buttons["undo"].exists, "it works once")
 
         dictate()
-        waitForValue("hi " + Self.cleanTranscript, of: field)
+        waitForValue("Hi " + Self.cleanTranscript, of: field)
 
         // After any key, undo is gone, so it cannot remove what the user typed.
         XCTAssertTrue(app.buttons["undo"].waitForExistence(timeout: 5))
         type("space")
-        waitForValue("hi " + Self.cleanTranscript + " ", of: field)
+        waitForValue("Hi " + Self.cleanTranscript + " ", of: field)
         XCTAssertTrue(app.buttons["undo"].waitForNonExistence(timeout: 5))
         type("delete")
-        waitForValue("hi " + Self.cleanTranscript, of: field)
+        waitForValue("Hi " + Self.cleanTranscript, of: field)
         XCTAssertFalse(app.buttons["undo"].exists, "it does not come back when the text looks the same")
     }
 
@@ -49,7 +49,7 @@ final class DictationUITests: KeyboardTestCase {
         waitForKeys()
         // Longer than the made-up engine needs to answer.
         XCTAssertFalse(app.buttons["undo"].waitForExistence(timeout: 3))
-        XCTAssertEqual(field.value as? String, "x")
+        XCTAssertEqual(field.value as? String, "X")
     }
 
     func testFillersStayWhileTheSwitchIsOff() {
@@ -570,14 +570,14 @@ final class DictationUITests: KeyboardTestCase {
         type("x")
         XCTAssertTrue(app.buttons["insert-last"].waitForExistence(timeout: 15))
         screenshot("stopped-later-text-waits")
-        waitForValue("x", of: field)
+        waitForValue("X", of: field)
 
         app.buttons["mic-button"].tap()
         waitForTitle("Not recording yet", of: element("stopped-title", in: app))
         screenshot("stopped-microphone-text-waits")
         waitUntilTouchesCount()
         app.buttons["sheet-insert"].tap()
-        waitForValue("x " + Self.cleanTranscript, of: field)
+        waitForValue("X " + Self.cleanTranscript, of: field)
         waitForKeys()
         XCTAssertFalse(app.buttons["insert-last"].exists)
     }

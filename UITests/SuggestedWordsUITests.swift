@@ -57,16 +57,16 @@ final class SuggestedWordsUITests: KeyboardTestCase {
         XCTAssertEqual([left, best, right].map { $0.frame }, frames, "nothing moves")
         screenshot("words-while-typing")
         best.tap()
-        waitForValue("see tomorrow ", of: field)
+        waitForValue("See tomorrow ", of: field)
 
         // Three likely next words, none of which is the one that was just typed.
         waitFor("morning", in: best)
         assertThreePlaces()
         screenshot("words-after-a-space")
         best.tap()
-        waitForValue("see tomorrow morning ", of: field)
+        waitForValue("See tomorrow morning ", of: field)
         type("numbers", ".")
-        waitForValue("see tomorrow morning.", of: field)
+        waitForValue("See tomorrow morning.", of: field)
     }
 
     /// Catches a word that changes by itself, and one that cannot be kept as it was typed.
@@ -78,16 +78,16 @@ final class SuggestedWordsUITests: KeyboardTestCase {
         waitFor("the", in: best)
         screenshot("words-correction")
         type("space")
-        waitForValue("in teh ", of: field)
+        waitForValue("In teh ", of: field)
         type("delete")
         waitFor("teh", in: left)
         waitFor("the", in: best)
         best.tap()
-        waitForValue("in the ", of: field)
+        waitForValue("In the ", of: field)
         type("t", "e", "h")
         waitFor("teh", in: left)
         left.tap()
-        waitForValue("in the teh ", of: field)
+        waitForValue("In the teh ", of: field)
     }
 
     /// Catches words that go into the middle of another word, or that change the text after the cursor.
@@ -95,7 +95,7 @@ final class SuggestedWordsUITests: KeyboardTestCase {
         prepare(fullAccess: false)
         let field = openSampleField()
         type("t", "e", "h", "space", "e", "n", "d")
-        waitForValue("teh end", of: field)
+        waitForValue("Teh end", of: field)
         // More steps than there are letters, so the cursor stops at the start of the text.
         let space = key("space").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         space.press(
@@ -103,9 +103,9 @@ final class SuggestedWordsUITests: KeyboardTestCase {
             thenHoldForDuration: 0.1)
         waitFor("Thanks", in: best)
         best.tap()
-        waitForValue("Thanks teh end", of: field)
+        waitForValue("Thanks Teh end", of: field)
         type("i", "n")
-        waitForValue("Thanks inteh end", of: field)
+        waitForValue("Thanks inTeh end", of: field)
         XCTAssertTrue(best.waitForNonExistence(timeout: 5), "the cursor is inside a word")
         screenshot("words-inside-a-word")
     }
@@ -152,7 +152,7 @@ final class SuggestedWordsUITests: KeyboardTestCase {
         waitFor("Thanks", in: best)
         screenshot("words-light-start-of-a-sentence")
         type("t", "e", "h")
-        waitFor("teh", in: left)
+        waitFor("Teh", in: left)
         waitFor("The", in: best)
         screenshot("words-light-correction")
     }

@@ -163,6 +163,7 @@ final class ClipboardUITests: KeyboardTestCase {
 
     /// Types the word and copies it. The field is empty again.
     private func copy(_ word: [String], in field: XCUIElement, of host: XCUIApplication? = nil) {
+        takeBackCapital(in: host)
         for letter in word { key(letter, in: host).tap() }
         copyWord(in: field, of: host)
         key("delete", in: host).tap()

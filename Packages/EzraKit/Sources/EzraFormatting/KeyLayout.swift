@@ -170,7 +170,8 @@ public struct KeyLayout: Sendable {
     }
 }
 
-/// Shift: a tap makes the next letter a capital, and a double tap locks it.
+/// Shift: a tap makes the next letter a capital, and a double tap locks it. It also turns itself on, where the field
+/// wants a capital.
 public struct ShiftState: Equatable, Sendable {
     public enum Mode: Equatable, Sendable {
         case off
@@ -184,22 +185,81 @@ public struct ShiftState: Equatable, Sendable {
         }
     }
 
+    /// Where the cursor is, as far as anybody knows.
+    private struct Place: Equatable, Sendable {
+        var before: String?
+        var hasSelection = false
+        var field: UUID?
+    }
+
+    /// A finger on shift.
+    private struct Press: Equatable, Sendable {
+        /// Lifting it without a letter then turns shift off.
+        let wasOn: Bool
+        var hasTyped = false
+    }
+
     static let doubleTapInterval: TimeInterval = 0.3
+    /// For so long after a key, iOS may still report the text from before it.
+    static let settling: TimeInterval = 0.2
 
     public private(set) var mode = Mode.off
     private var lastTap: TimeInterval?
+    private var press: Press?
+
+    private var place: Place?
+    /// What this place asks for.
+    private var wanted = Mode.off
+    /// The user has tapped shift here. Until something changes, the place has no say.
+    private var isChosen = false
+    /// The text before the cursor when the last key was pressed.
+    private var previous: String?
+    private var lastKey: TimeInterval?
 
     public init() {}
 
-    /// `time` is in seconds, from a clock that never goes back.
-    public mutating func tap(at time: TimeInterval) {
+    /// The user does not want the capital that this place asks for.
+    public var isTakenBack: Bool { isChosen && mode == .off }
+
+    // MARK: The key
+
+    /// A finger lands on shift. Until it lifts, every letter is a capital.
+    ///
+    /// - Parameter time: in seconds, from a clock that never goes back.
+    public mutating func press(at time: TimeInterval) {
         let isDoubleTap = lastTap.map { time - $0 <= Self.doubleTapInterval } ?? false
-        switch mode {
-        case .off: mode = .nextLetter
-        case .nextLetter: mode = isDoubleTap ? .locked : .off
-        case .locked: mode = .off
+        isChosen = true
+        if mode == .locked {
+            press = Press(wasOn: true)
+            lastTap = nil
+        } else if isDoubleTap {
+            press = Press(wasOn: false)
+            mode = .locked
+            lastTap = nil
+        } else {
+            press = Press(wasOn: mode != .off)
+            mode = .nextLetter
+            lastTap = time
         }
-        lastTap = time
+    }
+
+    /// The finger on shift lifts.
+    ///
+    /// - Parameter isTap: false if iOS took it away, or if it slid to a letter.
+    public mutating func lift(isTap: Bool = true) {
+        guard let press else { return }
+        self.press = nil
+        if press.hasTyped || !isTap {
+            isChosen = false
+            if mode != .locked { mode = wanted }
+        } else if press.wasOn {
+            mode = .off
+        }
+    }
+
+    public mutating func tap(at time: TimeInterval) {
+        press(at: time)
+        lift()
     }
 
     /// Turns capitals on until the next tap. For VoiceOver, where two quick taps are not possible.
@@ -212,8 +272,75 @@ public struct ShiftState: Equatable, Sendable {
     public mutating func type(_ character: String) -> String {
         lastTap = nil
         let text = mode.apply(to: character)
-        if mode == .nextLetter { mode = .off }
+        press?.hasTyped = true
+        if mode == .nextLetter, press == nil { mode = .off }
         return text
+    }
+
+    /// The letters come back, from the numbers or from a panel. That ends caps lock too, as on Apple's keyboard.
+    public mutating func startOver() {
+        press = nil
+        lastTap = nil
+        isChosen = false
+        mode = wanted
+    }
+
+    // MARK: The place
+
+    /// The keyboard has changed the text. iOS reports it later, and nobody has to wait for that.
+    ///
+    /// - Parameters:
+    ///   - before: what iOS showed before the cursor when the key was pressed.
+    ///   - deleted: how many characters went, before the others came.
+    public mutating func textChanged(
+        from before: String?, deleting deleted: Int = 0, inserting text: String = "", capitals: Capitals,
+        at time: TimeInterval
+    ) {
+        let isLate = before == nil || isSettling(at: time) && before == previous
+        let old = isLate ? place?.before ?? before : before
+        previous = old
+        lastKey = time
+        lastTap = nil
+        isChosen = false
+        press?.hasTyped = true
+        place = Place(before: old.map { $0.dropLast(deleted) + text }, field: place?.field)
+        follow(capitals)
+    }
+
+    /// iOS reports the text or the cursor.
+    ///
+    /// - Parameter hasText: asked only if nothing can be seen around the cursor.
+    /// - Returns: true in another field than before. Shift then starts over.
+    public mutating func follow(
+        _ cursor: CursorContext, hasText: () -> Bool, capitals: Capitals, at time: TimeInterval
+    ) -> Bool {
+        // iOS says nothing about the field for a moment while text changes. The next report counts.
+        guard let field = cursor.field else { return false }
+        let isNewField = place?.field.map { $0 != field } ?? false
+        if isNewField { self = ShiftState() }
+        let isKnown =
+            !cursor.before.isEmpty || !cursor.after.isEmpty || cursor.hasSelection || !hasText()
+        let new = Place(
+            before: isKnown ? cursor.before : nil, hasSelection: cursor.hasSelection, field: field)
+        if isSettling(at: time), new.before != place?.before, new.before == nil || new.before == previous {
+            // This is not news, but the text from before the last key.
+            place?.field = field
+        } else {
+            // Nobody moves the cursor so soon after a key. iOS only shows less or more of the same text.
+            if new != place, !isSettling(at: time) { isChosen = false }
+            place = new
+        }
+        follow(capitals)
+        return isNewField
+    }
+
+    private func isSettling(at time: TimeInterval) -> Bool {
+        lastKey.map { time - $0 <= Self.settling } ?? false
+    }
+
+    private mutating func follow(_ capitals: Capitals) {
+        wanted = capitals.shift(after: place?.before)
+        if mode != .locked, press == nil, !isChosen { mode = wanted }
     }
 }
 

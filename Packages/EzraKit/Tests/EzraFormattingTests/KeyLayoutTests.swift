@@ -154,6 +154,230 @@ import Testing
     }
 }
 
+/// Shift that turns itself on. The texts are what iOS shows before the cursor.
+@Suite struct AutomaticCapitalTests {
+    private static let field = UUID()
+    private var shift = ShiftState()
+    private var now: TimeInterval = 100
+
+    private mutating func report(
+        _ before: String?, after: String? = nil, field: UUID? = field, hasText: Bool = true,
+        capitals: Capitals = .sentences, wait: TimeInterval = 1
+    ) -> Bool {
+        now += wait
+        return shift.follow(
+            CursorContext(before: before, after: after, field: field), hasText: { hasText },
+            capitals: capitals, at: now)
+    }
+
+    /// Types with the key as it looks then. Returns the text.
+    private mutating func type(
+        _ keys: String, after before: String = "", capitals: Capitals = .sentences, wait: TimeInterval = 1
+    ) -> String {
+        var text = before
+        for key in keys {
+            now += wait
+            let typed = shift.type(String(key))
+            shift.textChanged(from: text, inserting: typed, capitals: capitals, at: now)
+            text += typed
+        }
+        return text
+    }
+
+    /// Catches a missing capital, one too many, and one behind an abbreviation, a number or an address.
+    @Test(arguments: [
+        ("", true), ("Done. ", true), ("Done.", false), ("Done.  ", true), ("Really? ", true), ("Go! ", true),
+        ("a line\n", true), ("a line\n  ", true), ("one ", false), ("one, ", false), ("on", false),
+        ("Animals, e.g. ", false), ("at 3 p.m. ", false), ("3.", false), ("costs 3.5 ", false),
+        ("example.", false), ("what?", false),
+        // Nothing of this is the first letter of a sentence.
+        ("\"", true), ("“", true), ("(", true), ("😀", true), ("❤️ ", true), ("🇱🇰 ", true), ("¿", true),
+        ("Done. \"", true), ("Done. (", true), ("Done. 😀 ", true), ("a line\n(", true),
+        ("He said \"no.\" ", true), ("(Done.) ", true), ("Done.\"", false), ("Done.😀", false),
+        ("He said \"", false), ("one (", false), ("one 😀 ", false), ("3 ", false), ("don'", false),
+    ])
+    func aSentenceStartsWithACapital(before: String, isCapital: Bool) {
+        #expect(Capitals.sentences.shift(after: before) == (isCapital ? .nextLetter : .off))
+        #expect(Capitals.none.shift(after: before) == .off)
+        #expect(Capitals.all.shift(after: before) == .nextLetter)
+    }
+
+    @Test(arguments: [
+        ("", true), ("Ada ", true), ("Ada", false), ("Ada\n", true), ("Ada (", true), ("Ada \"", true),
+        ("O'", false), ("3 ", true), ("😀", true),
+    ])
+    func aFieldForNamesWantsACapitalOnEachWord(before: String, isCapital: Bool) {
+        #expect(Capitals.words.shift(after: before) == (isCapital ? .nextLetter : .off))
+    }
+
+    /// Catches a guess where iOS shows nothing. A field for codes needs none.
+    @Test mutating func whatCannotBeKnownIsNoCapital() {
+        #expect(Capitals.sentences.shift(after: nil) == .off)
+        #expect(Capitals.words.shift(after: nil) == .off)
+        #expect(Capitals.all.shift(after: nil) == .nextLetter)
+        _ = report(nil)
+        #expect(shift.mode == .off, "there is a text, and it cannot be seen")
+        _ = report(nil, after: "text")
+        #expect(shift.mode == .nextLetter, "the cursor is in front of it")
+        _ = report("one ")
+        _ = report(nil, hasText: false)
+        #expect(shift.mode == .nextLetter, "the field is empty")
+        _ = report("one ")
+        _ = report("", field: nil, hasText: false)
+        #expect(shift.mode == .off, "iOS says nothing about the field for a moment")
+    }
+
+    /// Catches capitals that come a letter late, or that stay.
+    @Test mutating func theyComeWhileTyping() {
+        _ = report("", hasText: false)
+        #expect(type("hi. how are you? ok") == "Hi. How are you? Ok")
+        _ = report("", field: UUID(), hasText: false, capitals: .words)
+        #expect(type("ada lovelace", capitals: .words) == "Ada Lovelace")
+        _ = report("", field: UUID(), hasText: false, capitals: .all)
+        #expect(type("ab 1c", capitals: .all) == "AB 1C")
+        _ = report("", field: UUID(), hasText: false, capitals: .none)
+        #expect(type("a. b", capitals: .none) == "a. b")
+    }
+
+    /// Catches a capital that is stuck after the full stop was deleted, and one that does not come back with the text.
+    @Test mutating func theyFollowWhatGoes() {
+        _ = report("Done. ")
+        #expect(shift.mode == .nextLetter)
+        shift.textChanged(from: "Done. ", deleting: 1, capitals: .sentences, at: 200)
+        shift.textChanged(from: "Done.", deleting: 1, capitals: .sentences, at: 201)
+        #expect(shift.mode == .off)
+        shift.textChanged(from: "Done. a", deleting: 1, capitals: .sentences, at: 202)
+        #expect(shift.mode == .nextLetter)
+        // A dictation, or a suggested word.
+        shift.textChanged(from: "Done. ", inserting: "Yes ", capitals: .sentences, at: 203)
+        #expect(shift.mode == .off)
+        shift.textChanged(from: nil, deleting: 4, capitals: .sentences, at: 204)
+        #expect(shift.mode == .nextLetter, "nobody has read the text, and it is known all the same")
+        shift.textChanged(from: "A", inserting: "\n", capitals: .sentences, at: 205)
+        #expect(shift.mode == .nextLetter)
+    }
+
+    /// Catches a capital that is lost because iOS still reports the text from before the space, or nothing at all, and one
+    /// that is lost because the next key reads that too.
+    @Test mutating func aLateReportChangesNothing() {
+        _ = report("Done")
+        shift.textChanged(from: "Done", inserting: ".", capitals: .sentences, at: now)
+        shift.textChanged(from: "Done", inserting: " ", capitals: .sentences, at: now + 0.1)
+        #expect(shift.mode == .nextLetter)
+        for late in ["Done.", nil] {
+            _ = report(late, wait: 0.02)
+            #expect(shift.mode == .nextLetter)
+        }
+        _ = report("Done. ", wait: 0.02)
+        #expect(shift.mode == .nextLetter)
+        // Later it is news: somebody has moved the cursor.
+        _ = report("Done.")
+        #expect(shift.mode == .off)
+    }
+
+    /// Catches a capital that comes back although the user has taken it away, and one that never comes again.
+    @Test mutating func aTapTakesTheCapitalBackUntilSomethingChanges() {
+        _ = report("Done. ")
+        shift.tap(at: now)
+        #expect(shift.mode == .off && shift.isTakenBack)
+        _ = report("Done. ")
+        #expect(shift.mode == .off, "iOS reports the same text more than once")
+        #expect(type("iPhone. ok", after: "Done. ") == "Done. iPhone. Ok")
+        #expect(!shift.isTakenBack)
+        shift.tap(at: now + 1)
+        _ = report("Done. iPhone. ")
+        #expect(shift.mode == .nextLetter, "the cursor has moved")
+    }
+
+    /// Catches a tap right after a key that is lost, because iOS shows less of a long text a moment later.
+    @Test mutating func aTapRightAfterAKeyCounts() {
+        _ = report("A long text. so")
+        shift.textChanged(from: "A long text. so", inserting: " ", capitals: .sentences, at: now)
+        shift.tap(at: now + 0.05)
+        _ = report("so ", wait: 0.1)
+        #expect(shift.mode == .nextLetter)
+    }
+
+    /// Catches a lock that needs a third tap when shift was already on.
+    @Test mutating func twoQuickTapsLockAlsoWhenShiftIsOnByItself() {
+        _ = report("", hasText: false)
+        shift.tap(at: 200)
+        shift.tap(at: 200.2)
+        #expect(shift.mode == .locked)
+        #expect(type("ok. no") == "OK. NO")
+        _ = report("OK. ")
+        #expect(shift.mode == .locked, "the cursor may move")
+        shift.tap(at: 300)
+        shift.tap(at: 300.2)
+        #expect(shift.mode == .nextLetter, "the first one ended the lock")
+    }
+
+    /// Catches a single shift that waits for a letter that comes much later.
+    @Test(arguments: [(0, " "), (1, ""), (0, "\n"), (0, "word ")] as [(Int, String)])
+    mutating func aSingleShiftEndsWithEveryChange(deleted: Int, text: String) {
+        _ = report("so on")
+        shift.tap(at: now)
+        #expect(shift.mode == .nextLetter)
+        shift.textChanged(
+            from: "so on", deleting: deleted, inserting: text, capitals: .none, at: now + 1)
+        #expect(shift.mode == .off)
+    }
+
+    @Test mutating func aSingleShiftEndsWhenTheCursorMoves() {
+        _ = report("so on")
+        shift.tap(at: now)
+        _ = report("so ", after: "on")
+        #expect(shift.mode == .off)
+    }
+
+    /// Catches caps lock behind 123, and a new field that begins with the capitals of the last one.
+    @Test mutating func theLettersComeBackWithoutCapsLock() {
+        _ = report("so on")
+        shift.lock()
+        shift.startOver()
+        #expect(shift.mode == .off)
+        _ = report("So. ")
+        shift.lock()
+        shift.startOver()
+        #expect(shift.mode == .nextLetter)
+
+        shift.lock()
+        let isSameNew = report("So. ")
+        let isOtherNew = report("so on", field: UUID())
+        #expect(!isSameNew && isOtherNew)
+        #expect(shift.mode == .off)
+    }
+
+    /// Catches a small letter under a held shift that was on by itself, and a held shift that ends after one letter or not
+    /// at all.
+    @Test mutating func aHeldShiftMakesCapitalsUntilItLifts() {
+        _ = report("", hasText: false)
+        shift.press(at: now)
+        #expect(shift.mode == .nextLetter, "only lifting the finger takes the capital back")
+        let text = type("usa")
+        #expect(text == "USA")
+        shift.lift()
+        #expect(shift.mode == .off)
+        #expect(type("x", after: text) == "USAx")
+
+        // Two quick thumbs: shift has lifted before the letter is typed.
+        _ = report("Done. ")
+        shift.press(at: now)
+        shift.lift()
+        #expect(type("a", after: "Done. ") == "Done. a")
+    }
+
+    /// Catches a drop of water on shift that takes the capital away when iOS takes the drop away.
+    @Test mutating func aTouchThatIOSTakesAwayIsNoTap() {
+        for (text, mode) in [("Done. ", ShiftState.Mode.nextLetter), ("so on", .off)] {
+            _ = report(text)
+            shift.press(at: now)
+            shift.lift(isTap: false)
+            #expect(shift.mode == mode)
+        }
+    }
+}
+
 @Suite struct ShiftStateTests {
     @Test func voiceOverCanLockCapitalsWithoutADoubleTap() {
         var shift = ShiftState()

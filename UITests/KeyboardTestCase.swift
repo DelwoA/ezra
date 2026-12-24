@@ -260,6 +260,12 @@ class KeyboardTestCase: XCTestCase {
         for name in keys { key(name).tap() }
     }
 
+    /// Shift turns itself on at the start of a text. For tests that need a word in small letters.
+    func takeBackCapital(in host: XCUIApplication? = nil) {
+        let shift = key("shift", in: host)
+        if shift.isSelected { shift.tap() }
+    }
+
     func middle(of key: XCUIElement) -> XCUICoordinate { point(key.frame.midX, key.frame.midY) }
 
     /// Holds a key, slides by this much, and lets go.

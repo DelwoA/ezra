@@ -31,7 +31,7 @@ final class TypingUITests: KeyboardTestCase {
         app.buttons["mic-button"].press(forDuration: 1)
         XCTAssertFalse(app.staticTexts["elapsed"].exists)
 
-        type("shift", "h", "e", "y", "space")
+        type("h", "e", "y", "space")
         waitForValue("Hey ", of: field)
 
         key("shift").doubleTap()
@@ -48,7 +48,27 @@ final class TypingUITests: KeyboardTestCase {
         // Holding delete goes on until everything is gone, and then does no harm.
         key("delete").press(forDuration: 3)
         type("z")
-        waitForValue("z", of: field)
+        waitForValue("Z", of: field)
+    }
+
+    /// Catches a capital that does not come by itself or comes late, one that comes back after a tap has taken it away, and
+    /// caps lock that needs three taps then.
+    func testCapitalsComeByThemselvesAndGoWithATap() {
+        let field = openSampleField()
+        XCTAssertTrue(key("shift").isSelected, "a text starts here")
+        type("h", "i", "numbers", ".", "space")
+        XCTAssertTrue(key("shift").isSelected, "a sentence starts here")
+        screenshot("capital-by-itself")
+        type("o", "h", "numbers", ".", "space", "shift", "n", "o")
+        waitForValue("Hi. Oh. no", of: field)
+
+        type("numbers", ".", "space")
+        key("shift").doubleTap()
+        type("o", "k")
+        waitForValue("Hi. Oh. no. OK", of: field)
+        // Caps lock ends when the letters come back.
+        type("numbers", "letters", "a")
+        waitForValue("Hi. Oh. no. OKa", of: field)
     }
 
     /// Catches a clipboard that is empty without a word, a button that can do nothing, and a panel that nobody can
@@ -69,7 +89,7 @@ final class TypingUITests: KeyboardTestCase {
         type("letters")
         waitForKeys()
         type("b")
-        waitForValue("b", of: field)
+        waitForValue("B", of: field)
     }
 
     func testTheSpaceBarMovesTheCursorAndTypesAFullStop() {
@@ -83,23 +103,23 @@ final class TypingUITests: KeyboardTestCase {
             forDuration: 0.6, thenDragTo: start.withOffset(CGVector(dx: -22, dy: 0)), withVelocity: .slow,
             thenHoldForDuration: 0.1)
         type("x")
-        waitForValue("axbc", of: field)
+        waitForValue("Axbc", of: field)
 
         // Back to the end, past which it cannot go.
         start.press(
             forDuration: 0.6, thenDragTo: start.withOffset(CGVector(dx: 60, dy: 0)), withVelocity: .slow,
             thenHoldForDuration: 0.1)
         space.doubleTap()
-        waitForValue("axbc. ", of: field)
+        waitForValue("Axbc. ", of: field)
     }
 
     func testASwipeOnDeleteRemovesAWord() {
         let field = openSampleField()
         type("a", "b", "space", "c", "d", "e")
-        waitForValue("ab cde", of: field)
+        waitForValue("Ab cde", of: field)
         let start = key("delete").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: -70, dy: 0)))
-        waitForValue("ab ", of: field)
+        waitForValue("Ab ", of: field)
     }
 
     func testTheGlobeLeaves() {
@@ -133,13 +153,13 @@ final class TypingUITests: KeyboardTestCase {
                 XCTWaiter().wait(for: [done], timeout: 10), .completed,
                 "title \(title.frame), field \(field.frame), keyboard \(mic.frame)")
         }
-        waitForValue("hi", of: field)
+        waitForValue("Hi", of: field)
         assertFingersFit("mic-button")
         screenshot("landscape")
         // Turning back keeps the text, the keyboard and the rest of the page.
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.descendants(matching: .any)["home-state"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(key("a").exists)
-        waitForValue("hi", of: field)
+        waitForValue("Hi", of: field)
     }
 }
