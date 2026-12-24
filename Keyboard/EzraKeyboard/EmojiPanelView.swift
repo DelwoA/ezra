@@ -92,6 +92,11 @@ final class EmojiPanelView: UIView {
         collection.backgroundColor = .clear
         collection.contentInsetAdjustmentBehavior = .never
         collection.showsVerticalScrollIndicator = false
+        if #available(iOS 26, *) {
+            // iOS blurs what is near an edge, for the bars of an app. Here that is the whole row at the top.
+            collection.topEdgeEffect.isHidden = true
+            collection.bottomEdgeEffect.isHidden = true
+        }
         // It would draw emoji that nobody looks at yet.
         collection.isPrefetchingEnabled = false
         collection.register(EmojiCell.self, forCellWithReuseIdentifier: EmojiCell.name)
