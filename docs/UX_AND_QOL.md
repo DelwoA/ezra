@@ -54,7 +54,7 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed. Until the cursor has moved, [another finger on a key](#water-on-the-screen) ends the trackpad.
 - Holding a letter that has accents, or 123, opens a bar above it. See [Holding a key](#holding-a-key).
 - Two quick spaces after a word type a full stop and a space.
-- Return is orange where it sends, searches, goes somewhere or is done.
+- Return is orange where it sends, searches, goes somewhere or is done. Where the app asks for it, Return is grey while the field is empty. It then does nothing, and the finger feels nothing.
 - Shift [turns itself on](#capitals-and-shift) where a sentence starts.
 - [123 changes the keys](#123-and-abc) when the finger lands, and one slide types a symbol.
 - The bar above the keys has the button of the [clipboard](#clipboard) on the left and the orange microphone on the right. Neither ever moves. Between them are three [suggested words](#suggested-words). When there is a reason, Undo or a waiting dictation takes the first place, or one short message takes all three. "Recording saved" is wider than one place: beside it two words stay where each still gets 56 points, and otherwise the best guess alone.
@@ -459,7 +459,7 @@ The feedback comes when the finger lands on a key or a button, before the text c
 |---|---|---|
 | Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands. None for a slide from 123 or shift: the finger has felt that key |
 | Emoji | The same as a letter | It gets larger under the finger. None for a finger that scrolls |
-| Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, a suggested word, the clipboard button, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands. None for shift that turns itself on |
+| Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, a suggested word, the clipboard button, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands. None for a grey Return, or for shift that turns itself on |
 | Delete | Heavy impact at 50%, 65% or 80% | Finger lands |
 | Each repeat of a held delete | Light impact at 60%, 80% or 100% | Before the text goes. None once the field is empty |
 | Trackpad starts, word deleted, the held microphone records, or lifting the finger now cancels | Rigid impact | At that moment |
@@ -634,6 +634,7 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 - Punctuation keys are spoken by name. Caps lock is also an action on Shift, because two quick taps are not possible with VoiceOver.
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
 - [Split keys](#split-keys) are read row by row, across the gap. The two G keys, V keys and space bars have the same name, because they do the same.
+- A grey Return is dimmed for VoiceOver.
 - Accents and the symbols of 123 are actions on their keys, in VoiceOver and in Switch Control, so nobody has to hold a key. If someone does, each item under the finger is announced. A bar that stays open is a row of keys with a Close button, and the escape gesture closes it.
 - VoiceOver reads each emoji by the name that iOS has for it. The skin tones are actions on the emoji, the names of the groups are headings, the symbols are buttons with the name of their group, and the escape gesture leads back to the keys.
 - A card of the clipboard reads its text, how old it is or that it is pinned, whether it is a link, and its number after a tap. Pin, Unpin and Delete are actions on the card, and VoiceOver says when one is done or why it did not work. A copy that joins by itself is announced as "Added to the clipboard", without its text and without interrupting. The title says how many copies there are, and the escape gesture leads back to the keys. The keyboard never reads out a copy by itself.

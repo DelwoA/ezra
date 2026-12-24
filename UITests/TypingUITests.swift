@@ -96,6 +96,24 @@ final class TypingUITests: KeyboardTestCase {
             forDuration: 0, thenDragTo: middle(of: key(other)), withVelocity: .fast, thenHoldForDuration: 0)
     }
 
+    /// Catches a Return that looks ready while there is nothing to search for, and one that stays grey. The search field
+    /// of iOS asks for this.
+    func testReturnIsGreyWhileThereIsNothingToSearchFor() {
+        let search = openSearchInAnotherApp()
+        let enter = key("return", in: settings)
+        XCTAssertTrue(enter.waitForExistence(timeout: 5))
+        XCTAssertFalse(enter.isEnabled)
+        screenshot("return-grey")
+        key("a", in: settings).tap()
+        let isReady = NSPredicate(format: "enabled == true")
+        expectation(for: isReady, evaluatedWith: enter)
+        waitForExpectations(timeout: 5)
+        key("delete", in: settings).tap()
+        waitUntilEmpty(search)
+        expectation(for: NSPredicate(format: "enabled == false"), evaluatedWith: enter)
+        waitForExpectations(timeout: 5)
+    }
+
     /// Catches a clipboard that is empty without a word, a button that can do nothing, and a panel that nobody can
     /// leave.
     func testTheClipboardSaysThatItNeedsFullAccess() {

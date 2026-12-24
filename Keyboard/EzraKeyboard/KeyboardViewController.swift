@@ -603,11 +603,19 @@ final class KeyboardViewController: UIInputViewController {
             from: before, deleting: deleted, inserting: text, capitals: textDocumentProxy.capitals,
             at: ProcessInfo.processInfo.systemUptime)
         grid?.shift = shift.mode
+        if !text.isEmpty { for keys in returnKeys { keys.isReturnEnabled = true } }
+    }
+
+    /// Some apps want no Return while the field is empty.
+    private var isReturnEnabled: Bool {
+        textDocumentProxy.enablesReturnKeyAutomatically != true || textDocumentProxy.hasText
     }
 
     private func press(_ key: Key) {
         // Read once, because the field is in another process.
         let before = textDocumentProxy.documentContextBeforeInput
+        // The key may still be grey although a text has just come, and the other way round.
+        if key == .enter, before?.isEmpty ?? true, !isReturnEnabled { return }
         let space = automaticSpace.meets(key, before: before)
         lastInsertion.clear()
         dismissNotice()
@@ -1117,11 +1125,15 @@ final class KeyboardViewController: UIInputViewController {
 
     private func updateReturnKey() {
         let type = textDocumentProxy.returnKeyType ?? .default
-        for keys in [grid, clipboardView?.keys].compactMap(\.self) {
+        let isEnabled = isReturnEnabled
+        for keys in returnKeys {
             keys.returnTitle = type.title
             keys.isReturnAccented = type.isAccented
+            keys.isReturnEnabled = isEnabled
         }
     }
+
+    private var returnKeys: [KeyGridView] { [grid, clipboardView?.keys].compactMap(\.self) }
 
     private var canOpenApp: Bool { !isOpeningRefused && client?.link(to: .customize) != nil }
 

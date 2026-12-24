@@ -35,6 +35,15 @@ final class KeyGridView: UIView {
     var returnTitle = "return" { didSet { if returnTitle != oldValue { rebuild() } } }
     /// Return sends, searches or goes somewhere, so it stands out.
     var isReturnAccented = false { didSet { if isReturnAccented != oldValue { setNeedsDisplay() } } }
+    /// False where the app wants no Return in an empty field. The key is then grey, and the finger feels nothing.
+    var isReturnEnabled = true {
+        didSet {
+            guard isReturnEnabled != oldValue else { return }
+            // No key moves, and an open Row stays.
+            accessibilityElements = makeAccessibilityElements()
+            setNeedsDisplay(.init(.enter))
+        }
+    }
     var metrics = KeyboardMetrics.upright {
         didSet {
             guard metrics != oldValue else { return }
@@ -214,7 +223,11 @@ final class KeyGridView: UIView {
         return isSplit && trackpad.place != place ? nil : String(localized: "Slide to move")
     }
 
-    private func isAccented(_ key: Key) -> Bool { key == .enter && isReturnAccented }
+    private func isAccented(_ key: Key) -> Bool {
+        key == .enter && isReturnAccented && isReturnEnabled
+    }
+
+    private func isDisabled(_ key: Key) -> Bool { key == .enter && !isReturnEnabled }
 
     private func look(of key: Key, isPressed: Bool) -> (fill: Theme.Fill, edge: UIColor, ink: UIColor) {
         if isAccented(key) {
@@ -228,7 +241,8 @@ final class KeyGridView: UIView {
             return (.init(Theme.shiftOn), Theme.functionKeyEdge, Theme.onShift)
         }
         let fill = isPressed ? .init(Theme.functionKeyPressed) : Theme.functionKey
-        return (fill, Theme.functionKeyEdge, Theme.text)
+        let ink = isDisabled(key) ? Theme.text.withAlphaComponent(0.3) : Theme.text
+        return (fill, Theme.functionKeyEdge, ink)
     }
 
     private func drawSymbol(_ name: String, color: UIColor, in frame: CGRect) {
@@ -346,7 +360,7 @@ final class KeyGridView: UIView {
     private func perform(_ steps: [FingerStep]) {
         for step in steps {
             switch step {
-            case .feel(let key): onTouchDown?(key)
+            case .feel(let key): if !isDisabled(key) { onTouchDown?(key) }
             case .type(let key): onKey?(key)
             case .liftShift(let isTap): onShiftLift?(isTap)
             case .goBack(let layer, let isDone): onGoBack?(layer, isDone)
@@ -402,7 +416,7 @@ final class KeyGridView: UIView {
     }
 
     private func setPressed(_ place: KeyLayout.Place, _ isPressed: Bool) {
-        guard pressedPlaces.contains(place) != isPressed else { return }
+        guard pressedPlaces.contains(place) != isPressed, !isPressed || !isDisabled(place.key) else { return }
         if isPressed {
             pressedPlaces.insert(place)
         } else {
@@ -552,8 +566,9 @@ final class KeyGridView: UIView {
             element.accessibilityIdentifier =
                 identifier(for: slot.key) + (slot.place.isSecond ? "-right" : "")
             if slot.key == .shift, shift != .off { element.accessibilityTraits.insert(.selected) }
+            if isDisabled(slot.key) { element.accessibilityTraits.insert(.notEnabled) }
             element.activate = { [weak self] in
-                guard let self else { return }
+                guard let self, !isDisabled(slot.key) else { return }
                 onTouchDown?(slot.key)
                 onKey?(slot.key)
                 // VoiceOver has no finger on the key.
