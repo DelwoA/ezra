@@ -93,7 +93,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | iOS hides its own microphone key | M4 | `Keyboard/EzraKeyboard/KeyboardViewController.swift` | None: the UI tests use a phone on which iOS has no such key | | Built |
 | Haptics when the finger lands, a feel for each kind of key and for each step of a held one, and the alarm of a dictation that stops | M2 | `EzraIPC/KeyboardFeedback.swift`, `EzraFormatting/KeyLanding.swift`, `Keyboard/EzraKeyboard/Haptics.swift` | `KeyboardFeedbackTests` for what is played, `StoppedSheetTests` for when the alarm comes, `KeyLandingTests` for the order; nothing here can show what is felt | | Built |
 | Key clicks that follow the setting in iOS | M2 | `Keyboard/EzraKeyboard/Haptics.swift`, `Keyboard/EzraKeyboard/KeyboardViewController.swift` | None: no test can hear a click | | Built |
-| Memory under 30 MB steady, 45 MB peak | M2 | All keyboard code | None possible in the Simulator | | Planned |
+| Memory under 30 MB steady, 45 MB peak | M2 | All keyboard code | None possible in the Simulator | [2026-12-24](device-runs/2026-12-24-keyboard-memory.md): 22 MB while typing, 45 MB at the highest, Release build. Many clipboard cards are not measured | Built |
 
 ## Clipboard
 
