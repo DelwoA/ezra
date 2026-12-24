@@ -14,7 +14,7 @@ final class KeyboardViewController: UIInputViewController {
     /// Reads the files every second tick.
     private static let ticksPerRefresh = 2
 
-    private let haptics = Haptics()
+    private lazy var haptics = Haptics(view: view)
     private let identity = try? AppIdentity()
     private lazy var topBar = TopBar(appName: identity?.displayName ?? "")
     /// Only the one in front exists, apart from the moment when one replaces the other.
@@ -51,12 +51,17 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Life cycle
 
+    override func loadView() {
+        inputView = KeyboardRootView(frame: .zero, inputViewStyle: .keyboard)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         for key in DefaultsKey.unused { UserDefaults.standard.removeObject(forKey: key) }
         view.backgroundColor = Theme.background
         view.tintColor = Theme.accent
         topBar.translatesAutoresizingMaskIntoConstraints = false
+        topBar.onTouchDown = { [weak self] in self?.haptics.press($0) }
         topBar.onMic = { [weak self] in self?.tapMic() }
         topBar.onMiddle = { [weak self] in self?.perform($0) }
         topBar.canHold = { [weak self] in self?.canHoldToTalk ?? false }
@@ -108,10 +113,11 @@ final class KeyboardViewController: UIInputViewController {
         super.viewDidAppear(animated)
         isOnScreen = true
         updateReturnKey()
-        haptics.prepare()
         connect()
         client?.appear(now: .now)
         refresh()
+        // After the settings have been read, and before the first finger lands.
+        haptics.prepare()
         animatesChanges = true
     }
 
@@ -168,8 +174,8 @@ final class KeyboardViewController: UIInputViewController {
         if let client {
             let link = client.refresh(
                 field: fieldID, now: .now, insert: { insertDictation($0) })
-            haptics.isEnabled = client.hapticsEnabled
-            haptics.strength = client.hapticStrength
+            haptics.feedback = KeyboardFeedback(
+                isEnabled: client.hapticsEnabled, strength: client.hapticStrength)
             if let appearance = client.appearance { apply(appearance) }
             updateShortcuts()
             if let link { open(link) }
@@ -182,12 +188,9 @@ final class KeyboardViewController: UIInputViewController {
         lastInsertion.clear()
         isOpeningRefused = false
         switch client.tapMic(field: fieldID, now: .now) {
-        case .started: haptics.play(.recordingStart)
-        case .stopped: haptics.play(.recordingStop)
-        case .cancelled: haptics.play(.cancelled)
-        case .open(let link):
-            haptics.play(.recordingStart)
-            open(link)
+        // The finger felt the button when it landed.
+        case .started, .stopped, .cancelled: break
+        case .open(let link): open(link)
         case .explain: return explain()
         }
         updateStatus()
@@ -206,7 +209,6 @@ final class KeyboardViewController: UIInputViewController {
 
     private func cancel() {
         client?.cancel(now: .now)
-        haptics.play(.cancelled)
         updateStatus()
     }
 
@@ -253,6 +255,7 @@ final class KeyboardViewController: UIInputViewController {
         case .began:
             // Before the tap, because that opens the sheet.
             hold = MicHold()
+            haptics.play(.threshold)
             tapMic()
             if !status.isInProgress { endHold() }
         case .moved(let distance):
@@ -262,11 +265,8 @@ final class KeyboardViewController: UIInputViewController {
         case .lifted:
             guard let hold else { return }
             endHold()
-            if hold.isCancelling {
-                cancel()
-            } else if client?.finish(now: .now) == true {
-                haptics.play(.recordingStop)
-            }
+            haptics.play(hold.isCancelling ? .cancel : .recordingDone)
+            if hold.isCancelling { cancel() } else { client?.finish(now: .now) }
             updateStatus()
         case .lost: endHold()
         }
@@ -291,6 +291,7 @@ final class KeyboardViewController: UIInputViewController {
         let memory = ProcessMemory.current
         let isAppSessionLive = client?.isSessionLive(now: .now) ?? false
         let testView = KeyboardTestView()
+        testView.onTouchDown = { [weak self] in self?.haptics.press($0) }
         testView.onClose = { [weak self] in self?.closeTest() }
         testView.onInsert = { [weak self] in
             self?.closeTest()
@@ -403,7 +404,6 @@ final class KeyboardViewController: UIInputViewController {
         }
         lastInsertion.clear()
         deleteBackward(count)
-        haptics.play(.undone)
     }
 
     private func press(_ key: Key) {
@@ -431,15 +431,18 @@ final class KeyboardViewController: UIInputViewController {
 
     private func repeatDelete(tick: Int) {
         let count = DeleteRepeat.count(tick: tick, before: textDocumentProxy.documentContextBeforeInput)
+        guard count > 0 else { return }
+        // Once the field is empty, the finger feels that nothing happens any more.
+        if textDocumentProxy.hasText { haptics.press(.deleteRepeat) }
         deleteBackward(count)
     }
 
     /// A swipe to the left on delete. The first character went when the finger landed.
     private func deleteRestOfWord() {
         guard let beforeDelete else { return }
+        haptics.play(.threshold)
         deleteBackward(
             DeleteRepeat.restOfWord(before: beforeDelete.before, hadSelection: beforeDelete.hasSelection))
-        haptics.play(.threshold)
     }
 
     private func deleteBackward(_ count: Int) {
@@ -454,8 +457,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func moveCursor(by offset: Int) {
-        textDocumentProxy.adjustTextPosition(byCharacterOffset: offset)
         haptics.play(.cursorStep)
+        textDocumentProxy.adjustTextPosition(byCharacterOffset: offset)
     }
 
     override func textDidChange(_ textInput: (any UITextInput)?) {
@@ -501,6 +504,7 @@ final class KeyboardViewController: UIInputViewController {
         closeTest()
         let sheet = ListeningSheetView(
             globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText, hasCircle: true) : nil)
+        sheet.onTouchDown = { [weak self] in self?.haptics.press($0) }
         sheet.onCancel = { [weak self] in self?.cancel() }
         sheet.onDone = { [weak self] in self?.tapMic() }
         sheet.use(metrics)
@@ -575,7 +579,7 @@ final class KeyboardViewController: UIInputViewController {
             spaceTitle: identity?.displayName ?? String(localized: "space"),
             globeControl: makeGlobe(color: Theme.text, hasCircle: false))
         grid.metrics = metrics
-        grid.onTouchDown = { [weak self] in self?.haptics.play(.keyPress) }
+        grid.onTouchDown = { [weak self] in self?.haptics.press(.init($0)) }
         grid.onKey = { [weak self] in self?.press($0) }
         grid.onCapsLock = { [weak self, weak grid] in
             self?.shift.lock()
@@ -584,8 +588,8 @@ final class KeyboardViewController: UIInputViewController {
         grid.onDeleteRepeat = { [weak self] in self?.repeatDelete(tick: $0) }
         grid.onDeleteWord = { [weak self] in self?.deleteRestOfWord() }
         grid.onCursorStart = { [weak self] in
-            self?.lastInsertion.clear()
             self?.haptics.play(.threshold)
+            self?.lastInsertion.clear()
             self?.updateStatus()
         }
         grid.onCursorMove = { [weak self] in self?.moveCursor(by: $0) }
@@ -605,6 +609,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         globe.accessibilityLabel = String(localized: "Next keyboard")
         globe.accessibilityIdentifier = "globe-key"
+        globe.onTouchDown { [weak self] in self?.haptics.press(.functionKey) }
         globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
         return globe
     }

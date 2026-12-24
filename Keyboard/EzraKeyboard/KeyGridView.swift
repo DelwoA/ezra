@@ -12,7 +12,8 @@ final class KeyGridView: UIView {
     var onCursorStart: (() -> Void)?
     /// By how many characters. Negative is to the left.
     var onCursorMove: ((Int) -> Void)?
-    var onTouchDown: (() -> Void)?
+    /// A finger landed on this key. Always before the text changes.
+    var onTouchDown: ((Key) -> Void)?
     /// VoiceOver's way to caps lock, which otherwise needs two quick taps.
     var onCapsLock: (() -> Void)?
 
@@ -191,12 +192,10 @@ final class KeyGridView: UIView {
         for touch in touches where trackpad == nil {
             let point = touch.location(in: self)
             guard let key = key(at: point) else { continue }
-            // Fast typing: the next finger lands before the last one lifts.
-            for press in presses where press.key.typesOnRelease { onKey?(press.key) }
+            let held = presses.map(\.key)
             presses.removeAll { $0.key.typesOnRelease }
             presses.append((touch, key, point))
-            onTouchDown?()
-            if !key.typesOnRelease { onKey?(key) }
+            KeyLanding.land(on: key, held: held, feel: { onTouchDown?($0) }, type: { onKey?($0) })
             if key == .delete { startDeleting() }
             if key == .space { waitForTrackpad(touch) }
         }
@@ -347,7 +346,10 @@ final class KeyGridView: UIView {
                 }
                 element.accessibilityCustomActions = [lock]
             }
-            element.activate = { [weak self] in self?.onKey?(slot.key) }
+            element.activate = { [weak self] in
+                self?.onTouchDown?(slot.key)
+                self?.onKey?(slot.key)
+            }
             return element
         }
     }
@@ -433,7 +435,4 @@ private final class KeyElement: UIAccessibilityElement {
 
 extension Key {
     var isCharacter: Bool { if case .character = self { true } else { false } }
-
-    /// Shift and delete react when the finger lands. The others wait, so that a slide can correct a miss.
-    fileprivate var typesOnRelease: Bool { self != .shift && self != .delete }
 }

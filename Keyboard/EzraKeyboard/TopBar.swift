@@ -27,6 +27,8 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         case lost
     }
 
+    /// A finger landed on one of the buttons.
+    var onTouchDown: ((KeyboardFeedback.Event) -> Void)?
     var onMic: (() -> Void)?
     var onMiddle: ((Middle) -> Void)?
     /// Whether holding the microphone would record at once. If not, the touch stays a tap.
@@ -69,18 +71,25 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         more.accessibilityIdentifier = "shortcuts"
         more.isHidden = true
         setFingerWidth(of: more)
+        more.onTouchDown { [weak self] in self?.onTouchDown?(.functionKey) }
         more.addAction(UIAction { [weak self] _ in self?.openShortcuts() }, for: .touchUpInside)
 
         middle.configuration?.imagePadding = 5
         middle.configuration?.contentInsets = .init(top: 0, leading: 11, bottom: 0, trailing: 11)
         middle.configuration?.titleLineBreakMode = .byTruncatingTail
         middle.isHidden = true
+        middle.onTouchDown { [weak self] in self?.onTouchDown?(self?.shown == .undo ? .undo : .functionKey) }
         middle.addAction(
             UIAction { [weak self] _ in
                 guard let self, let shown else { return }
                 onMiddle?(shown)
             }, for: .touchUpInside)
 
+        mic.onTouchDown { [weak self] in
+            guard let self else { return }
+            // Without a dictation to start, it is a button that only explains.
+            onTouchDown?(mic.isPossible ? .recordingStart : .functionKey)
+        }
         mic.addAction(UIAction { [weak self] _ in self?.onMic?() }, for: .touchUpInside)
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(holdMic))
         hold.minimumPressDuration = MicHold.delay
@@ -248,6 +257,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         if showsTitle { button.setTitle(title, size: 13, max: 16) } else { setFingerWidth(of: button) }
         button.setFill(Theme.functionKey, pressed: Theme.functionKeyPressed)
         button.accessibilityLabel = title
+        button.onTouchDown { [weak self] in self?.onTouchDown?(.functionKey) }
         button.addAction(
             UIAction { [weak self] _ in
                 self?.closeShortcuts()

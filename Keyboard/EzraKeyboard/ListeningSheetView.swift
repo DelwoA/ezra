@@ -16,6 +16,8 @@ final class ListeningSheetView: UIView {
         case releaseToCancel
     }
 
+    /// A finger landed on one of the buttons.
+    var onTouchDown: ((KeyboardFeedback.Event) -> Void)?
     var onCancel: (() -> Void)?
     var onDone: (() -> Void)?
 
@@ -44,12 +46,14 @@ final class ListeningSheetView: UIView {
         cancelButton.accessibilityIdentifier = "cancel"
         cancelButton.accessibilityLabel = String(localized: "Cancel")
         cancelButton.accessibilityHint = String(localized: "Throws the recording away")
+        cancelButton.onTouchDown { [weak self] in self?.onTouchDown?(.cancel) }
         cancelButton.addAction(UIAction { [weak self] _ in self?.onCancel?() }, for: .touchUpInside)
         doneButton.configuration?.baseForegroundColor = Theme.onAccent
         doneButton.configuration?.activityIndicatorColorTransformer = .init { _ in Theme.accent }
         doneButton.accessibilityIdentifier = "done"
         doneButton.accessibilityLabel = String(localized: "Done")
         doneButton.accessibilityHint = String(localized: "Stops recording and inserts the text")
+        doneButton.onTouchDown { [weak self] in self?.onTouchDown?(.recordingDone) }
         doneButton.addAction(UIAction { [weak self] _ in self?.onDone?() }, for: .touchUpInside)
 
         time.font = .label(.monospacedSystemFont(ofSize: 14, weight: .medium), max: 22)
