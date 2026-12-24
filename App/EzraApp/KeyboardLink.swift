@@ -117,7 +117,7 @@ final class KeyboardLink {
             let changes = NotificationCenter.default.notifications(named: UIPasteboard.changedNotification)
             for await _ in changes {
                 guard let self else { return }
-                session?.publish(ownCopy: UIPasteboard.general.changeCount, now: .now)
+                session?.publishOwnCopy(now: .now)
             }
         }
     }
