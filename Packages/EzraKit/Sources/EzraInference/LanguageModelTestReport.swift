@@ -8,6 +8,8 @@ import Foundation
 public struct LanguageModelTestReport: Equatable, Sendable {
     /// What does not change during the test.
     public struct Setup: Equatable, Sendable {
+        /// Tells this result apart from an older one that is still on the page.
+        public var startedAt: Date
         /// Such as "iPhone13,2".
         public var device: String
         /// Such as "iOS 26.2".
@@ -22,9 +24,11 @@ public struct LanguageModelTestReport: Equatable, Sendable {
         public var memoryAtAppStart: ProcessMemory
 
         public init(
-            device: String, system: String, app: String, engine: String, processorFeatures: [String],
-            speechModelID: String?, isMicrophoneOn: Bool, memoryAtAppStart: ProcessMemory
+            startedAt: Date, device: String, system: String, app: String, engine: String,
+            processorFeatures: [String], speechModelID: String?, isMicrophoneOn: Bool,
+            memoryAtAppStart: ProcessMemory
         ) {
+            self.startedAt = startedAt
             self.device = device
             self.system = system
             self.app = app
@@ -78,11 +82,15 @@ public struct LanguageModelTestReport: Equatable, Sendable {
         public var unit: ComputeUnit
         public var threads: Int
         public var outcome = Outcome.finished
+        /// Close to nothing if the engine was running already. No other time includes it.
+        public var engineStartTime: Duration?
         public var loadTime: Duration?
         public var prepareTime: Duration?
+        /// With the engine running, and without a model.
+        public var memoryBeforeLoading: ProcessMemory?
         public var memoryWithModel: ProcessMemory?
         public var memoryWhenPrepared: ProcessMemory?
-        /// The most that was in use at any moment of the run.
+        /// The most that was in use at any moment after the engine had started.
         public var peakMemory: UInt64?
         public var memoryAfterUnload: ProcessMemory?
         /// Of the whole app, all threads added together.
@@ -137,6 +145,7 @@ public struct LanguageModelTestReport: Equatable, Sendable {
             setup.processorFeatures.isEmpty ? "none" : setup.processorFeatures.joined(separator: ", ")
         let head = """
             Language model test
+            Started: \(setup.startedAt.formatted(.iso8601))
             \(setup.device), \(setup.system), app \(setup.app)
             Model: \(modelID), \(modelHash)
             Engine: llama.cpp \(setup.engine), processor features: \(features)
@@ -160,10 +169,12 @@ extension LanguageModelTestReport.Run {
         let generationTime = completions.reduce(.zero) { $0 + $1.totalTime - $1.timeToFirstToken }
         let head = """
             \(unit.rawValue), \(threads) threads: \(outcome.text), \(passed) of \(answers.count) passed
+            Engine start: \(Self.milliseconds(engineStartTime))
             Loading: \(Self.milliseconds(loadTime)), preparing: \(Self.milliseconds(prepareTime))
             Prompt: \(promptTokens) tokens, \(Self.rate(promptTokens, promptTime))
             Generated: \(generatedTokens) tokens, \(Self.rate(generatedTokens, generationTime))
             Whole run: \(Self.milliseconds(totalTime)), processor time: \(Self.milliseconds(processorTime))
+            Memory before loading: \(memoryBeforeLoading?.text ?? "not measured")
             Memory with the model: \(memoryWithModel?.text ?? "not measured")
             Memory when prepared: \(memoryWhenPrepared?.text ?? "not measured")
             Highest memory: \(peakMemory.map(ProcessMemory.megabytes) ?? "not measured")

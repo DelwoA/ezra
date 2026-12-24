@@ -14,6 +14,9 @@ public enum ComputeUnit: String, Sendable, CaseIterable {
 /// Cancelling the calling task stops `complete` before the next word. While the engine reads the prompt, which can
 /// take seconds, nothing stops it.
 public protocol LanguageModelEngine: Sendable {
+    /// Starts the engine itself, once for the process. This can take many seconds the first time after an install or
+    /// an iOS update, so a test calls it apart from `load`, which does it otherwise. Nothing stops it.
+    func start() async
     /// Loads one model file. A model that was loaded before is unloaded first.
     func load(_ file: URL, on unit: ComputeUnit) async throws
     /// Makes the engine's buffers.

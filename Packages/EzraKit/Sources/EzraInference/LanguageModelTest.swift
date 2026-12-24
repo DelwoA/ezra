@@ -63,6 +63,9 @@ public struct LanguageModelTest: Sendable {
     ) async -> LanguageModelTestReport.Run {
         var run = LanguageModelTestReport.Run(unit: unit, threads: Self.threads)
         let clock = ContinuousClock()
+        // Before everything else is measured, because it happens once and would hide what the model takes.
+        run.engineStartTime = await clock.measure { await engine.start() }
+        run.memoryBeforeLoading = .current
         let start = clock.now
         let processorTime = Self.processorTime()
         let peak = PeakMemory()

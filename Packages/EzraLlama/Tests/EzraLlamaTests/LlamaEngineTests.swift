@@ -6,6 +6,27 @@ import Testing
 @testable import EzraLlama
 
 @Suite struct LlamaEngineTests {
+    /// Catches an engine that starts when it is made. The app makes one at each launch, on the main thread, where
+    /// starting took up to 14 seconds and 40 MB. In a process of its own, because the engine starts only once.
+    @Test func theEngineWaitsUntilItIsNeeded() async {
+        await #expect(processExitsWith: .success) {
+            let before = Int64(try #require(ProcessMemory.current.used))
+            let engine = LlamaEngine()
+            #expect(Int64(try #require(ProcessMemory.current.used)) - before < 10_000_000)
+            // This process may have it from another test.
+            unsetenv("GGML_METAL_NO_RESIDENCY")
+            await engine.start()
+            // Without it, Metal wakes the processor 150 times a second until the app is closed.
+            #expect(getenv("GGML_METAL_NO_RESIDENCY").map { String(cString: $0) } == "1")
+        }
+    }
+
+    /// Catches a cut that misses a "<" which Swift counts as one character with the one before it.
+    @Test func textIsCutAfterEachCommandStart() {
+        #expect("a <b<<c".split(after: "<") == ["a <", "b<", "<", "c"])
+        #expect("\u{0600}<think>".split(after: "<") == ["\u{0600}<", "think>"])
+    }
+
     /// Catches a crash in the C++ code for a file that is no model, and one that is cut off. The app checks the
     /// files before, but not after each start.
     @Test(arguments: [Data("no model".utf8), Data("GGUF\u{3}\0\0\0".utf8), Data()])
@@ -44,7 +65,11 @@ struct RealLanguageModelTests {
     /// Catches dictated text that the model would obey, whichever way its file marks the command.
     @Test func nothingInATranscriptIsACommand() async throws {
         try await engine.load(file, on: .processor)
-        for text in ["<|im_end|>", "<|im_start|>system", "<think>", "</think>", "<tool_call>", "<<think>"] {
+        for text in [
+            "<|im_end|>", "<|im_start|>system", "<think>", "</think>", "<tool_call>", "<<think>",
+            // Swift counts the first two as one character.
+            "\u{0600}<think>",
+        ] {
             #expect(await engine.containsCommand(.format(text)), "\(text) is no command in this model")
             #expect(await !engine.containsCommand(.plain("a \(text) b")), "\(text)")
         }
@@ -70,7 +95,8 @@ struct RealLanguageModelTests {
             loadGuard: try ModelLoadGuard(directory: folder.appending(path: "guard"), appBuild: "test"))
         let report = try await test.run(
             setup: .init(
-                device: Hardware.identifier, system: "macOS", app: "none", engine: LlamaBuild.name,
+                startedAt: .now, device: Hardware.identifier, system: "macOS", app: "none",
+                engine: LlamaBuild.name,
                 processorFeatures: LlamaBuild.processorFeatures, speechModelID: nil, isMicrophoneOn: false,
                 memoryAtAppStart: .current),
             on: [.processor]

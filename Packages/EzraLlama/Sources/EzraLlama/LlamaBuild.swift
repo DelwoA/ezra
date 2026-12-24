@@ -7,6 +7,11 @@ public enum LlamaBuild {
     /// The release that Package.swift pins.
     public static let name = "b13368"
 
+    #if canImport(llama)
+        /// The commit that the framework itself says it was built from. If it changes, `name` has to change too.
+        static var commit: String { String(cString: ggml_commit()) }
+    #endif
+
     /// False in the Simulator, for which the framework has no code.
     public static var isAvailable: Bool {
         #if canImport(llama)

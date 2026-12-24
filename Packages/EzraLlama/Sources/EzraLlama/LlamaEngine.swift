@@ -22,17 +22,22 @@ import Foundation
         private var model: Model?
         private var context: Context?
 
-        public init() {
-            _ = Self.library
-        }
+        /// Does nothing else, because the app makes an engine at each launch, on the main thread.
+        public init() {}
 
-        /// Once for the process. llama.cpp prints its log to the console otherwise.
+        /// Once for the process. Compiles the Metal code, also if only the processor is used later.
         private static let library: Void = {
+            // llama.cpp prints its log to the console otherwise.
             llama_log_set({ _, _, _ in }, nil)
+            // Otherwise a thread that keeps Metal's memory ready wakes up 150 times a second until the app closes.
+            setenv("GGML_METAL_NO_RESIDENCY", "1", 1)
             llama_backend_init()
         }()
 
+        public func start() { _ = Self.library }
+
         public func load(_ file: URL, on unit: ComputeUnit) throws {
+            start()
             // First, so that two models are never in memory together.
             unload()
             try Task.checkCancellation()
@@ -211,11 +216,12 @@ import Foundation
     }
 
     extension String {
-        fileprivate func split(after separator: Character) -> [String] {
+        /// Not by characters, because Swift joins some marks with the "<" after them.
+        func split(after separator: Unicode.Scalar) -> [String] {
             var pieces = [""]
-            for character in self {
-                pieces[pieces.count - 1].append(character)
-                if character == separator { pieces.append("") }
+            for scalar in unicodeScalars {
+                pieces[pieces.count - 1].unicodeScalars.append(scalar)
+                if scalar == separator { pieces.append("") }
             }
             return pieces.filter { !$0.isEmpty }
         }
@@ -224,6 +230,7 @@ import Foundation
     /// In the Simulator, for which the framework has no code. See Package.swift.
     public actor LlamaEngine: LanguageModelEngine {
         public init() {}
+        public func start() {}
         public func load(_ file: URL, on unit: ComputeUnit) throws { throw LanguageModelError.noEngine }
         public func prepare(threads: Int) throws { throw LanguageModelError.noEngine }
         public func complete(_ prompt: LanguageModelPrompt) throws -> Completion {

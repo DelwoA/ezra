@@ -154,7 +154,7 @@ final class LanguageModelTester {
         endedTheApp = false
         isRunning = true
         let setup = LanguageModelTestReport.Setup(
-            device: Hardware.identifier,
+            startedAt: .now, device: Hardware.identifier,
             system: "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)", app: AppVersion.full,
             engine: LlamaBuild.name, processorFeatures: LlamaBuild.processorFeatures,
             speechModelID: library.readyModelID, isMicrophoneOn: session.isActive,

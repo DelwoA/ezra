@@ -90,6 +90,7 @@ import Testing
             try failure(name)
         }
 
+        func start() { try? called("start") }
         func load(_ file: URL, on unit: ComputeUnit) throws {
             try called("load \(file.lastPathComponent) on \(unit.rawValue)")
         }
@@ -121,8 +122,10 @@ import Testing
     }
 
     private static let setup = LanguageModelTestReport.Setup(
-        device: "iPhone13,2", system: "iOS 26.2", app: "0.1.0 (5)", engine: "b1", processorFeatures: ["NEON"],
-        speechModelID: "small", isMicrophoneOn: true, memoryAtAppStart: .init(used: 20_971_520, left: 0))
+        startedAt: Date(timeIntervalSince1970: 1_800_000_000), device: "iPhone13,2", system: "iOS 26.2",
+        app: "0.1.0 (5)", engine: "b1", processorFeatures: ["NEON"], speechModelID: "small",
+        isMicrophoneOn: true,
+        memoryAtAppStart: .init(used: 20_971_520, left: 0))
 
     private static let oneRun =
         ["prepare 2"] + (1...6).map { "complete \($0)" } + ["unload"]
@@ -134,10 +137,20 @@ import Testing
         let file = model.weights.files[0].path
         #expect(
             engine.calls.withLock { $0 }
-                == ["load \(file) on CPU"] + Self.oneRun + ["load \(file) on Metal"] + Self.oneRun)
+                == ["start", "load \(file) on CPU"] + Self.oneRun + ["start", "load \(file) on Metal"]
+                + Self.oneRun)
         #expect(report.runs.map(\.outcome) == [.finished, .finished])
         #expect(report.runs.map(\.answers.count) == [6, 6])
         #expect(report.end == .done)
+    }
+
+    /// Catches a first loading time that includes the seconds in which Metal compiles, which happens only once.
+    @Test func theStartOfTheEngineIsMeasuredApart() async throws {
+        let engine = FakeEngine { if $0 == "start" { Thread.sleep(forTimeInterval: 0.05) } }
+        let report = try await makeTest(engine).run(setup: Self.setup, on: [.processor]) { _ in }
+        let run = try #require(report.runs.first)
+        #expect(try #require(run.engineStartTime) >= .milliseconds(50))
+        #expect(run.memoryBeforeLoading != nil)
     }
 
     /// Catches a test that goes on without the person, one that loses what it had measured, and one that keeps half
@@ -205,8 +218,10 @@ import Testing
         report.heatAfter = .fair
         report.end = .leftScreen
         var run = LanguageModelTestReport.Run(unit: .processor, threads: 2)
+        run.engineStartTime = .milliseconds(8_300)
         run.loadTime = .milliseconds(1_500)
         run.prepareTime = .milliseconds(20)
+        run.memoryBeforeLoading = .init(used: 256_901_120, left: 1_001_390_080)
         run.memoryWithModel = .init(used: 734_003_200, left: 524_288_000)
         run.memoryWhenPrepared = .init(used: 786_432_000, left: 471_859_200)
         run.peakMemory = 838_860_800
@@ -233,6 +248,7 @@ import Testing
         #expect(
             report.text == """
                 Language model test
+                Started: 2027-01-15T08:00:00Z
                 iPhone13,2, iOS 26.2, app 0.1.0 (5)
                 Model: qwen3.5-0.8b-q4_k_m, bd258782
                 Engine: llama.cpp b1, processor features: NEON
@@ -244,10 +260,12 @@ import Testing
                 Memory before the test: 200.0 MB used, 1000.0 MB left
 
                 CPU, 2 threads: finished, 1 of 2 passed
+                Engine start: 8300 ms
                 Loading: 1500 ms, preparing: 20 ms
                 Prompt: 200 tokens, 100.0 per second
                 Generated: 20 tokens, 20.0 per second
                 Whole run: 4000 ms, processor time: 6000 ms
+                Memory before loading: 245.0 MB used, 955.0 MB left
                 Memory with the model: 700.0 MB used, 500.0 MB left
                 Memory when prepared: 750.0 MB used, 450.0 MB left
                 Highest memory: 800.0 MB
@@ -256,10 +274,12 @@ import Testing
                 2. FAIL, cut off, 100 + 8 tokens, first after 1000 ms, all after 1500 ms: Let's meet / at
 
                 Metal, 2 threads: failed (NSCocoaErrorDomain 4), 0 of 0 passed
+                Engine start: not measured
                 Loading: not measured, preparing: not measured
                 Prompt: 0 tokens, not measured
                 Generated: 0 tokens, not measured
                 Whole run: not measured, processor time: not measured
+                Memory before loading: not measured
                 Memory with the model: not measured
                 Memory when prepared: not measured
                 Highest memory: not measured
