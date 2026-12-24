@@ -198,7 +198,10 @@ final class KeyGridView: UIView {
     }
 
     private func drawSymbol(_ name: String, color: UIColor, in frame: CGRect) {
-        let configuration = UIImage.SymbolConfiguration(font: .keyboard(18, max: 24, for: traitCollection))
+        // The number and not the font, because a symbol made from the font grows with the text size a second time.
+        let configuration = UIImage.SymbolConfiguration(
+            pointSize: UIFont.keyboard(18, max: 24, for: traitCollection).pointSize,
+            weight: traitCollection.legibilityWeight == .bold ? .semibold : .regular)
         guard
             let image = UIImage(systemName: name, withConfiguration: configuration)?
                 .withTintColor(color, renderingMode: .alwaysOriginal)
