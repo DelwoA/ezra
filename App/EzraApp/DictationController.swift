@@ -15,7 +15,6 @@ final class DictationController {
         case recording(saved: SoundWriter.Extent)
         /// How much of it is there now. On a full iPhone, the rest is only in memory.
         case saved(SoundWriter.Extent)
-        case level(Float)
         /// What was said so far, or nil if there will be no more words in this dictation. It can come after the end.
         case words(String?)
         /// `wasCutOff`: the recording ended before the user stopped it.
@@ -64,6 +63,8 @@ final class DictationController {
     @ObservationIgnored private let liveWordsTest: LiveWordsTest
     @ObservationIgnored private let sounds: SoundFolder
     @ObservationIgnored var onReport: ((UUID, Report) -> Void)?
+    /// Called with the loudness of each piece of sound, on the task that records.
+    @ObservationIgnored var writeLevel: @Sendable (Float) -> Void = { _ in }
     private var work: Task<Void, Never>?
     /// After X, the model can still be busy with a dictation that is over. The next one records at once, and waits for
     /// this before it uses the model.
@@ -281,7 +282,6 @@ final class DictationController {
                 }
                 lastSaved = heard.saved
                 elapsed = heard.update.duration
-                if let level = heard.update.level { report(.level(level)) }
             }
         }
         defer {
@@ -289,10 +289,13 @@ final class DictationController {
             continuation.finish()
             display.cancel()
         }
+        let writeLevel = writeLevel
         return try await recorder.record {
             // First, so that nobody sees or hears of a sound that is not safe. A full iPhone changes nothing for the
             // text of a dictation that comes to its end.
             sound.append($0.samples)
+            // The keyboard's sign that the dictation goes on. The main actor may be too busy to give one in time.
+            if let level = $0.level { writeLevel(level) }
             processor.append($0.samples)
             cost.heard(recorded: $0.duration)
             continuation.yield(Heard(update: $0, saved: sound.extent))

@@ -30,6 +30,8 @@ public final class HostSession {
     private var lastWordAt: Date?
     /// That text is kept for the day in any case: the recording was cut off, or it is the saved one.
     private var isTextKept = false
+    /// No sound had come for a while when the user asked for the text. The keyboard has said that the recording stopped.
+    private var hadStoppedBefore = false
 
     /// Marks work that an earlier process left unfinished as failed, and deletes old recordings and results.
     public init(
@@ -150,7 +152,9 @@ public final class HostSession {
             // A request records at most once. The keyboard asks again when it missed the first answer.
             return nil
         case .finish:
-            return isRecording ? .finish(requestId: intent.requestId) : nil
+            guard isRecording else { return nil }
+            hadStoppedBefore = soundHadStopped(now: now)
+            return .finish(requestId: intent.requestId)
         case .cancel:
             let wasRunning = status.phase.isInProgress
             if status.phase == .ready { try? store.deleteResult(intent.requestId) }
@@ -318,6 +322,7 @@ public final class HostSession {
         status.recordingStartedAt = nil
         status.error = nil
         status.savesSound = nil
+        hadStoppedBefore = false
         defer { save(at: now) }
         switch intent.desired {
         case .record:
@@ -348,7 +353,10 @@ public final class HostSession {
     /// The iPhone is full, so the file has only the beginning.
     public func publish(savesSound: Bool?, for requestId: UUID, now: Date) {
         guard status.savesSound != savesSound else { return }
-        update(requestId, now: now) { $0.savesSound = savesSound }
+        update(requestId, now: now) {
+            $0.savesSound = savesSound
+            if savesSound == false { $0.savedUntil = now }
+        }
     }
 
     /// - Parameter wasCutOff: whether the recording ended before the user stopped it.
@@ -357,11 +365,26 @@ public final class HostSession {
         // Not simply now: iOS can have paused the app in the middle of the recording, for hours.
         let sound = (try? sounds.all())?.first { $0.requestId == requestId }
         lastWordAt = min(sound?.changedAt ?? now, now)
+        // Again, because not every recording ends with a tap in the keyboard.
+        let wasCutOff = wasCutOff || hadStoppedBefore || soundHadStopped(now: now)
         isTextKept = wasCutOff
         update(requestId, now: now) {
             $0.phase = .transcribing
             $0.wasCutOff = wasCutOff ? true : nil
         }
+    }
+
+    /// Whether no sound came any more when the recording ended. The keyboard has said then that it stopped and is saved.
+    private func soundHadStopped(now: Date) -> Bool {
+        // The time of the tap counts, as for the keyboard. This process may read it much later. Without a tap, the app
+        // ends the recording: at the limit, or because the session is over.
+        let tap = ((try? store.readIntent()) ?? nil).flatMap {
+            $0.requestId == status.requestId && $0.desired == .finish ? $0.createdAt : nil
+        }
+        let end = tap ?? now
+        let lastSound = LastSound(
+            startedAt: status.recordingStartedAt, loudness: (try? store.readMeter()) ?? nil, now: end)
+        return lastSound?.hasStopped(at: end) ?? false
     }
 
     /// The recording stays, so that the text can still be written. Only one without speech goes.
@@ -425,12 +448,6 @@ public final class HostSession {
         return String(fromWord.isEmpty ? end.dropFirst() : fromWord)
     }
 
-    /// For the waveform in the keyboard.
-    public func writeLevel(_ level: Float, for requestId: UUID) {
-        guard isRunning(requestId) else { return }
-        try? store.writeMeter(level)
-    }
-
     private var isRecording: Bool { status.phase == .preparing || status.phase == .recording }
 
     private func isRunning(_ requestId: UUID) -> Bool {
@@ -458,6 +475,7 @@ public final class HostSession {
         case .idle, .cancelled, .ready: status.savesSound = nil
         case .preparing, .recording, .transcribing, .failed: break
         }
+        if status.savesSound != false { status.savedUntil = nil }
         status.updatedAt = now
         guard knowsOldStatus else { return false }
         defer { post(.statusChanged) }

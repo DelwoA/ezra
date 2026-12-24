@@ -36,7 +36,7 @@ public struct LiveWords: Equatable, Sendable {
     /// The marks have been seen.
     public mutating func unmark() { changed = [] }
 
-    private static func words(of text: String) -> [Substring] {
+    static func words(of text: String) -> [Substring] {
         text.split(whereSeparator: \.isWhitespace).flatMap { run in
             run.count <= longestWord ? [run] : run.indices.map { run[$0...$0] }
         }

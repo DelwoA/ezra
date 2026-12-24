@@ -16,7 +16,8 @@ The keyboard and the app are two processes. Either can stop between any two line
 - A result is inserted only after its receipt was created, and after reading the result again. A receipt outlives its result.
 - In doubt, offer the chip. Never insert twice.
 - A result never goes before its saved recording, and only `SoundDecision.decide` says what happens to a recording. A file that cannot be read is not damaged: leave everything as it is.
-- A tap on the microphone never replaces a saved recording, never types a waiting text, and replaces a kept text (`keepUntil`) only after it has said that the text waits.
+- A tap on the microphone never replaces a saved recording or a kept text (`keepUntil`), and never types a waiting text. It opens the sheet that says what waits. Only the sheet throws something away, after it has asked.
+- An alarm in a good dictation is worse than one that comes half a second late. Only the loudness, or the host's silence, may say that a dictation has stopped.
 - Text and audio live no longer than the table in section 5.6 says. Logs never contain them.
 
 ## Versions
@@ -30,7 +31,7 @@ The keyboard and the app are two processes. Either can stop between any two line
 
 1. Update sections 5.2 to 5.6: fields, writer, lifetime, and a row in the table of crash cases.
 2. Walk through the sequence. After each write, ask what the other side sees if this process stops here, if the signal is lost, and if the same step runs twice. Do the same for two keyboard processes at once.
-3. Put decisions in `DictationClient` or `HostSession`, and for the clipboard history in `ClipboardClient` or `ClipboardHost`. The app and the keyboard only carry them out.
+3. Put decisions in `DictationClient`, `StoppedSheet` or `HostSession`, and for the clipboard history in `ClipboardClient` or `ClipboardHost`. The app and the keyboard only carry them out.
 4. Write the tests below, using `TwoProcesses` in `Tests/EzraIPCTests`.
 5. Update the rows in `docs/FEATURE_MAP.md`.
 

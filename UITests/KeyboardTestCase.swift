@@ -219,6 +219,8 @@ class KeyboardTestCase: XCTestCase {
     func showKeyboard(in host: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let mic = host.buttons["mic-button"]
         for _ in 0..<4 where !mic.waitForExistence(timeout: 4) {
+            throwAwayOldDictation(in: host)
+            if mic.exists { break }
             let tip = host.buttons["Continue"]
             if tip.exists { tip.tap() }
             for name in ["Next keyboard", "Next Keyboard", "Emoji"] where host.buttons[name].exists {
@@ -232,6 +234,17 @@ class KeyboardTestCase: XCTestCase {
         if !mic.exists { screenshot("no-keyboard") }
         XCTAssertTrue(mic.exists, "the keyboard did not appear", file: file, line: line)
     }
+
+    /// One that an earlier run has left behind stands in front of the keys.
+    private func throwAwayOldDictation(in host: XCUIApplication) {
+        for name in ["sheet-close", "sheet-throw-away", "sheet-confirm"] where host.buttons[name].exists {
+            waitUntilTouchesCount()
+            host.buttons[name].tap()
+        }
+    }
+
+    /// The sheet of a stopped dictation ignores every touch for half a second after a change.
+    func waitUntilTouchesCount() { RunLoop.current.run(until: .now + 0.7) }
 
     func key(_ name: String, in host: XCUIApplication? = nil) -> XCUIElement {
         (host ?? app).keys["key-\(name)"].firstMatch

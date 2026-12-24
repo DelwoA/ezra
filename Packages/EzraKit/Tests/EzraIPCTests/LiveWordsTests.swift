@@ -170,7 +170,7 @@ import Testing
 
     // MARK: Old words never come back on screen
 
-    @Test func aDeadHostTakesItsWordsOffTheScreen() throws {
+    @Test func theWordsOfADeadHostNeverLookAlive() throws {
         record()
         world.killHost()
         world.wait(3)
@@ -178,6 +178,11 @@ import Testing
         #expect(world.client.words == "waterfall", "three seconds of silence can still be a lost signal")
         world.wait(1)
         world.refresh()
+        #expect(world.client.words == "waterfall", "now the sheet says that these were the last ones")
+        guard case .lost = world.client.stopped?.stage else {
+            return #expect(Bool(false), "only that sheet may show them")
+        }
+        world.client.dismissFailure(now: world.now)
         #expect(world.client.words == nil)
         #expect(try files(containing: "waterfall") == ["status.json"], "until the app starts again")
     }

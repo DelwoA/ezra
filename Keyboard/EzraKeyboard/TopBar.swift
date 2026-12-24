@@ -9,8 +9,10 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     enum Middle: Equatable {
         case undo
         case insertLast(mayBeInserted: Bool)
-        /// The app has a recording without a text.
-        case getText
+        /// The app writes the text of a dictation that has stopped, and the user has asked for the keys.
+        case writing
+        /// The app has a recording without a text. A tap shows its sheet.
+        case recordingWaits(isSaved: Bool)
         /// `opensApp` adds an arrow, and a tap then opens the app.
         case notice(String, spoken: String, tone: Tone, opensApp: Bool)
     }
@@ -62,6 +64,11 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     // What is drawn. What reacts to a finger is as high as the bar.
     private static let chipHeight: CGFloat = 34
     private static let chipRadius: CGFloat = 10
+    /// On a narrower phone, a suggested word is worth more than the symbol of a wide offer.
+    private static let narrowestForSymbol: CGFloat = 350
+    private var hasRoomForSymbol = true {
+        didSet { if hasRoomForSymbol != oldValue, let shown { fillMiddle(with: shown) } }
+    }
 
     init() {
         super.init(frame: .zero)
@@ -123,13 +130,18 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         middle.setShape(cornerRadius: Self.chipRadius, inset: (height - Self.chipHeight) / 2)
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        hasRoomForSymbol = bounds.width >= Self.narrowestForSymbol
+    }
+
     /// The disc of the microphone, which turns into the check mark.
     func micFrame(in view: UIView) -> CGRect { mic.convert(mic.circle, to: view) }
 
     /// - Parameter frame: where the check mark was, in this view.
     func morphMic(from frame: CGRect) { mic.morph(from: frame, in: self) }
 
-    /// - Parameter holdsDictation: a tap on the microphone first gets the text of the last dictation, or says that it waits.
+    /// - Parameter holdsDictation: a tap on the microphone shows the dictation that still waits, and starts none.
     func show(
         _ status: KeyboardStatus, isLive: Bool, holdsDictation: Bool, message: KeyboardStatus.Message
     ) {
@@ -146,11 +158,9 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         mic.accessibilityHint =
             switch status {
             case .noFullAccess, .noSharedFolder: String(localized: "Not available yet. Says what is missing.")
+            case .dictation where holdsDictation: String(localized: "Shows the dictation that still waits")
             case .dictation(.sessionOff), .dictation(.needsSetup):
                 String(localized: "Opens the app and starts recording")
-            case .dictation(.soundWaiting): String(localized: "Gets the text of your last dictation")
-            case .dictation(.resultWaiting) where holdsDictation:
-                String(localized: "Says that a text still waits. The next tap starts recording.")
             case .dictation: String(localized: "Starts recording")
             }
     }
@@ -177,17 +187,22 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         if appears, animated { Motion.appear(middle) }
     }
 
-    /// Messages need the whole middle. Undo and a waiting dictation only need the first place.
+    /// Messages need the whole middle. The others stand beside words.
     private func coverWords() {
         middle.isHidden = shown == nil
-        words.hasOffer = shown.map { !$0.isNotice } ?? false
+        words.offer =
+            switch shown {
+            case .undo, .insertLast, .writing: .short
+            case .recordingWaits: .wide
+            case .notice, nil: nil
+            }
         words.isCovered = shown?.isNotice ?? false
     }
 
     private func fillMiddle(with newMiddle: Middle) {
         // In the first place there is room for one short word.
-        let isShort = words.hasPlaces && !newMiddle.isNotice
-        let inset: CGFloat = isShort ? 4 : 12
+        let isShort = words.hasPlaces && words.offer == .short
+        let inset: CGFloat = isShort ? 4 : words.offer == .wide ? 9 : 12
         middle.configuration?.contentInsets = .init(top: 0, leading: inset, bottom: 0, trailing: inset)
         middle.configuration?.imagePadding = isShort ? 4 : 5
         if newMiddle.isNotice {
@@ -197,12 +212,13 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
                 isShort ? newMiddle.shortTitle : newMiddle.title, size: 14.5, max: isShort ? 16 : 18,
                 weight: .semibold)
         }
-        middle.configuration?.image = newMiddle.symbol.flatMap { .symbol($0, size: 13, weight: .semibold) }
+        let symbol = words.offer == .wide && !hasRoomForSymbol ? nil : newMiddle.symbol
+        middle.configuration?.image = symbol.flatMap { .symbol($0, size: 13, weight: .semibold) }
         middle.configuration?.imagePlacement = newMiddle.isNotice ? .trailing : .leading
-        // Only the arrow of Undo is orange, and its word is not.
+        // Only the symbol of a calm offer is orange, and its word is not.
         let orange = Theme.accentText
         middle.configuration?.imageColorTransformer =
-            newMiddle == .undo ? .init { @Sendable _ in orange } : nil
+            newMiddle.isCalm ? .init { @Sendable _ in orange } : nil
         middle.configuration?.baseForegroundColor = newMiddle.color
         middle.setFill(newMiddle.fill, pressed: Theme.toolPressed)
         middle.accessibilityIdentifier = newMiddle.identifier
@@ -264,10 +280,17 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
 
 extension TopBar.Middle {
     fileprivate var isNotice: Bool { if case .notice = self { true } else { false } }
+    /// Only a text that a tap types right away stands out.
+    fileprivate var isCalm: Bool {
+        switch self {
+        case .undo, .writing, .recordingWaits: true
+        case .insertLast, .notice: false
+        }
+    }
     fileprivate var fill: UIColor {
         switch self {
-        case .undo: Theme.tool
-        case .insertLast, .getText: Theme.accentSoft
+        case .undo, .writing, .recordingWaits: Theme.tool
+        case .insertLast: Theme.accentSoft
         case .notice: Theme.chip
         }
     }
@@ -277,7 +300,9 @@ extension TopBar.Middle {
         case .undo: String(localized: "Undo")
         case .insertLast(mayBeInserted: false): String(localized: "Insert last")
         case .insertLast(mayBeInserted: true): String(localized: "Insert again?")
-        case .getText: String(localized: "Get the text")
+        case .writing: String(localized: "Writing…")
+        case .recordingWaits(isSaved: true): String(localized: "Recording saved")
+        case .recordingWaits(isSaved: false): String(localized: "Get the text")
         case .notice(let text, _, _, _): text
         }
     }
@@ -286,15 +311,16 @@ extension TopBar.Middle {
         switch self {
         case .insertLast(mayBeInserted: false): String(localized: "Insert")
         case .insertLast(mayBeInserted: true): String(localized: "Again?", comment: "Insert the text again?")
-        case .getText: String(localized: "Get text")
-        case .undo, .notice: title
+        case .undo, .writing, .recordingWaits, .notice: title
         }
     }
     fileprivate var label: String {
         switch self {
         case .undo: String(localized: "Undo last insertion")
         case .insertLast: String(localized: "Insert last dictation")
-        case .getText: String(localized: "Get the text of your last dictation")
+        case .writing: String(localized: "Writing what you said…")
+        case .recordingWaits(isSaved: true): String(localized: "Recording saved. Get the text")
+        case .recordingWaits(isSaved: false): String(localized: "Get the text")
         case .notice(_, let spoken, _, _): spoken
         }
     }
@@ -304,7 +330,7 @@ extension TopBar.Middle {
         case .insertLast(mayBeInserted: false): String(localized: "Types the waiting text at the cursor")
         case .insertLast(mayBeInserted: true):
             String(localized: "It may already be in your text. Check before you insert it.")
-        case .getText: String(localized: "The app writes it from the saved recording")
+        case .writing, .recordingWaits: String(localized: "Shows the dictation that still waits")
         case .notice(_, _, _, opensApp: true): String(localized: "Opens the app")
         case .notice(_, _, _, opensApp: false): String(localized: "Hides this message")
         }
@@ -313,7 +339,8 @@ extension TopBar.Middle {
         switch self {
         case .undo: "undo"
         case .insertLast: "insert-last"
-        case .getText: "get-text"
+        case .writing: "writing-chip"
+        case .recordingWaits: "recording-waits"
         case .notice: "notice"
         }
     }
@@ -321,15 +348,16 @@ extension TopBar.Middle {
         switch self {
         case .undo: "arrow.uturn.backward"
         case .insertLast: "text.insert"
+        case .recordingWaits: "tray"
         // Beside suggested words, the button has only 80 points.
-        case .getText: nil
+        case .writing: nil
         case .notice(_, _, _, let opensApp): opensApp ? "chevron.right" : nil
         }
     }
     fileprivate var color: UIColor {
         switch self {
-        case .undo: Theme.text
-        case .insertLast, .getText: Theme.accentText
+        case .undo, .writing, .recordingWaits: Theme.text
+        case .insertLast: Theme.accentText
         case .notice(_, _, .neutral, _): Theme.mutedText
         case .notice(_, _, .warning, _): Theme.warning
         case .notice(_, _, .error, _): Theme.destructive

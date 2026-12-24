@@ -15,6 +15,7 @@ import Testing
         var insertedAnything = false
         var showedAnything = false
         var insertedACutOne = false
+        var sawOneStop = false
         for seed in (batch * 40)..<(batch * 40 + 40) {
             var random = SplitMix(state: seed)
             let world = TwoProcesses(isHandoffEnabled: seed % 2 == 0)
@@ -22,8 +23,9 @@ import Testing
             var dictation = 0
             var requests: [String: UUID] = [:]
             var cutTexts: Set<String> = []
+            var putAside: Set<UUID> = []
             for _ in 0..<100 {
-                let step = Int.random(in: 0..<25, using: &random)
+                let step = Int.random(in: 0..<28, using: &random)
                 trace.append(step)
                 let typed = world.document.count
                 switch step {
@@ -71,6 +73,17 @@ import Testing
                     // The signal arrives before anything else happens.
                     if Bool.random(using: &random) { world.refresh() }
                 case 19: world.hideKeyboard()
+                case 25, 26:
+                    // Sound that goes on or has just ended.
+                    if world.host?.status.phase == .preparing, let id = world.requestId {
+                        world.host?.startedRecording(id, savesSound: nil, now: world.now)
+                    }
+                    world.hear()
+                    if Bool.random(using: &random) { world.wait(1.6) }
+                    world.refresh()
+                case 27:
+                    if world.client.stopped != nil, let id = world.requestId { putAside.insert(id) }
+                    world.client.putAside(now: world.now)
                 default:
                     world.wait([0.1, 0.5, 5, 700, 90_000].randomElement(using: &random)!)
                     if Int.random(in: 0..<4, using: &random) == 0 { world.field = UUID() }
@@ -79,7 +92,10 @@ import Testing
                 if let words = world.client.words, !words.isEmpty {
                     showedAnything = true
                     #expect(
-                        world.client.state.isInProgress && requests[words] == world.requestId,
+                        world.client.state.isInProgress || world.client.stopped != nil,
+                        "seed \(seed), steps \(trace): words of a dictation that is over are on screen")
+                    #expect(
+                        requests[words] == world.requestId,
                         "seed \(seed), steps \(trace): old words are on screen")
                 }
                 let status = (try? world.keyboardStore.readStatus()) ?? nil
@@ -89,6 +105,18 @@ import Testing
                 #expect(
                     status?.wasCutOff == nil || [.transcribing, .ready].contains(status?.phase),
                     "seed \(seed), steps \(trace): a cut without a text")
+                if world.client.state == .stopped {
+                    sawOneStop = true
+                    let loudness = (try? world.keyboardStore.readMeter())??.writtenAt ?? .distantPast
+                    let time = world.now.timeIntervalSince(loudness)
+                    #expect(time >= 1.5, "seed \(seed), steps \(trace): an alarm in a good dictation")
+                }
+                if world.document.count > typed {
+                    let id = world.requestId
+                    #expect(
+                        id.map(putAside.contains) != true,
+                        "seed \(seed), steps \(trace): a text that was put aside went in by itself")
+                }
                 if world.document.count > typed, let text = world.document.last, cutTexts.contains(text) {
                     insertedACutOne = true
                     let asked = (try? world.keyboardStore.readIntent())??.createdAt ?? .distantPast
@@ -104,7 +132,8 @@ import Testing
                 "seed \(seed), steps \(trace), typed \(world.document)")
         }
         #expect(
-            insertedAnything && showedAnything && insertedACutOne, "a test that never does it proves nothing")
+            insertedAnything && showedAnything && insertedACutOne && sawOneStop,
+            "a test that never does it proves nothing")
     }
 
     /// The same for recordings that outlive the app: it dies at every point, also between the text and its recording,
@@ -119,9 +148,9 @@ import Testing
             world.savesSound = true
             var trace: [Int] = []
             var thrownAway: Set<String> = []
-            /// The keyboard has said that these are saved, and that the text of these still waits.
+            /// The keyboard has said that these are saved.
             var offered: Set<UUID> = []
-            var told: Set<UUID> = []
+            var putAside: Set<UUID> = []
             func text(_ id: UUID) -> String { "Text \(id)" }
             /// Until the user has the text or has thrown it away, or the day is over.
             func isStillSaved(_ id: UUID, in world: TwoProcesses) -> Bool {
@@ -144,7 +173,7 @@ import Testing
                 }
             }
             for _ in 0..<80 {
-                let step = Int.random(in: 0..<20, using: &random)
+                let step = Int.random(in: 0..<22, using: &random)
                 trace.append(step)
                 let typed = world.document.count
                 let id = world.requestId
@@ -156,12 +185,12 @@ import Testing
                     let holds = world.client.holdsDictation
                     let isRunning = world.client.state.isInProgress
                     let isSaved = id.map { isStillSaved($0, in: world) } ?? false
-                    if world.tapMic() == .explain, let id { told.insert(id) }
+                    world.tapMic()
                     #expect(
                         !holds || world.requestId == id,
                         "seed \(seed), steps \(trace): the microphone replaced a dictation")
                     #expect(
-                        !isSaved || world.requestId == id || told.contains(id!),
+                        !isSaved || world.requestId == id,
                         "seed \(seed), steps \(trace): the keyboard had said that it is saved")
                     guard !isRunning, world.requestId != id else { break }
                     world.runHost()
@@ -206,10 +235,15 @@ import Testing
                     world.launchHost()
                     world.killHost()
                     close(false)
-                case 13: _ = world.client.getText(now: world.now)
+                case 13:
+                    _ = world.client.getText(now: world.now)
+                    // Also if nothing may open the app, the user has asked for it.
+                    if let id, world.client.stopped?.isPutAside == false { putAside.remove(id) }
                 case 14:
                     guard let id, Int.random(in: 0..<3, using: &random) == 0 else { break }
-                    if world.client.cancel(now: world.now) { thrownAway.insert(text(id)) }
+                    if world.client.cancel(now: world.now) || world.client.throwAway(now: world.now) {
+                        thrownAway.insert(text(id))
+                    }
                 case 15:
                     guard let id, Int.random(in: 0..<3, using: &random) == 0 else { break }
                     if world.host?.status.requestId == id {
@@ -221,6 +255,12 @@ import Testing
                     world.refresh(
                         crashingAt: Bool.random(using: &random) ? .beforeInserting : .afterInserting)
                 case 18: world.runHost()
+                case 19:
+                    world.hear()
+                    if Bool.random(using: &random) { world.wait(1.6) }
+                case 20:
+                    if world.client.stopped != nil, let id { putAside.insert(id) }
+                    world.client.putAside(now: world.now)
                 default:
                     world.wait([0.5, 5, 700, 90_000].randomElement(using: &random)!)
                     if Int.random(in: 0..<4, using: &random) == 0 { world.field = UUID() }
@@ -229,6 +269,9 @@ import Testing
                 if world.refresh() == .soundWaiting, let id = world.requestId { offered.insert(id) }
                 guard world.document.count > typed else { continue }
                 #expect(!isGone, "seed \(seed), steps \(trace): what was thrown away came back")
+                #expect(
+                    id.map(putAside.contains) != true,
+                    "seed \(seed), steps \(trace): a text that was put aside went in by itself")
             }
             #expect(
                 Set(world.document).count == world.document.count,

@@ -40,6 +40,10 @@ public struct HostStore: Sendable {
         try files.writeMeter(level)
     }
 
+    func readMeter() throws -> MeterReading? {
+        try files.readMeter()
+    }
+
     /// Deletes every result that was delivered, has expired, is damaged, or was written by an incompatible
     /// version. One file that cannot be read does not keep the others.
     ///

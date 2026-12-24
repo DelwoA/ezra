@@ -54,11 +54,10 @@ import Testing
     // MARK: The way back
 
     // Rows 2 and 3. Bug: "Get the text" opens the app, and nothing happens there, or the text does not find its field.
-    @Test(arguments: [true, false])
-    func getTheTextAfterTheAppHasDied(byMicrophone: Bool) throws {
+    @Test func getTheTextAfterTheAppHasDied() throws {
         let id = try recordAndKill()
         #expect(world.client.holdsDictation)
-        #expect(isLink(byMicrophone ? world.tapMic() : world.client.getText(now: world.now), to: id))
+        #expect(isLink(world.client.getText(now: world.now), to: id))
         #expect(world.client.state == .transcribing)
 
         world.startHost()
@@ -84,7 +83,8 @@ import Testing
         if hasStartedAgain { launchInTheBackground() }
         #expect(world.refresh() == .soundWaiting)
         for _ in 0..<3 {
-            world.tapMic()
+            #expect(world.tapMic() == .showWaiting)
+            _ = world.client.getText(now: world.now)
             world.client.handoffFailed(now: world.now)
             #expect(world.client.state == .soundWaiting, "iOS refused to open the app, and nothing is lost")
             world.client.finish(now: world.now)
@@ -132,27 +132,30 @@ import Testing
         #expect(!world.client.holdsDictation)
     }
 
-    // Bug: a tap on the microphone types the words for one chat into another, or replaces them without a word. Or it does so
-    // hours after the user was told.
+    // Bug: a tap on the microphone types the words for one chat into another, or replaces them, at once or hours after the
+    // user was told.
     @Test(arguments: [true, false])
-    func theMicrophoneFirstSaysThatATextWaits(comesBackLater: Bool) throws {
+    func theMicrophoneOnlySaysThatATextWaits(comesBackLater: Bool) throws {
         let id = try recordAndKill()
         world.field = UUID()
         world.openApp()
         world.host?.complete(id, text: "Hello", now: world.now)
         #expect(world.refresh() == .resultWaiting(mayBeInserted: false))
         #expect(world.client.holdsDictation)
-        #expect(world.tapMic() == .explain)
-        #expect(world.document.isEmpty)
+        #expect(world.client.waitingText == "Hello")
+        #expect(world.tapMic() == .showWaiting)
         if comesBackLater {
             world.hideKeyboard()
             world.wait(3_600)
             world.showKeyboard()
-            #expect(world.tapMic() == .explain)
         }
+        #expect(world.tapMic() == .showWaiting)
         #expect(world.requestId == id)
+        #expect(world.document.isEmpty)
         #expect(world.refresh() == .resultWaiting(mayBeInserted: false), "it can still be inserted")
-        #expect(!world.client.holdsDictation, "the user knows, and the next tap starts")
+        // Bug: the microphone does nothing for a day.
+        #expect(world.client.throwAway(now: world.now))
+        #expect(world.client.waitingText == nil)
         #expect(world.tapMic() == .started)
         #expect(world.requestId != id)
         #expect(world.document.isEmpty)
@@ -270,7 +273,8 @@ import Testing
         let id = try recordAndKill(in: world)
         #expect(world.client.getText(now: world.now) == .explain)
         #expect(world.client.state == .soundWaiting)
-        #expect(world.tapMic() == .explain)
+        #expect(world.client.stopped?.stage == .recording(.onlyByHand))
+        #expect(world.tapMic() == .showWaiting)
         #expect(world.opened.isEmpty)
         #expect(world.openApp() == .recover(requestId: id))
         world.host?.complete(id, text: "Hello", now: world.now)
@@ -290,7 +294,8 @@ import Testing
         #expect(
             world.host?.isExpected(handoff: id, now: world.now) == true, "it does not expire like a start")
         _ = world.client.getText(now: world.now)
-        #expect(world.client.cancel(now: world.now))
+        #expect(!world.client.cancel(now: world.now), "X does nothing here")
+        #expect(world.client.throwAway(now: world.now))
         #expect(world.host?.isExpected(handoff: id, now: world.now) == false)
     }
 
@@ -302,7 +307,8 @@ import Testing
     func whatWasThrownAwayInTheKeyboardStaysAway(startsAgain: Bool) throws {
         let old = try recordAndKill()
         _ = world.client.getText(now: world.now)
-        #expect(world.client.cancel(now: world.now))
+        #expect(!world.client.cancel(now: world.now), "X does nothing here")
+        #expect(world.client.throwAway(now: world.now))
         #expect(!world.refresh().isInProgress && !world.client.holdsDictation)
         if startsAgain { world.tapMic() }
         #expect((world.requestId == old) == !startsAgain)
@@ -337,7 +343,7 @@ import Testing
         #expect(world.document.isEmpty)
     }
 
-    // Bug: X while the text is written leaves the file, or a text that comes too late still goes in.
+    // Bug: Throw away while the text is written leaves the file, or a text that comes too late still goes in.
     @Test(arguments: [true, false])
     func throwingAwayStopsTheWork(inTheApp: Bool) throws {
         let id = try recordAndKill()
@@ -346,7 +352,7 @@ import Testing
         if inTheApp {
             #expect(world.host?.throwAway(id, now: world.now) == .cancel(requestId: id))
         } else {
-            #expect(world.client.cancel(now: world.now))
+            #expect(world.client.throwAway(now: world.now))
             world.runHost()
             #expect(world.commands.last == .cancel(requestId: id))
             // The run has ended.
@@ -580,7 +586,8 @@ import Testing
         world.restartKeyboard()
         world.wait(4)
         #expect(world.refresh() == .soundWaiting)
-        #expect(isLink(world.tapMic(), to: id))
+        #expect(world.tapMic() == .showWaiting)
+        #expect(isLink(world.client.getText(now: world.now), to: id))
         #expect(world.openApp() == .recover(requestId: id))
         #expect(world.host?.status.setup == .ready, "what the old process knew is still there")
     }
@@ -625,9 +632,9 @@ import Testing
         #expect(try world.keyboardStore.readResult(id) != nil, "only the user can tell")
         #expect(world.document == ["Hello"])
         // Bug: without a way to say "it is there", the microphone does nothing for a day.
-        #expect(world.tapMic() == .explain)
-        #expect(world.requestId == id)
-        #expect(world.tapMic() != .explain)
+        #expect(world.tapMic() == .showWaiting)
+        #expect(world.client.throwAway(now: world.now))
+        world.tapMic()
         #expect(world.requestId != id)
     }
 
@@ -751,6 +758,7 @@ import Testing
         #expect(world.openApp() == nil)
         #expect(world.sounds.files.isEmpty)
         #expect(world.refresh() == .failed(.hostRestarted))
+        #expect(world.client.stopped == nil, "nobody wants to hear of it a day later")
     }
 
     // Row 20. Bug: a clock that was set back gives the recording more than a day.

@@ -160,8 +160,8 @@ import Testing
 
     // Bug: "Get the text" gives the text up, because it looks like a second dictation to the paused app, or because iOS
     // refuses to open the app.
-    @Test(arguments: [true, false], [true, false])
-    func getTheTextWakesAPausedApp(isRefused: Bool, byMicrophone: Bool) throws {
+    @Test(arguments: [true, false])
+    func getTheTextWakesAPausedApp(isRefused: Bool) throws {
         let id = try record()
         world.host?.startedTranscribing(id, wasCutOff: true, now: world.now)
         world.setSession(expiresAt: nil)
@@ -170,8 +170,9 @@ import Testing
         #expect(world.refresh() == .soundWaiting)
         world.client.dismissFailure(now: world.now)
         #expect(world.client.state == .soundWaiting, "typing does not hide it")
-        let action = byMicrophone ? world.tapMic() : world.client.getText(now: world.now)
-        guard case .open = action else { return #expect(Bool(false), "the app has to come to the front") }
+        guard case .open = world.client.getText(now: world.now) else {
+            return #expect(Bool(false), "the app has to come to the front")
+        }
         #expect(world.client.state == .transcribing)
         if isRefused {
             world.client.handoffFailed(now: world.now)
@@ -268,12 +269,12 @@ import Testing
             // The keyboard has not seen the text when the user taps X.
             #expect(world.client.cancel(now: world.now))
         } else {
-            // A keyboard has died around the insertion, so only the user knows whether the text is there. The first tap
-            // on the microphone says so.
+            // A keyboard has died around the insertion, so only the user knows whether the text is there.
             world.refresh(crashingAt: .beforeInserting)
             #expect(world.client.wasCutOff)
-            #expect(world.tapMic() == .explain)
+            #expect(world.tapMic() == .showWaiting)
             #expect(world.client.state == .resultWaiting(mayBeInserted: true))
+            #expect(world.client.throwAway(now: world.now))
             world.tapMic()
         }
         #expect(isCancelled || !world.client.wasCutOff, "the new dictation is not cut off")

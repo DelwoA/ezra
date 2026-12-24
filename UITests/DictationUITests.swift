@@ -117,8 +117,9 @@ final class DictationUITests: KeyboardTestCase {
 
         // The user goes back, speaks there, and finishes on the keyboard's own sheet.
         settings.activate()
+        // On a slow machine iOS takes a while to bring the keyboard back.
         let done = settings.buttons["done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        XCTAssertTrue(done.waitForExistence(timeout: 20))
         XCTAssertTrue(settings.staticTexts["elapsed"].exists)
         screenshot("listening-after-handoff")
         done.tap()
@@ -180,8 +181,9 @@ final class DictationUITests: KeyboardTestCase {
 
     // MARK: Saved recordings
 
-    /// iOS closes the app in the middle of a dictation. Catches a microphone button that starts a new one instead, a
-    /// recording that is lost because there is no model, and a text that never comes, or comes twice.
+    /// iOS closes the app in the middle of a dictation. Catches a sheet that goes on listening, a microphone button that
+    /// starts a new dictation instead, a recording that is lost because there is no model, and a text that never comes, or
+    /// comes twice.
     func testWhatWasSaidOutlivesTheApp() {
         app.launchArguments = ["--demo"]
         app.launch()
@@ -191,9 +193,30 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertTrue(settings.buttons["done"].waitForExistence(timeout: 10))
 
         app.terminate()
-        XCTAssertTrue(settings.buttons["get-text"].waitForExistence(timeout: 20))
-        screenshot("get-text")
+        let title = element("stopped-title", in: settings)
+        waitForTitle("Recording stopped", of: title)
+        XCTAssertFalse(settings.buttons["done"].exists)
+        let get = settings.buttons["sheet-get-text"]
+        XCTAssertTrue(get.waitForExistence(timeout: 10))
+        screenshot("stopped-app-closed")
+
+        // The keys come back, and nothing is lost: the line above them and the microphone lead to the sheet again.
+        waitUntilTouchesCount()
+        settings.buttons["sheet-later"].tap()
+        let line = settings.buttons["recording-waits"]
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        XCTAssertTrue(key("a", in: settings).waitForExistence(timeout: 5))
+        screenshot("stopped-later")
+        line.tap()
+        waitForTitle("Recording stopped", of: title)
+        waitUntilTouchesCount()
+        settings.buttons["sheet-later"].tap()
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
         settings.buttons["mic-button"].tap()
+        waitForTitle("Not recording yet", of: title)
+        screenshot("stopped-microphone")
+        waitUntilTouchesCount()
+        get.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40))
         // Started by a link, the app has no made-up engine, and this Simulator has no model.
         waitForTitle("No speech model yet", of: app.staticTexts["handoff-title"])
@@ -209,17 +232,27 @@ final class DictationUITests: KeyboardTestCase {
         waitForTitle("Your last text is ready", of: card)
         screenshot("home-text-waits")
         settings.activate()
-        // On a slow machine iOS puts its own keyboard there.
-        showKeyboard(in: settings)
+        // iOS decides whether the field counts as the same one. If not, the sheet that asked for the text offers it, or
+        // the bar if iOS has started the keyboard again.
+        let insert = settings.buttons["sheet-insert"]
         let chip = settings.buttons["insert-last"]
-        if chip.waitForExistence(timeout: 4) { chip.tap() }
+        // On a slow machine iOS puts its own keyboard there.
+        if !insert.waitForExistence(timeout: 4), !chip.exists { showKeyboard(in: settings) }
+        if insert.exists {
+            screenshot("stopped-text-is-ready")
+            waitUntilTouchesCount()
+            insert.tap()
+        } else if chip.waitForExistence(timeout: 2) {
+            chip.tap()
+        }
         waitForValue(Self.cleanTranscript, of: search)
 
         app.activate()
         XCTAssertTrue(card.waitForNonExistence(timeout: 10), "the user has it")
         settings.activate()
         XCTAssertFalse(chip.waitForExistence(timeout: 3))
-        XCTAssertFalse(settings.buttons["get-text"].exists)
+        XCTAssertFalse(line.exists)
+        XCTAssertFalse(title.exists)
         XCTAssertEqual(search.value as? String, Self.cleanTranscript)
     }
 
@@ -241,7 +274,8 @@ final class DictationUITests: KeyboardTestCase {
         settings.activate()
         XCTAssertTrue(settings.buttons["mic-button"].waitForExistence(timeout: 10))
         XCTAssertFalse(settings.buttons["insert-last"].waitForExistence(timeout: 3))
-        XCTAssertFalse(settings.buttons["get-text"].exists)
+        XCTAssertFalse(settings.buttons["recording-waits"].exists)
+        XCTAssertFalse(element("stopped-title", in: settings).exists)
         waitUntilEmpty(search)
         app.terminate()
         app.launch()
@@ -416,6 +450,7 @@ final class DictationUITests: KeyboardTestCase {
 
     /// Catches a switch that does nothing, and a panel that keeps an empty space for words that will not come.
     func testWithoutLiveWordsThePanelIsAsBefore() {
+        turnLiveWordsOnAgainAfterAFailure()
         setSwitch("live-words-switch", isOn: false)
         let field = openSampleField()
         waitUntilReady()
@@ -465,26 +500,138 @@ final class DictationUITests: KeyboardTestCase {
         waitForKeys()
     }
 
-    /// Catches a call that throws away what was said, and half a text that looks like all of it.
+    // MARK: A dictation that stops by itself
+
+    /// Catches a call that throws away what was said, half a text that looks like all of it, and a first touch that already
+    /// types something.
     func testARecordingThatIsCutOffStillGivesItsText() {
         let field = openSampleField("--cut-off")
         waitUntilReady()
         // Not `startListening`: on a slow machine the recording is over before that has looked at every button.
         app.buttons["mic-button"].tap()
-        // Nobody taps the check mark. The message is there for four seconds only, so it comes first.
-        let notice = app.buttons["notice"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 30))
-        XCTAssertTrue(notice.label.hasPrefix("Recording stopped early"), notice.label)
-        screenshot("stopped-early")
+        // Nobody taps the check mark. The app writes for a moment only, and then the sheet waits for a touch.
+        waitForTitle("Text inserted", of: element("stopped-title", in: app))
+        let fact = element("stopped-fact", in: app)
+        XCTAssertTrue(fact.label.hasPrefix("Recording stopped at"), fact.label)
+        XCTAssertFalse(app.buttons["done"].exists)
+        waitForValue(Self.cleanTranscript, of: field)
+        screenshot("stopped-text-inserted")
+        waitUntilTouchesCount()
+        element("stopped-close", in: app).tap()
+        waitForKeys()
+        XCTAssertTrue(app.buttons["undo"].exists)
+        XCTAssertFalse(app.buttons["notice"].exists, "the sheet has said it")
+        waitForValue(Self.cleanTranscript, of: field)
+    }
+
+    /// The app lives, and its microphone gives nothing any more. Catches a sheet that goes on listening, buttons that no
+    /// finger can hit, and a second tap in the same place that throws the recording away.
+    func testTheSheetSaysThatNobodyListens() {
+        let field = openSampleField("--goes-silent")
+        waitUntilReady()
+        startListening()
+        waitForStoppedSheet()
+        XCTAssertFalse(app.buttons["done"].exists)
+        assertFingersFit("sheet-throw-away", "sheet-later", "sheet-get-text")
+        assertApart(Self.stoppedParts, in: app)
+        screenshot("stopped-dark")
+
+        let bin = app.buttons["sheet-throw-away"]
+        let spot = CGPoint(x: bin.frame.midX, y: bin.frame.midY)
+        waitUntilTouchesCount()
+        point(spot.x, spot.y).tap()
+        let keep = app.buttons["sheet-keep"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        waitUntilTouchesCount()
+        XCTAssertTrue(keep.frame.contains(spot), "\(keep.frame)")
+        XCTAssertFalse(app.buttons["sheet-confirm"].frame.contains(spot))
+        assertFingersFit("sheet-keep", "sheet-confirm")
+        screenshot("stopped-throw-away")
+        point(spot.x, spot.y).tap()
+        waitForStoppedSheet()
+
+        waitUntilTouchesCount()
+        app.buttons["sheet-get-text"].tap()
         waitForValue(Self.cleanTranscript, of: field)
         waitForKeys()
-        XCTAssertTrue(notice.waitForNonExistence(timeout: 20), "it stays")
-        waitForValue(Self.cleanTranscript, of: field)
+        XCTAssertFalse(
+            element("stopped-title", in: app).exists, "the user has asked for it, so it is no news")
+    }
+
+    /// Catches a text that comes by itself after "Later", one that is gone, and a microphone that replaces it.
+    func testLaterLetsTheTextWait() {
+        let field = openSampleField("--goes-silent")
+        waitUntilReady()
+        startListening()
+        waitForStoppedSheet()
+        waitUntilTouchesCount()
+        app.buttons["sheet-later"].tap()
+        waitForKeys()
+        type("x")
+        XCTAssertTrue(app.buttons["insert-last"].waitForExistence(timeout: 15))
+        screenshot("stopped-later-text-waits")
+        waitForValue("x", of: field)
+
+        app.buttons["mic-button"].tap()
+        waitForTitle("Not recording yet", of: element("stopped-title", in: app))
+        screenshot("stopped-microphone-text-waits")
+        waitUntilTouchesCount()
+        app.buttons["sheet-insert"].tap()
+        waitForValue("x " + Self.cleanTranscript, of: field)
+        waitForKeys()
+        XCTAssertFalse(app.buttons["insert-last"].exists)
+    }
+
+    /// Catches greys that nobody can read, and a sheet that is made for one height only.
+    func testTheSheetInALightAppAndOnItsSide() {
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let field = openSampleField("--goes-silent", "-appearance", "light")
+        waitUntilReady()
+        startListening()
+        waitForStoppedSheet()
+        screenshot("stopped-light")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let bin = app.buttons["sheet-throw-away"]
+        let main = app.buttons["sheet-get-text"]
+        let hasTurned = NSPredicate { _, _ in
+            MainActor.assumeIsolated { main.frame.maxX - bin.frame.minX > 450 }
+        }
+        let turned = XCTNSPredicateExpectation(predicate: hasTurned, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [turned], timeout: 10), .completed, "\(main.frame)")
+        assertApart(Self.stoppedParts, in: app)
+        assertFingersFit("sheet-throw-away", "sheet-later", "sheet-get-text")
+        screenshot("stopped-light-on-its-side")
+
+        // Two taps, in two places, and then it is gone.
+        waitUntilTouchesCount()
+        bin.tap()
+        let confirm = app.buttons["sheet-confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        waitUntilTouchesCount()
+        screenshot("stopped-throw-away-on-its-side")
+        confirm.tap()
+        waitForKeys()
+        XCTAssertFalse(app.buttons["insert-last"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["recording-waits"].exists)
+        waitUntilEmpty(field)
+    }
+
+    private static let stoppedParts = [
+        "stopped-title", "stopped-fact", "stopped-words", "sheet-throw-away", "sheet-later", "sheet-get-text",
+    ]
+
+    /// The made-up microphone hears something for eight seconds, and the app takes a few more to believe that this is over.
+    private func waitForStoppedSheet(file: StaticString = #filePath, line: UInt = #line) {
+        waitForTitle("Recording stopped", of: element("stopped-title", in: app), file: file, line: line)
+        XCTAssertTrue(
+            app.buttons["sheet-get-text"].waitForExistence(timeout: 5), file: file, line: line)
     }
 
     /// Catches drafts that go on although live words are off, a page that nobody can reach, and one that shows what
     /// was said.
     func testTheLiveWordsTestMeasuresDraftsAndShowsNoWords() {
+        turnLiveWordsOnAgainAfterAFailure()
         let field = openSampleField()
         waitUntilReady()
         dictate(forSeconds: 5)
@@ -588,7 +735,14 @@ final class DictationUITests: KeyboardTestCase {
     private func assertNothingOverlaps(
         in host: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
     ) {
-        let names = ["cancel", "done", "live-words", "waveform", "elapsed", "listening-status"]
+        assertApart(
+            ["cancel", "done", "live-words", "waveform", "elapsed", "listening-status"], in: host, file: file,
+            line: line)
+    }
+
+    private func assertApart(
+        _ names: [String], in host: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+    ) {
         let frames = names.map { element($0, in: host).frame }
         for (index, frame) in frames.enumerated() {
             XCTAssertFalse(frame.isEmpty, names[index], file: file, line: line)
@@ -701,6 +855,13 @@ final class DictationUITests: KeyboardTestCase {
     }
 
     /// The keyboard is gone after a new start or after scrolling.
+    /// A test that fails while live words are off would take the words from every test after it.
+    private func turnLiveWordsOnAgainAfterAFailure() {
+        addTeardownBlock { @MainActor in
+            if self.testRun?.hasSucceeded == false { self.setSwitch("live-words-switch", isOn: true) }
+        }
+    }
+
     private func openKeyboardAgain(on field: XCUIElement) {
         for _ in 0..<3 where !field.isHittable { app.swipeDown() }
         field.tap()
@@ -726,7 +887,10 @@ final class DictationUITests: KeyboardTestCase {
         let chip = host.buttons["insert-last"]
         if chip.exists {
             chip.tap()
-            host.buttons["undo"].tap()
+            // After a dictation that was cut off, "Recording stopped early" has the place for four seconds.
+            let undo = host.buttons["undo"]
+            XCTAssertTrue(undo.waitForExistence(timeout: 10))
+            undo.tap()
         }
         key("delete", in: host).tap()
         let second = XCTNSPredicateExpectation(predicate: predicate, object: status)

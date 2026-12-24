@@ -220,9 +220,10 @@ final class AppServices {
     /// `--demo` uses made-up audio and a made-up transcript, and needs no model. Next to it,
     /// - `--onboarding` starts the app like the first time, with a made-up download and the real question for the
     ///   microphone.
-    /// - `--late-voice` begins with eight seconds of silence, and no draft finds words in what follows.
+    /// - `--late-voice` begins with eight seconds of a quiet room, and no draft finds words in what follows.
     /// - `--drafts-end` lets every draft after the fifth one fail, so that live words end during the dictation.
     /// - `--cut-off` takes the microphone away after ten seconds, like a call.
+    /// - `--goes-silent` sends only zeros after eight seconds, like a headset that is muted.
     ///
     /// `--audio <file>` plays a recording to the real engine.
     private struct Demo {
@@ -235,14 +236,17 @@ final class AppServices {
                 let isVoiceLate = arguments.contains("--late-voice")
                 let doDraftsEnd = arguments.contains("--drafts-end")
                 let isCutOff = arguments.contains("--cut-off")
+                let goesSilent = arguments.contains("--goes-silent")
+                let seconds = isCutOff ? 10 : goesSilent ? 8 : 60
                 // Loudness that rises and falls like speech.
-                let samples = (0..<PCM16kMono.sampleRate * (isCutOff ? 10 : 60)).map { index in
+                let samples = (0..<PCM16kMono.sampleRate * seconds).map { index in
                     let time = Double(index) / Double(PCM16kMono.sampleRate)
-                    guard !isVoiceLate || time > 8 else { return Float(0) }
+                    // Not zeros, or nobody would believe that the microphone hears anything.
+                    if isVoiceLate, time < 8 { return Float(0.000_1 * sin(time * 1_400)) }
                     return Float(0.3 * sin(time * 1_400) * abs(sin(time * 2.3) * sin(time * 7.1)))
                 }
                 source = FixtureAudioSource(
-                    PCM16kMono(samples: samples), isRealTime: true, repeats: !isCutOff,
+                    PCM16kMono(samples: samples), isRealTime: true, repeats: !isCutOff && !goesSilent,
                     failure: isCutOff ? AudioError.interrupted : nil)
                 engine = FakeSpeechEngine(
                     responses: Array(

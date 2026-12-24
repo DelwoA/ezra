@@ -2,7 +2,7 @@
 
 ## Setup
 
-- `main` at 340f213, together with the open pull requests for live words, the introduction and the suggested words. **Debug build**, driven by a UI test over the cable. A Release build is still to be measured
+- `main` at 340f213, together with the open pull requests for live words, the introduction and the suggested words. **Debug build**, driven by a UI test over the cable. A Release build was measured later the same day, see below
 - iPhone 12 Pro Max (`iPhone13,4`), iOS 27.3.1, Full Access on
 - The keyboard wrote its own numbers into Ezra's test field: `phys_footprint`, `os_proc_available_memory()` and the highest footprint since its start
 
@@ -29,3 +29,19 @@
 
 - The emoji leave about 29 MB behind. On a Mac it was 16 MB.
 - The keyboard had already reached 39 MB at some moment before the first number. What needs that is not known. In a Release build it may be less.
+
+## Release build, the same evening
+
+With everything that is to be in build 6: the clipboard, the split keys on the phone's side, the "Recording stopped" sheet and next-letter help. Optimized as for TestFlight, only with the test field's report switched on. Same iPhone, same steps.
+
+| When | Used | Left | Highest so far |
+|---|---|---|---|
+| Fresh | 18.6 MB | 58.4 MB | 27 MB |
+| After words with suggestions | 22.0 MB | 55.0 MB | 27 MB |
+| After all emoji | 43.5 MB | 33.5 MB | 45 MB |
+| After all emoji again | 43.2 MB | 33.8 MB | 45 MB |
+
+- Both targets are met: under 30 MB while typing, and 45 MB at the highest, for somebody who scrolls through every emoji there is.
+- The 39 MB before the first number came from the Debug build. Here it is 27 MB.
+
+Not measured: the open clipboard with many cards.

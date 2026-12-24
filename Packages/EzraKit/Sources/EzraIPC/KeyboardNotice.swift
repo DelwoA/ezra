@@ -43,7 +43,7 @@ public struct KeyboardNotice: Equatable, Sendable {
     public mutating func follow(_ state: DictationClient.State?, now: Date) {
         defer { lastState = state }
         switch state {
-        case .preparing:
+        case .preparing, .stopped:
             startOver()
         case .recording(let since):
             startOver()

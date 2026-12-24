@@ -29,6 +29,7 @@ final class KeyboardViewController: UIInputViewController {
     private var emojiPanel: EmojiPanelView?
     private var clipboardView: ClipboardView?
     private var sheet: ListeningSheetView?
+    private var stoppedView: StoppedSheetView?
     private var testView: KeyboardTestView?
     private let holdRow = HoldRowView()
     /// The latest keyboard test. It may still be letting go of the microphone after its view has closed.
@@ -50,6 +51,12 @@ final class KeyboardViewController: UIInputViewController {
     private var beforeDelete: CursorContext?
 
     private var client: DictationClient?
+    /// Whether the sheet of a stopped dictation is open, and what it says.
+    private var stoppedSheet = StoppedSheet()
+    /// The text that has just gone into the field by itself, while the sheet says so.
+    private var insertedText: String?
+    /// Felt until a finger lands.
+    private var alarm: Task<Void, Never>?
     /// Nil without Full Access, like the client.
     private var clipboard: ClipboardKeeper?
     private var status = KeyboardStatus.noFullAccess
@@ -146,6 +153,7 @@ final class KeyboardViewController: UIInputViewController {
         notice.comeBack(now: .now)
         let hasWaited = notice.reason != nil
         sheet?.appear()
+        stoppedSheet.appear()
         refresh()
         // After the status, because it may say that the history is off or was cleared.
         clipboard?.appear()
@@ -175,6 +183,9 @@ final class KeyboardViewController: UIInputViewController {
         hostSignals = nil
         client?.disappear()
         sheet?.forgetWords()
+        stopAlarm()
+        insertedText = nil
+        stoppedView?.forgetWords()
         updateTicker()
     }
 
@@ -221,12 +232,13 @@ final class KeyboardViewController: UIInputViewController {
         guard isOnScreen else { return }
         if let client {
             let link = client.refresh(
-                field: fieldID, now: .now,
+                // While the user is asked whether to throw it away, a text waits.
+                field: stoppedSheet.letsTextIn ? fieldID : nil, now: .now,
                 insert: {
                     // The client has read the settings by now. Without this, the first text after the keyboard
                     // starts would be felt although haptics are off.
                     followHapticSettings(of: client)
-                    insertResult($0)
+                    insertResult($0, isNews: client.stoppedByItself)
                 })
             followHapticSettings(of: client)
             followKeys(of: client)
@@ -258,18 +270,23 @@ final class KeyboardViewController: UIInputViewController {
         // The finger felt the button when it landed.
         case .started, .stopped, .cancelled, .fetching: break
         case .open(let link): open(link)
+        case .showWaiting:
+            haptics.play(.failed)
+            showWaiting(isAfterMicrophone: true)
         case .explain: return explain()
         }
         updateStatus()
     }
 
     private func insertWaitingResult() {
-        client?.insertWaitingResult(now: .now, insert: { insertResult($0) })
+        client?.insertWaitingResult(now: .now, insert: { insertResult($0, isNews: false) })
     }
 
     /// Nothing can be recorded now. The message above the keys says why.
     private func explain() {
         haptics.play(.failed)
+        // The sheet has changed, and says it itself.
+        guard stoppedSheet.page == nil else { return updateStatus() }
         // This message gets its full time, even if another one was there.
         noticeExpiry?.cancel()
         noticeExpiry = nil
@@ -321,14 +338,52 @@ final class KeyboardViewController: UIInputViewController {
         switch middle {
         case .undo: undo()
         case .insertLast: insertWaitingResult()
-        // Its own end, because the app may come to the front.
-        case .getText: return getText()
+        case .writing, .recordingWaits: showWaiting(isAfterMicrophone: false)
         case .notice(_, _, _, let opensApp):
             let page = message.page
             dismissNotice()
             if opensApp, let page { open(page) }
         }
         updateStatus()
+    }
+
+    // MARK: A dictation that has stopped
+
+    private func showWaiting(isAfterMicrophone: Bool) {
+        guard let stopped = client?.stopped else { return }
+        stoppedSheet.open(stopped, isAfterMicrophone: isAfterMicrophone, now: .now)
+    }
+
+    private func tapStopped(_ place: StoppedSheet.Place) {
+        guard let client else { return }
+        switch stoppedSheet.tap(place, of: client, now: .now) {
+        case .getText: getText()
+        case .insert:
+            insertWaitingResult()
+            updateStatus()
+        case .startAgain: tapMic()
+        case .keep: refresh()
+        case .putAside, .throwAway, .close, nil: updateStatus()
+        }
+    }
+
+    /// The user still speaks and does not look at the phone, so it is felt more than once.
+    private func startAlarm() {
+        guard isOnScreen else { return }
+        alarm?.cancel()
+        alarm = Task { [weak self] in
+            for number in 1...StoppedSheet.alarmCount {
+                if number > 1 { try? await Task.sleep(for: .seconds(StoppedSheet.alarmPause)) }
+                guard !Task.isCancelled, let self else { return }
+                haptics.play(.failed)
+            }
+            self?.alarm = nil
+        }
+    }
+
+    private func stopAlarm() {
+        alarm?.cancel()
+        alarm = nil
     }
 
     // MARK: Hold to talk
@@ -349,14 +404,18 @@ final class KeyboardViewController: UIInputViewController {
             tapMic()
             if !status.isInProgress { endHold() }
         case .moved(let distance):
-            guard hold?.move(by: distance) == true else { return }
+            // Nothing is left to cancel once the dictation has stopped by itself.
+            guard sheet != nil, hold?.move(by: distance) == true else { return }
             haptics.play(.threshold)
             updateHoldHint()
         case .lifted:
             guard let hold else { return }
+            stopAlarm()
             endHold()
-            haptics.play(hold.isCancelling ? .cancel : .recordingDone)
-            if hold.isCancelling { cancel() } else { client?.finish(now: .now) }
+            // Once the dictation has stopped by itself, a finger that was on its way to cancel it throws nothing away.
+            let cancels = hold.isCancelling && client?.holdsDictation != true
+            haptics.play(cancels ? .cancel : .recordingDone)
+            if cancels { cancel() } else { client?.finish(now: .now) }
             updateStatus()
         case .lost: endHold()
         }
@@ -365,7 +424,7 @@ final class KeyboardViewController: UIInputViewController {
     private func endHold() {
         guard hold != nil else { return }
         hold = nil
-        topBar.isHidden = sheet != nil
+        topBar.isHidden = isSheetOpen
         updateHoldHint()
     }
 
@@ -376,7 +435,7 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: The hidden keyboard test
 
     private func openTest() {
-        guard testView == nil, sheet == nil else { return }
+        guard testView == nil, !isSheetOpen else { return }
         // Before anything changes, so that this is the keyboard as it is while typing.
         let memory = ProcessMemory.current
         let highestMemory = ProcessMemory.highest
@@ -387,6 +446,7 @@ final class KeyboardViewController: UIInputViewController {
         testView.onInsert = { [weak self] in
             self?.closeTest()
             self?.insertDictation($0)
+            self?.haptics.play(.inserted)
             self?.updateStatus()
         }
         self.testView = testView
@@ -474,12 +534,23 @@ final class KeyboardViewController: UIInputViewController {
     private var returnActs: Bool { (textDocumentProxy.returnKeyType ?? .default) != .default }
 
     /// The text of the latest dictation, by itself or on a tap.
-    private func insertResult(_ text: String) {
-        insertDictation(text)
-        notice.inserted(wasCutOff: client?.wasCutOff ?? false)
+    ///
+    /// - Parameter isNews: the recording ended early, and no tap has asked for its text.
+    private func insertResult(_ text: String, isNews: Bool) {
+        // Before the text, because iOS may report the change before `insertText` returns, and the keyboard then looks at the
+        // files again.
+        if isNews { insertedText = text }
+        let isAlarming = stoppedSheet.inserted(
+            isNews: isNews, length: client?.recordedLength(now: .now), now: .now)
+        // The sheet has said it, or says it now.
+        notice.inserted(wasCutOff: client?.wasCutOff == true && !isNews && client?.saidThatItStopped != true)
+        insertDictation(text, isNews: isNews)
+        if isAlarming { startAlarm() }
+        // One feeling at a time.
+        if alarm == nil { haptics.play(.inserted) }
     }
 
-    private func insertDictation(_ text: String) {
+    private func insertDictation(_ text: String, isNews: Bool = false) {
         // Each panel has keys of its own.
         for keys in [grid, emojiPanel?.keys, clipboardView?.keys] { keys?.giveUpDelete() }
         let context = cursor
@@ -489,8 +560,10 @@ final class KeyboardViewController: UIInputViewController {
         }
         let fitted = InsertionSpacing.fit(text, before: context.before, after: context.after)
         insert(fitted) { $0.record(fitted, insertedAt: context) }
+        // The sheet says it, and more.
+        guard !isNews else { return }
         sheet?.showInserted(text)
-        haptics.play(.inserted)
+        stoppedView?.showInserted(text)
         UIAccessibility.post(notification: .announcement, argument: String(localized: "Inserted: \(fitted)"))
     }
 
@@ -633,55 +706,127 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Views
 
-    /// The sheet is in front of the keys exactly as long as a dictation runs.
-    private func updateSheet() {
-        // Nobody looks for new copies behind it.
-        clipboard?.isCovered = status.isInProgress
-        guard status.isInProgress != (sheet != nil) else { return }
-        if status.isInProgress { openSheet() } else { dismissSheet() }
+    /// What a dictation puts in front of the keys.
+    private enum Front {
+        case nothing
+        /// Exactly as long as it runs.
+        case listening
+        case stopped(StoppedSheet.Page)
     }
 
-    private func openSheet() {
+    private var front: Front {
+        if let page = stoppedSheet.page { return .stopped(page) }
+        // After "Later", the app can still write the text behind the keys.
+        return status.isInProgress && client?.stopped == nil ? .listening : .nothing
+    }
+
+    private var isSheetOpen: Bool { sheet != nil || stoppedView != nil }
+
+    private func updateSheet() {
+        switch front {
+        case .nothing:
+            guard let old: UIView = sheet ?? stoppedView else { break }
+            forgetSheets()
+            endHold()
+            bringKeysBack(from: old)
+        case .listening: openSheet()
+        case .stopped(let page): openStoppedSheet(page)
+        }
+        // Nobody looks for new copies behind it.
+        clipboard?.isCovered = isSheetOpen
+    }
+
+    /// The next one is in front already, or the keys are.
+    private func forgetSheets(but front: UIView? = nil) {
+        if let sheet, sheet !== front {
+            self.sheet = nil
+            UserDefaults.standard.set(!sheet.hasWords, forKey: DefaultsKey.hadNoWords)
+        }
+        if let stoppedView, stoppedView !== front {
+            self.stoppedView = nil
+            insertedText = nil
+            stopAlarm()
+        }
+    }
+
+    /// The other sheet, or the keys, make room for a sheet.
+    private func bringUp(sheet front: UIView, from old: UIView?, firstElement: UIView) {
         closeTest()
         closeEmoji()
         closeClipboard()
         grid?.stopWaiting()
         holdRow.close()
-        let sheet = ListeningSheetView(
-            globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText) : nil,
-            hasWords: !UserDefaults.standard.bool(forKey: DefaultsKey.hadNoWords))
-        sheet.onTouchDown = { [weak self] in self?.haptics.press($0) }
-        sheet.onCancel = { [weak self] in self?.cancel() }
-        sheet.onDone = { [weak self] in self?.tapMic() }
-        sheet.use(metrics)
-        self.sheet = sheet
-        updateHoldHint()
-        place(sheet, below: view.topAnchor)
+        place(front, below: view.topAnchor)
         view.layoutIfNeeded()
-        change(to: sheet) { [weak self] in
-            // The user may have closed it again already.
-            guard let self, self.sheet === sheet else { return }
-            grid?.removeFromSuperview()
-            grid = nil
-            // A finger that holds the microphone button needs it to stay. It cannot be seen any more.
-            topBar.isHidden = hold == nil
+        if let old {
+            replace(old, with: front)
+        } else {
+            change(to: front) { [weak self] in self?.removeKeys() }
         }
         if isOnScreen {
             // The sheet has no content yet. VoiceOver looks for the button after this change.
-            Task { UIAccessibility.post(notification: .screenChanged, argument: sheet.firstElement) }
+            Task { UIAccessibility.post(notification: .screenChanged, argument: firstElement) }
         }
     }
 
-    private func dismissSheet() {
-        guard let sheet else { return }
-        self.sheet = nil
-        UserDefaults.standard.set(!sheet.hasWords, forKey: DefaultsKey.hadNoWords)
-        endHold()
-        bringKeysBack(from: sheet)
+    /// Behind a sheet, the keys need no memory. The user may have closed it again already.
+    private func removeKeys() {
+        guard isSheetOpen else { return }
+        grid?.removeFromSuperview()
+        grid = nil
+        // A finger that holds the microphone button needs it to stay. It cannot be seen any more.
+        topBar.isHidden = hold == nil
+    }
+
+    private func openStoppedSheet(_ page: StoppedSheet.Page) {
+        guard stoppedView == nil else { return }
+        let stoppedView = StoppedSheetView(
+            globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText) : nil,
+            appName: identity?.displayName ?? "")
+        stoppedView.onLanding = { [weak self] in
+            self?.stopAlarm()
+            return self?.stoppedSheet.accepts(now: .now) ?? false
+        }
+        stoppedView.onTouchDown = { [weak self] in self?.haptics.press($0) }
+        stoppedView.onTap = { [weak self] in self?.tapStopped($0) }
+        show(page, in: stoppedView)
+        self.stoppedView = stoppedView
+        bringUp(sheet: stoppedView, from: sheet, firstElement: stoppedView.firstElement)
+        forgetSheets(but: stoppedView)
+    }
+
+    private func show(_ page: StoppedSheet.Page, in stoppedView: StoppedSheetView) {
+        let words =
+            switch page.words {
+            case .heard: client?.words
+            case .waitingText: client?.waitingText
+            case .insertedText: insertedText
+            }
+        let before = stoppedView.spoken
+        stoppedView.show(page, words: words, animated: animatesChanges)
+        if isOnScreen, let spoken = stoppedView.spoken, spoken != before { announce(spoken, isUrgent: true) }
+    }
+
+    private func openSheet() {
+        guard sheet == nil else { return }
+        let sheet = ListeningSheetView(
+            globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText) : nil,
+            hasWords: !UserDefaults.standard.bool(forKey: DefaultsKey.hadNoWords))
+        sheet.acceptsTouch = { [weak self] in self?.stoppedSheet.accepts(now: .now) ?? false }
+        sheet.onTouchDown = { [weak self] in self?.haptics.press($0) }
+        // A finger can land before the dictation stops by itself, and lift after that. What it meant is not here any more.
+        sheet.onCancel = { [weak self] in if self?.sheet != nil { self?.cancel() } }
+        sheet.onDone = { [weak self] in if self?.sheet != nil { self?.tapMic() } }
+        sheet.use(metrics)
+        self.sheet = sheet
+        updateHoldHint()
+        bringUp(sheet: sheet, from: stoppedView, firstElement: sheet.firstElement)
+        forgetSheets(but: sheet)
     }
 
     private func openEmoji() {
-        guard emojiPanel == nil else { return }
+        // A finger can still lift from a key that fades out below a sheet.
+        guard emojiPanel == nil, !isSheetOpen else { return }
         grid?.stopWaiting()
         let panel = EmojiPanelView(
             memory: EmojiMemory(data: UserDefaults.standard.data(forKey: DefaultsKey.emoji)),
@@ -753,6 +898,24 @@ final class KeyboardViewController: UIInputViewController {
         Motion.ease(0.16) { self.setAway(true, for: front) }
     }
 
+    /// One sheet takes the place of the other. The keys stay away.
+    private func replace(_ old: UIView, with new: UIView) {
+        old.isUserInteractionEnabled = false
+        old.accessibilityElementsHidden = true
+        guard animatesChanges else { return old.removeFromSuperview() }
+        if let old = old as? ListeningSheetView, let new = new as? StoppedSheetView {
+            new.takeOver(from: old)
+        } else {
+            new.alpha = 0
+            Motion.ease(0.26) { new.alpha = 1 }
+        }
+        Motion.ease(0.16) {
+            old.alpha = 0
+        } completion: {
+            old.removeFromSuperview()
+        }
+    }
+
     /// The same way back.
     private func changeBack(from front: UIView) {
         guard animatesChanges else {
@@ -764,6 +927,9 @@ final class KeyboardViewController: UIInputViewController {
             // The words leave in front of the keys.
             view.bringSubviewToFront(sheet)
             sheet.leave { sheet.removeFromSuperview() }
+        } else if let stoppedView = front as? StoppedSheetView {
+            view.bringSubviewToFront(stoppedView)
+            stoppedView.leave { stoppedView.removeFromSuperview() }
         } else {
             Motion.stepBack(front).addCompletion { _ in front.removeFromSuperview() }
         }
@@ -775,7 +941,7 @@ final class KeyboardViewController: UIInputViewController {
         topBar.alpha = isAway ? 0 : 1
         grid?.alpha = isAway ? 0 : 1
         grid?.transform = isAway && !Motion.isReduced ? .init(scaleX: 0.965, y: 0.965) : .identity
-        surface.setEven(isAway && front is ListeningSheetView)
+        surface.setEven(isAway && (front is ListeningSheetView || front is StoppedSheetView))
     }
 
     /// Behind an open Row, the keys and the bar above them are half as strong. So are the emoji.
@@ -835,7 +1001,10 @@ final class KeyboardViewController: UIInputViewController {
         globe.configuration?.baseForegroundColor = color
         globe.accessibilityLabel = String(localized: "Next keyboard")
         globe.accessibilityIdentifier = "globe-key"
-        globe.onTouchDown { [weak self] in self?.haptics.press(.functionKey) }
+        globe.onTouchDown { [weak self] in
+            self?.stopAlarm()
+            self?.haptics.press(.functionKey)
+        }
         globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
         return globe
     }
@@ -896,47 +1065,65 @@ final class KeyboardViewController: UIInputViewController {
 
     private func updateStatus() {
         let previous = status
-        if let client { status = .dictation(client.state) }
+        let wasListening = sheet != nil
+        if let client {
+            status = .dictation(client.state)
+            if stoppedSheet.follow(client.state, client.stopped, now: .now) { startAlarm() }
+        } else {
+            stoppedSheet = StoppedSheet()
+        }
         updateTicker()
         followNotice()
         updateSheet()
         let message = message
         sheet?.show(sheetContent, words: client?.words, title: message.title, animated: animatesChanges)
+        if let page = stoppedSheet.page, let stoppedView { show(page, in: stoppedView) }
         topBar.show(
             status, isLive: client?.isSessionLive(now: .now) ?? false,
             holdsDictation: client?.holdsDictation ?? false, message: message)
         topBar.show(middle(for: message), animated: animatesChanges)
         // During a dictation, the sheet is in front of them.
-        if !status.isInProgress { updateWords() }
+        if !isSheetOpen { updateWords() }
 
+        guard isOnScreen else { return }
+        if stoppedSheet.page != nil {
+            // The app died after the check mark. Nobody speaks any more, so once is enough.
+            if wasListening, animatesChanges, alarm == nil { haptics.play(.failed) }
+            return
+        }
         // The elapsed time changes ten times a second. Only a new step is worth saying.
-        guard previous != status, isOnScreen else { return }
-        // A recording that waits is no news when the keyboard opens, but it is when a dictation ends like that.
-        let hasJustStopped = status.state == .soundWaiting && previous.isInProgress
-        if status.isFailure || hasJustStopped { haptics.play(.failed) }
-        announce()
+        guard previous != status else { return }
+        if status.isFailure { haptics.play(.failed) }
+        // Of a dictation that the user has put aside, only the text is news.
+        let isTextWaiting = if case .dictation(.resultWaiting) = status { true } else { false }
+        if client?.stopped == nil || isTextWaiting { announce() }
     }
 
     private var sheetContent: ListeningSheetView.Content {
         switch status {
-        case .dictation(.recording(let start)): .listening(elapsed: Date.now.timeIntervalSince(start))
+        case .dictation(.recording):
+            .listening(elapsed: client?.elapsed(at: .now) ?? 0, isQuiet: client?.isQuiet ?? false)
         case .dictation(.transcribing): .transcribing
         default: .starting
         }
     }
 
     private func middle(for message: KeyboardStatus.Message) -> TopBar.Middle? {
-        guard !status.isInProgress else { return nil }
+        guard !isSheetOpen else { return nil }
         if notice.reason != nil {
             return .notice(
                 message.title, spoken: message.spoken, tone: message.tone,
                 opensApp: message.page != nil && canOpenApp)
         }
         if !lastInsertion.isEmpty { return .undo }
-        if case .dictation(.resultWaiting(let mayBeInserted)) = status {
-            return .insertLast(mayBeInserted: mayBeInserted)
+        switch client?.stopped?.barLine {
+        case .writing: return .writing
+        case .recordingSaved: return .recordingWaits(isSaved: true)
+        case .getText: return .recordingWaits(isSaved: false)
+        case .insert, nil: break
         }
-        return status.state == .soundWaiting ? .getText : nil
+        guard case .dictation(.resultWaiting(let mayBeInserted)) = status else { return nil }
+        return .insertLast(mayBeInserted: mayBeInserted)
     }
 
     // MARK: Messages
@@ -944,7 +1131,8 @@ final class KeyboardViewController: UIInputViewController {
     /// Each message goes away by itself.
     private func followNotice() {
         let previous = notice
-        notice.follow(status.state, now: .now)
+        // What the sheet says, no message has to say again afterwards.
+        notice.follow(stoppedSheet.page == nil ? status.state : nil, now: .now)
         startNoticeExpiry(since: previous)
     }
 
@@ -976,19 +1164,21 @@ final class KeyboardViewController: UIInputViewController {
         case .explanation, .failure, nil:
             status.message(
                 appName: identity?.displayName ?? "",
-                canOpenApp: EzraFeatureFlags.coldHandoffEnabled && !isOpeningRefused,
-                isExplanation: notice.reason == .explanation)
+                canOpenApp: EzraFeatureFlags.coldHandoffEnabled && !isOpeningRefused)
         }
     }
 
     private func announce() {
         // Otherwise the change from the sheet to the keys would cut a failure off.
-        let isUrgent = notice.reason != nil || status.state == .soundWaiting
+        announce(message.spoken, isUrgent: notice.reason != nil)
+    }
+
+    private func announce(_ text: String, isUrgent: Bool) {
         let priority = isUrgent ? UIAccessibilityPriority.high : .default
         UIAccessibility.post(
             notification: .announcement,
             argument: NSAttributedString(
-                string: message.spoken, attributes: [.accessibilitySpeechAnnouncementPriority: priority]))
+                string: text, attributes: [.accessibilitySpeechAnnouncementPriority: priority]))
     }
 }
 
@@ -996,7 +1186,7 @@ final class KeyboardViewController: UIInputViewController {
 
 extension KeyboardViewController {
     private func openClipboard() {
-        guard clipboardView == nil, emojiPanel == nil, testView == nil, sheet == nil else { return }
+        guard clipboardView == nil, emojiPanel == nil, testView == nil, !isSheetOpen else { return }
         // The panel covers the message. Undo stays, because nothing was typed.
         dismissNotice()
         grid?.stopWaiting()
@@ -1049,7 +1239,7 @@ extension KeyboardViewController {
     /// A copy has joined the history by itself, and the user has to see that. In an open panel, the new card is the sign.
     private func copyJoined() {
         guard isOnScreen else { return }
-        if clipboardView == nil { topBar.showJoin(isCovered: sheet != nil || emojiPanel != nil) }
+        if clipboardView == nil { topBar.showJoin(isCovered: isSheetOpen || emojiPanel != nil) }
         // VoiceOver reads the panel anyway while it opens.
         guard clipboard?.isOpening != true else { return }
         UIAccessibility.post(
