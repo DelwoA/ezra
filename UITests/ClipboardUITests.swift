@@ -155,7 +155,7 @@ final class ClipboardUITests: KeyboardTestCase {
     }
 
     /// The field is empty again, and the panel is open with this word on its first card.
-    private func openClipboard(afterCopying word: String..., in field: XCUIElement) {
+    private func copyAndOpenClipboard(_ word: String..., in field: XCUIElement) {
         copy(word, in: field)
         openClipboard()
         waitForCard(word.joined())
@@ -214,7 +214,7 @@ final class ClipboardUITests: KeyboardTestCase {
         func testDeleteAllAsksFirstAndNothingComesBack() throws {
             startWithAnEmptyHistory()
             let field = openSampleField()
-            openClipboard(afterCopying: "p", "l", "u", "m", in: field)
+            copyAndOpenClipboard("p", "l", "u", "m", in: field)
             assertFingersFit("clipboard-erase", "shortcuts")
             app.buttons["clipboard-erase"].tap()
             let keep = app.buttons["clipboard-erase-keep"]
@@ -244,9 +244,9 @@ final class ClipboardUITests: KeyboardTestCase {
         func testAPinnedCardIsInFrontAndSurvivesDeleteAll() {
             startWithAnEmptyHistory()
             let field = openSampleField()
-            openClipboard(afterCopying: "f", "i", "r", in: field)
+            copyAndOpenClipboard("f", "i", "r", in: field)
             closeClipboard()
-            openClipboard(afterCopying: "e", "l", "m", in: field)
+            copyAndOpenClipboard("e", "l", "m", in: field)
             waitForCard("fir", at: 1)
 
             hold(card(1))
@@ -284,7 +284,7 @@ final class ClipboardUITests: KeyboardTestCase {
         func testASlideFromAHeldCardDeletesIt() {
             startWithAnEmptyHistory()
             let field = openSampleField()
-            openClipboard(afterCopying: "a", "s", "h", in: field)
+            copyAndOpenClipboard("a", "s", "h", in: field)
             card(0).tap()
             waitForValue("ash", of: field)
             // Before the Row opens: it is modal, so the cards may not be found behind it.
@@ -312,9 +312,9 @@ final class ClipboardUITests: KeyboardTestCase {
             choose(layout: "list")
             screenshot("page-clipboard-list")
             let field = openSampleField()
-            openClipboard(afterCopying: "f", "i", "r", in: field)
+            copyAndOpenClipboard("f", "i", "r", in: field)
             closeClipboard()
-            openClipboard(afterCopying: "e", "l", "m", in: field)
+            copyAndOpenClipboard("e", "l", "m", in: field)
             waitForCard("fir", at: 1)
             let (first, second) = (card(0).frame, card(1).frame)
             XCTAssertGreaterThan(first.width, app.frame.width * 0.9)
@@ -413,7 +413,7 @@ final class ClipboardUITests: KeyboardTestCase {
         try setHistory(isOn: true)
         let field = openSampleField()
         assertFingersFit("clipboard", "mic-button")
-        openClipboard(afterCopying: "w", "o", "n", "d", "e", "r", in: field)
+        copyAndOpenClipboard("w", "o", "n", "d", "e", "r", in: field)
         screenshotOfCards("clipboard")
         card(0).tap()
         waitForValue("wonder", of: field)
@@ -445,7 +445,7 @@ final class ClipboardUITests: KeyboardTestCase {
     func testANewCopyIsOfferedOrAddedWhileThePanelIsOpen() throws {
         try setHistory(isOn: true)
         let field = openSampleField()
-        openClipboard(afterCopying: "m", "a", "p", "l", "e", in: field)
+        copyAndOpenClipboard("m", "a", "p", "l", "e", in: field)
         card(0).tap()
         waitForValue("maple", of: field)
         type("delete")
@@ -487,7 +487,7 @@ final class ClipboardUITests: KeyboardTestCase {
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
         try setHistory(isOn: true)
         let field = openSampleField()
-        openClipboard(afterCopying: "c", "e", "d", "a", "r", in: field)
+        copyAndOpenClipboard("c", "e", "d", "a", "r", in: field)
         XCUIDevice.shared.orientation = .landscapeLeft
         waitUntilHittable(card(0), "the cards are still there")
         XCTAssertLessThanOrEqual(card(0).frame.maxY, key("letters").frame.minY)
