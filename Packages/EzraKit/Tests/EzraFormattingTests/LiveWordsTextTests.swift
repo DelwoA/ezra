@@ -52,6 +52,11 @@ import Testing
         #expect(changed("1 2 3 4 5 6 7 8 9 end", "a b c d e f g h i end").isEmpty)
     }
 
+    /// Catches a correction that loses its mark because the same draft also brings many new words at the end.
+    @Test func newWordsAtTheEndDoNotCountAsCorrections() {
+        #expect(changed("one too three", "one two three 1 2 3 4 5 6 7 8 9") == ["two"])
+    }
+
     /// The ranges count as `NSString` does. Counted in characters, they would colour the wrong letters after an emoji, or
     /// end behind the text and with it the keyboard.
     @Test func rangesFitTextWithLineBreaksAndEmoji() {
@@ -164,6 +169,14 @@ import Testing
             #expect(window.first == 1)
         }
         #expect(window.show(lines(6), capacity: 4) == .slide)
+    }
+
+    /// Catches an empty last line after the app has forgotten the oldest words and all lines break anew.
+    @Test func aShorterTextThatReadsDifferentlyFillsThePanel() {
+        var window = LineWindow()
+        _ = window.show(lines(6), capacity: 4)
+        #expect(window.show((1...5).map { "other \($0)" }, capacity: 4) == .fade)
+        #expect(window.first == 1 && window.offset == 0)
     }
 
     /// Catches words that begin above the edge, where nobody sees them.
