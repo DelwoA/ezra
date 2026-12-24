@@ -23,6 +23,7 @@ public final class HostSession {
     ) {
         self.store = store
         self.post = post
+        try? store.excludeFromBackup()
         status =
             (try? store.readStatus())?.afterRelaunch(hostLaunchId: launchId, at: now)
             ?? StatusRecord(hostLaunchId: launchId, updatedAt: now, setup: .needsModel, canRecord: false)

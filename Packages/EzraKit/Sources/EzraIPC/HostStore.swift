@@ -8,10 +8,15 @@ public struct HostStore: Sendable {
         files = IPCFiles(root: directory)
     }
 
+    /// Makes the folder if needed. Call at launch.
+    public func excludeFromBackup() throws {
+        try files.excludeFromBackup()
+    }
+
     // MARK: Files the host owns
 
     public func writeStatus(_ status: StatusRecord) throws {
-        try files.write(status, to: files.status)
+        try files.write(status, to: files.status, through: files.unfinishedStatus)
     }
 
     /// The host reads its own status once at launch, to find work an earlier process left unfinished.
