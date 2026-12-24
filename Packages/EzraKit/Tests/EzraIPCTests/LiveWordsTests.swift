@@ -182,8 +182,9 @@ import Testing
         #expect(try files(containing: "waterfall") == ["status.json"], "until the app starts again")
     }
 
-    /// For 3.5 seconds the keyboard then believes that the recording still runs, each time it opens.
-    @Test(arguments: [5, 3_600, 259_200] as [TimeInterval], [false, true])
+    /// For 3.5 seconds the keyboard then believes that the recording still runs, each time it opens. After a
+    /// negative time, a clock that was set back, it believes so for longer.
+    @Test(arguments: [-3_600, 5, 3_600, 259_200] as [TimeInterval], [false, true])
     func aDeadDictationNeverShowsItsWordsAgain(after time: TimeInterval, inANewProcess isNew: Bool) {
         record()
         world.hideKeyboard()

@@ -279,7 +279,9 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 
 | What happens | What the next reader sees | Result |
 |---|---|---|
-| Notification lost | The files, on the next read. The keyboard also polls while a request is active. | No effect |
+| A signal to the keyboard is lost | The files, on the next read. The keyboard also polls while a request is active. | No effect |
+| The signal for a start is lost | No acknowledgement | The keyboard sends the request again as a handoff, see 5.3 |
+| The signal for the tick or X is lost | `finish` or `cancel` in `intent.json`, which the host reads only at the next signal that it changed, or at a handoff | The recording goes on until then, or until the 5-minute limit. After the tick, the text comes late. After X, nothing is shown or inserted, but with live words the host goes on writing them to `status.json` until the recording ends |
 | Host dies while recording or transcribing | No answer to a probe | Keyboard reports that Ezra stopped |
 | iOS pauses the host because the user went back early | No answer to a probe | The same report. If the user opens Ezra again, it finishes, and the text arrives |
 | Host starts again, also after a restart of the phone | Its own old request with a different `hostLaunchId` | Marked `failed(hostRestarted)`; its audio is deleted. The session is over. Damaged results and unfinished writes are deleted |
