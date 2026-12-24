@@ -84,6 +84,8 @@ struct CustomizeView: View {
                         }
                         .accessibilityIdentifier("language-model-test")
                     }
+                    NavigationLink("Live words test") { LiveWordsTestView(test: services.liveWordsTest) }
+                        .accessibilityIdentifier("live-words-test")
                 } header: {
                     Text("For testing")
                 } footer: {

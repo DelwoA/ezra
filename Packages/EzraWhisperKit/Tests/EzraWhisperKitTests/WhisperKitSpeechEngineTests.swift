@@ -48,6 +48,13 @@ struct RealModelTests {
         let last = try #require(transcript.segments.last)
         #expect(last.end > 0 && last.end <= audio.duration / .seconds(1) + 1)
 
+        // A draft of the first seconds is shorter, and leaves nothing behind that changes the final text.
+        let start = PCM16kMono(samples: Array(audio.samples.prefix(3 * PCM16kMono.sampleRate)))
+        let draft = try await engine.transcribe(start, options: .init(isDraft: true))
+        #expect(!draft.text.isEmpty && draft.text.count < transcript.text.count)
+        #expect(!draft.text.contains("<|"))
+        #expect(try await engine.transcribe(audio, options: .init()) == transcript)
+
         // Cancelling must stop the work, not only hide its result.
         let work = Task { try await engine.transcribe(audio, options: .init()) }
         work.cancel()

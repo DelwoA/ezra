@@ -14,6 +14,20 @@ public struct ProcessMemory: Equatable, Sendable {
     }
 
     public static var current: ProcessMemory {
+        #if os(iOS) && !targetEnvironment(simulator)
+            let left = UInt64(os_proc_available_memory())
+        #else
+            let left: UInt64 = 0
+        #endif
+        return ProcessMemory(used: info?.phys_footprint, left: left)
+    }
+
+    /// The most that this process has used at any moment since it started. Nil if iOS does not say.
+    public static var highest: UInt64? {
+        info.map { UInt64(max($0.ledger_phys_footprint_peak, 0)) }
+    }
+
+    private static var info: task_vm_info_data_t? {
         var info = task_vm_info_data_t()
         let size = MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size
         var count = mach_msg_type_number_t(size)
@@ -22,12 +36,7 @@ public struct ProcessMemory: Equatable, Sendable {
                 task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
             }
         }
-        #if os(iOS) && !targetEnvironment(simulator)
-            let left = UInt64(os_proc_available_memory())
-        #else
-            let left: UInt64 = 0
-        #endif
-        return ProcessMemory(used: status == KERN_SUCCESS ? info.phys_footprint : nil, left: left)
+        return status == KERN_SUCCESS ? info : nil
     }
 
     /// Such as "20.0 MB used, 40.0 MB left".
