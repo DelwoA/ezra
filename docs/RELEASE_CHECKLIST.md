@@ -52,20 +52,25 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 **Real microphone**
 
 - [ ] Dictations of 5, 30 and 120 seconds, in a quiet and in a loud room. No words are lost where chunks meet.
-- [ ] While you dictate behind another app, try each of these: a phone call that you accept, one that you decline, Siri, another app that records, and a headset that connects and one that goes away. What you said before is inserted with "Recording stopped early", or it is there as "Insert" when you come back. If the text only comes after you open Ezra, iOS did not let the model run without the microphone: write that into `docs/device-runs/`, because it decides what is built next.
+- [ ] While you dictate behind another app, try each of these: a phone call that you accept, one that you decline, Siri, another app that records, and a headset that connects and one that goes away. The keyboard says "Recording stopped" with three error haptics, and then "Text inserted", or the text is there as "Insert" when you come back. If the text only comes after you open Ezra, iOS did not let the model run without the microphone: write that into `docs/device-runs/`, because it decides what is built next.
 - [ ] With calls shown as a banner (Incoming Calls, in the settings of the Phone app), one that rings and is declined does not end the dictation. With calls on the full screen, it does.
 - [ ] With calls shown as a banner and a session on, but no dictation running, the iPhone still rings or vibrates for a call. If it stays silent, Ezra must ask iOS to leave the microphone alone only while a dictation records.
 - [ ] After a call of more than 10 minutes, the keyboard offers the text and does not insert it by itself. In another field it offers it after a short call too.
-- [ ] A muted headset does not end a dictation, and neither does a minute without a word in a quiet room.
-- [ ] In the live words test, the longest gap between two pieces of sound stays under 1 second over ten dictations, also on a warm iPhone. The app ends a dictation at 3 seconds.
+- [ ] A muted headset does not end a dictation. The keyboard says after about 4.5 seconds that the recording stopped, and listens again once the headset is not muted. A minute without a word in a quiet room does nothing of that.
+- [ ] In the live words test, the longest gap between two pieces of sound stays under 1 second over ten dictations, also on a warm iPhone. The app ends a dictation at 3 seconds. The keyboard raises its alarm at 1.5 seconds, so a gap of more than 1 second means that this time has to change.
+- [ ] Ten dictations of two minutes, behind other apps and with a warm iPhone: "Recording stopped" never comes by itself.
 - [ ] Music in another app goes on during a session.
 
 **Ezra is closed in the middle of a dictation**
 
-- [ ] Speak for a minute behind another app, and end Ezra from Xcode. The keyboard shows "Get the text" after at most 3.5 seconds, with the error haptic. A tap opens Ezra, the page shows the progress, and all of the minute arrives once, up to the last word. Note the time from the tap to the text, and then the same for 5 minutes.
+- [ ] Speak for a minute behind another app, and end Ezra from Xcode. Within 2 seconds the iPhone buzzes three times, also while another app records, and the keyboard says "Recording stopped" and how long the recording is. The first touch ends the buzzing, and with haptics switched off there is none. "Get the text" opens Ezra, the page shows the progress, and all of the minute arrives once, up to the last word. Note the time from the tap to the text, and then the same for 5 minutes.
+- [ ] The sheet looks like its [description](UX_AND_QOL.md#when-a-dictation-stops-by-itself) in dark and light, on its side, on the narrowest iPhone and at the largest text size. The X becomes the bin and the check mark the main button without a jump.
+- [ ] Later, then "Recording saved" in the bar, Throw away, and two quick taps in that place: the recording is still there.
+- [ ] VoiceOver says at once that the recording stopped and how long it is, and reads every button.
+- [ ] With the handoff refused by iOS, the sheet says "Open Ezra, and it writes the text", and Later is the wide button.
 - [ ] The same after a swipe in the app switcher, and with the camera or a large game that takes the memory.
-- [ ] Tap the microphone instead of "Get the text". It gets the text too, and starts no new dictation.
-- [ ] With a text that waits after that, open another chat and tap the microphone. Nothing is typed, and the keyboard says that the last text still waits. The next tap starts a dictation.
+- [ ] After Later, tap the microphone. The sheet says "Not recording yet", and no new dictation starts.
+- [ ] With a text that waits after that, open another chat and tap the microphone. Nothing is typed, and the sheet says that the last text is still waiting. Insert types it, and only Throw away and its question make room for a new dictation.
 - [ ] End Ezra, and open it by its icon. The home page shows the progress, and then that the text waits. The orange dot does not come on. The keyboard offers the text.
 - [ ] End Ezra while it writes the text. It does not start by itself again, and "Get the text" on the home page works.
 - [ ] Lock the iPhone during a dictation, end Ezra, and unlock it after a minute. The recording is still there. Restart the iPhone with a saved recording: it is there after the first unlock.
