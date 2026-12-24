@@ -115,6 +115,9 @@ final class KeyboardViewController: UIInputViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         isOnScreen = true
+        // iOS then leaves out its own microphone key, where it would show a second one. It hears this only while the
+        // keyboard is connected to the field.
+        hasDictationKey = true
         updateReturnKey()
         connect()
         client?.appear(now: .now)
