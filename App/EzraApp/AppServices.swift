@@ -41,6 +41,12 @@ final class AppServices {
             forSecurityApplicationGroupIdentifier: identity.appGroupID)
         glossary = GlossaryLibrary(
             store: GlossaryStore(url: (shared ?? support).appending(path: "glossary.json")))
+        if let bundleID = Bundle.main.bundleIdentifier {
+            PreparedModels(
+                caches: .cachesDirectory, bundleID: bundleID,
+                record: support.appending(path: "PreparedModels/installation.txt")
+            ).removeThoseOfOldInstallations()
+        }
         let storage = try ModelStorage(root: support.appending(path: "Models"))
         let loadGuard = try ModelLoadGuard(
             directory: support.appending(path: ModelLoadGuard.Folder.speech.rawValue),
