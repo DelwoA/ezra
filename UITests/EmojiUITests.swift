@@ -3,7 +3,7 @@ import XCTest
 /// The emoji in place of the keys. They work without Full Access, like all typing.
 ///
 /// The tests also run on an iPhone that somebody uses. So they do not count on an empty first row or on yellow hands,
-/// and change nothing in Settings.
+/// change nothing in Settings, and put back the skin tone they change. What they type does stay in the first row.
 @MainActor
 final class EmojiUITests: KeyboardTestCase {
     override func setUp() async throws {
@@ -97,8 +97,9 @@ final class EmojiUITests: KeyboardTestCase {
 
         group("smileys").tap()
         XCTAssertTrue(emoji("😀").waitForExistence(timeout: 5))
-        let list = emoji("😀").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .withOffset(CGVector(dx: 80, dy: 90))
+        // The first emoji leaves the screen on the way, so the finger starts at a place and not at an emoji.
+        let first = emoji("😀").frame
+        let list = point(first.midX + 80, first.midY + 90)
         for _ in 0..<15 where !group("people").isSelected {
             list.press(forDuration: 0.05, thenDragTo: list.withOffset(CGVector(dx: 0, dy: -110)))
         }
@@ -114,6 +115,7 @@ final class EmojiUITests: KeyboardTestCase {
         group("people").tap()
         let hand = emoji("🖖")
         XCTAssertTrue(hand.waitForExistence(timeout: 5))
+        let before = hand.label
         var typed = "a"
 
         // What a tap types is above the finger, with two others on its left. The first of those is yellow, unless the
@@ -139,14 +141,23 @@ final class EmojiUITests: KeyboardTestCase {
         XCTAssertTrue(hand.waitForExistence(timeout: 5))
         XCTAssertEqual(hand.label, "🖖🏽")
         slide(hand, by: -2)
-        waitForValue(typed + "🖖", of: field)
+        typed += "🖖"
+        waitForValue(typed, of: field)
         XCTAssertEqual(hand.label, "🖖", "yellow is a choice too")
+
+        // The tone that somebody had chosen. Around yellow, the others are in the order of Unicode.
+        let places: [String: CGFloat] = ["🖖🏻": -2, "🖖🏼": -1, "🖖🏽": 1, "🖖🏾": 2, "🖖🏿": 3]
+        if let place = places[before] {
+            slide(hand, by: place)
+            typed += before
+            waitForValue(typed, of: field)
+        }
 
         // An emoji without tones is typed when the finger lifts, however long that takes.
         group("food").tap()
         XCTAssertTrue(emoji("🍇").waitForExistence(timeout: 5))
         emoji("🍇").press(forDuration: Self.hold)
-        waitForValue(typed + "🖖🍇", of: field)
+        waitForValue(typed + "🍇", of: field)
     }
 
     /// Holds an emoji, slides by this many places in the bar above it, and lets go.
