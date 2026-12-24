@@ -27,6 +27,7 @@ final class AppSettings {
         static let hapticStrength = "hapticStrength"
         static let appearance = "appearance"
         static let showsKeyboardTest = "showsKeyboardTest"
+        static let splitsKeys = "splitsKeys"
         static let languageModelReport = "languageModelReport"
         static let clipboard = "clipboard"
         /// Written by earlier builds, and read by nobody now.
@@ -64,6 +65,8 @@ final class AppSettings {
     var showsKeyboardTest: Bool {
         didSet { defaults.set(showsKeyboardTest, forKey: Key.showsKeyboardTest) }
     }
+    /// Whether the keyboard has its keys in two halves while the phone is on its side.
+    var splitsKeys: Bool { didSet { defaults.set(splitsKeys, forKey: Key.splitsKeys) } }
     /// What the language model test found last. It holds no dictated text.
     var languageModelReport: String? {
         didSet { defaults.set(languageModelReport, forKey: Key.languageModelReport) }
@@ -87,7 +90,7 @@ final class AppSettings {
     var keyboardOptions: KeyboardOptions {
         KeyboardOptions(
             hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength,
-            showsKeyboardTest: showsKeyboardTest, clipboard: clipboard)
+            showsKeyboardTest: showsKeyboardTest, splitsKeys: splitsKeys, clipboard: clipboard)
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -100,6 +103,7 @@ final class AppSettings {
         hapticStrength = Self.choice(Key.hapticStrength, in: defaults) ?? .standard
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
         showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
+        splitsKeys = Self.isOn(Key.splitsKeys, in: defaults)
         languageModelReport = defaults.string(forKey: Key.languageModelReport)
         clipboard = Self.clipboard(in: defaults)
     }
@@ -114,6 +118,7 @@ final class AppSettings {
         hapticStrength = Self.choice(Key.hapticStrength, in: defaults) ?? .standard
         appearance = Self.choice(Key.appearance, in: defaults) ?? .dark
         showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
+        splitsKeys = Self.isOn(Key.splitsKeys, in: defaults)
         languageModelReport = defaults.string(forKey: Key.languageModelReport)
         clipboard = Self.clipboard(in: defaults)
     }

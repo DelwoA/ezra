@@ -52,6 +52,9 @@ public final class DictationClient {
     public private(set) var hapticStrength = KeyboardOptions.HapticStrength.standard
     /// Whether the user switched the hidden test on in the app.
     public private(set) var showsKeyboardTest = false
+    /// Whether the keys stand in two halves while the phone is on its side. Nil while there is no status to read, which
+    /// is no choice: the keyboard then stays as it is.
+    public private(set) var splitsKeys: Bool?
     /// What the app last said about the clipboard history, for `ClipboardClient`. Nil if it has not said anything.
     public private(set) var clipboard: ClipboardOptions?
 
@@ -107,6 +110,7 @@ public final class DictationClient {
         hapticsEnabled = status?.hapticsEnabled ?? true
         hapticStrength = status?.hapticStrength ?? .standard
         showsKeyboardTest = status?.showsKeyboardTest ?? false
+        splitsKeys = status.map { $0.splitsKeys ?? true }
         clipboard = status?.clipboard
 
         try insertIfSafe(field: field, now: now, insert: insert)

@@ -28,6 +28,18 @@ struct CustomizeView: View {
                 }
                 .themedRows()
 
+                Section("Keyboard") {
+                    Toggle(isOn: $settings.splitsKeys) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Split keys when the phone is on its side")
+                            Text("A gap in the middle brings the keys closer to your thumbs.")
+                                .font(.footnote).foregroundStyle(EzraTheme.muted)
+                        }
+                    }
+                    .accessibilityIdentifier("split-keys")
+                }
+                .themedRows()
+
                 Section {
                     Toggle("Keyboard and dictation haptics", isOn: $settings.hapticsEnabled.animation())
                         .accessibilityIdentifier("haptics")
