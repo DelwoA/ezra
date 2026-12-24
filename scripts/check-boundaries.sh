@@ -112,5 +112,10 @@ found=$(swift_files Widgets/Shared | matches '(let|var)[[:space:]]+[A-Za-z_]+:[[
 found=$(swift_files Keyboard Design | matches 'overrideUserInterfaceStyle|traitOverrides' || true)
 [ -z "$found" ] || report "the keyboard must follow the app in front in light and dark" "$found"
 
+# 11. iOS hands over names and text replacements on a thread of its own. A closure from the keyboard's code belongs to
+# the main thread, and Swift ends the process when it runs elsewhere. The compiler does not see this.
+found=$(swift_files Keyboard | matches 'requestSupplementaryLexicon[[:space:]]*(\{|\([^)])' || true)
+[ -z "$found" ] || report "await requestSupplementaryLexicon() instead of passing a closure" "$found"
+
 [ "$failed" = 0 ] || exit 1
 echo "Boundaries: ok"

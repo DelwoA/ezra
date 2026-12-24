@@ -102,7 +102,11 @@ final class KeyboardViewController: UIInputViewController {
         showKeys()
         updateStatus()
         updateMetrics()
-        requestSupplementaryLexicon { [weak self] in self?.words.use($0) }
+        // iOS answers on a thread of its own. A closure from here would end the process there, and this comes back.
+        Task { [weak self] in
+            guard let lexicon = await self?.requestSupplementaryLexicon() else { return }
+            self?.words.use(lexicon)
+        }
         registerForTraitChanges([UITraitVerticalSizeClass.self]) { (controller: KeyboardViewController, _) in
             controller.updateMetrics()
         }
