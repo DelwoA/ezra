@@ -49,14 +49,17 @@ import Testing
     /// Clear all that takes the new history too: its folder is made only once, so the history would stay off.
     @Test func clearAllSparesWhatBeginsMeanwhile() async throws {
         let world = await worldWithACopy()
-        let disk = TestDisk()
-        let (store, status, now) = (world.store, world.processes.keyboardStore, world.now)
-        disk.before(.move) {
-            guard let new = (try? status.readStatus())??.clipboard?.generation else { return }
-            try? store.make(new)
-            try? store.save("two", as: ClipboardName(time: now), in: new, now: now)
-        }
-        #expect(try world.change(isOn: true, disk))
+        let processes = world.processes
+        let isDone = try ClipboardHost(directory: world.directory).change(
+            isOn: true, after: world.published, now: world.now, save: { processes.options.clipboard = $0 },
+            publish: {
+                let isPublished = processes.publishOptions()
+                let new = try #require(world.published).generation
+                try world.store.make(new)
+                try world.store.save("two", as: ClipboardName(time: world.now), in: new, now: world.now)
+                return isPublished
+            })
+        #expect(isDone)
         #expect(world.textsOnDisk == ["two"])
         await world.followApp()
         #expect(await world.cards() == ["two"])
