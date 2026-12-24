@@ -149,7 +149,7 @@ struct PageWriter {
             PageContent(
                 art: .microphone, title: "Let \(name) hear you", body: "iOS asks for the microphone next.",
                 more:
-                    "Recordings are never saved or sent. iOS shows an orange dot while the microphone is on.",
+                    "The recording stays on this iPhone and is deleted once its text is ready. iOS shows an orange dot while the microphone is on.",
                 main: .init(title: "Continue") { Task { await services.requestMicrophone() } })
         case .denied:
             PageContent(

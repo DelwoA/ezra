@@ -18,6 +18,9 @@ public struct SetupFlow: Equatable, Sendable {
     /// Nil once the user is through. The app then shows its home page.
     public private(set) var page: SetupPage?
     public private(set) var isGoingBack = false
+    /// Nobody has used the app before. False for somebody who has updated it, in the middle of the introduction or after
+    /// it, or who set it up before there was one.
+    public let isFirstLaunch: Bool
 
     /// - Parameter saved: what `saved` was when the app last ran, or nil on the first launch with this flow.
     public init(saved: String?, facts: SetupFacts) {
@@ -27,6 +30,7 @@ public struct SetupFlow: Equatable, Sendable {
         // Another version of the app may have saved a page that this one does not have.
         case let saved?: page = SetupPage(rawValue: saved) ?? Self.next(after: .welcome, facts)
         }
+        isFirstLaunch = saved == nil && page != nil
         settle(facts)
     }
 

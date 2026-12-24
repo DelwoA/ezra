@@ -391,6 +391,9 @@
     "Free up %@ to download this." : {
 
     },
+    "From now on, %@ keeps the recording of a dictation in a protected file until its text is ready. If iOS closes the app in the middle, you can still get the text. The recording never leaves this iPhone, and after a day the app deletes it the next time it runs." : {
+
+    },
     "Full Access" : {
 
     },
@@ -830,12 +833,6 @@
     "Recommended" : {
 
     },
-    "Recordings are kept in memory only until they are transcribed." : {
-
-    },
-    "Recordings are never saved or sent. iOS shows an orange dot while the microphone is on." : {
-
-    },
     "Remove \"um\" and \"uh\"" : {
 
     },
@@ -1086,6 +1083,12 @@
     "The model is ready." : {
 
     },
+    "The recording stays on this iPhone and is deleted once its text is ready. If the app is closed before that, it is kept for one day at most." : {
+
+    },
+    "The recording stays on this iPhone and is deleted once its text is ready. iOS shows an orange dot while the microphone is on." : {
+
+    },
     "The recording stopped early. Return to your app to insert the text." : {
 
     },
@@ -1281,6 +1284,9 @@
 
     },
     "Your dictation goes on" : {
+
+    },
+    "Your dictations no longer get lost" : {
 
     },
     "Your last text is ready" : {

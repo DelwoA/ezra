@@ -48,6 +48,7 @@ struct HomeView: View {
                 state.padding(.top, 12).padding(.bottom, 22)
                 fix.padding(.bottom, 16)
                 SavedSoundCard(services: services).padding(.bottom, 16)
+                SavedSoundNotice(services: services).padding(.bottom, 16)
             }
             field.id("field")
             if !showsOnlyField {
