@@ -58,7 +58,7 @@ Copy this section into "Notes" in App Store Connect.
 | Guideline | Question a reviewer may ask | Answer in the app |
 |---|---|---|
 | 2.5.4 Background modes | Is audio in the background used as intended? | Recording that the user started, visible the whole time, with time limits. The guideline names audio playback and not recording, so the notes must explain this. |
-| 2.3.1 Accurate notes | Are new features described specifically, and none of them hidden? | The text above, which names live words and the keyboard test with their switches, the live words test and the language model test; generic notes are rejected |
+| 2.3.1 Accurate notes | Are new features described specifically, and none of them hidden? | The text above, which names live words, the clipboard history and the keyboard test with their switches, the live words test and the language model test; generic notes are rejected |
 | 2.5.14 Recording | Is there consent and a clear indication? | Permission text, orange indicator, Live Activity, waveform |
 | 2.5.14 Recording | Does the user agree to the clipboard history, and does he see it? | It is off until he turns it on, on a page that says what is kept. A copy is added when he opens the clipboard, and appears there as a card. Once he has allowed pasting for good in Settings, new copies also join by themselves, and the clipboard button is filled for a second when one does |
 | 4.4.1 Keyboards | Does it work without Full Access and without a network? | QWERTY does; dictation explains what it needs |
@@ -80,7 +80,7 @@ Copy this section into "Notes" in App Store Connect.
 
 | API category | App | Keyboard | Live Activity |
 |---|---|---|---|
-| User defaults | `CA92.1`: settings, see below | `CA92.1`: the last emoji and the chosen skin tones, and whether the listening sheet opens with room for words | Not used |
+| User defaults | `CA92.1`: settings, see below | `CA92.1`: the last emoji, the chosen skin tones, whether the listening sheet opens with room for words, and whether the keys are split | Not used |
 | Active keyboards | `3EC4.1`: whether our own keyboard is switched on, for the setup | Not used | Not used |
 | File timestamps | `C617.1`: our own files | `C617.1`: age of the level file | Not used |
 | Disk space | `E174.1`, `85F4.1`: check and show space before a download | Not used | Not used |
@@ -93,7 +93,7 @@ Copy this section into "Notes" in App Store Connect.
 The whole process is in the [release checklist](RELEASE_CHECKLIST.md). For these notes:
 
 - [ ] The numbers above match `SessionPolicy`, `SessionTimeout`, `WarmSource.preRoll` and `ResultRecord.longestLifetime`.
-- [ ] A physical iPhone has done all ten test steps with the build that is submitted.
+- [ ] A physical iPhone has done all the test steps with the build that is submitted.
 - [ ] On that iPhone, Stop in the Live Activity turned off the orange indicator, and the session worked with Live Activities off.
 - [ ] The build uses `coldHandoffEnabled` as these notes describe.
 - [ ] For the App Store: a maintainer decided whether the keyboard test, the language model test and the live words test stay. If one goes, its text above goes too.

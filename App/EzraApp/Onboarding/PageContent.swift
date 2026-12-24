@@ -110,7 +110,9 @@ struct PageWriter {
             PageContent(
                 art: .download, title: "Get the speech model", body: offer,
                 more: "This needs the internet once. After it, \(name) works in airplane mode.",
-                main: .init(title: "Download", run: get))
+                main: .init(title: "Download", run: get),
+                // Someone who deleted the model and only looks around must get past this page.
+                side: onboarding.flow?.isSecondLook == true ? next("Later") : nil)
         case .needsSpace(let bytes):
             PageContent(
                 art: .download, title: "Get the speech model", body: offer,

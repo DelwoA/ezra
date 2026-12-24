@@ -39,6 +39,17 @@ struct CustomizeView: View {
                 }
                 .themedRows()
 
+                Section("Keyboard") {
+                    Toggle(isOn: $settings.splitsKeys) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Split keys when the phone is on its side")
+                            Text("A gap in the middle brings the keys closer to your thumbs.")
+                                .font(.footnote).foregroundStyle(EzraTheme.muted)
+                        }
+                    }
+                    .accessibilityIdentifier("split-keys")
+                }
+                .themedRows()
                 Section { clipboard }.themedRows()
 
                 Section {
@@ -111,6 +122,8 @@ struct CustomizeView: View {
                 .themedRows()
 
                 Section("About") {
+                    Button("Show the introduction") { services.onboarding.startAgain() }
+                        .accessibilityIdentifier("introduction")
                     DisclosureGroup("Spoken commands") {
                         LabeledContent("\"new line\"", value: String(localized: "Line break"))
                         LabeledContent("\"new paragraph\"", value: String(localized: "Empty line"))

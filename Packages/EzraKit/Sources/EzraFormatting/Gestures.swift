@@ -6,6 +6,8 @@ public struct SpaceCursor: Equatable, Sendable {
     public static let delay: TimeInterval = 0.3
     static let pointsPerCharacter: CGFloat = 9
 
+    /// Whether the cursor has moved at all. It may be back where it was.
+    private(set) var hasMoved = false
     private let start: CGFloat
     private var moved = 0
 
@@ -18,6 +20,7 @@ public struct SpaceCursor: Equatable, Sendable {
     public mutating func move(to x: CGFloat) -> Int {
         let total = Int(((x - start) / Self.pointsPerCharacter).rounded(.towardZero))
         defer { moved = total }
+        if total != moved { hasMoved = true }
         return total - moved
     }
 }

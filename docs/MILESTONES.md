@@ -189,6 +189,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [x] Keyboard first: the keyboard opens with QWERTY and dictates on a listening sheet. The app has the pages Home, Models and Customize, and no recorder of its own.
 - [x] Hold to talk, the space bar as a trackpad, a swipe on delete for a word, and a full stop with two spaces.
 - [x] [Holding a key](UX_AND_QOL.md#holding-a-key): accents on letters and symbols on 123, in one bar above the finger.
+- [x] [Split keys](UX_AND_QOL.md#split-keys) with the phone on its side: two halves with a gap in the form of a V, and a switch in the app.
 - [x] Colours, haptic strength and shorter sessions as choices in the app.
 - [x] One set of dark and orange colours for the app, the keyboard and the Live Activity.
 - [x] A [look](UX_AND_QOL.md#look) for the keyboard that goes with iOS's own: one surface without a step to the grey around it, lit keys, a quiet bar, the buttons of the listening sheet near the thumbs, and movements that follow Reduce Motion.

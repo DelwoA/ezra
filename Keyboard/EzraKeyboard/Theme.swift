@@ -20,10 +20,10 @@ enum Theme {
         }
     }
 
-    /// What iOS draws around the keyboard. It shows through, so this is needed only where it cannot.
+    /// What iOS draws around the keyboard.
     static let strip = UIColor(Palette.strip)
-    /// The depth of the keyboard itself, over iOS's grey.
-    static let graphite = UIColor(Palette.graphite, opacity: 1, inLight: 0.31)
+    /// The depth of the keyboard itself.
+    static let graphite = UIColor(Palette.graphite)
 
     /// White keys on a light keyboard, as people know them.
     static let key = Fill(top: Palette.keyTop, bottom: Palette.keyBottom)
@@ -100,6 +100,8 @@ struct KeyboardMetrics: Equatable {
     /// beyond the edge, and the shadow of the bar has to end before it.
     let rowMargin: CGFloat
     let waveform: CGFloat
+    /// The keys in two halves, one for each thumb.
+    var isSplit = false
 
     static let upright = KeyboardMetrics(
         height: 264, topBar: 48, rowGap: 12, margin: 0, cornerRadius: 6, popupHeight: 52,
@@ -107,6 +109,9 @@ struct KeyboardMetrics: Equatable {
     static let onItsSide = KeyboardMetrics(
         height: 206, topBar: 44, rowGap: 8, margin: 3, cornerRadius: 5, popupHeight: 46,
         rowItem: CGSize(width: 42, height: 44), rowMargin: 20, waveform: 52)
+    static let split = KeyboardMetrics(
+        height: 206, topBar: 44, rowGap: 7, margin: 2, cornerRadius: 6, popupHeight: 46,
+        rowItem: CGSize(width: 42, height: 44), rowMargin: 20, waveform: 52, isSplit: true)
 }
 
 extension UIFont {

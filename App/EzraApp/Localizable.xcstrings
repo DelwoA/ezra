@@ -121,6 +121,9 @@
     "A file is damaged or incomplete. Download it again to repair the model." : {
 
     },
+    "A gap in the middle brings the keys closer to your thumbs." : {
+
+    },
     "About" : {
 
     },
@@ -866,6 +869,9 @@
     "Setup needed" : {
 
     },
+    "Show the introduction" : {
+
+    },
     "Show the keyboard test" : {
 
     },
@@ -894,6 +900,9 @@
 
     },
     "Speed and accuracy compare these models with each other." : {
+
+    },
+    "Split keys when the phone is on its side" : {
 
     },
     "Spoken commands" : {

@@ -125,6 +125,17 @@ final class Onboarding {
 
     func open(_ page: SetupPage) { flow?.open(page) }
 
+    /// For someone who is set up and wants to see the introduction again, or for the first time.
+    func startAgain() {
+        hasDictated = false
+        testKeyboard = .none
+        cameBackWithoutKeyboard = false
+        wantsKeyboard = false
+        flow?.startAgain()
+    }
+
+    func endSecondLook() { flow?.endSecondLook() }
+
     func settle(_ facts: SetupFacts) { flow?.settle(facts) }
 
     /// Call just before the Settings app opens.
