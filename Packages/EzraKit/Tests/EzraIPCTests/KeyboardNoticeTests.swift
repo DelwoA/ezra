@@ -77,4 +77,17 @@ import Testing
         notice.follow(.ready, now: start + 302)
         #expect(notice.reason == nil)
     }
+
+    // Bug: the app answers while the keyboard leaves the screen for it. The message is over before the user is back.
+    @Test mutating func whatArrivesDuringATripToTheAppWaitsForTheUser() {
+        notice.leaveForApp()
+        notice.follow(.failed(.modelMissing), now: start)
+        #expect(notice.expire(now: start + 60) == nil)
+        #expect(notice.reason == .failure)
+
+        notice.comeBack(now: start + 60)
+        notice.follow(.failed(.modelMissing), now: start + 60)
+        #expect(notice.expire(now: start + 63.9) == nil)
+        #expect(notice.expire(now: start + 64) == .failure)
+    }
 }

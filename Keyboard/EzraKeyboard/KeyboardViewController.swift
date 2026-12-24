@@ -42,6 +42,8 @@ final class KeyboardViewController: UIInputViewController {
     private var hold: MicHold?
     private var notice = KeyboardNotice()
     private var noticeExpiry: Task<Void, Never>?
+    /// Finds out whether the keyboard is still there after it has opened the app.
+    private var tripCheck: Task<Void, Never>?
     private var hostSignals: Task<Void, Never>?
     private var ticker: Timer?
     private var tickCount = 0
@@ -121,7 +123,12 @@ final class KeyboardViewController: UIInputViewController {
         updateReturnKey()
         connect()
         client?.appear(now: .now)
+        tripCheck?.cancel()
+        notice.comeBack(now: .now)
+        let hasWaited = notice.reason != nil
         refresh()
+        // It was announced while the app came to the front, if at all.
+        if hasWaited, notice.reason != nil { announce() }
         // After the settings have been read, and before the first finger lands.
         haptics.prepare()
         animatesChanges = true
@@ -137,7 +144,8 @@ final class KeyboardViewController: UIInputViewController {
         holdRow.close(animated: false)
         topBar.closeShortcuts()
         closeTest()
-        dismissNotice()
+        // On the way to the app, the user has not read it yet.
+        if !notice.isWaitingForUser { dismissNotice() }
         hostSignals?.cancel()
         hostSignals = nil
         updateTicker()
@@ -230,8 +238,11 @@ final class KeyboardViewController: UIInputViewController {
     private func open(_ link: HandoffLink) {
         // The app takes over. Lifting the finger must not end the recording it is about to start.
         endHold()
+        dismissNotice()
+        notice.leaveForApp()
+        tripCheck?.cancel()
         Task {
-            guard await !HostLauncher.open(link, from: self) else { return }
+            guard await !HostLauncher.open(link, from: self) else { return stayIfAppIsHere() }
             isOpeningRefused = true
             client?.handoffFailed(now: .now)
             updateShortcuts()
@@ -239,9 +250,22 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    /// In the app's own fields there is no trip: the keyboard stays, and a message has to leave as always.
+    private func stayIfAppIsHere() {
+        tripCheck?.cancel()
+        tripCheck = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, let self, isOnScreen, notice.isWaitingForUser else { return }
+            notice.comeBack(now: .now)
+            updateStatus()
+        }
+    }
+
     private func open(_ page: AppPage) {
         guard let link = client?.link(to: page) else { return }
         open(link)
+        // The message has gone, and the bar must not show it again.
+        updateStatus()
     }
 
     private func perform(_ middle: TopBar.Middle) {
@@ -733,7 +757,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func startNoticeExpiry(since previous: KeyboardNotice) {
-        guard notice.reason != nil, notice != previous || noticeExpiry == nil else { return }
+        guard notice.reason != nil, !notice.isWaitingForUser, notice != previous || noticeExpiry == nil
+        else { return }
         noticeExpiry?.cancel()
         noticeExpiry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(KeyboardNotice.duration))
