@@ -126,9 +126,10 @@ grep -qx Packages/EzraKit/Sources/EzraIPC/ClipboardFiles.swift <<<"$clipboard" |
     report "ClipboardFiles.swift is gone; update this check"
 found=$(matches "$logs|fatalError|precondition|assert(ionFailure)?\(" <<<"$clipboard")
 [ -z "$found" ] || report "the clipboard must not log anything or explain a crash" "$found"
-# No test on a Mac can see that a file is encrypted while the iPhone is locked.
+# No test on a Mac can see that a file is encrypted while the iPhone is locked. The weaker options only have longer
+# names, such as completeFileProtectionUnlessOpen, so the name has to end here.
 found=$(matches '\.write\(|createFile|FileHandle|OutputStream' <<<"$clipboard" |
-    grep -vE 'disk\.write\(|\.write\(.*completeFileProtection' || true)
+    grep -vE 'disk\.write\(|\.write\(.*completeFileProtection([^A-Za-z]|$)' || true)
 [ -z "$found" ] || report "the clipboard must write with complete file protection" "$found"
 
 [ "$failed" = 0 ] || exit 1
