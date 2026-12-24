@@ -56,6 +56,7 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - Two quick spaces after a word type a full stop and a space.
 - Return is orange where it sends, searches, goes somewhere or is done.
 - Shift [turns itself on](#capitals-and-shift) where a sentence starts.
+- [123 changes the keys](#123-and-abc) when the finger lands, and one slide types a symbol.
 - The bar above the keys has the button of the [clipboard](#clipboard) on the left and the orange microphone on the right. Neither ever moves. Between them are three [suggested words](#suggested-words). When there is a reason, Undo or a waiting dictation takes the first place, or one short message takes all three. "Recording saved" is wider than one place: beside it two words stay where each still gets 56 points, and otherwise the best guess alone.
 - A green dot on the microphone means that a session is running, so a dictation starts at once and without opening the app.
 - iOS leaves out its own microphone key below the keyboard, because the keyboard says that it has one (`hasDictationKey`). It does so also without Full Access, when Ezra's microphone can only say what is missing.
@@ -83,7 +84,14 @@ Shift works as on Apple's keyboard. `ShiftState` in `EzraFormatting` decides whe
 
 ### 123 and ABC
 
+- 123 changes the keys when the finger lands. After a tap they stay.
+- **Slide** from 123 to a symbol and let go: it is typed, and the letters are back. Sliding back to 123 types nothing.
+- **Hold** 123 with one thumb and tap symbols with the other: when the first thumb lifts, the letters are back. The thumb on 123 has to do that within 0.35 seconds of landing, because a finger that rests there opens the [Row](#holding-a-key). The letters are then back behind it.
+- #+= and ABC work the same, and lead back to the keys that were there before. They have no Row, so there is no hurry.
 - **After** a space, Return or an apostrophe, and in another field, the letters come back by themselves.
+- **Two quick thumbs:** if the next finger lands before the last one has lifted, it means the keys that come back, so "don't" does not become "don'5". The keys never change under a finger that still has to type.
+- A finger that moves less than 9 points on 123 or shift has only tapped.
+- Below the emoji and the clipboard, ABC waits until the finger lifts.
 
 ### Split keys
 
@@ -449,7 +457,7 @@ The feedback comes when the finger lands on a key or a button, before the text c
 
 | Event | Feedback | When |
 |---|---|---|
-| Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands. None for a slide from shift: the finger has felt that key |
+| Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands. None for a slide from 123 or shift: the finger has felt that key |
 | Emoji | The same as a letter | It gets larger under the finger. None for a finger that scrolls |
 | Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, a suggested word, the clipboard button, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands. None for shift that turns itself on |
 | Delete | Heavy impact at 50%, 65% or 80% | Finger lands |

@@ -6,7 +6,8 @@ import Testing
     private func log(on key: Key, held: [Key]) -> [String] {
         var log: [String] = []
         KeyLanding.land(
-            on: key, held: held, feel: { log.append("feel \($0)") }, type: { log.append("type \($0)") })
+            on: key, held: held, actsAtOnce: !key.typesOnRelease, feel: { log.append("feel \($0)") },
+            type: { log.append("type \($0)") })
         return log
     }
 

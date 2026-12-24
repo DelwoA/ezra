@@ -1007,11 +1007,12 @@ final class KeyboardViewController: UIInputViewController {
         updateReturnKey()
     }
 
-    private func show(_ newLayer: KeyLayer) {
+    /// - Parameter keepsShift: the letters were only away for a moment, and shift is as it was. Otherwise it starts over
+    ///   with them, and caps lock ends.
+    private func show(_ newLayer: KeyLayer, keepsShift: Bool = false) {
         guard newLayer != .emoji else { return openEmoji() }
         layer = newLayer
-        // Shift starts over with the letters, and caps lock ends.
-        if newLayer == .letters { shift.startOver() }
+        if newLayer == .letters, !keepsShift { shift.startOver() }
         grid?.shift = shift.mode
         grid?.layout = keys(of: newLayer)
         closeEmoji()
@@ -1035,6 +1036,10 @@ final class KeyboardViewController: UIInputViewController {
         grid.onTouchDown = { [weak self] in self?.haptics.press(.init($0)) }
         grid.onKey = { [weak self] in self?.press($0) }
         grid.onShiftLift = { [weak self] in self?.liftShift(isTap: $0) }
+        grid.onGoBack = { [weak self] layer, isDone in
+            guard let self, layer != self.layer else { return }
+            show(layer, keepsShift: !isDone)
+        }
         grid.onCapsLock = { [weak self, weak grid] in
             self?.shift.lock()
             grid?.shift = .locked

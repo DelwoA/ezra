@@ -29,6 +29,14 @@ public enum Key: Hashable, Sendable {
         case .character, .shift, .delete, .layer, .globe: false
         }
     }
+
+    /// 123, #+= and ABC change the keys in place.
+    var changesLayer: Bool {
+        switch self {
+        case .layer(.letters), .layer(.numbers), .layer(.symbols): true
+        case .layer(.emoji), .character, .shift, .delete, .space, .enter, .globe: false
+        }
+    }
 }
 
 /// Which keys there are, and where. Sizes are in points.
@@ -76,7 +84,7 @@ public struct KeyLayout: Sendable {
     private static let fingerWidth: CGFloat = 44
 
     /// Nil for the row below something else.
-    let layer: KeyLayer?
+    public let layer: KeyLayer?
     private let rows: [Row]
 
     /// The row below the copies, with room for a note after ABC.
@@ -116,6 +124,11 @@ public struct KeyLayout: Sendable {
             Row(keys: bottom.map { ($0, bottomWidth) } + [(.space, 0), (.enter, enterWidth)], fills: true),
         ]
         return KeyLayout(layer: layer, rows: rows)
+    }
+
+    /// The same keyboard with other keys.
+    public func showing(_ layer: KeyLayer) -> KeyLayout {
+        .qwerty(layer, showsGlobe: keys.contains(.globe))
     }
 
     public var keys: [Key] { rows.flatMap { $0.keys.map(\.key) } }

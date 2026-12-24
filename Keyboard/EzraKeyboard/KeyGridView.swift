@@ -8,6 +8,8 @@ final class KeyGridView: UIView {
     var onKey: ((Key) -> Void)?
     /// The finger that landed on shift has lifted. Not a tap if it slid to a letter, or if iOS took it away.
     var onShiftLift: ((_ isTap: Bool) -> Void)?
+    /// The keys from before 123, #+= or ABC come back. `isDone` is false if nothing was meant to come of it.
+    var onGoBack: ((_ layer: KeyLayer, _ isDone: Bool) -> Void)?
     /// A held delete key. The number counts repeats, starting at 1.
     var onDeleteRepeat: ((Int) -> Void)?
     /// A quick swipe to the left that started on delete.
@@ -112,8 +114,7 @@ final class KeyGridView: UIView {
         guard bounds.width > 0, bounds.height > 0 else { return }
         let hasFinger = closeRow()
         laidOutSize = bounds.size
-        slots = layout.slots(
-            in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin, isSplit: metrics.isSplit)
+        slots = slots(of: layout)
         isSplit = slots.contains { $0.place.isSecond }
         let globeSlot = slots.first { $0.key == .globe }
         // A button draws its symbol even in an empty frame, so without a globe key it has to be hidden.
@@ -287,24 +288,37 @@ final class KeyGridView: UIView {
 
     // MARK: Touches
 
-    private func place(at point: CGPoint) -> KeyLayout.Place? {
+    private func place(at point: CGPoint) -> KeyLayout.Place? { place(at: point, in: slots) }
+
+    /// - Parameter layer: the keys that will be there in a moment, once the steps are done.
+    private func place(at point: CGPoint, on layer: KeyLayer?) -> KeyLayout.Place? {
+        guard let layer, layer != layout.layer else { return place(at: point) }
+        return place(at: point, in: slots(of: layout.showing(layer)))
+    }
+
+    private func place(at point: CGPoint, in slots: [KeyLayout.Slot]) -> KeyLayout.Place? {
         // A finger that slid just outside still counts for the nearest key.
         let inside = CGPoint(
             x: min(max(point.x, 0), bounds.width - 0.5), y: min(max(point.y, 0), bounds.height - 0.5))
         return slots.first { $0.touchFrame.contains(inside) }?.place
     }
 
+    private func slots(of layout: KeyLayout) -> [KeyLayout.Slot] {
+        layout.slots(
+            in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin, isSplit: metrics.isSplit)
+    }
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let landings = touches.compactMap { touch in
-            let point = touch.location(in: self)
-            return place(at: point).map {
-                Fingers.Landing(touch, on: $0, at: point, time: touch.timestamp)
-            }
-        }
         // There are no keys yet.
-        guard !landings.isEmpty else { return }
+        guard !slots.isEmpty else { return }
+        let landings = touches.map {
+            Fingers.Landing($0, at: $0.location(in: self), time: $0.timestamp)
+        }
         let chosen = takeFromRow()
-        perform(fingers.land(landings, chosenInRow: chosen))
+        let steps = fingers.land(landings, chosenInRow: chosen, on: layout.layer) { point, layer in
+            place(at: point, on: layer)
+        }
+        perform(steps)
         pressesChanged(hasLanded: true)
     }
 
@@ -335,6 +349,7 @@ final class KeyGridView: UIView {
             case .feel(let key): onTouchDown?(key)
             case .type(let key): onKey?(key)
             case .liftShift(let isTap): onShiftLift?(isTap)
+            case .goBack(let layer, let isDone): onGoBack?(layer, isDone)
             case .startDeleting: startDeleting()
             case .stopDeleting: stopDeleting()
             case .deleteWord: onDeleteWord?()
@@ -359,8 +374,12 @@ final class KeyGridView: UIView {
 
     /// - Parameter hasLanded: false for a finger that slid to another key or lifted.
     private func pressesChanged(hasLanded: Bool = false) {
-        if fingers.typing == nil { stopWaiting() }
-        let places = Set(fingers.presses.map(\.place))
+        if fingers.holdable == nil { stopWaiting() }
+        // Under a finger that has just changed the keys is another one now, for example ABC in the place of 123.
+        let places = Set(
+            fingers.presses.compactMap { press in
+                slot(at: press.place) == nil ? place(at: press.finger.location(in: self)) : press.place
+            })
         for place in places.symmetricDifference(pressedPlaces) where place.key != .globe {
             setPressed(place, places.contains(place))
         }
@@ -443,15 +462,15 @@ final class KeyGridView: UIView {
 
     private func holdReached() {
         stopWaiting()
-        guard let press = fingers.typing else { return }
-        if press.key == .space {
-            startTrackpad(with: press)
-        } else if let menu = layout.menu(for: press.key), let slot = slot(at: press.place) {
-            // The key and its popup are done.
-            fingers.moveToRow()
-            pressesChanged()
-            open(menu, above: slot.frame, under: press.finger)
-        }
+        guard let press = fingers.holdable else { return }
+        if press.key == .space { return startTrackpad(with: press) }
+        // 123 has a Row only among the letters. They come back behind it.
+        guard press.hasActed || layout.menu(for: press.key) != nil else { return }
+        perform(fingers.moveToRow())
+        // The key and its popup are done.
+        pressesChanged()
+        guard let menu = layout.menu(for: press.key), let slot = slot(at: press.place) else { return }
+        open(menu, above: slot.frame, under: press.finger)
     }
 
     private func startTrackpad(with press: Fingers<UITouch>.Press) {

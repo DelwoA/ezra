@@ -8,42 +8,77 @@ import Testing
 private struct Hands {
     var fingers = Fingers<String>()
     private(set) var steps: [FingerStep] = []
-    private let slots: [KeyLayout.Slot]
     private var points: [String: CGPoint] = [:]
+    /// The keys that are on the screen. They follow the steps.
+    private(set) var layer: KeyLayer?
+    private var isSplit: Bool
 
-    init(isSplit: Bool = false) {
-        slots = KeyLayout.qwerty(.letters, showsGlobe: false).slots(
+    /// - Parameter layer: nil for the row below the emoji.
+    init(isSplit: Bool = false, layer: KeyLayer? = .letters) {
+        self.isSplit = isSplit
+        self.layer = layer
+    }
+
+    private func slots(on layer: KeyLayer?) -> [KeyLayout.Slot] {
+        KeyLayout.qwerty(layer ?? .emoji, showsGlobe: false).slots(
             in: isSplit ? CGSize(width: 692, height: 162) : CGSize(width: 390, height: 216), isSplit: isSplit)
     }
 
-    private func middle(of key: Key, isSecond: Bool = false) throws -> CGPoint {
-        let slot = try #require(slots.first { $0.place == .init(key, isSecond: isSecond) })
+    /// - Parameter layer: where the key is. Nil for the keys on the screen.
+    private func middle(of key: Key, isSecond: Bool = false, on layer: KeyLayer? = nil) throws -> CGPoint {
+        let slot = try #require(
+            slots(on: layer ?? self.layer).first { $0.place == .init(key, isSecond: isSecond) }, "\(key)")
         return CGPoint(x: slot.frame.midX, y: slot.frame.midY)
     }
 
-    /// - Parameter offset: how far right of the middle.
+    /// As the view and the controller do them.
+    private mutating func perform(_ new: [FingerStep]) {
+        steps += new
+        for step in new where layer != nil {
+            switch step {
+            case .type(.layer(.emoji)): break
+            case .type(.layer(let next)): layer = next
+            case .type(let key) where key.leadsToLetters: layer = .letters
+            case .goBack(let back, _): layer = back
+            default: break
+            }
+        }
+    }
+
+    /// - Parameters:
+    ///   - offset: how far right of the middle.
+    ///   - layer: the keys that the user has in mind, if others are on the screen.
     mutating func land(
-        _ finger: String, on key: Key, offset: CGFloat = 0, chosenInRow: Key? = nil
+        _ finger: String, on key: Key, offset: CGFloat = 0, chosenInRow: Key? = nil,
+        aimedAt layer: KeyLayer? = nil
     ) throws {
-        var point = try middle(of: key)
+        var point = try middle(of: key, on: layer)
         point.x += offset
         points[finger] = point
-        steps += fingers.land(
-            [.init(finger, on: .init(key), at: point, time: 0)], chosenInRow: chosenInRow)
+        land([.init(finger, at: point, time: 0)], chosenInRow: chosenInRow)
+    }
+
+    private mutating func land(_ landings: [Fingers<String>.Landing], chosenInRow: Key? = nil) {
+        let all = Dictionary(
+            uniqueKeysWithValues: [KeyLayer.letters, .numbers, .symbols].map { ($0, slots(on: $0)) })
+        let current = slots(on: layer)
+        perform(
+            fingers.land(landings, chosenInRow: chosenInRow, on: layer) { point, layer in
+                (layer.flatMap { all[$0] } ?? current).first { $0.touchFrame.contains(point) }?.place
+            })
     }
 
     /// Two or more in one event.
-    mutating func landTogether(_ landings: [(finger: String, key: Key, time: TimeInterval)]) throws {
-        steps += fingers.land(
-            try landings.map {
-                .init($0.finger, on: .init($0.key), at: try middle(of: $0.key), time: $0.time)
-            })
+    mutating func landTogether(
+        _ landings: [(finger: String, key: Key, time: TimeInterval)], aimedAt layer: KeyLayer? = nil
+    ) throws {
+        land(try landings.map { .init($0.finger, at: try middle(of: $0.key, on: layer), time: $0.time) })
     }
 
     mutating func slide(_ finger: String, to point: CGPoint) {
         points[finger] = point
-        let place = slots.first { $0.touchFrame.contains(point) }?.place
-        steps += fingers.move(finger, to: point, on: place)
+        let place = slots(on: layer).first { $0.touchFrame.contains(point) }?.place
+        perform(fingers.move(finger, to: point, on: place))
     }
 
     mutating func slide(_ finger: String, to key: Key, isSecond: Bool = false) throws {
@@ -55,10 +90,10 @@ private struct Hands {
         slide(finger, to: CGPoint(x: point.x + x, y: point.y))
     }
 
-    mutating func lift(_ finger: String) { steps += fingers.lift(finger) }
+    mutating func lift(_ finger: String) { perform(fingers.lift(finger)) }
 
     /// iOS takes the finger away.
-    mutating func cancel(_ finger: String) { steps += fingers.cancel(finger) }
+    mutating func cancel(_ finger: String) { perform(fingers.cancel(finger)) }
 
     /// A text goes in without a key.
     mutating func insertText() { steps += fingers.stopDeleting() }
@@ -67,6 +102,9 @@ private struct Hands {
         let finger = try #require(fingers.typing?.finger)
         fingers.startTrackpad(at: try #require(points[finger]).x)
     }
+
+    /// The key under the newest finger was held long enough.
+    mutating func openRow() { perform(fingers.moveToRow()) }
 
     /// How the fingers on shift ended: true for a tap.
     var shiftLifts: [Bool] { steps.compactMap { if case .liftShift(let isTap) = $0 { isTap } else { nil } } }
@@ -79,6 +117,9 @@ private struct Hands {
 }
 
 private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.character("c"), Key.character("e"))
+private let (five, six, seven) = (Key.character("5"), Key.character("6"), Key.character("7"))
+private let (numbers, symbols, letters) = (Key.layer(.numbers), Key.layer(.symbols), Key.layer(.letters))
+private let apostrophe = Key.character("'")
 
 @Suite struct FingersTests {
     /// Catches a letter of fast typing that is lost, typed twice, or typed after the next one.
@@ -306,7 +347,7 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
     @Test func theNextFingerTypesWhatWasChosenInTheRow() throws {
         var hands = Hands()
         try hands.land("left", on: e)
-        hands.fingers.moveToRow()
+        hands.openRow()
         #expect(hands.fingers.rowFinger == "left")
         try hands.land("right", on: a, chosenInRow: .character("é"))
         #expect(hands.fingers.rowFinger == nil)
@@ -319,7 +360,7 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
     @Test func aFingerThatLiftsInTheRowLeavesTheChoiceToIt() throws {
         var hands = Hands()
         try hands.land("left", on: e)
-        hands.fingers.moveToRow()
+        hands.openRow()
         hands.lift("left")
         #expect(hands.steps.last == .letGoInRow)
         #expect(hands.typed == [])
@@ -368,7 +409,7 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
 
         try hands.land("drop", on: .shift)
         try hands.land("thumb", on: e)
-        hands.fingers.moveToRow()
+        hands.openRow()
         hands.cancel("drop")
         #expect(hands.fingers.rowFinger == "thumb")
         hands.cancel("thumb")
@@ -381,7 +422,7 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
     @Test func whenTheRowHasToCloseItsFingerTypesOnAsOnAKey() throws {
         var hands = Hands()
         try hands.land("left", on: e)
-        hands.fingers.moveToRow()
+        hands.openRow()
         hands.fingers.leaveRow(for: .character("é"), at: .zero)
         hands.lift("left")
         #expect(hands.typed == [.character("é")])
@@ -469,7 +510,7 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
         hands = Hands()
         try hands.land("left", on: .shift)
         try hands.slide("left", to: e)
-        hands.fingers.moveToRow()
+        hands.openRow()
         hands.lift("left")
         #expect(hands.steps.suffix(2) == [.letGoInRow, .liftShift(isTap: false)])
 
@@ -481,5 +522,222 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
             #expect(hands.typed == [.shift])
             #expect(hands.shiftLifts == [false])
         }
+    }
+}
+
+/// 123, #+= and ABC change the keys when the finger lands.
+@Suite struct LayerTests {
+    /// Catches 123 that needs a slide or a hold now, and one that leads back after a tap.
+    @Test func aTapStaysOnTheNumbers() throws {
+        var hands = Hands()
+        try hands.land("left", on: numbers)
+        #expect(hands.layer == .numbers, "before the finger lifts")
+        try hands.slide("left", by: 8)
+        hands.lift("left")
+        #expect(hands.layer == .numbers)
+        try hands.land("right", on: five)
+        hands.lift("right")
+        #expect(hands.layer == .numbers)
+        #expect(hands.typed == [numbers, five])
+    }
+
+    /// Catches the letter that a quick slide used to type, a symbol that is typed twice, and numbers that stay.
+    @Test func aSlideTypesASymbolAndTheLettersComeBack() throws {
+        var hands = Hands()
+        try hands.land("left", on: numbers)
+        try hands.slide("left", to: five)
+        #expect(hands.waitsFor == .waitForHold(five, hasLanded: false))
+        try hands.slide("left", to: six)
+        hands.lift("left")
+        #expect(hands.typed == [numbers, six])
+        #expect(hands.layer == .letters)
+        #expect(hands.steps.last == .goBack(to: .letters, isDone: true))
+    }
+
+    /// Catches keys that lead somewhere else than to where the finger came from.
+    @Test(arguments: [
+        (KeyLayer.numbers, symbols, Key.character("€"), KeyLayer.numbers), (.numbers, letters, a, .numbers),
+        (.symbols, letters, a, .symbols), (.symbols, numbers, five, .symbols),
+        // An apostrophe leads to the letters from everywhere.
+        (.numbers, symbols, apostrophe, .letters),
+    ])
+    func theOtherTwoWorkTheSame(from layer: KeyLayer, key: Key, target: Key, back: KeyLayer) throws {
+        var hands = Hands(layer: layer)
+        try hands.land("left", on: key)
+        try hands.slide("left", to: target)
+        hands.lift("left")
+        #expect(hands.typed == [key, target])
+        #expect(hands.layer == back)
+    }
+
+    /// Catches a finger that cannot think better of it.
+    @Test func aSlideBackTypesNothing() throws {
+        var hands = Hands()
+        try hands.land("left", on: numbers)
+        try hands.slide("left", to: five)
+        try hands.slide("left", to: letters)
+        hands.lift("left")
+        #expect(hands.typed == [numbers])
+        #expect(hands.layer == .letters)
+    }
+
+    /// Catches a miss that can no longer be corrected: from 123 to the emoji beside it, and the other way round. The
+    /// panel must not be closed again by the keys that come back.
+    @Test func aSlideStillCorrectsAMiss() throws {
+        var hands = Hands()
+        try hands.land("left", on: numbers)
+        try hands.slide("left", to: .layer(.emoji))
+        hands.lift("left")
+        #expect(hands.steps.last == .type(.layer(.emoji)))
+
+        hands = Hands()
+        try hands.land("left", on: .layer(.emoji))
+        try hands.slide("left", to: numbers)
+        hands.lift("left")
+        #expect(hands.typed == [numbers])
+        #expect(hands.layer == .numbers)
+    }
+
+    /// Catches letters in the place of symbols for the other thumb, and numbers that stay when 123 lifts.
+    @Test func while123IsHeldTheOtherThumbTypesSymbols() throws {
+        var hands = Hands()
+        try hands.land("left", on: numbers)
+        for key in [five, six] {
+            try hands.land("right", on: key)
+            hands.lift("right")
+            #expect(hands.layer == .numbers)
+        }
+        hands.lift("left")
+        #expect(hands.typed == [numbers, five, six])
+        #expect(hands.layer == .letters)
+    }
+
+    /// Two quick thumbs. Catches numbers that go away after a tap on 123, because the next finger landed before it had
+    /// lifted.
+    @Test func aTapThatOverlapsTheNextOneIsATap() throws {
+        var hands = Hands()
+        try hands.land("left", on: numbers)
+        try hands.land("right", on: five)
+        hands.lift("left")
+        hands.lift("right")
+        try hands.land("right", on: six)
+        hands.lift("right")
+        #expect(hands.typed == [numbers, five, six])
+        #expect(hands.layer == .numbers)
+    }
+
+    /// Catches a symbol that becomes the letter below it, because 123 lifts while another finger is still on the symbol
+    /// and moves a little.
+    @Test func theKeysNeverChangeUnderAFingerThatHasToType() throws {
+        var hands = Hands()
+        try hands.land("left", on: numbers)
+        try hands.land("right", on: five)
+        try hands.land("right 2", on: six)
+        hands.lift("left")
+        #expect(hands.layer == .numbers)
+        try hands.slide("right 2", by: 2)
+        hands.lift("right 2")
+        #expect(hands.typed == [numbers, five, six])
+        #expect(hands.layer == .letters)
+
+        // Also if iOS takes that finger away, or if its Row decides.
+        for ending in ["cancel", "row"] {
+            hands = Hands()
+            try hands.land("left", on: numbers)
+            try hands.land("right", on: five)
+            try hands.land("right 2", on: apostrophe)
+            if ending == "row" { hands.openRow() }
+            hands.lift("left")
+            #expect(hands.layer == .numbers)
+            if ending == "row" { hands.lift("right 2") } else { hands.cancel("right 2") }
+            #expect(hands.layer == .letters, "\(ending)")
+        }
+    }
+
+    /// Catches ". 5" for ". t": the next letter lands before the last finger lifts, while the numbers are still on the
+    /// screen.
+    @Test(arguments: [Key.space, .enter, apostrophe])
+    func theNextFingerMeansTheLettersThatComeBack(key: Key) throws {
+        var hands = Hands(layer: .numbers)
+        try hands.land("right", on: key)
+        try hands.land("left", on: a, aimedAt: .letters)
+        hands.lift("right")
+        hands.lift("left")
+        #expect(hands.typed == [key, a])
+
+        // The same behind a slide from 123.
+        hands = Hands()
+        try hands.land("left", on: numbers)
+        try hands.slide("left", to: five)
+        try hands.land("right", on: e, aimedAt: .letters)
+        hands.lift("left")
+        hands.lift("right")
+        #expect(hands.typed == [numbers, five, e])
+        #expect(hands.layer == .letters)
+    }
+
+    /// Catches the letter before 123 that is lost or comes late.
+    @Test func fastTypingKeepsItsOrderAcross123() throws {
+        var hands = Hands()
+        try hands.land("right", on: a)
+        try hands.land("left", on: numbers)
+        hands.lift("right")
+        try hands.land("right", on: seven)
+        hands.lift("left")
+        hands.lift("right")
+        #expect(hands.typed == [a, numbers, seven])
+    }
+
+    /// Catches two fingers in one event, of which the second is looked up on the keys from before 123.
+    @Test func twoFingersInOneEventMeet123First() throws {
+        var hands = Hands()
+        // 123 is in the same place on every layer.
+        try hands.landTogether(
+            [(finger: "right", key: seven, time: 2), (finger: "left", key: letters, time: 1)],
+            aimedAt: .numbers)
+        hands.lift("right")
+        #expect(hands.typed == [numbers, seven])
+    }
+
+    /// Catches a Row of 123 that no longer opens, one that opens behind numbers, and one after another finger has typed.
+    @Test func aFingerThatRestsOn123StillGetsItsRow() throws {
+        var hands = Hands()
+        try hands.land("left", on: numbers)
+        #expect(hands.fingers.holdable?.key == numbers)
+        let steps = hands.steps
+        let wait = try #require(steps.firstIndex(of: .waitForHold(numbers, hasLanded: true)))
+        #expect(wait < (try #require(steps.firstIndex(of: .type(numbers)))), "only the letters have this Row")
+        hands.openRow()
+        #expect(hands.fingers.rowFinger == "left")
+        #expect(hands.steps.last == .goBack(to: .letters, isDone: false), "and caps lock stays")
+        hands.lift("left")
+        #expect(hands.steps.last == .letGoInRow)
+
+        hands = Hands()
+        try hands.land("left", on: numbers)
+        try hands.land("right", on: five)
+        hands.lift("right")
+        #expect(hands.fingers.holdable == nil)
+    }
+
+    /// Catches numbers that stay because iOS took the finger on 123 away.
+    @Test func afterAFingerThatIOSTakesAwayTheLettersComeBack() throws {
+        for slides in [false, true] {
+            var hands = Hands()
+            try hands.land("left", on: numbers)
+            if slides { try hands.slide("left", to: five) }
+            hands.cancel("left")
+            #expect(hands.typed == [numbers])
+            #expect(hands.layer == .letters)
+        }
+    }
+
+    /// Catches a panel that closes under the finger. ABC there still waits until it lifts.
+    @Test func belowAPanelABCWaitsForTheFinger() throws {
+        var hands = Hands(layer: nil)
+        try hands.land("left", on: letters)
+        #expect(hands.typed == [])
+        hands.lift("left")
+        #expect(hands.typed == [letters])
     }
 }
