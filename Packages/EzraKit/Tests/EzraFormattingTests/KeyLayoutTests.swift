@@ -425,15 +425,27 @@ import Testing
 }
 
 @Suite struct DeleteRepeatTests {
-    @Test func startsWithCharacters() {
-        #expect((1...16).allSatisfy { DeleteRepeat.count(tick: $0, before: "some words") == 1 })
+    /// Catches words that go before Apple's would. Somebody who counts on its pause loses more than they meant.
+    @Test func wordsGoAfterTwoAndAHalfSeconds() {
+        let first = (1...40).first { DeleteRepeat.count(tick: $0, before: "some words") > 1 }
+        #expect(first == 21)
+        #expect(DeleteRepeat.delay == 0.5 && DeleteRepeat.interval == 0.1)
     }
 
-    @Test(arguments: [("one two", 3), ("one two  ", 5), ("one", 3), ("  ", 2), ("Hi 👩‍💻", 1), ("a\n", 2)])
+    @Test func startsWithCharacters() {
+        #expect((1...20).allSatisfy { DeleteRepeat.count(tick: $0, before: "some words") == 1 })
+    }
+
+    @Test(arguments: [
+        ("one two", 3), ("one two  ", 5), ("one", 3), ("  ", 2), ("Hi 👩‍💻", 1), ("a\n", 2),
+        ("so well-known", 5), ("so well-", 5), ("example.org/path", 4), ("example.org", 3),
+        ("snake_case ", 5),
+        ("Done. ", 6), ("wait...", 7), ("--", 2),
+    ])
     func thenDeletesWords(context: String, expected: Int) {
-        #expect(DeleteRepeat.count(tick: 17, before: context) == expected)
-        #expect(DeleteRepeat.count(tick: 18, before: context) == 0, "words are slower than characters")
-        #expect(DeleteRepeat.count(tick: 19, before: context) == expected)
+        #expect(DeleteRepeat.count(tick: 21, before: context) == expected)
+        #expect(DeleteRepeat.count(tick: 22, before: context) == 0, "words are slower than characters")
+        #expect(DeleteRepeat.count(tick: 23, before: context) == expected)
     }
 
     @Test(arguments: [nil, ""] as [String?])
@@ -444,7 +456,8 @@ import Testing
     /// The finger already deleted one character when it landed.
     @Test(
         arguments: [
-            ("one two", 2), ("one two ", 3), ("a", 0), ("", 0), (nil, 0), ("Hi 👩‍💻", 0),
+            ("one two", 2), ("one two ", 3), ("well-known", 4), ("well-", 4), ("a", 0), ("", 0), (nil, 0),
+            ("Hi 👩‍💻", 0),
         ] as [(String?, Int)])
     func aSwipeDeletesTheRestOfTheWord(context: String?, expected: Int) {
         #expect(DeleteRepeat.restOfWord(before: context, hadSelection: false) == expected)

@@ -367,10 +367,11 @@ public struct ShiftState: Equatable, Sendable {
 
 /// How fast a held delete key works.
 public enum DeleteRepeat {
-    public static let delay: TimeInterval = 0.38
-    public static let interval: TimeInterval = 0.09
-    /// After this many characters, about 1.8 seconds, whole words go.
-    static let charactersBeforeWords = 16
+    // The times of Apple's keyboard, as others have measured them.
+    public static let delay: TimeInterval = 0.5
+    public static let interval: TimeInterval = 0.1
+    /// After this many characters, about 2.5 seconds, whole words go.
+    static let charactersBeforeWords = 20
     /// Words are slower, so that the user can stop in time.
     static let ticksPerWord = 2
 
@@ -391,9 +392,16 @@ public enum DeleteRepeat {
         return max(0, lastWordLength(in: context) - 1)
     }
 
-    /// With the spaces after it.
+    /// They end a word, so that "well-known" and an address go in parts.
+    private static let marksBetweenWords: Set<Character> = ["-", "/", ".", "_"]
+
+    /// With the spaces and the marks after it.
     private static func lastWordLength(in context: String) -> Int {
         let spaces = context.reversed().prefix(while: \.isWhitespace).count
-        return spaces + context.reversed().dropFirst(spaces).prefix { !$0.isWhitespace }.count
+        let marks = context.reversed().dropFirst(spaces).prefix(while: marksBetweenWords.contains).count
+        let word = context.reversed().dropFirst(spaces + marks).prefix {
+            !$0.isWhitespace && !marksBetweenWords.contains($0)
+        }
+        return spaces + marks + word.count
     }
 }

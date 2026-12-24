@@ -50,7 +50,7 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - A pressed letter shows larger above the finger.
 - In the last row, 123 and the emoji key are on the left, Return is on the right, and the space bar between them is the widest key. On an iPhone with a home button, the globe is left of 123 and the space bar gets narrower. Return stays where it is. Each key of this row reacts on at least 44 points, however narrow the iPhone is.
 - The emoji key is beside 123 on every layer. See [Emoji](#emoji).
-- Holding delete removes characters, and after about two seconds whole words. A quick swipe to the left that starts on delete removes one word.
+- Holding delete removes one more character after half a second, then ten a second, and after 20 of them, about two and a half seconds, whole words. A quick swipe to the left that starts on delete removes one word. A space ends a word, and so do a hyphen, a slash, a dot and an underscore: "well-known" goes in two steps.
 - Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed. Until the cursor has moved, [another finger on a key](#water-on-the-screen) ends the trackpad.
 - Holding a letter that has accents, or 123, opens a bar above it. See [Holding a key](#holding-a-key).
 - Two quick spaces after a word type a full stop and a space.
@@ -143,7 +143,7 @@ To iOS, a drop of water is a finger like any other, and nothing says "wet". So a
 
 What no keyboard can repair: a touch that the screen does not report, a finger whose place the water has moved far, and a drop that looks like a short tap. So Ezra does not promise that typing works in the rain. Three limits of these rules:
 
-- A drop that stays on delete deletes like a held finger, after about two seconds whole words, until another finger lands on a key, a dictated text goes in or the drop goes. One that goes at once takes one character.
+- A drop that stays on delete deletes like a held finger, after about two and a half seconds whole words, until another finger lands on a key, a dictated text goes in or the drop goes. One that goes at once takes one character.
 - The suggested words, the emoji and the cards of the clipboard are not keys. A tap on one of them does not stop a drop on delete.
 - A drop that rests on 123 opens the bar of symbols, and the next tap goes to the bar and not to a key.
 
