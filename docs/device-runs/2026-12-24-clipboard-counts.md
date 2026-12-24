@@ -28,4 +28,4 @@
 - In the Simulator both counts are equal, so every test there passed.
 - After the app in front had been ended, what was left of the old keyboard went on looking for a while.
 
-The app now sends a number of its own instead of iOS's count, and the keyboard only looks whether it has changed. In the tests, the app has another count than the keyboard, as on this iPhone.
+The app now sends a number of its own instead of iOS's count, and the keyboard only looks whether it has changed.
