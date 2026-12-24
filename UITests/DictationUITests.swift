@@ -174,7 +174,8 @@ final class DictationUITests: KeyboardTestCase {
         // The page only hides. The dictation goes on, and can be cancelled where it was started.
         settings.activate()
         let cancel = settings.buttons["cancel"]
-        XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+        // On GitHub's Mac, the keyboard once needed longer than ten seconds to come back.
+        XCTAssertTrue(cancel.waitForExistence(timeout: 30))
         cancel.tap()
         XCTAssertTrue(settings.buttons["mic-button"].waitForExistence(timeout: 10))
     }
