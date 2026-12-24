@@ -20,7 +20,7 @@ Before the fix, the test looked for the key once after each turn. The first run 
 | Time after a turn until a key can be touched | 7 to 14 s | 0.6 to 0.7 s |
 | Time after a turn until iOS told the keyboard about it | 3.2 to 6.4 s | 0.2 s |
 | Turns with a keyboard at the end | 10 of 12 | 10 of 10 |
-| Times the app's main thread gave no answer for 0.35 s or more | 59 in two runs, the longest 3.1 s | 1 in seven starts, 0.5 s, while the app started |
+| Times the app's main thread gave no answer for 0.35 s or more | 59 in two runs, the longest 3.1 s | 0 in six starts of the app |
 | Apple's keyboard on the same page | 5.3 to 6.4 s | 0.8 to 0.9 s |
 
 - In 57 of the 59 the app was in `ActiveKeyboards.firstResponder`, which looks for the text field that has the cursor. It runs each time a keyboard appears, changes or goes in the app's own test field.
