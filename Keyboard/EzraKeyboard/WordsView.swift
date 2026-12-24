@@ -40,7 +40,6 @@ final class WordsView: UIView {
         accessibilityLabel = String(localized: "Live words")
         // Not `updatesFrequently`: the phone would read the words into its own microphone.
         accessibilityTraits = .staticText
-        accessibilityIdentifier = "live-words"
         let traits: [UITrait] = [
             UITraitUserInterfaceStyle.self, UITraitPreferredContentSizeCategory.self,
             UITraitLegibilityWeight.self, UITraitDisplayScale.self,
@@ -57,6 +56,12 @@ final class WordsView: UIView {
     }
     override var accessibilityValue: String? {
         get { words.text }
+        set {}
+    }
+    /// UI tests also find views that VoiceOver does not. With a fixed name, they would find the words before there are
+    /// any.
+    override var accessibilityIdentifier: String? {
+        get { words.text.isEmpty ? nil : "live-words" }
         set {}
     }
 
