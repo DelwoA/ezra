@@ -20,11 +20,12 @@ final class KeyboardViewController: UIInputViewController {
     private lazy var haptics = Haptics(view: view)
     private let surface = SurfaceView()
     private let identity = try? AppIdentity()
-    private lazy var topBar = TopBar(appName: identity?.displayName ?? "")
+    private let topBar = TopBar()
     private lazy var words = WordLookup { [weak self] in self?.wordContext }
     /// Only the one in front exists, apart from the moment when one replaces the other.
     private var grid: KeyGridView?
     private var emojiPanel: EmojiPanelView?
+    private var clipboardView: ClipboardView?
     private var sheet: ListeningSheetView?
     private var testView: KeyboardTestView?
     private let holdRow = HoldRowView()
@@ -38,6 +39,8 @@ final class KeyboardViewController: UIInputViewController {
     private var layer = KeyLayer.letters
     private var shift = ShiftState()
     private var lastInsertion = LastInsertion()
+    /// Finds out whether the last insertion can be undone.
+    private var undoCheck: Task<Void, Never>?
     private var doubleSpace = DoubleSpace()
     /// Behind a suggested word, until the next character.
     private var automaticSpace = AutomaticSpace()
@@ -45,6 +48,8 @@ final class KeyboardViewController: UIInputViewController {
     private var beforeDelete: CursorContext?
 
     private var client: DictationClient?
+    /// Nil without Full Access, like the client.
+    private var clipboard: ClipboardKeeper?
     private var status = KeyboardStatus.noFullAccess
     private var isOpeningRefused = false
     /// While a finger on the microphone button keeps the recording going.
@@ -82,12 +87,7 @@ final class KeyboardViewController: UIInputViewController {
         words.onWords = { [weak self] in self?.topBar.show($0) }
         topBar.canHold = { [weak self] in self?.canHoldToTalk ?? false }
         topBar.onHold = { [weak self] in self?.follow($0) }
-        topBar.onShortcut = { [weak self] in
-            switch $0 {
-            case .page(let page): self?.open(page)
-            case .keyboardTest: self?.openTest()
-            }
-        }
+        topBar.onClipboard = { [weak self] in self?.openClipboard() }
         view.addSubview(topBar)
         holdRow.onFeel = { [weak self] in self?.haptics.play($0) }
         holdRow.onOpenChange = { [weak self] in self?.setBack($0) }
@@ -145,6 +145,8 @@ final class KeyboardViewController: UIInputViewController {
         let hasWaited = notice.reason != nil
         sheet?.appear()
         refresh()
+        // After the status, because it may say that the history is off or was cleared.
+        clipboard?.appear()
         // It was announced while the app came to the front, if at all.
         if hasWaited, notice.reason != nil { announce() }
         // After the settings have been read, and before the first finger lands.
@@ -161,8 +163,9 @@ final class KeyboardViewController: UIInputViewController {
         // A running dictation keeps its sheet, and goes on without the finger.
         endHold()
         holdRow.close(animated: false)
-        topBar.closeShortcuts()
         closeEmoji()
+        closeClipboard()
+        clipboard?.disappear()
         closeTest()
         // On the way to the app, the user has not read it yet.
         if !notice.isWaitingForUser { dismissNotice() }
@@ -177,14 +180,14 @@ final class KeyboardViewController: UIInputViewController {
     private func connect() {
         isOpeningRefused = false
         guard hasFullAccess, let identity else {
-            client = nil
+            (client, clipboard) = (nil, nil)
             status = .noFullAccess
-            return updateShortcuts()
+            return
         }
         guard let directory = IPCLocation.directory(appGroupID: identity.appGroupID) else {
-            client = nil
+            (client, clipboard) = (nil, nil)
             status = .noSharedFolder
-            return updateShortcuts()
+            return
         }
         let groupID = identity.appGroupID
         if client == nil {
@@ -193,7 +196,15 @@ final class KeyboardViewController: UIInputViewController {
                 privateDirectory: .applicationSupportDirectory, urlScheme: identity.urlScheme,
                 post: { DarwinNotification($0, appGroupID: groupID).post() })
         }
-        updateShortcuts()
+        if clipboard == nil, let copies = ClipboardLocation.directory(appGroupID: groupID) {
+            clipboard = ClipboardKeeper(
+                client: ClipboardClient(directory: copies, privateDirectory: .applicationSupportDirectory),
+                pasteboard: Pasteboard(),
+                surroundings: { [weak self] in
+                    self?.surroundings ?? ClipboardSurroundings(ownCopy: nil, isFieldPrivate: true)
+                })
+            clipboard?.onJoin = { [weak self] in self?.copyJoined() }
+        }
         // Without signals the keyboard still reads the files on a timer.
         guard let signals = try? DarwinNotification(.statusChanged, appGroupID: groupID).signals() else {
             return
@@ -218,7 +229,7 @@ final class KeyboardViewController: UIInputViewController {
                     insertResult($0)
                 })
             followHapticSettings(of: client)
-            updateShortcuts()
+            clipboard?.follow(client.clipboard)
             if let link { open(link) }
         }
         updateStatus()
@@ -267,7 +278,6 @@ final class KeyboardViewController: UIInputViewController {
             guard await !HostLauncher.open(link, from: self) else { return stayIfAppIsHere() }
             isOpeningRefused = true
             client?.handoffFailed(now: .now)
-            updateShortcuts()
             explain()
         }
     }
@@ -441,6 +451,9 @@ final class KeyboardViewController: UIInputViewController {
         textDocumentProxy.autocapitalizationType != UITextAutocapitalizationType.none
     }
 
+    /// Where Return sends or searches, a line break could do the same. Only the user may press Return.
+    private var returnActs: Bool { (textDocumentProxy.returnKeyType ?? .default) != .default }
+
     /// The text of the latest dictation, by itself or on a tap.
     private func insertResult(_ text: String) {
         insertDictation(text)
@@ -449,23 +462,29 @@ final class KeyboardViewController: UIInputViewController {
 
     private func insertDictation(_ text: String) {
         let context = cursor
-        // Where Return sends or searches, a line break could do the same. Only the user may press Return.
-        let returnActs = (textDocumentProxy.returnKeyType ?? .default) != .default
         var text = returnActs ? InsertionSpacing.onOneLine(text) : text
         if capitalizesSentences {
             text = InsertionSpacing.capitalizingSentenceStart(text, before: context.before)
         }
         let fitted = InsertionSpacing.fit(text, before: context.before, after: context.after)
-        // Recorded first, because iOS may report the change before `insertText` returns.
-        lastInsertion.record(fitted, insertedAt: context)
-        textDocumentProxy.insertText(fitted)
+        insert(fitted) { $0.record(fitted, insertedAt: context) }
         sheet?.showInserted(text)
         haptics.play(.inserted)
         UIAccessibility.post(notification: .announcement, argument: String(localized: "Inserted: \(fitted)"))
-        Task {
+    }
+
+    private func insert(_ text: String, record: (inout LastInsertion) -> Void) {
+        // First, because iOS may report the change before `insertText` returns.
+        record(&lastInsertion)
+        textDocumentProxy.insertText(text)
+        // Of several quick insertions, only the last one can be undone.
+        undoCheck?.cancel()
+        undoCheck = Task { [weak self] in
             // The field needs a moment before it shows the new text. Without proof, there is no undo.
             try? await Task.sleep(for: .milliseconds(200))
-            guard !lastInsertion.isEmpty, lastInsertion.deletionCount(in: cursor) == nil else { return }
+            guard !Task.isCancelled, let self, !lastInsertion.isEmpty,
+                lastInsertion.deletionCount(in: cursor) == nil
+            else { return }
             lastInsertion.clear()
             updateStatus()
         }
@@ -484,7 +503,6 @@ final class KeyboardViewController: UIInputViewController {
         let space = automaticSpace.meets(key, before: textDocumentProxy.documentContextBeforeInput)
         lastInsertion.clear()
         dismissNotice()
-        topBar.closeShortcuts()
         if key != .space { doubleSpace.reset() }
         switch key {
         case .character(let text):
@@ -596,6 +614,8 @@ final class KeyboardViewController: UIInputViewController {
 
     /// The sheet is in front of the keys exactly as long as a dictation runs.
     private func updateSheet() {
+        // Nobody looks for new copies behind it.
+        clipboard?.isCovered = status.isInProgress
         guard status.isInProgress != (sheet != nil) else { return }
         if status.isInProgress { openSheet() } else { dismissSheet() }
     }
@@ -603,6 +623,7 @@ final class KeyboardViewController: UIInputViewController {
     private func openSheet() {
         closeTest()
         closeEmoji()
+        closeClipboard()
         grid?.stopWaiting()
         holdRow.close()
         let sheet = ListeningSheetView(
@@ -613,7 +634,6 @@ final class KeyboardViewController: UIInputViewController {
         sheet.onDone = { [weak self] in self?.tapMic() }
         sheet.use(metrics)
         self.sheet = sheet
-        topBar.closeShortcuts()
         updateHoldHint()
         place(sheet, below: view.topAnchor)
         view.layoutIfNeeded()
@@ -644,7 +664,7 @@ final class KeyboardViewController: UIInputViewController {
         grid?.stopWaiting()
         let panel = EmojiPanelView(
             memory: EmojiMemory(data: UserDefaults.standard.data(forKey: DefaultsKey.emoji)),
-            keys: makeGrid(.emoji), holdRow: holdRow)
+            keys: makeGrid(.qwerty(.emoji, showsGlobe: false)), holdRow: holdRow)
         panel.onTouchDown = { [weak self] in self?.haptics.press($0) }
         panel.onFeel = { [weak self] in self?.haptics.play($0) }
         panel.onEmoji = { [weak self, weak panel] in
@@ -654,11 +674,18 @@ final class KeyboardViewController: UIInputViewController {
         panel.onClose = { [weak self] in self?.show(.letters) }
         panel.use(metrics)
         emojiPanel = panel
+        bringUp(panel) { [weak self] in self?.emojiPanel === panel }
+    }
+
+    /// Puts a panel in the place of the keys and the bar above them.
+    ///
+    /// - Parameter isOpen: whether the panel is still the one in front. The user may have closed it before it had
+    ///   arrived.
+    private func bringUp(_ panel: UIView, isOpen: @escaping () -> Bool) {
         place(panel, below: view.topAnchor)
         view.layoutIfNeeded()
         change(to: panel) { [weak self] in
-            // The user may have closed it again already.
-            guard let self, emojiPanel === panel else { return }
+            guard let self, isOpen() else { return }
             grid?.removeFromSuperview()
             grid = nil
             topBar.isHidden = true
@@ -686,7 +713,7 @@ final class KeyboardViewController: UIInputViewController {
         if isOnScreen { UIAccessibility.post(notification: .screenChanged, argument: nil) }
     }
 
-    /// The keys step back, the sheet or the emoji come up from below, and for the sheet the microphone turns into the
+    /// The keys step back, the sheet or a panel comes up from below, and for the sheet the microphone turns into the
     /// check mark.
     private func change(to front: UIView, completion: @escaping () -> Void) {
         guard animatesChanges else {
@@ -735,13 +762,14 @@ final class KeyboardViewController: UIInputViewController {
             self.topBar.alpha = isBack ? 0.5 : 1
             self.grid?.alpha = isBack ? 0.5 : 1
             self.emojiPanel?.alpha = isBack ? 0.5 : 1
+            self.clipboardView?.setBack(isBack)
         }
     }
 
     private func showKeys() {
         layer = .letters
         shift = ShiftState()
-        let grid = makeGrid(layer)
+        let grid = makeGrid(.qwerty(layer, showsGlobe: needsInputModeSwitchKey))
         self.grid = grid
         place(grid, below: topBar.bottomAnchor)
         updateReturnKey()
@@ -754,12 +782,11 @@ final class KeyboardViewController: UIInputViewController {
         closeEmoji()
     }
 
-    private func makeGrid(_ layer: KeyLayer) -> KeyGridView {
+    private func makeGrid(_ layout: KeyLayout) -> KeyGridView {
         let grid = KeyGridView(
-            layout: .qwerty(layer, showsGlobe: needsInputModeSwitchKey),
-            spaceTitle: identity?.displayName ?? String(localized: "space"),
-            // There is no globe below the emoji.
-            globeControl: layer == .emoji ? nil : makeGlobe(color: Theme.text), holdRow: holdRow)
+            layout: layout, spaceTitle: identity?.displayName ?? String(localized: "space"),
+            // There is no globe below a panel.
+            globeControl: layout.keys.contains(.space) ? makeGlobe(color: Theme.text) : nil, holdRow: holdRow)
         grid.metrics = metrics
         grid.onTouchDown = { [weak self] in self?.haptics.press(.init($0)) }
         grid.onKey = { [weak self] in self?.press($0) }
@@ -815,21 +842,19 @@ final class KeyboardViewController: UIInputViewController {
         topBar.use(metrics)
         grid?.metrics = metrics
         emojiPanel?.use(metrics)
+        clipboardView?.use(metrics)
         sheet?.use(metrics)
     }
 
     private func updateReturnKey() {
         let type = textDocumentProxy.returnKeyType ?? .default
-        grid?.returnTitle = type.title
-        grid?.isReturnAccented = type.isAccented
+        for keys in [grid, clipboardView?.keys].compactMap(\.self) {
+            keys.returnTitle = type.title
+            keys.isReturnAccented = type.isAccented
+        }
     }
 
     private var canOpenApp: Bool { !isOpeningRefused && client?.link(to: .customize) != nil }
-
-    private func updateShortcuts() {
-        topBar.offered = KeyboardShortcut.offered(
-            canOpenApp: canOpenApp, showsKeyboardTest: client?.showsKeyboardTest ?? false)
-    }
 
     private func updateStatus() {
         let previous = status
@@ -895,10 +920,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func dismissNotice() {
-        if isOpeningRefused {
-            isOpeningRefused = false
-            updateShortcuts()
-        }
+        isOpeningRefused = false
         client?.dismissFailure(now: .now)
         noticeExpiry?.cancel()
         noticeExpiry = nil
@@ -923,6 +945,86 @@ final class KeyboardViewController: UIInputViewController {
             notification: .announcement,
             argument: NSAttributedString(
                 string: message.spoken, attributes: [.accessibilitySpeechAnnouncementPriority: priority]))
+    }
+}
+
+// MARK: The clipboard
+
+extension KeyboardViewController {
+    private func openClipboard() {
+        guard clipboardView == nil, emojiPanel == nil, testView == nil, sheet == nil else { return }
+        // The panel covers the message. Undo stays, because nothing was typed.
+        dismissNotice()
+        grid?.stopWaiting()
+        holdRow.close()
+        let keys = makeGrid(.clipboard)
+        keys.onKey = { [weak self] in
+            // Every other key ends Undo.
+            if $0 == .layer(.letters) { self?.closeClipboard() } else { self?.press($0) }
+        }
+        let panel = ClipboardView(
+            keeper: clipboard, appName: identity?.displayName ?? "",
+            offered: KeyboardShortcut.offered(
+                canOpenApp: canOpenApp, showsKeyboardTest: client?.showsKeyboardTest ?? false),
+            canOpenApp: canOpenApp, keys: keys, holdRow: holdRow)
+        panel.onTouchDown = { [weak self] in self?.haptics.press($0) }
+        panel.onFeel = { [weak self] in self?.haptics.play($0) }
+        panel.onText = { [weak self] in self?.insertCopy($0) }
+        panel.onClose = { [weak self] in self?.closeClipboard() }
+        panel.onShortcut = { [weak self] in
+            // The keys first: a message stands above them, and the test measures the keyboard as it is while typing.
+            self?.closeClipboard()
+            switch $0 {
+            case .page(let page): self?.open(page)
+            case .keyboardTest: self?.openTest()
+            }
+        }
+        panel.use(metrics)
+        clipboard?.onChange = { [weak panel] in panel?.update() }
+        clipboardView = panel
+        updateReturnKey()
+        bringUp(panel) { [weak self] in self?.clipboardView === panel }
+        clipboard?.open()
+        updateStatus()
+    }
+
+    /// Nothing that was copied stays in memory.
+    private func closeClipboard() {
+        guard let panel = clipboardView else { return }
+        clipboardView = nil
+        clipboard?.onChange = nil
+        clipboard?.close()
+        bringKeysBack(from: panel)
+    }
+
+    /// What decides whether a new copy may join by itself.
+    private var surroundings: ClipboardSurroundings {
+        ClipboardSurroundings(ownCopy: client?.ownCopy, isFieldPrivate: textDocumentProxy.isPrivate)
+    }
+
+    /// A copy has joined the history by itself, and the user has to see that. In an open panel, the new card is the sign.
+    private func copyJoined() {
+        guard isOnScreen else { return }
+        if clipboardView == nil { topBar.showJoin() }
+        // VoiceOver reads the panel anyway while it opens.
+        guard clipboard?.isOpening != true else { return }
+        UIAccessibility.post(
+            notification: .announcement,
+            argument: NSAttributedString(
+                string: String(localized: "Added to the clipboard"),
+                attributes: [.accessibilitySpeechAnnouncementPriority: UIAccessibilityPriority.low]))
+    }
+
+    /// A tapped card. The panel stays, for the next one.
+    private func insertCopy(_ text: String) {
+        let context = cursor
+        let fitted = InsertionSpacing.pasted(
+            text, before: context.before, after: context.after, isProse: textDocumentProxy.wantsWords,
+            returnActs: returnActs)
+        doubleSpace.reset()
+        insert(fitted) { $0.recordCopy(fitted, insertedAt: context) }
+        haptics.play(.clipInserted)
+        updateStatus()
     }
 }
 

@@ -68,6 +68,38 @@ import Testing
     }
 }
 
+@Suite struct PastedTextTests {
+    private func pasted(
+        _ text: String, before: String? = nil, after: String? = nil, isProse: Bool = true,
+        returnActs: Bool = false
+    ) -> String {
+        InsertionSpacing.pasted(
+            text, before: before, after: after, isProse: isProse, returnActs: returnActs)
+    }
+
+    /// Catches three taps that glue three copies together, a space too much, and a letter that changed.
+    @Test func copiesAreWordsApartInASentence() {
+        var field = ""
+        for copy in ["see", "the notes", "(draft)", ", please"] { field += pasted(copy, before: field) }
+        #expect(field == "see the notes (draft), please")
+        #expect(pasted("two", before: "one ", after: "three") == "two ")
+        #expect(pasted("iPhone", before: "Done. ") == "iPhone")
+        #expect(pasted("line\nline") == "line\nline")
+    }
+
+    /// Catches a space in a web address or a code.
+    @Test func inOtherFieldsACopyStaysAsItIs() {
+        #expect(pasted("path", before: "example.org", after: "x", isProse: false) == "path")
+        #expect(pasted("a\nb", before: "x", isProse: false) == "a\nb")
+    }
+
+    /// Catches a copy that sends a message, or searches, before the user presses Return.
+    @Test(arguments: [true, false])
+    func aCopyCannotPressReturn(isProse: Bool) {
+        #expect(pasted("one\ntwo\n", isProse: isProse, returnActs: true) == "one two")
+    }
+}
+
 @Suite struct LastInsertionTests {
     private let field = UUID()
 
@@ -108,6 +140,16 @@ import Testing
         var insertion = LastInsertion()
         insertion.record("word", insertedAt: CursorContext(before: nil, after: nil, field: nil))
         #expect(insertion.deletionCount(in: unknown) == nil)
+    }
+
+    /// Catches a keyboard that stands still while it deletes thousands of characters, one after the other.
+    @Test func aLongCopyCannotBeUndone() {
+        let longest = String(repeating: "a", count: 2_000)
+        var insertion = LastInsertion()
+        insertion.recordCopy(longest, insertedAt: context(nil))
+        #expect(insertion.deletionCount(in: context(longest)) == 2_000)
+        insertion.recordCopy(longest + "a", insertedAt: context(longest))
+        #expect(insertion.isEmpty, "the one before must not be undone instead")
     }
 
     @Test func refusesWithASelection() {

@@ -115,11 +115,15 @@ found=$(swift_files Keyboard Design | matches 'overrideUserInterfaceStyle|traitO
 [ -z "$found" ] || report "the keyboard must follow the app in front in light and dark" "$found"
 
 # 11. The clipboard history holds what the user copied. Only the keyboard reads it. The app can erase it, by name.
-found=$(swift_files App Design Widgets | matches 'Clipboard(Store|Item|Client|Name|Disk)' || true)
+found=$(swift_files App Design Widgets | matches 'Clipboard(Store|Item|Client|Keeper|Card|Name|Disk)' || true)
 [ -z "$found" ] || report "only the keyboard may read the clipboard history" "$found"
 # Reading iOS's clipboard can make iOS ask the user, so one file does it, and only when `ClipboardClient` says so.
 found=$(swift_files Keyboard Design | grep -vxF Keyboard/EzraKeyboard/Pasteboard.swift | matches 'UIPasteboard' || true)
 [ -z "$found" ] || report "only Pasteboard.swift may use iOS's clipboard in the keyboard" "$found"
+# The app never looks at a copy. It may put one there, and ask for the count, which makes iOS ask nobody.
+found=$(swift_files App Widgets | matches 'UIPasteboard' |
+    grep -vE 'UIPasteboard\.(changedNotification|general\.(changeCount|string = ))' || true)
+[ -z "$found" ] || report "the app may not read iOS's clipboard" "$found"
 # Nothing that was copied may reach a log or the message of a crash.
 clipboard=$(swift_files App Keyboard Packages/EzraKit/Sources | grep -E '/(Clipboard[^/]*|Pasteboard)\.swift$' || true)
 grep -qx Packages/EzraKit/Sources/EzraIPC/ClipboardFiles.swift <<<"$clipboard" ||

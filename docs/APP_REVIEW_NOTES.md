@@ -21,7 +21,7 @@ Copy this section into "Notes" in App Store Connect.
 >
 > **What happens to the audio.** During a session but outside a dictation, the app keeps only the last 0.4 seconds, in memory, so that the first word is not cut off. During a dictation the audio is in memory until it is transcribed. Audio is never written to storage and never leaves the iPhone.
 >
-> **The keyboard test.** Customize has a switch, "Show the keyboard test", which is off by default. It adds a Test button behind the "…" button of the keyboard. A tap on Test tries to listen for about two seconds inside the keyboard, to find out whether iOS allows that, and shows the result and the keyboard's memory use on screen. The sound is measured in memory and dropped at once. It is never written, logged or sent, and dictation does not use this path. It has no Live Activity, because it ends by itself after about two seconds. The keyboard has a microphone permission text for this test only.
+> **The keyboard test.** Customize has a switch, "Show the keyboard test", which is off by default. It adds a Test button behind the "…" at the top of the keyboard's clipboard. A tap on Test tries to listen for about two seconds inside the keyboard, to find out whether iOS allows that, and shows the result and the keyboard's memory use on screen. The sound is measured in memory and dropped at once. It is never written, logged or sent, and dictation does not use this path. It has no Live Activity, because it ends by itself after about two seconds. The keyboard has a microphone permission text for this test only.
 >
 > **The language model test.** Customize also has a page called "Language model test". It is there to find out whether an iPhone has enough memory and speed for a language model, and dictation does not use it. If the user asks for it, the page downloads the open model Qwen3.5 0.8B (532.5 MB), after a question that names the size. A tap on Test here lets the model clean up six sentences that are part of the app, and shows the speed, the memory use and the six answers. It runs only while the app is on screen. When the user leaves, it stops as soon as the step in progress is done, usually within seconds, and then frees the memory. The model file is data for the llama.cpp library inside the app, and contains no code that the app runs. The user can delete it on the same page.
 >
@@ -29,9 +29,11 @@ Copy this section into "Notes" in App Store Connect.
 >
 > **The live words test.** Customize also has a page called "Live words test". It is there to find out whether an iPhone is fast enough for live words. The page shows times, memory use and heat for the last ten dictations, with live words on or off, and no words. The list is gone when the app closes. Only the numbers of the last dictation stay in the app, until the next one.
 >
+> **Clipboard history.** Off until the user turns it on in Customize, Clipboard. The page says what is kept before the switch, and that most passwords are kept like any other text, because apps on iPhone rarely mark them. The keyboard then adds the last copied text or link when the user opens the clipboard with the button at the top left, keeps it on the device for 24 hours, and inserts it when tapped. In the app the user can choose 1 hour or 7 days instead. Holding a card pins it, so that it stays, or deletes it. iOS asks the user before the keyboard may read a copy from another app. Until he has allowed that for good in Settings, the keyboard only sees that something new was copied, without reading it, and offers to add it. After that, new copies join by themselves while the keyboard is on the screen, and the clipboard button is filled for a second each time. Copies marked as secret are left out. Turning the history off erases it, with the pinned copies. Nothing leaves the device, and the app never opens a copy.
+>
 > **Network.** The app uses the network for one thing: downloading the models that the user chooses, from Hugging Face. The keyboard makes no network requests. There is no account, no analytics and no advertising.
 >
-> **Full Access.** The keyboard asks for it only to exchange files with the app. Without it, the full QWERTY keyboard still works, and the microphone button explains what is missing. The keyboard does not send what is typed. It stores nothing of it, apart from the last 24 emoji and the chosen skin tones, which it offers again.
+> **Full Access.** The keyboard asks for it to exchange files with the app and, if the user turns on Clipboard history, to read what was copied. Without it, the full QWERTY keyboard still works, and the microphone button and the clipboard explain what is missing. The keyboard does not send what is typed. It stores nothing of it, apart from the last 24 emoji and the chosen skin tones, which it offers again.
 
 ## Test steps for the reviewer
 
@@ -45,7 +47,9 @@ Copy this section into "Notes" in App Store Connect.
 > 6. Tap the check mark. The text is inserted. If iOS reports a different text field, tap "Insert" above the keys.
 > 7. Tap the microphone again within a minute. This time the recording starts without leaving Notes.
 > 8. Finish that dictation, and lock the iPhone right after it. The Live Activity shows the remaining time. Tap Stop. The orange indicator goes away.
-> 9. Turn on airplane mode and repeat steps 5 to 7. Everything still works.
+> 9. Open Ezra, tap Customize and Clipboard, and turn on Clipboard history. Copy a word in Safari. In Notes, tap the clipboard button at the top left of the keyboard. iOS asks whether Ezra may paste from Safari: tap Allow Paste. The word appears as a card. Tap the card, and the word is in the note. Hold the card: Pin and Delete appear above it.
+> 10. In Settings, Apps, Ezra, Paste from Other Apps, choose Allow. Copy another word in Safari, and open the clipboard in Notes. No question comes. Close the clipboard with ABC, select and copy two words in the note, one after the other, and look at the clipboard button: it is filled for a second each time. Both words are in the clipboard.
+> 11. Turn on airplane mode and repeat steps 5 to 7. Everything still works.
 
 ## Guidelines that matter here
 
@@ -54,12 +58,15 @@ Copy this section into "Notes" in App Store Connect.
 | 2.5.4 Background modes | Is audio in the background used as intended? | Recording that the user started, visible the whole time, with time limits. The guideline names audio playback and not recording, so the notes must explain this. |
 | 2.3.1 Accurate notes | Are new features described specifically, and none of them hidden? | The text above, which names live words and the keyboard test with their switches, the live words test and the language model test; generic notes are rejected |
 | 2.5.14 Recording | Is there consent and a clear indication? | Permission text, orange indicator, Live Activity, waveform |
+| 2.5.14 Recording | Does the user agree to the clipboard history, and does he see it? | It is off until he turns it on, on a page that says what is kept. A copy is added when he opens the clipboard, and appears there as a card. Once he has allowed pasting for good in Settings, new copies also join by themselves, and the clipboard button is filled for a second when one does |
 | 4.4.1 Keyboards | Does it work without Full Access and without a network? | QWERTY does; dictation explains what it needs |
+| 4.4.1 Keyboards | Is user activity collected only to improve the keyboard on the device? | Yes. The clipboard history is what the user turned on, stays on the device, and is erased after 24 hours, or the 1 hour or 7 days that he chose. Only what he pins stays longer |
 | 4.4.1 Keyboards | Does the keyboard launch other apps? | It opens only its own app: to start the microphone, or to show the page that solves a problem. See below. |
 | 2.5.2 Self-contained apps | Does the app download code? | No. Models are data files with a fixed SHA-256, and the code that reads them is in the app. |
 | 5.1.1, 5.1.2 Privacy | What is collected? | Nothing |
+| 5.1.1, 5.1.2 Privacy | Is the clipboard read without asking? Can the user take it back? | Off by default, and iOS asks as well. The reasons and the time are on the page with the switch. Switching off erases everything |
 
-**The risk in 4.4.1.** The guideline says that keyboards must not launch apps other than Settings. The handoff opens Ezra itself, and a reviewer may reject that. `EzraFeatureFlags.coldHandoffEnabled` turns it off without other changes: the shortcuts to the app's pages go too, and the keyboard asks the user to open Ezra and start a session there. If the build is submitted with the flag off, replace steps 5 to 7 with: "Open Ezra, tap Customize, Setup and Start session, go back to Notes and tap the microphone."
+**The risk in 4.4.1.** The guideline says that keyboards must not launch apps other than Settings. The handoff opens Ezra itself, and a reviewer may reject that. `EzraFeatureFlags.coldHandoffEnabled` turns it off without other changes: the ways to the app's pages go too, and the keyboard asks the user to open Ezra and start a session there. If the build is submitted with the flag off, replace steps 5 to 7 with: "Open Ezra, tap Customize, Setup and Start session, go back to Notes and tap the microphone."
 
 ## Privacy answers
 
@@ -83,7 +90,7 @@ Copy this section into "Notes" in App Store Connect.
 The whole process is in the [release checklist](RELEASE_CHECKLIST.md). For these notes:
 
 - [ ] The numbers above match `SessionPolicy`, `SessionTimeout` and `WarmSource.preRoll`.
-- [ ] A physical iPhone has done all nine test steps with the build that is submitted.
+- [ ] A physical iPhone has done all ten test steps with the build that is submitted.
 - [ ] On that iPhone, Stop in the Live Activity turned off the orange indicator, and the session worked with Live Activities off.
 - [ ] The build uses `coldHandoffEnabled` as these notes describe.
 - [ ] For the App Store: a maintainer decided whether the keyboard test, the language model test and the live words test stay. If one goes, its text above goes too.

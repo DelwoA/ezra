@@ -1,6 +1,21 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ ago" : {
+      "comment" : "For example: 4 minutes ago"
+    },
+    "%@ could not finish deleting. Try again" : {
+
+    },
+    "%@ could not keep the last copy. Try again" : {
+
+    },
+    "%@ could not pin this copy" : {
+
+    },
+    "%@ could not unpin this copy" : {
+
+    },
     "%@ limit, text inserted" : {
 
     },
@@ -8,6 +23,24 @@
 
     },
     "%@ was closed before the text was ready." : {
+
+    },
+    "%lld added" : {
+
+    },
+    "%lld copies are pinned already. Unpin one first." : {
+
+    },
+    "%lld words" : {
+
+    },
+    "1 hour" : {
+
+    },
+    "7 days" : {
+
+    },
+    "24 hours" : {
 
     },
     "A call or another app took the microphone." : {
@@ -25,6 +58,15 @@
     "Activity" : {
 
     },
+    "Add the last copy" : {
+
+    },
+    "Added to the clipboard" : {
+
+    },
+    "Added, number %lld" : {
+
+    },
     "Allow the microphone in %@" : {
 
     },
@@ -35,6 +77,18 @@
 
     },
     "Caps lock" : {
+
+    },
+    "Clipboard" : {
+
+    },
+    "Clipboard history is off." : {
+
+    },
+    "Clipboard, %lld items" : {
+
+    },
+    "Clipboard, 1 item" : {
 
     },
     "Close" : {
@@ -50,6 +104,18 @@
 
     },
     "Delete" : {
+
+    },
+    "Delete all" : {
+
+    },
+    "Delete all but pinned?" : {
+
+    },
+    "Delete all?" : {
+
+    },
+    "Deleted" : {
 
     },
     "Deletes the character before the cursor" : {
@@ -94,6 +160,9 @@
     "Hides this message" : {
 
     },
+    "In Settings: Apps, %@, Keyboards, Allow Full Access." : {
+
+    },
     "Insert" : {
 
     },
@@ -109,10 +178,22 @@
     "Insert result" : {
 
     },
+    "Inserted" : {
+
+    },
     "Inserted: %@" : {
 
     },
     "Interrupted, tap to try again" : {
+
+    },
+    "iOS asks each time. %@ says how to stop that." : {
+
+    },
+    "iOS asks each time. Stop that" : {
+
+    },
+    "iOS did not let %@ read the last copy. Try again" : {
 
     },
     "It finishes what you said. A new dictation would replace it." : {
@@ -130,7 +211,13 @@
     "Keeps the word as you typed it" : {
 
     },
+    "Kept for %@, on this iPhone" : {
+
+    },
     "Letters" : {
+
+    },
+    "Link" : {
 
     },
     "Listening for two seconds. Say something." : {
@@ -151,6 +238,9 @@
     "Nature" : {
 
     },
+    "New copy. Add it" : {
+
+    },
     "Model not ready, open %@" : {
 
     },
@@ -166,10 +256,16 @@
     "Not enough memory" : {
 
     },
+    "Nothing here yet." : {
+
+    },
     "Numbers" : {
 
     },
     "Objects" : {
+
+    },
+    "Only text and links are kept" : {
 
     },
     "Open %@ for the text" : {
@@ -193,6 +289,12 @@
     "People" : {
 
     },
+    "Pin" : {
+
+    },
+    "Pinned" : {
+
+    },
     "Ready" : {
 
     },
@@ -208,7 +310,7 @@
     "Release to cancel" : {
 
     },
-    "Removes the dictated text again" : {
+    "Removes what was just inserted" : {
 
     },
     "Say something" : {
@@ -268,6 +370,21 @@
     "Text is ready" : {
 
     },
+    "The clipboard needs Full Access." : {
+
+    },
+    "The history cannot be read now." : {
+
+    },
+    "The last copy is marked as secret, so it is not kept" : {
+
+    },
+    "The last copy is too long to keep" : {
+
+    },
+    "This copy is no longer there" : {
+
+    },
     "Throws the recording away" : {
 
     },
@@ -280,7 +397,33 @@
     "Travel" : {
 
     },
+    "Turn it on in %@ under Customize, Clipboard. This keyboard then keeps what you copy for %@, on this iPhone only." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn it on in %1$@ under Customize, Clipboard. This keyboard then keeps what you copy for %2$@, on this iPhone only."
+          }
+        }
+      }
+    },
+    "Turn it on in %@, and this keyboard keeps what you copy for %@, on this iPhone only." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn it on in %1$@, and this keyboard keeps what you copy for %2$@, on this iPhone only."
+          }
+        }
+      }
+    },
+    "Turn on in %@" : {
+
+    },
     "Turns capitals off" : {
+
+    },
+    "Types it at the cursor" : {
 
     },
     "Types the result at the cursor" : {
@@ -295,6 +438,15 @@
     "Undo last insertion" : {
 
     },
+    "Unlock the iPhone. If that does not help, clear it in %@." : {
+
+    },
+    "Unpin" : {
+
+    },
+    "Unpinned" : {
+
+    },
     "What you said before that is in your text. Tap the microphone to go on." : {
 
     },
@@ -304,6 +456,9 @@
     "continue" : {
       "comment" : "Return key"
     },
+    "Copy something while this keyboard is open, or just before you open it." : {
+
+    },
     "done" : {
       "comment" : "Return key"
     },
@@ -312,6 +467,12 @@
     },
     "join" : {
       "comment" : "Return key"
+    },
+    "Just now" : {
+
+    },
+    "Keep" : {
+
     },
     "next" : {
       "comment" : "Return key"

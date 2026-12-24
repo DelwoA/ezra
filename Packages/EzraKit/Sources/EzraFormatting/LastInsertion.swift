@@ -23,6 +23,8 @@ public struct CursorContext: Equatable, Sendable {
 public struct LastInsertion: Equatable, Sendable {
     /// iOS may show only the end of a long text. A shorter match than this could be chance.
     static let minimumVisibleMatch = 8
+    /// Undo deletes one character after the other, and with more of them the keyboard would stand still.
+    static let longestCopy = 2_000
 
     private struct Insertion: Equatable, Sendable {
         let text: String
@@ -44,6 +46,12 @@ public struct LastInsertion: Equatable, Sendable {
         expected.hasSelection = false
         insertion = Insertion(text: text, expected: expected)
         expectsOwnChange = true
+    }
+
+    /// The same for a copy, which can be far longer than a dictation. A long one cannot be undone.
+    public mutating func recordCopy(_ text: String, insertedAt context: CursorContext) {
+        guard text.count <= Self.longestCopy else { return clear() }
+        record(text, insertedAt: context)
     }
 
     /// Call for every change of text or cursor that iOS reports.

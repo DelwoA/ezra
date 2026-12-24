@@ -38,6 +38,19 @@ public enum InsertionSpacing {
         return last == "." && !rest.dropLast().reversed().prefix { !$0.isWhitespace }.contains(".")
     }
 
+    /// Fits a copy in at the cursor. The user knows what he copied, so its letters are never changed.
+    ///
+    /// - Parameters:
+    ///   - isProse: whether the field is for sentences. In any other field, such as one for a web address or a code, a
+    ///     space that nobody copied would be a mistake.
+    ///   - returnActs: whether Return sends or searches there.
+    public static func pasted(
+        _ text: String, before: String?, after: String?, isProse: Bool, returnActs: Bool
+    ) -> String {
+        let text = returnActs ? onOneLine(text) : text
+        return isProse ? fit(text, before: before, after: after) : text
+    }
+
     /// Replaces line breaks with spaces, for a field where Return would send or search.
     public static func onOneLine(_ text: String) -> String {
         text.split(whereSeparator: \.isNewline).joined(separator: " ")

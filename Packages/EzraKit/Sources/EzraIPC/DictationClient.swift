@@ -75,6 +75,8 @@ public final class DictationClient {
     public private(set) var showsKeyboardTest = false
     /// What the app last said about the clipboard history, for `ClipboardClient`. Nil if it has not said anything.
     public private(set) var clipboard: ClipboardOptions?
+    /// iOS's count after the last copy that the app has made, for `ClipboardSurroundings`.
+    public private(set) var ownCopy: Int?
 
     private let store: KeyboardStore
     private let memory: RequestMemory
@@ -138,6 +140,7 @@ public final class DictationClient {
         hapticStrength = status?.hapticStrength ?? .standard
         showsKeyboardTest = status?.showsKeyboardTest ?? false
         clipboard = status?.clipboard
+        ownCopy = status?.ownCopy
 
         try insertIfSafe(field: field, now: now, insert: insert)
         let link = openAppIfUnanswered(now: now)

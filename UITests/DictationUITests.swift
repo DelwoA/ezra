@@ -13,7 +13,7 @@ final class DictationUITests: KeyboardTestCase {
         let field = openSampleField()
         waitUntilReady()
         type("h", "i")
-        assertFingersFit("shortcuts", "mic-button")
+        assertFingersFit("clipboard", "mic-button")
         startListening()
         assertFingersFit("cancel", "done")
         screenshot("listening")
@@ -223,8 +223,8 @@ final class DictationUITests: KeyboardTestCase {
         app.tabBars.buttons["Home"].tap()
         openKeyboardAgain(on: field)
         let shortcuts = app.buttons["shortcuts"]
-        // It appears a moment after the keys, once the keyboard knows that it may open the app.
-        XCTAssertTrue(shortcuts.waitForExistence(timeout: 5))
+        XCTAssertFalse(shortcuts.exists, "the bar has the clipboard, the words and the microphone")
+        openTopOfClipboard()
         shortcuts.tap()
         let glossary = app.buttons["shortcut-glossary"]
         XCTAssertTrue(glossary.waitForExistence(timeout: 5))
@@ -245,6 +245,7 @@ final class DictationUITests: KeyboardTestCase {
         setSwitch("keyboard-test", isOn: false)
         openSampleField()
         waitUntilReady()
+        openTopOfClipboard()
         app.buttons["shortcuts"].tap()
         XCTAssertTrue(app.buttons["shortcut-glossary"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["shortcut-test"].exists)
@@ -252,11 +253,12 @@ final class DictationUITests: KeyboardTestCase {
         setSwitch("keyboard-test", isOn: true)
         openSampleField()
         waitUntilReady()
+        openTopOfClipboard()
         app.buttons["shortcuts"].tap()
         XCTAssertTrue(app.buttons["shortcut-test"].waitForExistence(timeout: 5))
         assertFingersFit("shortcuts-close", "shortcut-customize", "shortcut-glossary", "shortcut-test")
         XCTAssertLessThanOrEqual(
-            app.buttons["shortcut-test"].frame.maxX, app.buttons["mic-button"].frame.minX)
+            app.buttons["shortcut-test"].frame.maxX, app.buttons["shortcuts-close"].frame.minX)
         screenshot("shortcuts-with-test")
 
         // Leave it as it was for the other tests.
@@ -564,12 +566,18 @@ final class DictationUITests: KeyboardTestCase {
         waitForValue(value, of: toggle)
     }
 
+    /// The top of the clipboard has the "…" with what leads into the app.
+    private func openTopOfClipboard(file: StaticString = #filePath, line: UInt = #line) {
+        app.buttons["clipboard"].tap()
+        XCTAssertTrue(app.buttons["shortcuts"].waitForExistence(timeout: 5), file: file, line: line)
+    }
+
     /// From any page and with the keyboard open or not. The page may still be there from the last time.
     private func openLiveWordsTest() {
-        let shortcuts = app.buttons["shortcuts"]
-        if shortcuts.exists {
+        if app.buttons["clipboard"].exists {
             // The keyboard covers the tab bar.
-            shortcuts.tap()
+            openTopOfClipboard()
+            app.buttons["shortcuts"].tap()
             app.buttons["shortcut-customize"].tap()
         }
         let customize = app.tabBars.buttons["Customize"]
@@ -672,17 +680,6 @@ final class DictationUITests: KeyboardTestCase {
         else { return .nan }
         context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return CGFloat(grey) / 255
-    }
-
-    /// The search field of the Settings app stands for any other app.
-    private func openSearchInAnotherApp() -> XCUIElement {
-        XCUIDevice.shared.press(.home)
-        settings.launch()
-        let search = settings.searchFields.firstMatch
-        for _ in 0..<3 where !search.waitForExistence(timeout: 3) { settings.swipeDown() }
-        search.tap()
-        showKeyboard(in: settings)
-        return search
     }
 
     private func addEntry(_ spoken: String, _ replacement: String) {

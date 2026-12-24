@@ -41,7 +41,7 @@
     "%@ keyboard" : {
 
     },
-    "%@ leaves out what an app marks as secret. But most passwords have no such mark on iPhone, even when they come from a password app or from Apple's Passwords. They are kept like any other text if you open the clipboard before you copy something else, also if you have pasted them into a hidden password field. Clear the history after that." : {
+    "%@ leaves out what an app marks as secret. But most passwords have no such mark on iPhone, even when they come from a password app or from Apple's Passwords. They join by themselves too, and are kept like any other text, also if you have pasted them into a hidden password field. After you have copied one, hold it in the keyboard and delete it." : {
 
     },
     "%@ may need too much memory" : {
@@ -100,7 +100,13 @@
     "5 minutes" : {
 
     },
+    "7 days" : {
+
+    },
     "15 minutes" : {
+
+    },
+    "24 hours" : {
 
     },
     "100% on-device" : {
@@ -184,6 +190,12 @@
     "Cannot be read" : {
 
     },
+    "Cards" : {
+
+    },
+    "Cards or list" : {
+
+    },
     "Carry on. It finishes by itself, and you see it at the top." : {
 
     },
@@ -224,6 +236,9 @@
 
     },
     "Copy a word in another app, open the clipboard in the keyboard, and tap Allow Paste" : {
+
+    },
+    "Copy another word and open the clipboard once more, so that new copies join by themselves from then on" : {
 
     },
     "Copy result" : {
@@ -323,6 +338,9 @@
 
     },
     "Entry" : {
+
+    },
+    "Erase older copies now?" : {
 
     },
     "Every copy was erased." : {
@@ -493,7 +511,7 @@
     "It is at the bottom left." : {
 
     },
-    "It keeps at most 50 copies for 24 hours each, on this iPhone only. If the keyboard is closed when a copy is due, the copy is erased the next time you open the keyboard or this app. Without Full Access, only the app can erase it." : {
+    "It keeps at most 50 copies for %@ each, on this iPhone only. If the keyboard is closed when a copy is due, the copy is erased the next time you open the keyboard or this app. Without Full Access, only the app can erase it." : {
 
     },
     "It may come from a newer version of the app. Nothing was changed." : {
@@ -508,6 +526,12 @@
     "Keep %@ open." : {
 
     },
+    "Keep for" : {
+
+    },
+    "Keep for %@" : {
+
+    },
     "Keep microphone ready" : {
 
     },
@@ -515,6 +539,9 @@
 
     },
     "Keep the smaller model" : {
+
+    },
+    "Keeps what you copy, to insert it again with a tap" : {
 
     },
     "Key strength" : {
@@ -560,6 +587,9 @@
 
     },
     "Line break" : {
+
+    },
+    "List" : {
 
     },
     "Listening" : {
@@ -683,6 +713,9 @@
 
     },
     "On-device storage" : {
+
+    },
+    "Once iOS no longer asks, %@ also adds new copies by itself: what you copy while the keyboard is on the screen, and the last thing you copied before that. The clipboard button in the keyboard is then filled for a second." : {
 
     },
     "One moment" : {
@@ -987,7 +1020,7 @@
     "The keyboard is still off. The next page has a button for it." : {
 
     },
-    "The keyboard test adds Test to the \"…\" button of the keyboard. It listens for about two seconds to find out whether the keyboard can record without this app, and shows how much memory the keyboard uses. No sound is kept or sent." : {
+    "The keyboard test adds Test to the \"…\" at the top of the keyboard's clipboard. It listens for about two seconds to find out whether the keyboard can record without this app, and shows how much memory the keyboard uses. No sound is kept or sent." : {
 
     },
     "The mic turns orange once it is here." : {
@@ -1044,6 +1077,9 @@
     "The speech model is still missing. The next page has a button for it." : {
 
     },
+    "The time begins when a copy joins the history. Pinned copies have no time." : {
+
+    },
     "Then say anything." : {
 
     },
@@ -1072,10 +1108,13 @@
     "This build is not signed, so the keyboard cannot reach the app." : {
 
     },
-    "This erases every copy in it." : {
+    "This erases every copy in it, also the pinned ones." : {
 
     },
-    "This erases every copy in it. The history stays on." : {
+    "This erases every copy in it, also the pinned ones. The history stays on." : {
+
+    },
+    "This erases every copy that is older than %@. Pinned copies stay." : {
 
     },
     "This iPhone prepares the model once. Carry on, and keep %@ open." : {
@@ -1088,6 +1127,9 @@
 
     },
     "Throws the recording away" : {
+
+    },
+    "To pin or delete a copy, hold it in the keyboard. You can pin up to 20 more. A pinned copy stays until you unpin or delete it." : {
 
     },
     "Transcribing on this iPhone" : {

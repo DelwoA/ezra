@@ -94,9 +94,27 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] A password, an e-mail address, a web address and a number field show no words.
 - [ ] The words, the orange line under a correction and the thin lines can be read in light and dark mode, and at the largest text size.
 
+**Clipboard**
+
+- [ ] Turn it on in Customize. A word copied in Safari is on the first card in Notes, after one question from iOS. The keyboard stays behind the question.
+- [ ] After "Allow" for Paste from Other Apps in Settings, no question comes. Write down on which page of Settings the row is.
+- [ ] After that, copy three words in Notes one after the other while the keyboard stays. The clipboard button is filled for a second each time, and all three are in the clipboard, in that order. Copy one more while the clipboard is open: it slides in at the front.
+- [ ] Set Paste from Other Apps to Ask again, and copy two words in Safari with the keyboard on the screen. iOS asks once at most without a tap, and not a second time.
+- [ ] In a field for a password that is shown, a copy does not join by itself. Write down which apps mark such a field, because most do not.
+- [ ] Hold a card, slide to Delete and let go: that card is gone, and no other. Hold another one, let go, and tap Pin: it is in front with a pin. A short tap still types at once, and scrolling opens nothing. The same in the list, and with the phone on its side.
+- [ ] Ten minutes of typing with the history on, with Ezra's battery use in Settings before and after. The look each second must not show.
+- [ ] Six cards tapped quickly, one after the other, are all in the text, in that order and with a space between them. Undo after ABC takes back the last one.
+- [ ] A card with 30,000 characters goes into Notes and into a chat without a crash or a pause longer than a second.
+- [ ] The memory that the [keyboard test](#how-to-run-the-keyboard-test) shows, with 50 long copies kept and after opening the clipboard, stays inside the budget above.
+- [ ] A copy that became due while the keyboard was closed is gone when the keyboard comes up, and one that becomes due on the screen goes by itself. Set the clock forward by a day to see both. A pinned copy stays.
+- [ ] While the iPhone is locked, for example in an answer from the Lock Screen, the clipboard says that it cannot be read, and shows no copy.
+- [ ] The app switcher shows no card while the clipboard is open.
+- [ ] The cards, the numbers and the line below them can be read in light and dark mode, and at the largest text size.
+
 **Accessibility**
 
 - [ ] With VoiceOver, a suggested word says its word and what a tap does, and typing is not interrupted when the words change.
+- [ ] With VoiceOver, the clipboard starts at its title with the number of copies, reads no copy by itself, and Pin, Unpin and Delete work through the Actions rotor. A copy that joins is announced without its text.
 - [ ] With VoiceOver: download a model, set up the keyboard, dictate, undo, cancel and stop a session. Comma and full stop keys are read aloud, and caps lock, accents, the symbols of 123 and the skin tones of emoji work through the Actions rotor. Emoji are read by name, and each group can be reached.
 - [ ] At the largest text size, every screen of the app can be read and used, and no text in the keyboard is cut off, upright and on its side.
 - [ ] With Reduce Motion, one level bar replaces the waveform, the swipe hint stands still, and nothing in the keyboard moves or grows.
@@ -155,7 +173,7 @@ The test shows whether the keyboard can record by itself on this iPhone, and how
 2. Further down, under For testing, turn on Show the keyboard test.
 3. Wait until the orange dot is gone. End session does it at once: Customize, then Setup.
 4. Open Notes, start a new note, and switch to the Ezra keyboard with the globe key.
-5. Tap "…" at the top left of the keyboard, then Test. Say a few words until the result appears, after about two seconds.
+5. Tap the clipboard button at the top left of the keyboard, then "…" and Test. Say a few words until the result appears, after about two seconds.
 6. Tap Insert result. The text is now in the note.
 7. Open Ezra, tap Customize and Setup, and tap Start session. Go back to the note within a minute, and repeat steps 5 and 6. This result says "App's microphone session: on".
 8. Check that the orange dot goes away after the session ends, and that a dictation still works.

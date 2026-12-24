@@ -2,8 +2,8 @@ import EzraFormatting
 import EzraIPC
 import UIKit
 
-/// The row above the keys: shortcuts, three suggested words, and the microphone. A message or an action takes the place
-/// of words.
+/// The row above the keys: the clipboard, three suggested words, and the microphone. A message or an action takes the
+/// place of words.
 final class TopBar: UIView, UIGestureRecognizerDelegate {
     /// What stands in the middle instead of words. Nothing most of the time.
     enum Middle: Equatable {
@@ -36,51 +36,37 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     /// Whether holding the microphone would record at once. If not, the touch stays a tap.
     var canHold: (() -> Bool)?
     var onHold: ((Hold) -> Void)?
-    var onShortcut: ((KeyboardShortcut) -> Void)?
-    /// What the button on the left opens. The button is gone while this is empty.
-    var offered: [KeyboardShortcut] = [] {
-        didSet {
-            guard offered != oldValue else { return }
-            closeShortcuts()
-            more.isHidden = offered.isEmpty
-            more.accessibilityLabel =
-                hasTest ? String(localized: "Shortcuts") : String(localized: "Settings and glossary")
-        }
-    }
-    private var hasTest: Bool { offered.contains(.keyboardTest) }
+    var onClipboard: (() -> Void)?
 
-    private let appName: String
-    /// Opens the shortcuts.
-    private let more = UIButton(configuration: .plain())
+    /// Always there, also while the history is off: the panel then says how to switch it on.
+    private let clipboard = ToolButton(
+        "clipboard", label: String(localized: "Clipboard"), identifier: "clipboard")
     private let middle = UIButton(configuration: .plain())
     private let mic = RoundButton(
         .main, symbol: "mic.fill", symbolSize: 17, color: Theme.onAccent, diameter: 40, ring: 3, glow: 6)
     private lazy var words = WordRow(accessory: middle)
     private let row = UIStackView()
-    /// Made when the user taps the button on the left, and gone afterwards.
-    private var shortcuts: UIStackView?
     private var shown: Middle?
     private var holdStart: CGFloat = 0
     private var isPossible = true
     private var height: CGFloat = 0
+    /// Fills the symbol of the clipboard while it runs.
+    private var joinSign: Task<Void, Never>?
+    /// A copy has joined while something else was in place of the bar.
+    private var owesJoinSign = false
 
     // What is drawn. What reacts to a finger is as high as the bar.
-    private static let toolSize: CGFloat = 38
     private static let chipHeight: CGFloat = 34
     private static let chipRadius: CGFloat = 10
 
-    init(appName: String) {
-        self.appName = appName
+    init() {
         super.init(frame: .zero)
         // One row of 48 points. Longer text would push the microphone out.
         maximumContentSizeCategory = .extraExtraLarge
         // Without this, a fade would first draw the whole bar into another layer.
         layer.allowsGroupOpacity = false
-        makeTool(more, symbol: "ellipsis")
-        more.accessibilityIdentifier = "shortcuts"
-        more.isHidden = true
-        more.onTouchDown { [weak self] in self?.onTouchDown?(.functionKey) }
-        more.addAction(UIAction { [weak self] _ in self?.openShortcuts() }, for: .touchUpInside)
+        clipboard.onTouchDown { [weak self] in self?.onTouchDown?(.functionKey) }
+        clipboard.addAction(UIAction { [weak self] _ in self?.onClipboard?() }, for: .touchUpInside)
 
         words.onTouchDown = { [weak self] in self?.onTouchDown?(.functionKey) }
         words.onWord = { [weak self] in self?.onWord?($0) }
@@ -108,7 +94,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
 
         mic.setContentCompressionResistancePriority(.required, for: .horizontal)
         mic.setContentHuggingPriority(.required, for: .horizontal)
-        for view in [more, words, mic] { row.addArrangedSubview(view) }
+        for view in [clipboard, words, mic] { row.addArrangedSubview(view) }
         row.spacing = 4
         row.alignment = .fill
         row.translatesAutoresizingMaskIntoConstraints = false
@@ -129,8 +115,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
 
     func use(_ metrics: KeyboardMetrics) {
         height = metrics.topBar
-        closeShortcuts()
-        shapeTool(more)
+        clipboard.use(height: height)
         middle.setShape(cornerRadius: Self.chipRadius, inset: (height - Self.chipHeight) / 2)
     }
 
@@ -177,16 +162,15 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         shown = newMiddle
         coverWords()
         guard let newMiddle else { return }
-        closeShortcuts()
         fillMiddle(with: newMiddle)
         if appears, animated { Motion.appear(middle) }
     }
 
-    /// Messages and the shortcuts need the whole middle. Undo and a waiting dictation only need the first place.
+    /// Messages need the whole middle. Undo and a waiting dictation only need the first place.
     private func coverWords() {
-        middle.isHidden = shown == nil || shortcuts != nil
+        middle.isHidden = shown == nil
         words.hasOffer = shown.map { !$0.isNotice } ?? false
-        words.isCovered = shortcuts != nil || shown?.isNotice ?? false
+        words.isCovered = shown?.isNotice ?? false
     }
 
     private func fillMiddle(with newMiddle: Middle) {
@@ -216,6 +200,36 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         words.setNeedsLayout()
     }
 
+    // MARK: The clipboard
+
+    /// A copy has just joined the history by itself. The symbol of the clipboard is filled for a second, or as soon as
+    /// the bar is back.
+    func showJoin() {
+        guard !isHidden else {
+            owesJoinSign = true
+            return
+        }
+        owesJoinSign = false
+        joinSign?.cancel()
+        joinSign = Task { [weak self] in
+            self?.setClipboard("clipboard.fill")
+            try? await Task.sleep(for: .seconds(1))
+            // Another copy has joined, and starts the second again.
+            guard !Task.isCancelled else { return }
+            self?.setClipboard("clipboard")
+        }
+    }
+
+    override var isHidden: Bool {
+        didSet { if !isHidden, owesJoinSign { showJoin() } }
+    }
+
+    private func setClipboard(_ symbol: String) {
+        guard clipboard.symbol != symbol else { return }
+        clipboard.symbol = symbol
+        if let image = clipboard.imageView { Motion.fadeIn(image) }
+    }
+
     // MARK: Holding
 
     /// A touch that is not worth holding stays with its button, which then sees a slow tap.
@@ -234,106 +248,6 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         case .cancelled, .failed: onHold?(.lost)
         default: break
         }
-    }
-
-    // MARK: Shortcuts
-
-    private func makeButton(for shortcut: KeyboardShortcut) -> UIButton {
-        let (title, symbol, name) =
-            switch shortcut {
-            case .page(.glossary): (String(localized: "Glossary"), "text.book.closed", "glossary")
-            case .page(let page):
-                (String(localized: "\(appName) settings"), "slider.horizontal.3", page.rawValue)
-            case .keyboardTest: (String(localized: "Test"), "stethoscope", "test")
-            }
-        // On the narrowest phone, three titles would leave less than a finger for each button.
-        let showsTitle = !hasTest || shortcut == .keyboardTest
-        let button = makeShortcut(title, symbol, showsTitle: showsTitle) { [weak self] in
-            self?.onShortcut?(shortcut)
-        }
-        button.accessibilityIdentifier = "shortcut-\(name)"
-        // Where both titles do not fit, the longer one gives way. Otherwise the other could lose its whole word.
-        if shortcut == .page(.customize) {
-            button.setContentCompressionResistancePriority(.defaultHigh - 1, for: .horizontal)
-        }
-        return button
-    }
-
-    private func openShortcuts() {
-        guard shortcuts == nil else { return }
-        let close = UIButton(configuration: .plain())
-        makeTool(close, symbol: "xmark")
-        shapeTool(close)
-        connect(close, title: String(localized: "Close")) { [weak self] in
-            // VoiceOver goes back to where it came from.
-            UIAccessibility.post(notification: .layoutChanged, argument: self?.more)
-        }
-        close.accessibilityIdentifier = "shortcuts-close"
-        let buttons = offered.map(makeButton)
-        let stack = UIStackView(arrangedSubviews: [close] + buttons)
-        stack.spacing = 5
-        row.insertArrangedSubview(stack, at: 0)
-        shortcuts = stack
-        more.isHidden = true
-        coverWords()
-        for button in buttons { Motion.appear(button) }
-        UIAccessibility.post(notification: .layoutChanged, argument: buttons.first)
-    }
-
-    func closeShortcuts() {
-        guard let shortcuts else { return }
-        shortcuts.removeFromSuperview()
-        self.shortcuts = nil
-        more.isHidden = offered.isEmpty
-        coverWords()
-    }
-
-    /// A symbol without a background until a finger lands on it.
-    private func makeTool(_ button: UIButton, symbol: String) {
-        button.configuration?.image = .symbol(symbol, size: 18, weight: .medium)
-        button.configuration?.baseForegroundColor = Theme.secondaryText
-        button.setFill(.clear, pressed: Theme.tool)
-        setFingerWidth(of: button)
-    }
-
-    private func shapeTool(_ button: UIButton) {
-        button.setShape(
-            cornerRadius: 11, inset: (height - Self.toolSize) / 2, sideInset: (44 - Self.toolSize) / 2)
-    }
-
-    /// A button with only a symbol would be 20 points wide. Not required, because the row makes a hidden button
-    /// 0 points wide.
-    private func setFingerWidth(of button: UIButton) {
-        let width = button.widthAnchor.constraint(equalToConstant: 44)
-        width.priority = .required - 1
-        width.isActive = true
-    }
-
-    private func makeShortcut(
-        _ title: String, _ symbol: String, showsTitle: Bool, action: @escaping () -> Void
-    ) -> UIButton {
-        let button = UIButton(configuration: .plain())
-        button.configuration?.image = .symbol(symbol, size: 13, weight: .medium)
-        button.configuration?.baseForegroundColor = Theme.text
-        button.configuration?.imagePadding = 6
-        button.configuration?.contentInsets = .init(top: 0, leading: 11, bottom: 0, trailing: 11)
-        // On the narrowest phones a title ends in "…" instead of breaking inside a word.
-        button.configuration?.titleLineBreakMode = .byTruncatingTail
-        button.setShape(cornerRadius: Self.chipRadius, inset: (height - Self.chipHeight) / 2)
-        if showsTitle { button.setTitle(title, size: 14, max: 16) } else { setFingerWidth(of: button) }
-        button.setFill(Theme.tool, pressed: Theme.toolPressed)
-        connect(button, title: title, action: action)
-        return button
-    }
-
-    private func connect(_ button: UIButton, title: String, action: @escaping () -> Void) {
-        button.accessibilityLabel = title
-        button.onTouchDown { [weak self] in self?.onTouchDown?(.functionKey) }
-        button.addAction(
-            UIAction { [weak self] _ in
-                self?.closeShortcuts()
-                action()
-            }, for: .touchUpInside)
     }
 }
 
@@ -372,7 +286,7 @@ extension TopBar.Middle {
     }
     fileprivate var hint: String {
         switch self {
-        case .undo: String(localized: "Removes the dictated text again")
+        case .undo: String(localized: "Removes what was just inserted")
         case .insertLast(mayBeInserted: false): String(localized: "Types the waiting text at the cursor")
         case .insertLast(mayBeInserted: true):
             String(localized: "It may already be in your text. Check before you insert it.")
