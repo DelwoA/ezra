@@ -38,6 +38,7 @@ packages:
 
 # Each target's folder also holds its PrivacyInfo.xcprivacy and Localizable.xcstrings. XcodeGen adds both to the
 # bundle by their file type, and scripts/check-privacy.sh fails if a manifest is missing.
+# The keyboard's word lists get in the same way, and scripts/check-keyboard-binary.sh fails without them.
 targets:
   EzraApp:
     type: application
