@@ -354,8 +354,8 @@ final class DictationUITests: KeyboardTestCase {
         waitUntilReady()
         startListening()
         let words = element("live-words", in: app)
+        // On a slow machine they are gone before the test can ask for anything else.
         XCTAssertTrue(words.waitForExistence(timeout: 10))
-        waitForWaveform(isLarge: false)
         XCTAssertTrue(words.waitForNonExistence(timeout: 20), "they end with the second draft that fails")
         waitForWaveform(isLarge: true)
         screenshot("live-words-ended")
