@@ -238,7 +238,7 @@ Nothing that is typed is kept, logged or learned. All of this works the same wit
 While the user speaks, the sheet shows what the app has understood so far. The final text is made separately and is often better, so only that is inserted. The switch "Live words" in Customize is on at first. It costs battery, and the switch says so.
 
 - **Grey, then solid.** The words are grey while they can still change, and the last two are softer, because the next draft changes those most often. At the tick all of them turn solid.
-- **New words** come in groups, about every one or two seconds, and fade in where they stand.
+- **New words** come in groups, about every one or two seconds, and fade in where they stand. While the iPhone is warm they come about every 2.5 seconds and further behind the voice, so that they need not end.
 - **A corrected word** with words after it that stay is orange for 0.7 seconds. If more than eight change at once, as when a finished part replaces its drafts, none is marked. Commas and capitals do not count, because the model sets them anew almost every time.
 - **Lines:** six upright and four on its side, or four and three at the largest text size. The newest line is always there. When it needs room, all lines move up by one, and the top line is softer while there is more above it. If a draft is one line shorter again, the lines stay where they are. Nobody can scroll here.
 - **"Say something"** stands in the place of the first word until the microphone has heard a voice, and does not come back in this dictation. After that the place stays empty until the first words, a second or two later.
@@ -494,7 +494,7 @@ A diagnostic for TestFlight, not a feature. It is in Customize, under "For testi
 A diagnostic for TestFlight, not a feature. It is in Customize, under "For testing", and answers one question on a real iPhone: is the speech model fast enough for [live words](#live-words), and what do they cost?
 
 - With live words on, the speech model also works on what was said so far, again and again, while the user dictates. Each time is a draft. The text that is inserted stays the same, and it always comes first: a draft stops when a part of the dictation is ready for the model, and at the tick.
-- Drafts use more battery. They run only while a dictation records, and not in Low Power Mode or on an iPhone that is seriously hot.
+- Drafts use more battery. They run only while a dictation records, less often on a warm iPhone, and not in Low Power Mode or on one that is critically hot.
 - If the iPhone turns out to be too slow for drafts, there are no more until Ezra starts again or another speech model is chosen. The page then says "No more drafts with this model" and why.
 - The page lists the last ten dictations, with live words and without them, so that the two can be compared. A dictation that was cancelled with X is not listed.
 - For each dictation it shows how long it was, how many drafts ran and failed, how long they took, how far behind the voice their words were, how long a running draft took to stop, how long the text took after the tick, heat and memory.

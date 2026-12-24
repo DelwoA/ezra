@@ -37,9 +37,9 @@ import Testing
     }
 
     /// Catches a comparison the wrong way round, which nobody would see before a phone is hot.
-    @Test func aHotPhoneOrAnEmptyBatteryMakesNoDrafts() {
+    @Test func aCriticallyHotPhoneOrAnEmptyBatteryMakesNoDrafts() {
         let states: [ProcessInfo.ThermalState] = [.nominal, .fair, .serious, .critical]
-        #expect(states.map { Drafts.mayRun(at: $0, isLowPowerMode: false) } == [true, true, false, false])
+        #expect(states.map { Drafts.mayRun(at: $0, isLowPowerMode: false) } == [true, true, true, false])
         #expect(states.allSatisfy { !Drafts.mayRun(at: $0, isLowPowerMode: true) })
     }
 }

@@ -231,7 +231,7 @@ If Ezra closes during the test, open it and look at the page: it says so, and a 
 
 The test shows whether this iPhone is fast enough for live words, also behind another app, and what they cost in time, heat and battery. The Simulator can answer none of it. Use a TestFlight build.
 
-1. Open Ezra and wait until the speech model is ready, so that loading does not count. Turn off Low Power Mode, and unplug the iPhone. Let a hot iPhone cool down first, because it makes no drafts.
+1. Open Ezra and wait until the speech model is ready, so that loading does not count. Turn off Low Power Mode, and unplug the iPhone. Let a hot iPhone cool down first: a warm one makes fewer drafts, and one that is critically hot makes none.
 2. In Customize, turn Live words off.
 3. Go to Notes. Dictate the same sentences, about 20 seconds long, three times.
 4. Turn Live words on again, and dictate the same sentences in Notes three more times. Do not close Ezra in between, because that drops the numbers.
@@ -242,11 +242,11 @@ The test shows whether this iPhone is fast enough for live words, also behind an
 | Question | Good enough |
 |---|---|
 | Does iOS allow drafts behind another app? | More than 0 "behind another app", and "failed 0" |
-| How far are the words behind the voice? | "Up to 14 s together": at most 2.5 s, longest at most 5 s |
+| How far are the words behind the voice? | "Up to 14 s together": at most 2.5 s, longest at most 5 s, if "Heat" is nominal before and after. Otherwise at most 4 s |
 | Is this iPhone fast enough? | No line "No more drafts with this model" |
 | Does the tick wait for a draft? | "Stopping a draft ... at the tick": at most 0.15 s |
 | Does the text come later? | "Text after the tick": at most 0.2 s more than for the same sentences with live words off |
-| Heat | Never "serious" in the 5 minutes |
+| Heat | Never "critical" in the 5 minutes. "Serious" is normal after one or two |
 | Could iOS end Ezra for too much work? | "Processor": at most 50 % of one core over 60 s. iOS has ended other apps at 80 % |
 | Does sound arrive all the time? | "Longest gap in the sound": at most 0.3 s |
 | Memory | "used": at most 30 MB more than with live words off |

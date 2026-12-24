@@ -497,6 +497,53 @@ private struct Waiters<Value> {
         cool.cancel()
     }
 
+    /// Catches a dictation that goes on at the pace of its first second while the iPhone heats up.
+    @Test func thePaceFollowsTheHeatDuringADictation() async throws {
+        let model = Model()
+        // Cool after the first draft, and hot after the second.
+        let asked = Mutex(0)
+        let heat: @Sendable () -> ProcessInfo.ThermalState = {
+            asked.withLock { count in
+                count += 1
+                return count == 1 ? .nominal : .serious
+            }
+        }
+        var pace = Self.fast
+        // However short a draft is, this rest is longer than the test.
+        pace.warmRestShare = 1_000_000_000
+        let drafts = Drafts(
+            pace: pace, health: patient, permission: { .now(isInFront: true) },
+            transcribe: { try await model.draft($0) }, show: { _ in }, heat: heat)
+        let processor = DictationProcessor(drafts: drafts) { await model.transcribe($0) }
+        processor.append(speech(seconds: 1))
+        await model.untilDraft(1)
+        processor.append(speech(seconds: 1))
+        await model.untilDraft(2)
+        processor.append(speech(seconds: 1))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await model.runs.count(where: \.isDraft) == 2)
+        processor.cancel()
+    }
+
+    /// Catches words that fall further and further behind the voice on a hot iPhone, because the model rests although
+    /// it has only finished a piece that nobody speaks any more.
+    @Test func onAHotPhoneTheNewestWordsDoNotWaitForALongRest() async throws {
+        let model = Model()
+        var pace = Self.fast
+        // However short a draft is, this rest is longer than the test.
+        pace.warmRestShare = 1_000_000_000
+        let drafts = Drafts(
+            pace: pace, health: patient, permission: { .now(isInFront: true) },
+            transcribe: { try await model.draft($0) }, show: { _ in }, heat: { .serious })
+        let processor = DictationProcessor(drafts: drafts) { await model.transcribe($0) }
+        processor.append(speech(seconds: 6) + pause + speech(seconds: 1))
+        await model.untilDraft(2)
+        processor.append(speech(seconds: 1))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await model.runs.count(where: \.isDraft) == 2, "the open piece has to wait for its next look")
+        processor.cancel()
+    }
+
     // MARK: When drafts run
 
     /// Catches drafts that start while the model loads, and ones that never come back after that.
@@ -729,7 +776,7 @@ private struct Waiters<Value> {
     private func fluent(_ numbers: ClosedRange<Int>) -> [Float] { numbers.flatMap(CountedSpeech.second) }
 
     private func words(_ look: DictationAudio.Look) -> [Int]? {
-        if case .speech(let audio) = look { CountedSpeech.words(in: audio) } else { nil }
+        if case .speech(let audio, _) = look { CountedSpeech.words(in: audio) } else { nil }
     }
 
     /// Catches drafts that get slower the longer nobody pauses, and a piece whose last words are never drafted.
@@ -837,7 +884,7 @@ private struct Waiters<Value> {
                 if !chunks.isEmpty {
                     (work, left) = (.chunk(chunks.removeFirst()), chunkTime)
                 } else if audio.wait(for: DraftPace()) == nil,
-                    case .speech(let speech) = audio.startDraft()
+                    case .speech(let speech, _) = audio.startDraft()
                 {
                     (work, left) = (.draft(speech), draftTime)
                 }
@@ -919,8 +966,17 @@ private struct Waiters<Value> {
 @Suite struct DraftPaceTests {
     /// Catches a wrong share of work, which nobody would see until the phone is hot.
     @Test func theModelRestsAShareOfTheDraft() {
-        #expect(DraftPace().rest(after: .seconds(2)) == .seconds(1))
-        #expect(DraftPace().rest(after: .milliseconds(100)) == .milliseconds(300))
+        #expect(DraftPace().rest(after: .seconds(2), at: .nominal, isLast: false) == .seconds(1))
+        #expect(
+            DraftPace().rest(after: .milliseconds(100), at: .nominal, isLast: false) == .milliseconds(300))
+    }
+
+    /// Catches an iPhone that gets hotter and hotter because the model works as much as on a cool one.
+    @Test func itRestsLongerOnAWarmPhone() {
+        let states: [ProcessInfo.ThermalState] = [.nominal, .fair, .serious, .critical]
+        let rests = { isLast in states.map { DraftPace().rest(after: .seconds(1), at: $0, isLast: isLast) } }
+        #expect(rests(false) == [.milliseconds(500), .seconds(2), .seconds(2), .seconds(2)])
+        #expect(rests(true) == Array(repeating: .milliseconds(500), count: 4))
     }
 
     /// Catches a loop that looks again and again until the microphone delivers the last few samples.

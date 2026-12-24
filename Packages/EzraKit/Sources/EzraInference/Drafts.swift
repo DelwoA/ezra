@@ -30,23 +30,29 @@ public struct Drafts: Sendable {
     /// Nothing waits for it, neither a draft nor the final text. So one call can still be under way when the user taps
     /// the tick or X, and whoever shows the words has to check that the dictation still records.
     public var show: @Sendable (String?) async -> Void
+    /// Asked after each draft.
+    public var heat: @Sendable () -> ProcessInfo.ThermalState
 
     public init(
         pace: DraftPace = .init(), health: DraftHealth,
         permission: @escaping @Sendable () async -> Permission,
         transcribe: @escaping @Sendable (PCM16kMono) async throws -> Transcript,
-        show: @escaping @Sendable (String?) async -> Void
+        show: @escaping @Sendable (String?) async -> Void,
+        heat: @escaping @Sendable () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState }
     ) {
         self.pace = pace
         self.health = health
         self.permission = permission
         self.transcribe = transcribe
         self.show = show
+        self.heat = heat
     }
 
-    /// Drafts are extra work, which must not make a hot iPhone hotter or empty a battery that the user wants to save.
+    /// Drafts are extra work, which must not empty a battery that the user wants to save, or run while iOS is about to
+    /// stop apps to cool the iPhone. Before that, `DraftPace` makes them rarer: an iPhone 12 Pro Max is seriously hot
+    /// after less than a minute, and words that end then look like a recording that has ended.
     public static func mayRun(at heat: ProcessInfo.ThermalState, isLowPowerMode: Bool) -> Bool {
-        !isLowPowerMode && heat.rawValue < ProcessInfo.ThermalState.serious.rawValue
+        !isLowPowerMode && heat.rawValue < ProcessInfo.ThermalState.critical.rawValue
     }
 }
 
@@ -69,6 +75,9 @@ public struct DraftPace: Equatable, Sendable {
     /// The model then rests for this part of the time that the draft took, and at least for `shortestRest`. A longer
     /// rest keeps the phone cooler, and the words further behind the voice.
     public var restShare = 0.5
+    /// The same on a warm or hot iPhone, but only before another look at the same piece. After the last draft of a piece
+    /// the newest words wait already, and with a long rest there too they came about 11 seconds behind the voice.
+    public var warmRestShare = 2.0
     public var shortestRest = Duration.milliseconds(300)
     public var nextQuestion = Duration.milliseconds(500)
 
@@ -82,8 +91,10 @@ public struct DraftPace: Equatable, Sendable {
         audio >= newAudio ? nil : max(newAudio - audio, Self.piece)
     }
 
-    func rest(after time: Duration) -> Duration {
-        max(time * restShare, shortestRest)
+    /// - Parameter isLast: it was the last draft of its piece.
+    func rest(after time: Duration, at heat: ProcessInfo.ThermalState, isLast: Bool) -> Duration {
+        let share = heat == .nominal || isLast ? restShare : warmRestShare
+        return max(time * share, shortestRest)
     }
 }
 
