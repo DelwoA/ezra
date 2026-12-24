@@ -50,17 +50,17 @@ public struct ClipboardOptions: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case isOn, generation, clearedCount, layout, revision
+        case isOn, generation, cleared, layout, revision
         case lifetime = "hoursKept"
     }
 
     public let isOn: Bool
     /// The history that counts. Everything from an older generation is to be erased.
     public let generation: ClipboardStamp
-    /// iOS's count when the user last cleared the history, so that nothing that was on its clipboard then joins a later
+    /// The generation that began with the last Clear all, so that nothing that was on iOS's clipboard then joins a later
     /// one by itself. The switch keeps it, because perhaps no keyboard has seen it yet. Nil if the user has never cleared
     /// the history, and from an app that does not send it.
-    let clearedCount: Int?
+    let cleared: ClipboardStamp?
     public private(set) var layout = Layout.cards
     public private(set) var lifetime = Lifetime.day
     /// Goes up when the user changes something else in the same generation. So the app can tell which of two choices
@@ -70,10 +70,10 @@ public struct ClipboardOptions: Codable, Equatable, Sendable {
     /// Call each time the user switches the history on or off, and for Clear all. Each of them starts a new
     /// generation and so retires what was kept until then. Not public, because the app has to go through
     /// `ClipboardHost`, which also tells the keyboard and erases.
-    init(isOn: Bool, after previous: ClipboardOptions?, clearedCount: Int? = nil, now: Date) {
+    init(isOn: Bool, after previous: ClipboardOptions?, isClearAll: Bool = false, now: Date) {
         self.isOn = isOn
-        self.clearedCount = clearedCount ?? previous?.clearedCount
         generation = ClipboardStamp(after: previous?.generation, now: now)
+        cleared = isClearAll ? generation : previous?.cleared
         guard let previous else { return }
         layout = previous.layout
         lifetime = previous.lifetime
@@ -85,7 +85,7 @@ public struct ClipboardOptions: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         isOn = try values.decode(Bool.self, forKey: .isOn)
         generation = try values.decode(ClipboardStamp.self, forKey: .generation)
-        clearedCount = try? values.decode(Int.self, forKey: .clearedCount)
+        cleared = try? values.decode(ClipboardStamp.self, forKey: .cleared)
         layout = (try? values.decode(Layout.self, forKey: .layout)) ?? .cards
         lifetime = (try? values.decode(Lifetime.self, forKey: .lifetime)) ?? .day
         revision = (try? values.decode(Int.self, forKey: .revision)) ?? 0

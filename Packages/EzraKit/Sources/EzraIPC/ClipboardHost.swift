@@ -23,15 +23,15 @@ public struct ClipboardHost: Sendable {
     ///
     /// - Parameters:
     ///   - saved: the choice until now.
-    ///   - clearedCount: iOS's count, for Clear all only. What is on its clipboard then does not join by itself. After
-    ///     the switch the last copy may, as the page says, unless an earlier Clear all covers it.
+    ///   - isClearAll: whether it is that and not the switch. What is on iOS's clipboard then does not join by itself.
+    ///     After the switch the last copy may, as the page says, unless an earlier Clear all covers it.
     ///   - save: keeps the new choice in the app's settings.
     ///   - publish: tells the keyboard what is in the settings. Returns false if it cannot know yet.
     public func change(
-        isOn: Bool, after saved: ClipboardOptions?, clearedCount: Int? = nil, now: Date,
+        isOn: Bool, after saved: ClipboardOptions?, isClearAll: Bool = false, now: Date,
         save: (ClipboardOptions) throws -> Void, publish: () throws -> Bool
     ) rethrows -> Bool {
-        let choice = ClipboardOptions(isOn: isOn, after: saved, clearedCount: clearedCount, now: now)
+        let choice = ClipboardOptions(isOn: isOn, after: saved, isClearAll: isClearAll, now: now)
         try save(choice)
         return try carryOut(choice, now: now, publish: publish)
     }

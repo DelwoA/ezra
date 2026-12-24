@@ -302,8 +302,10 @@ public final class ClipboardKeeper {
     }
 
     private func carryOut(_ occasion: ClipboardClient.Occasion) async {
-        // The app's word about its own copy can come after that copy was read, and the client has to hear it then.
-        let isKnown = occasion == .watched && surroundings().ownCopy == heardOwnCopy
+        // The app's word about its own copy can come after that copy was read, and the client has to hear it then. It is
+        // asked for before the facts: a word that comes in between is about a copy that they may not have.
+        let ownCopy = surroundings().ownCopy
+        let isKnown = occasion == .watched && ownCopy == heardOwnCopy
         // Most looks end here, because nothing was copied.
         guard let facts = await pasteboard.facts(unlike: isKnown ? seen : nil) else { return }
         // The news from the app counts, and the cards that are kept come first. A question from iOS then covers a
@@ -311,8 +313,9 @@ public final class ClipboardKeeper {
         await lastStep?.value
         // Nothing is noted yet, so the next look finds the copy again.
         guard isWanted(occasion) else { return }
-        let surroundings = surroundings()
-        (seen, heardOwnCopy) = (facts, surroundings.ownCopy)
+        let surroundings = ClipboardSurroundings(
+            ownCopy: ownCopy, isFieldPrivate: surroundings().isFieldPrivate)
+        (seen, heardOwnCopy) = (facts, ownCopy)
         if let permit = await client.begin(facts, on: occasion, around: surroundings, now: now()) {
             // iOS must not ask for a panel that has closed while that was saved. The copy then counts as unfinished,
             // and is offered next time.
