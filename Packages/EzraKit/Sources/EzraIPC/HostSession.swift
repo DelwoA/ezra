@@ -150,11 +150,7 @@ public final class HostSession {
             return nil
         case .finish:
             guard isRecording else { return nil }
-            // By the time of the tap, which counts for the keyboard too. This process may read it much later.
-            let lastSound = LastSound(
-                startedAt: status.recordingStartedAt, loudness: (try? store.readMeter()) ?? nil,
-                now: intent.createdAt)
-            hadStoppedBefore = lastSound?.hasStopped(at: intent.createdAt) ?? false
+            hadStoppedBefore = soundHadStopped(now: now)
             return .finish(requestId: intent.requestId)
         case .cancel:
             let wasRunning = status.phase.isInProgress
@@ -366,12 +362,26 @@ public final class HostSession {
         // Not simply now: iOS can have paused the app in the middle of the recording, for hours.
         let sound = (try? sounds.all())?.first { $0.requestId == requestId }
         lastWordAt = min(sound?.changedAt ?? now, now)
-        let wasCutOff = wasCutOff || hadStoppedBefore
+        // Again, because not every recording ends with a tap in the keyboard.
+        let wasCutOff = wasCutOff || hadStoppedBefore || soundHadStopped(now: now)
         isTextKept = wasCutOff
         update(requestId, now: now) {
             $0.phase = .transcribing
             $0.wasCutOff = wasCutOff ? true : nil
         }
+    }
+
+    /// Whether no sound came any more when the recording ended. The keyboard has said then that it stopped and is saved.
+    private func soundHadStopped(now: Date) -> Bool {
+        // The time of the tap counts, as for the keyboard. This process may read it much later. Without a tap, the app
+        // ends the recording: at the limit, or because the session is over.
+        let tap = ((try? store.readIntent()) ?? nil).flatMap {
+            $0.requestId == status.requestId && $0.desired == .finish ? $0.createdAt : nil
+        }
+        let end = tap ?? now
+        let lastSound = LastSound(
+            startedAt: status.recordingStartedAt, loudness: (try? store.readMeter()) ?? nil, now: end)
+        return lastSound?.hasStopped(at: end) ?? false
     }
 
     /// The recording stays, so that the text can still be written. Only one without speech goes.

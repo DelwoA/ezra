@@ -86,6 +86,8 @@ import Testing
         #expect(world.client.getText(now: world.now) == .fetching)
         world.runHost()
         #expect(world.commands.last == .finish(requestId: id))
+        // Sound comes back before the app has ended the recording. What the keyboard has said stays true.
+        world.hear()
         world.host?.startedTranscribing(id, now: world.now)
         #expect(world.refresh() == .transcribing)
         #expect(world.client.stopped?.stage == .writing)
@@ -94,6 +96,28 @@ import Testing
         world.refresh()
         #expect(world.document == ["Hello"])
         #expect(world.opened.isEmpty)
+    }
+
+    // Bug: a muted headset, and then the app ends the recording by itself: at the limit, by Stop in the Live Activity, or
+    // with the session. The keyboard has said that the recording is saved, and its text is gone after ten minutes.
+    @Test(arguments: [20.0, 290.0])
+    func aSilentRecordingThatTheAppEndsKeepsItsText(silence: TimeInterval) throws {
+        let id = try record()
+        pass(1.6)
+        #expect(world.client.stopped?.saved == .everything)
+        world.hideKeyboard()
+        world.wait(silence - 1.6)
+        // The zeros are in the file too, so it is young.
+        world.sounds.append(id, seconds: silence, at: world.now)
+        world.host?.startedTranscribing(id, now: world.now)
+        world.host?.complete(id, text: "Hello", now: world.now)
+        world.wait(11 * 60)
+        world.host?.cleanUp(now: world.now)
+        world.showKeyboard()
+        #expect(world.client.state == .resultWaiting(mayBeInserted: false))
+        #expect(world.client.stopped?.stage == .text(mayBeInserted: false))
+        #expect(world.tapChip())
+        #expect(world.document == ["Hello"])
     }
 
     // Bug: a busy app is taken for a dead one while its recording goes on.
@@ -209,6 +233,7 @@ import Testing
         world.host?.startedTranscribing(id, now: world.now)
         #expect(world.refresh() == .transcribing)
         #expect(world.client.stopped == nil)
+        #expect(!world.client.wasCutOff)
     }
 
     // Bug: the loudness of the last dictation counts for the new one, and raises the alarm before a word was said.

@@ -327,6 +327,21 @@ import Testing
         #expect(screen.sheet.page == nil)
     }
 
+    // Bug: a muted headset, and then Stop in the Live Activity. The sheet closes and does not say that the text is in.
+    @Test func aSilentDictationThatTheAppEndsSaysThatTheTextIsIn() {
+        let screen = Screen()
+        let (world, id) = (screen.world, screen.record())
+        screen.pass(3)
+        #expect(screen.sheet.page?.title == .recordingStopped)
+        world.host?.startedTranscribing(id, now: world.now)
+        screen.pass(1)
+        world.host?.complete(id, text: "Hello", now: world.now)
+        screen.pass(1)
+        #expect(world.document == ["Hello"])
+        #expect(screen.sheet.page?.title == .textInserted)
+        #expect(screen.alarms == 1)
+    }
+
     // Bug: the text comes while the user is asked whether to throw it away. It goes into the field all the same, the
     // question becomes another one under the finger, or the text is lost.
     @Test(arguments: [true, false])
