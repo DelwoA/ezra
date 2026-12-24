@@ -202,9 +202,7 @@ final class KeyboardViewController: UIInputViewController {
             clipboard = ClipboardKeeper(
                 client: ClipboardClient(directory: copies, privateDirectory: .applicationSupportDirectory),
                 pasteboard: Pasteboard(),
-                surroundings: { [weak self] in
-                    self?.surroundings ?? ClipboardSurroundings(ownCopy: nil, isFieldPrivate: true)
-                })
+                surroundings: { [weak self] in self?.surroundings })
             clipboard?.onJoin = { [weak self] in self?.copyJoined() }
         }
         // Without signals the keyboard still reads the files on a timer.
