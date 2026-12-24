@@ -192,13 +192,13 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `createdAt`, `expiresAt` |
 | `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `appearance` (optional), `showsKeyboardTest` (optional), `error` |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `error` |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt` |
 | `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The keyboard compares the file's modification time, so the last level of a dead host does not look like live audio. |
 
 Two classes hold the decisions: `HostSession` for the host and `DictationClient` for the keyboard. The app and the keyboard only carry out what they return. Two small types beside them, `KeyboardNotice` and `KeyboardFeedback`, decide which message the keyboard shows and what the finger feels.
 
-`hapticStrength`, `appearance` and `showsKeyboardTest` are choices made in the app. They are optional, so an older file still counts, and an app that is older than the keyboard simply does not send them.
+`hapticStrength` and `showsKeyboardTest` are choices made in the app. They are optional, so an older file still counts, and an app that is older than the keyboard simply does not send them.
 
 `glossary.json` is in the App Group too, next to this folder and not in it. Only the host reads or writes it, because replacement runs in the host after transcription. It has its own version number: the words were typed by the user, and an update of the IPC files must not lose them. The keyboard never loads it, and `check-boundaries.sh` enforces that.
 
@@ -452,7 +452,7 @@ Trust is built in four layers: architecture, static checks, real verification, t
 |---|---|
 | `swift format lint --strict` | Code is not formatted. The tool comes with Xcode 27.2; nothing to install. |
 | `swift test` in `EzraKit`, `EzraWhisperKit` and `EzraLlama` | A unit test fails |
-| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting` (and `AVFAudio` in `MicrophoneTest.swift` only, which may not store or log anything), opens a link outside `HostLauncher.swift`, or uses the glossary or formatter. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`, or llama.cpp outside `EzraLlama`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests, except the address of the framework in the `Package.swift` of `EzraLlama`. Code outside `EzraWhisperKit` relaxes a concurrency check. |
+| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting` (and `AVFAudio` in `MicrophoneTest.swift` only, which may not store or log anything), opens a link outside `HostLauncher.swift`, chooses its own light or dark mode, or uses the glossary or formatter. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`, or llama.cpp outside `EzraLlama`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests, except the address of the framework in the `Package.swift` of `EzraLlama`. Code outside `EzraWhisperKit` relaxes a concurrency check. |
 | `check-colors.sh` | A colour of the keyboard's `Theme`, or a way of making a colour in `Design`, crashes when iOS asks for it off the main thread. A way of making a colour gives the same one in light and dark mode. Code outside `PaletteColors.swift` makes a colour that follows light and dark mode |
 | `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |
 | `xcodegen generate` and two Release builds, for the Simulator and for an iPhone | The project does not build without signing. The checks below look at the app for an iPhone, because it is the one that ships |

@@ -7,7 +7,7 @@ import UIKit
 final class HandoffWindow {
     private var window: UIWindow?
 
-    func open(_ appearance: KeyboardOptions.Appearance, @ViewBuilder content: () -> some View) {
+    func open(_ appearance: AppSettings.Appearance, @ViewBuilder content: () -> some View) {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard window == nil, let scene = scenes.first else { return }
         // The keyboard has a window too, and it would stay in front.
