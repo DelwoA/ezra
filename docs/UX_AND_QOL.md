@@ -258,7 +258,7 @@ iOS can take the microphone away or close Ezra while the user goes on speaking b
 | 0.7 seconds | The bars rest, the light goes out, the time stands still and "Listening…" is gone. Most gaps end here, and nothing was said |
 | 1.5 seconds | The sheet "Recording stopped", and an error haptic three times |
 
-If sound comes back, the listening sheet does too. Quiet in the room is sound, so a pause in speaking never starts any of this, and neither does the check mark or the end after 5 minutes. A muted headset does it after about 4.5 seconds, because the app waits 3 seconds before it believes that zeros are not a quiet room. If the clock of the iPhone was set back, the loudness proves nothing for a while, and the app's silence decides after 3.5 seconds.
+If sound comes back, the listening sheet does too. Quiet in the room is sound, so a pause in speaking never starts any of this, and neither does the check mark or the end after 5 minutes. A muted headset does it after about 4.5 seconds, because the app waits 3 seconds before it believes that zeros are not a quiet room. If the clock of the iPhone was set back, the loudness proves nothing for a while, and the app's silence decides after 3.5 seconds. If it was set forward during a dictation, the sheet can show for a moment, until the next sound.
 
 ```
 +------------------------------------------------+

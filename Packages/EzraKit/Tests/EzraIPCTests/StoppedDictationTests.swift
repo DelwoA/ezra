@@ -156,10 +156,14 @@ import Testing
     }
 
     // Bug: the clock of the iPhone is set back, and a good dictation raises the alarm, or a dead one never does.
-    @Test(arguments: [true, false])
-    func aClockThatIsSetBackProvesNothing(isAlive: Bool) throws {
+    // Ten seconds are less than the keyboard has already watched.
+    @Test(arguments: [true, false], [10.0, 3_600.0])
+    func aClockThatIsSetBackProvesNothing(isAlive: Bool, by seconds: TimeInterval) throws {
         _ = try record()
-        world.wait(-3_600)
+        world.speak(25)
+        world.wait(-seconds)
+        world.refresh()
+        #expect(isRecording, "not even for one look")
         if !isAlive { world.killHost() }
         // The loudness has a time from the future.
         for second in 1...5 {

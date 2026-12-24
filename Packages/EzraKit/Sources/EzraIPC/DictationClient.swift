@@ -102,6 +102,7 @@ public final class DictationClient {
     private var intent: IntentRecord?
     private var status: StatusRecord?
     private var watchingSince = Date.distantPast
+    private var lookedAt = Date.distantPast
     private var lastProbeAt = Date.distantFuture
     /// When a request to a host that seemed to be running was sent. Nil once it is answered or given up.
     private var unansweredSince: Date?
@@ -171,7 +172,8 @@ public final class DictationClient {
         clipboard = status?.clipboard
         ownCopy = status?.ownCopy
         // The clock was set back.
-        if watchingSince > now.addingTimeInterval(LastSound.tolerance) { watchingSince = now }
+        if max(watchingSince, lookedAt) > now.addingTimeInterval(LastSound.tolerance) { watchingSince = now }
+        lookedAt = now
 
         try insertIfSafe(field: field, now: now, insert: insert)
         let link = openAppIfUnanswered(now: now)

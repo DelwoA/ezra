@@ -210,7 +210,7 @@ Two classes hold the decisions: `HostSession` for the host and `DictationClient`
 
 - A piece of sound comes every 85 to 100 milliseconds, so 15 are missing at 1.5 seconds. An iPhone still has to show its longest gap **(unproven)**.
 - The file does not name a request. A loudness from before `recordingStartedAt` is of another dictation, and the start counts instead.
-- **A date in the future proves nothing,** and neither does a file that is not there. Then the probe and 3.5 seconds decide, as for a host that transcribes. A clock that is set back in the middle of a dictation is right again with the next loudness.
+- **A date in the future proves nothing,** and neither does a file that is not there. Then the probe and 3.5 seconds decide, as for a host that transcribes. A clock that is set back in the middle of a dictation is right again with the next loudness. One that is set forward looks like a pause, because the last loudness is old then. The keyboard can raise a false alarm for one look, and the next loudness takes it back.
 - In the last second before the 5-minute limit the probe decides too, because the host ends the recording there by itself.
 - After the tick the loudness has to stop, so it counts no more.
 
@@ -368,6 +368,7 @@ The tests are `CrashTests`, `CutOffDeliveryTests` for a recording that was cut o
 | The microphone gives nothing more, but the host lives, as with a muted headset | Answers to the probes, and no new loudness | The alarm and the sheet. "Get the text" is the tick. If sound comes back first, the listening sheet comes back too |
 | The host is too busy to answer, but records | New loudness, and an old `updatedAt` | Nothing. The dictation goes on |
 | `meter.bin` cannot be written or read, or its date is in the future | No loudness that proves anything | The probe and 3.5 seconds decide. No alarm in a dictation that goes on |
+| The clock is set forward in the middle of a recording | A loudness that looks old | At most one false alarm, until the next loudness about 0.1 seconds later |
 | The loudness was written, and the host dies before it says `recording` | `preparing`, and a fresh loudness | As with a host that dies before the first piece |
 | iOS pauses the host because the user went back early | No answer to a probe | The same. If the user opens Ezra again, it finishes from memory, and the text arrives, with `keepUntil` |
 | Host starts again, also after a restart of the phone | Its own old request with a different `hostLaunchId` | Marked `failed(hostRestarted)`, with `savesSound` if its recording is there. The session is over. Damaged results and unfinished writes are deleted. A status that cannot be read yet stays as it is, or the host would forget which request has a recording |
