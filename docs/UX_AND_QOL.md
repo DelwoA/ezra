@@ -401,7 +401,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Waveform | One layer and 32 numbers |
 | QWERTY | One view, and one small view for the letter above the finger. It goes when iOS warns about memory |
 | Bar above a held key | One view, empty and hidden. One label for each item, at most eight, only while it is open |
-| Emoji | Only while they are open, in place of the keys: the list as text (16 KB in the binary), one cell and one picture of about 17 KB for each emoji on screen, nine symbols and two keys. What iOS keeps afterwards is in rule 9 |
+| Emoji | Only while they are open, in place of the keys: the list as text (16 KB in the binary), one cell and one picture of about 17 KB for each emoji on screen and for the few cells that wait to be used again, nine symbols and two keys. What iOS keeps afterwards is in rule 9 |
 | Motion | A plain layer for each key that was let go, for 0.2 seconds |
 | Haptics and key clicks | Seven system generators, made once. iOS plays the click |
 | Keyboard test | AVFAudio is linked. The rest exists only while the panel is open, in place of the keys |

@@ -31,6 +31,7 @@ final class KeyboardViewController: UIInputViewController {
     private var heightConstraint: NSLayoutConstraint?
     private var topBarHeight: NSLayoutConstraint?
 
+    /// What the grid shows. Never the emoji, which are a view of their own.
     private var layer = KeyLayer.letters
     private var shift = ShiftState()
     private var lastInsertion = LastInsertion()
@@ -105,7 +106,8 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// iOS ends a keyboard that uses too much. Everything else here is on screen.
+    /// iOS ends a keyboard that uses too much. Only the letter above the finger goes. Open emoji need the most, and
+    /// stay: closing them under the finger has to wait until an iPhone shows that it is necessary.
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         grid?.releasePopup()
@@ -570,10 +572,9 @@ final class KeyboardViewController: UIInputViewController {
     private func openEmoji() {
         guard emojiPanel == nil else { return }
         grid?.stopWaiting()
-        layer = .emoji
         let panel = EmojiPanelView(
             memory: EmojiMemory(data: UserDefaults.standard.data(forKey: DefaultsKey.emoji)),
-            keys: makeGrid(), holdRow: holdRow)
+            keys: makeGrid(.emoji), holdRow: holdRow)
         panel.onTouchDown = { [weak self] in self?.haptics.press($0) }
         panel.onFeel = { [weak self] in self?.haptics.play($0) }
         panel.onEmoji = { [weak self, weak panel] in
@@ -669,7 +670,7 @@ final class KeyboardViewController: UIInputViewController {
     private func showKeys() {
         layer = .letters
         shift = ShiftState()
-        let grid = makeGrid()
+        let grid = makeGrid(layer)
         self.grid = grid
         place(grid, below: topBar.bottomAnchor)
         updateReturnKey()
@@ -682,11 +683,12 @@ final class KeyboardViewController: UIInputViewController {
         closeEmoji()
     }
 
-    private func makeGrid() -> KeyGridView {
+    private func makeGrid(_ layer: KeyLayer) -> KeyGridView {
         let grid = KeyGridView(
             layout: .qwerty(layer, showsGlobe: needsInputModeSwitchKey),
             spaceTitle: identity?.displayName ?? String(localized: "space"),
-            globeControl: makeGlobe(color: Theme.text), holdRow: holdRow)
+            // There is no globe below the emoji.
+            globeControl: layer == .emoji ? nil : makeGlobe(color: Theme.text), holdRow: holdRow)
         grid.metrics = metrics
         grid.onTouchDown = { [weak self] in self?.haptics.press(.init($0)) }
         grid.onKey = { [weak self] in self?.press($0) }
@@ -719,7 +721,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func updateGlobe() {
         guard let grid, grid.layout.keys.contains(.globe) != needsInputModeSwitchKey else { return }
-        show(layer)
+        grid.layout = .qwerty(layer, showsGlobe: needsInputModeSwitchKey)
     }
 
     private func place(_ content: UIView, below top: NSLayoutYAxisAnchor) {

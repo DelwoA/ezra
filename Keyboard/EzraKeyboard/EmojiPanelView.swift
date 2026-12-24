@@ -5,8 +5,8 @@ import UIKit
 /// All emoji, in place of the keys: the last ones used, the groups below them, and in the last row ABC and delete with
 /// the symbols of the groups between them.
 ///
-/// It exists only while it is open. Only the emoji on screen have a view and a picture, and all pictures are of one
-/// size.
+/// It exists only while it is open. The views are used again, so there are hardly more of them, and of their pictures,
+/// than fit on screen. All pictures are of one size.
 final class EmojiPanelView: UIView {
     /// The text to type, with its skin tone.
     var onEmoji: ((String) -> Void)?
@@ -368,17 +368,11 @@ private final class EmojiCell: UICollectionViewCell {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    /// The new picture replaces the last one, which a cell keeps while it waits to be used again.
     func show(_ emoji: Emoji, as text: String, picture image: UIImage) {
         self.emoji = emoji
         picture.image = image
         accessibilityAttributedLabel = .spokenCharacter(text)
-    }
-
-    /// Off screen, a cell keeps no picture.
-    override func prepareForReuse() {
-        super.prepareForReuse()
-        emoji = nil
-        picture.image = nil
     }
 
     private static let pressedScale: CGFloat = 1.16
