@@ -41,8 +41,8 @@ final class KeyGridView: UIView {
     private var deleteTicks = 0
     /// Runs while the newest finger may be about to hold its key.
     private var holdTimer: Timer?
-    /// The finger that opened the Row, and what the Row offers it.
-    private var rowFinger: (touch: UITouch, items: [String])?
+    /// The finger that opened the Row.
+    private var rowFinger: UITouch?
     /// While the space bar is a trackpad. No other key reacts then.
     private var trackpad: (touch: UITouch, cursor: SpaceCursor)?
     /// Made with the first key that needs it, and moved from key to key.
@@ -289,7 +289,7 @@ final class KeyGridView: UIView {
                 if steps != 0 { onCursorMove?(steps) }
                 continue
             }
-            if rowFinger?.touch == touch {
+            if rowFinger == touch {
                 holdRow.slide(to: touch.location(in: holdRow))
                 continue
             }
@@ -321,7 +321,7 @@ final class KeyGridView: UIView {
                 setNeedsDisplay()
                 continue
             }
-            if rowFinger?.touch == touch {
+            if rowFinger == touch {
                 rowFinger = nil
                 holdRow.letGo()
                 continue
@@ -461,25 +461,20 @@ final class KeyGridView: UIView {
     }
 
     private func open(_ menu: KeyMenu, above frame: CGRect, under touch: UITouch) {
-        let key = convert(frame, to: holdRow)
-        let row = HoldRow(
-            count: menu.count, above: key, width: holdRow.bounds.width, sideMargin: metrics.rowMargin,
-            itemSize: metrics.rowItem)
-        let items = menu.items(plainAt: row.itemAboveKey)
-        rowFinger = (touch, items)
+        rowFinger = touch
         holdRow.open(
-            HoldMenu(row: row, hasPlainItem: menu.plain != nil, finger: touch.location(in: holdRow)),
-            items: items.map(shift.apply(to:)), above: key, from: self
+            menu, above: frame, of: self, finger: touch.location(in: holdRow), metrics: metrics,
+            title: shift.apply(to:)
         ) { [weak self] in
-            self?.onKey?(.character(items[$0]))
+            self?.onKey?(.character($0))
         }
     }
 
     /// Closes a Row that is under a finger. Returns what the finger had chosen, which it would have typed.
     private func takeFromRow() -> Key? {
-        guard let items = rowFinger?.items else { return nil }
+        guard rowFinger != nil else { return nil }
         rowFinger = nil
-        return holdRow.take().map { .character(items[$0]) }
+        return holdRow.take().map { .character($0) }
     }
 
     /// The keys change or move, for example because the phone turns. A finger in the Row then goes on as a finger on
@@ -488,7 +483,7 @@ final class KeyGridView: UIView {
     private func closeRow() -> Bool {
         // It may also stand open without a finger.
         defer { holdRow.close() }
-        guard let touch = rowFinger?.touch, let key = takeFromRow() else { return false }
+        guard let touch = rowFinger, let key = takeFromRow() else { return false }
         presses.append((touch, key, touch.location(in: self)))
         return true
     }
