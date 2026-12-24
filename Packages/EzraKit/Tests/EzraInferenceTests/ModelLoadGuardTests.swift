@@ -43,14 +43,21 @@ import Testing
     }
 
     /// What is on disk when iOS ends the app during a load: the marker, copied while it is there.
-    private func crashDuringLoad() async throws {
+    /// - Parameter leavesFirst: the app is off screen already when the load starts.
+    private func crashDuringLoad(
+        leavesFirst: Bool = false, after events: (@Sendable (ModelLoadGuard) -> Void)? = nil
+    ) async throws {
         struct Crash: Error {}
         actor CrashingEngine: SpeechEngine {
             let marker: URL
             let copy: URL
-            init(marker: URL, copy: URL) { (self.marker, self.copy) = (marker, copy) }
+            let events: @Sendable () -> Void
+            init(marker: URL, copy: URL, events: @escaping @Sendable () -> Void) {
+                (self.marker, self.copy, self.events) = (marker, copy, events)
+            }
             func prepare(_ model: InstalledModel) throws {
-                try FileManager.default.copyItem(at: marker, to: copy)
+                events()
+                try? FileManager.default.copyItem(at: marker, to: copy)
                 throw Crash()
             }
             func transcribe(_ audio: PCM16kMono, options: TranscriptionOptions) -> Transcript {
@@ -59,10 +66,11 @@ import Testing
             func unload() {}
         }
         let loadGuard = try makeGuard()
+        if leavesFirst { loadGuard.pause() }
         let copy = folder.url.appending(path: "copy")
-        let engine = CrashingEngine(marker: loadGuard.markerFile, copy: copy)
+        let engine = CrashingEngine(marker: loadGuard.markerFile, copy: copy) { events?(loadGuard) }
         await #expect(throws: Crash.self) { try await loadGuard.load(model, with: engine) }
-        try FileManager.default.moveItem(at: copy, to: loadGuard.markerFile)
+        try? FileManager.default.moveItem(at: copy, to: loadGuard.markerFile)
     }
 
     @Test func theMarkerExistsOnlyDuringTheLoad() async throws {
@@ -73,6 +81,42 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: loadGuard.markerFile.path))
         try loadGuard.recoverAtLaunch()
         #expect(loadGuard.interruptedModelIDs().isEmpty)
+    }
+
+    // Bug: the user turns on Full Access while the first model is prepared, iOS ends the app, and the app then
+    // refuses to load the model.
+    @Test func anEndInTheBackgroundIsNotBlamedOnTheModel() async throws {
+        try await crashDuringLoad { $0.pause() }
+        let next = try makeGuard()
+        try next.recoverAtLaunch()
+        #expect(next.interruptedModelIDs().isEmpty)
+    }
+
+    // Bug: after a look at another app, a model that is too big closes the app at every launch.
+    @Test func anEndAfterTheReturnStillCounts() async throws {
+        try await crashDuringLoad {
+            $0.pause()
+            $0.resume()
+        }
+        let next = try makeGuard()
+        try next.recoverAtLaunch()
+        #expect(next.interruptedModelIDs() == ["test"])
+    }
+
+    // Bug: the same, but the download ends while the user is in Settings, so the load starts off screen.
+    @Test func anEndOfALoadThatStartedInTheBackgroundIsNotBlamedOnTheModel() async throws {
+        try await crashDuringLoad(leavesFirst: true)
+        let next = try makeGuard()
+        try next.recoverAtLaunch()
+        #expect(next.interruptedModelIDs().isEmpty)
+    }
+
+    // Bug: a model that is too big closes the app at every launch, because its load once started off screen.
+    @Test func aLoadFromTheBackgroundCountsAfterTheReturn() async throws {
+        try await crashDuringLoad(leavesFirst: true) { $0.resume() }
+        let next = try makeGuard()
+        try next.recoverAtLaunch()
+        #expect(next.interruptedModelIDs() == ["test"])
     }
 
     /// A model whose files are really there.
@@ -142,7 +186,7 @@ import Testing
             #expect(await engine.loads == 0)
         }
 
-        // The user may try again, because force-quitting leaves the same marker.
+        // The user may try again, because any other crash leaves the same marker.
         let loadGuard = try makeGuard()
         try loadGuard.allowRetry(modelID: "test")
         let engine = LoadingEngine(marker: loadGuard.markerFile)

@@ -2,6 +2,7 @@
 # Builds the app in Release, without signing.
 # Usage: scripts/build-release.sh <simulator|device> <derived data folder> [SETTING=value ...]
 # Prints the path of the built app. Fails on warnings as well as errors.
+# Collects the texts of the packages too, which scripts/update-strings.sh needs; packages do not by default.
 # Skips the dSYM: no check needs it, and making one can print warnings about missing cache files.
 # A Simulator build has no llama.cpp. See Packages/EzraLlama/Package.swift.
 set -euo pipefail
@@ -32,7 +33,7 @@ if ! xcodebuild build \
     -project Ezra.xcodeproj -scheme EzraApp -configuration Release \
     -destination "$destination" \
     -derivedDataPath "$derived_data" -jobs "${JOBS:-4}" \
-    ARCHS=arm64 CODE_SIGNING_ALLOWED=NO DEBUG_INFORMATION_FORMAT=dwarf "$@" >"$log" 2>&1; then
+    ARCHS=arm64 CODE_SIGNING_ALLOWED=NO DEBUG_INFORMATION_FORMAT=dwarf SWIFT_EMIT_LOC_STRINGS=YES "$@" >"$log" 2>&1; then
     grep -E '(error|warning):|BUILD FAILED' "$log" >&2 || tail -40 "$log" >&2
     exit 1
 fi

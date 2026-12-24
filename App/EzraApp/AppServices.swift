@@ -3,10 +3,11 @@ import EzraFormatting
 import EzraIPC
 import EzraInference
 import EzraLlama
+import EzraSetup
 import EzraWhisperKit
 import Foundation
 import Observation
-import UIKit
+import SwiftUI
 
 /// Everything that lives as long as the app.
 @Observable
@@ -21,6 +22,7 @@ final class AppServices {
     /// Nil if its files cannot be made or read, as on a full phone. A page for testing must not keep the app from
     /// starting.
     let languageModelTester: LanguageModelTester?
+    let onboarding: Onboarding
     /// iOS does not report a change, so this is read again whenever the app comes to the screen.
     private(set) var microphone = MicrophoneSource.permission
 
@@ -59,7 +61,7 @@ final class AppServices {
             if let demo = try Demo(arguments: ProcessInfo.processInfo.arguments) {
                 source = demo.source
                 speech = demo.engine ?? engine
-                needsMicrophone = false
+                needsMicrophone = Onboarding.startsOver
             }
         #endif
         session = SessionController(microphone: source, timeout: settings.sessionTimeout.duration)
@@ -83,6 +85,10 @@ final class AppServices {
         library.beforeLoad = { [weak languageModelTester] in
             await languageModelTester?.makeWayForSpeechModel()
         }
+
+        onboarding = Onboarding(
+            keyboard: keyboard,
+            keyboardBundleID: Bundle.main.infoDictionary?["KeyboardBundleID"] as? String ?? "")
         session.onChange = { [weak keyboard] in keyboard?.publishSession() }
     }
 
@@ -92,6 +98,18 @@ final class AppServices {
         guard !hasReadSavedData else { return }
         hasReadSavedData = true
         settings.reload()
+        onboarding.reload()
+    }
+
+    /// Call when the app comes to the screen, after everything else is up to date.
+    func followSetup() {
+        onboarding.comeBack()
+        onboarding.start(setup)
+        onboarding.settle(setup)
+        // iOS ends the app when the user changes Full Access, in the middle of the first download. What was still
+        // to come then waits for the app.
+        let isAfterDownloadPage = [.microphone, .keyboard, .tryIt, .done].contains(onboarding.flow?.page)
+        if isAfterDownloadPage, modelStage == .missing(.stopped(message: nil)) { getModel() }
     }
 
     /// iOS is about to end the app, for example because the user swiped it away.
@@ -113,6 +131,18 @@ final class AppServices {
         if microphone == .granted { session.start() }
     }
 
+    /// What to tap in Settings on this iPhone.
+    func guide(to goal: SettingsGuide.Goal) -> SettingsGuide {
+        .guide(
+            to: goal, appName: identity.displayName,
+            iOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+    }
+
+    func openSettings(for goal: SettingsGuide.Goal, with openURL: OpenURLAction) {
+        onboarding.willOpenSettings(for: goal)
+        openURL(.appSettings)
+    }
+
     /// Tells the keyboard whether the app is set up, and which settings concern it.
     func publishStatus() {
         microphone = dictation.needsMicrophone ? MicrophoneSource.permission : .granted
@@ -131,7 +161,8 @@ final class AppServices {
 #if DEBUG
     /// Replaces the microphone, for the Simulator and for screenshots.
     ///
-    /// `--demo` uses made-up audio and a made-up transcript, and needs no model.
+    /// `--demo` uses made-up audio and a made-up transcript, and needs no model. With `--onboarding` next to it, the
+    /// app starts like the first time, with a made-up download and the real question for the microphone.
     /// `--audio <file>` plays a recording to the real engine.
     private struct Demo {
         let source: FixtureAudioSource

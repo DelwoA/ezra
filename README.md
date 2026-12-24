@@ -2,7 +2,7 @@
 
 Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech model on the iPhone itself, so your voice never leaves the device. It is built first for dictating prompts to AI tools, and works in any app that accepts custom keyboards.
 
-> **Status: M0 to M4 are built, except onboarding.** The first run on an iPhone [ended in a crash](docs/device-runs/2026-12-23-first-run.md), which is fixed but not yet retested. Everything below works in unit tests or the iOS Simulator. Memory, speed, haptics, the microphone and background work are unproven. There is no public TestFlight or App Store build. See [what needs an iPhone](#what-needs-an-iphone).
+> **Status: M0 to M4 are built.** The first run on an iPhone [ended in a crash](docs/device-runs/2026-12-23-first-run.md), which is fixed but not yet retested. Everything below works in unit tests or the iOS Simulator. Memory, speed, haptics, the microphone and background work are unproven. There is no public TestFlight or App Store build. See [what needs an iPhone](#what-needs-an-iphone).
 
 ## What it does
 
@@ -61,9 +61,9 @@ If you add or change a text that users see, run `scripts/update-strings.sh` afte
 
 `scripts/ui-tests.sh` drives the keyboard and the app in a new Simulator and deletes it afterwards. It adds the keyboard in Settings, types, dictates with made-up speech, and goes from another app to Ezra and back. CI does not run it.
 
-To try the app in the Simulator without a model or a microphone, add the launch argument `--demo`. `--audio <file>` plays a recording to the real engine instead of the microphone. Both exist only in Debug builds.
+To try the app in the Simulator without a model or a microphone, add the launch argument `--demo`. It skips the introduction; `--demo --onboarding` starts it from the first page, with a made-up download. `--audio <file>` plays a recording to the real engine instead of the microphone. All of these exist only in Debug builds.
 
-To run the app, open `Ezra.xcodeproj`, choose the `EzraApp` scheme and an iPhone Simulator, and press Run. Then add the keyboard in Settings, General, Keyboard, Keyboards.
+To run the app, open `Ezra.xcodeproj`, choose the `EzraApp` scheme and an iPhone Simulator, and press Run. The app then shows how to add the keyboard.
 
 The Simulator needs one more step, because the official llama.cpp framework has no Simulator code. The build leaves llama.cpp out if `FOR_SIMULATOR=1` is set, and the scripts set it. Xcode reads it when it starts, so quit Xcode and run `open --env FOR_SIMULATOR=1 Ezra.xcodeproj`. Nobody has tried this last command yet. For an iPhone, start Xcode without it.
 
@@ -104,7 +104,7 @@ The steps are in Part 1 of the [release checklist](docs/RELEASE_CHECKLIST.md).
 | M1 | Whisper runs inside the app | Built; iPhone checks open |
 | M2 | The keyboard dictates and types, using the handoff to the app | Built; iPhone checks open |
 | M3 | Background session with a Live Activity | Built; iPhone checks open |
-| M4 | Accessibility, reliability, privacy and TestFlight | Built, except onboarding and TestFlight; iPhone checks open |
+| M4 | Accessibility, reliability, privacy and TestFlight | Built, except the App Store submission; iPhone checks open |
 
 Details: [milestones](docs/MILESTONES.md), [UX](docs/UX_AND_QOL.md), [feature map](docs/FEATURE_MAP.md), [release checklist](docs/RELEASE_CHECKLIST.md).
 

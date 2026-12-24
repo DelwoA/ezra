@@ -180,7 +180,7 @@ final class KeyboardLink {
         }
     }
 
-    private func refreshPresence() {
+    func refreshPresence() {
         guard let store else {
             presence = .noSharedFolder
             return

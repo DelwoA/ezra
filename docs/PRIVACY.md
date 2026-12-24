@@ -14,6 +14,7 @@ Last updated: 24 December 2026. It covers the Ezra app, its keyboard and its Liv
 | Dictated text | Kept in a private folder that only the app and its keyboard can open, until it is inserted. If it is not inserted, it expires after 10 minutes, and the app deletes it the next time it runs. |
 | Text around the cursor | The keyboard reads it to add spaces correctly and to undo an insertion. It is not stored or sent. |
 | What you type | Goes to the app you type in. The keyboard does not store or send it. |
+| Which keyboards are switched on | Ezra looks whether its own keyboard is among them, to show what is left to set up. It keeps only the time when its own was missing or did not answer. |
 | Glossary and settings | Kept until you change them or delete the app. They can be part of your own iPhone backup. |
 | Models | Speech models are kept until you delete them in Models, and the language model until you delete it on its test page. Deleting the app deletes them all. They are not backed up. |
 | The language model test | Runs only when you tap Test here in Customize. It uses six sentences that are part of the app, and nothing that you dictated or typed. The last result stays in the app until the next test. It goes nowhere unless you copy it. |

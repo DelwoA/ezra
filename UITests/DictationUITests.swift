@@ -136,8 +136,8 @@ final class DictationUITests: KeyboardTestCase {
         // Showing the keyboard again must not insert it again.
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
-        XCTAssertFalse(title.exists, "the page is only for the way back")
-        XCTAssertTrue(app.tabBars.buttons["Setup"].isHittable)
+        waitUntilHittable(app.tabBars.buttons["Home"], "the page is only for the way back")
+        XCTAssertFalse(title.exists)
         settings.activate()
         XCTAssertFalse(chip.waitForExistence(timeout: 3))
         XCTAssertEqual(search.value as? String, Self.cleanTranscript)
@@ -196,15 +196,18 @@ final class DictationUITests: KeyboardTestCase {
         waitForKeys()
     }
 
-    /// The Setup page once nothing is missing, and the shortcuts from the keyboard into the app.
+    /// The home page and the setup page once nothing is missing, and the shortcuts from the keyboard into the app.
     func testTheReadyCardAndTheShortcuts() {
         let field = openSampleField()
         waitUntilReady()
         dictate()
         waitForValue(Self.cleanTranscript, of: field)
-        XCTAssertTrue(app.staticTexts["The keyboard is connected and works"].waitForExistence(timeout: 5))
         app.terminate()
         app.launch()
+        let state = app.descendants(matching: .any)["home-state"].firstMatch
+        XCTAssertTrue(state.waitForExistence(timeout: 10))
+        XCTAssertTrue(state.label.hasPrefix("Ready."), state.label)
+        openSetupPage()
         XCTAssertTrue(app.staticTexts["setup-done"].waitForExistence(timeout: 10))
         let start = app.buttons["start-session"]
         start.tap()
@@ -215,6 +218,7 @@ final class DictationUITests: KeyboardTestCase {
         end.tap()
         XCTAssertTrue(start.waitForExistence(timeout: 5))
 
+        app.tabBars.buttons["Home"].tap()
         openKeyboardAgain(on: field)
         let shortcuts = app.buttons["shortcuts"]
         // It appears a moment after the keys, once the keyboard knows that it may open the app.
@@ -262,6 +266,10 @@ final class DictationUITests: KeyboardTestCase {
 
     /// The app is not running at all.
     func testAColdStartFromTheKeyboard() {
+        // Once with `--demo`, so that the introduction is over.
+        app.launchArguments = ["--demo"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
         app.terminate()
         _ = openSearchInAnotherApp()
         settings.buttons["mic-button"].tap()

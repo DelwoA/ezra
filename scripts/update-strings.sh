@@ -8,6 +8,9 @@ cd "$(dirname "$0")/.."
 
 check=${1:-}
 objects=build/release/Build/Intermediates.noindex/Ezra.build/Release-iphonesimulator
+# The way through Settings is written in a package, and its texts are looked up in the app.
+setup_objects=build/release/Build/Intermediates.noindex/EzraKit.build/Release-iphonesimulator/EzraSetup-t.build
+setup_sources=Packages/EzraKit/Sources/EzraSetup
 temporary=$(mktemp -d)
 trap 'rm -rf "$temporary"' EXIT
 failed=0
@@ -15,11 +18,17 @@ failed=0
 for folder in App/EzraApp Keyboard/EzraKeyboard Widgets/EzraLiveActivity; do
     target=$(basename "$folder")
     catalog="$folder/Localizable.xcstrings"
+    built=("$objects/$target.build")
+    sources=("$folder" Widgets/Shared)
+    if [ "$target" = EzraApp ]; then
+        built+=("$setup_objects")
+        sources+=("$setup_sources")
+    fi
     found=()
     while IFS= read -r file; do
         # Xcode leaves the output of deleted source files behind.
-        [ -z "$(find "$folder" Widgets/Shared -name "$(basename "$file" .stringsdata).swift")" ] || found+=("$file")
-    done < <(find "$objects/$target.build" -name '*.stringsdata')
+        [ -z "$(find "${sources[@]}" -name "$(basename "$file" .stringsdata).swift")" ] || found+=("$file")
+    done < <(find "${built[@]}" -name '*.stringsdata')
     [ "${#found[@]}" -gt 0 ] || { echo "error: no built texts for $target; build first" >&2; exit 1; }
 
     cp "$catalog" "$temporary/Localizable.xcstrings"

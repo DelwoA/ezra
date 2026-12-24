@@ -2,10 +2,10 @@ import EzraIPC
 import SwiftUI
 
 struct RootView: View {
-    enum Page: Hashable { case setup, models, customize }
+    enum Page: Hashable { case home, models, customize }
 
     let services: AppServices
-    @State private var page = Page.setup
+    @State private var page = Page.home
     @State private var showsGlossary = false
     @State private var handoffWindow = HandoffWindow()
     @Environment(\.scenePhase) private var scenePhase
@@ -13,17 +13,19 @@ struct RootView: View {
     private var isHandingOff: Bool { services.keyboard.handoff != nil }
 
     var body: some View {
-        TabView(selection: $page) {
-            Tab("Setup", systemImage: "checkmark.shield", value: .setup) {
-                SetupView(services: services) { page = .models }
-            }
-            Tab("Models", systemImage: "square.stack.3d.up", value: .models) {
-                ModelsView(library: services.library, settings: services.settings)
-            }
-            Tab("Customize", systemImage: "slider.horizontal.3", value: .customize) {
-                CustomizeView(services: services, showsGlossary: $showsGlossary)
+        ZStack {
+            if let flow = services.onboarding.flow {
+                if flow.page != nil {
+                    OnboardingView(services: services)
+                } else {
+                    tabs.transition(.opacity)
+                }
+            } else {
+                // For the moment until the app knows whether this is the first launch.
+                EzraTheme.page.ignoresSafeArea()
             }
         }
+        .animation(.easeOut(duration: 0.3), value: services.onboarding.flow?.page == nil)
         .accessibilityHidden(isHandingOff)
         .tint(EzraTheme.accent)
         .foregroundStyle(EzraTheme.text)
@@ -33,7 +35,7 @@ struct RootView: View {
             handoffWindow.open(services.settings.appearance) {
                 HandoffOverlayView(services: services) {
                     services.keyboard.closeHandoff()
-                    page = .models
+                    show(.models)
                 }
             }
         }
@@ -47,10 +49,12 @@ struct RootView: View {
                 services.dictation.setActive(true)
                 services.publishStatus()
                 services.keyboard.setActive(true)
+                services.followSetup()
             } else if phase == .background {
                 services.languageModelTester?.stop(.leftScreen)
                 services.keyboard.setActive(false)
                 services.dictation.setActive(false)
+                services.library.leave()
             }
         }
         .onOpenURL { url in
@@ -70,10 +74,32 @@ struct RootView: View {
         }
     }
 
-    /// A shortcut from the keyboard.
+    private var tabs: some View {
+        TabView(selection: $page) {
+            Tab("Home", systemImage: "house", value: .home) {
+                HomeView(services: services) { page = .models }.tint(EzraTheme.accent)
+            }
+            Tab("Models", systemImage: "square.stack.3d.up", value: .models) {
+                ModelsView(library: services.library, settings: services.settings).tint(EzraTheme.accent)
+            }
+            Tab("Customize", systemImage: "slider.horizontal.3", value: .customize) {
+                CustomizeView(services: services, showsGlossary: $showsGlossary) { page = .models }
+                    .tint(EzraTheme.accent)
+            }
+        }
+        // Of the tab bar. The pages have their own.
+        .tint(EzraTheme.text)
+    }
+
+    /// A shortcut from the keyboard, or the way out of the handoff. During the introduction there are no tabs, but it
+    /// has a page for the model. It ends on the home page, so the tab stays as it is.
     private func show(_ linked: AppPage) {
+        guard services.onboarding.flow?.page == nil else {
+            if linked == .models { services.onboarding.open(.model) }
+            return
+        }
         switch linked {
-        case .setup: page = .setup
+        case .setup: page = .home
         case .models: page = .models
         case .customize, .glossary:
             showsGlossary = linked == .glossary

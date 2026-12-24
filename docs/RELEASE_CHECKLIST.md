@@ -109,11 +109,11 @@ The test shows whether the keyboard can record by itself on this iPhone, and how
 
 1. Open Ezra, tap Customize, and set Keep microphone ready to 1 minute.
 2. Further down, under For testing, turn on Show the keyboard test.
-3. Wait until the orange dot is gone. End session on the Setup page does it at once.
+3. Wait until the orange dot is gone. End session does it at once: Customize, then Setup.
 4. Open Notes, start a new note, and switch to the Ezra keyboard with the globe key.
 5. Tap "…" at the top left of the keyboard, then Test. Say a few words until the result appears, after about two seconds.
 6. Tap Insert result. The text is now in the note.
-7. Open Ezra, and on the Setup page tap Start session. Go back to the note within a minute, and repeat steps 5 and 6. This result says "App's microphone session: on".
+7. Open Ezra, tap Customize and Setup, and tap Start session. Go back to the note within a minute, and repeat steps 5 and 6. This result says "App's microphone session: on".
 8. Check that the orange dot goes away after the session ends, and that a dictation still works.
 9. Send the note. It holds numbers, error codes, the iPhone model and the iOS version, and nothing that you said.
 
@@ -123,7 +123,7 @@ If the keyboard disappears during the test, note that too: iOS may have ended it
 
 The test shows how much memory a language model needs beside Whisper, and how fast it is on the processor and on Metal. The Simulator cannot run it, and a Mac's speed says nothing about an iPhone. Use a TestFlight build and Wi-Fi.
 
-1. Open Ezra. On the Models page, wait until the speech model in use is ready. In Setup, end the session if one is active.
+1. Open Ezra. On the Models page, wait until the speech model in use is ready. Under Customize, Setup, end the session if one is active.
 2. In Customize, under For testing, open Language model test. Tap Download, and confirm.
 3. When the page says "Verified on", force-quit Ezra and open it again, so that the memory at app start is a fresh number. Wait until the speech model is ready.
 4. Open the page again and tap Test here. Do not leave Ezra until the result appears. The first test after an install can say "Starting" for a while, because Metal compiles its code once.

@@ -1,65 +1,33 @@
+import EzraSetup
 import SwiftUI
 
-/// The first page: what is missing, or that all is ready, and a field to try the keyboard.
+/// Every step of the setup in detail, and the switch for the microphone. The home page shows only what is missing.
 struct SetupView: View {
     let services: AppServices
     let showModels: () -> Void
     @State private var showsSteps = false
-    @FocusState private var isPadFocused: Bool
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-
-    /// In landscape the title and the keyboard leave less than 100 points, enough for a small pad alone.
-    private var showsOnlyPad: Bool { isPadFocused && verticalSizeClass == .compact }
 
     private var library: ModelLibrary { services.library }
-    private var isKeyboardSeen: Bool {
-        if case .lastSeen = services.keyboard.presence { true } else { false }
-    }
-    private var hasMicrophone: Bool { services.microphone == .granted }
-    private var hasModel: Bool { !services.dictation.needsModel || library.hasUsableModel }
-    private var isReady: Bool { isKeyboardSeen && hasMicrophone && hasModel }
+    private var facts: SetupFacts { services.setup }
+    private var isReady: Bool { facts.gap == nil }
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { scroller in
-                ScrollView { cards }
-                    // iOS scrolls to a field only for the keyboard that appears first. Here the user switches to
-                    // another one, and a keyboard also grows after it appears, once it has loaded.
-                    .onScrollGeometryChange(for: CGFloat.self, of: \.contentInsets.bottom) { _, _ in
-                        guard isPadFocused else { return }
-                        withAnimation { scroller.scrollTo("test-pad", anchor: .bottom) }
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                intro
+                if case .preparing(isAfterUpdate: true) = services.modelStage { updateCard }
+                if isReady { ReadyCard(services: services, showsSteps: $showsSteps) }
+                if !isReady || showsSteps {
+                    checklist
+                    if facts.keyboard.fullAccess != .on || showsSteps { walkthrough }
+                }
             }
-            // The keyboard covers the tab bar, and needs the room.
-            .endsAboveTabBar(!isPadFocused)
-            .background(EzraTheme.page)
-            .scrollDismissesKeyboard(.immediately)
-            .navigationTitle(services.identity.displayName)
+            .padding(16)
         }
-    }
-
-    private var cards: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if !showsOnlyPad { steps }
-            TestPad(
-                dictation: services.dictation, keyboardName: services.identity.displayName,
-                isSmall: showsOnlyPad, isFocused: $isPadFocused
-            )
-            .id("test-pad")
-        }
-        .padding(16)
-    }
-
-    @ViewBuilder private var steps: some View {
-        intro
-        if library.isAfterUpdate, case .preparing(let id) = library.engineState {
-            updateCard(library.name(of: id))
-        }
-        if isReady { ReadyCard(services: services, showsSteps: $showsSteps) }
-        if !isReady || showsSteps {
-            checklist
-            if !isKeyboardSeen || showsSteps { walkthrough }
-        }
+        .endsAboveTabBar()
+        .background(EzraTheme.page)
+        .navigationTitle("Setup")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private var intro: some View {
@@ -71,11 +39,11 @@ struct SetupView: View {
         }
     }
 
-    private func updateCard(_ name: String) -> some View {
+    private var updateCard: some View {
         HStack(spacing: 12) {
             ProgressView().tint(EzraTheme.accent)
             Text(
-                "iOS was updated, so it prepares \(name) for this iPhone again. Keep the app open for a minute or two."
+                "iOS was updated, so it prepares the speech model for this iPhone again. Keep the app open for a minute or two."
             )
             .font(.subheadline)
         }
@@ -114,10 +82,14 @@ struct SetupView: View {
                 keyboardDetail
             } trailing: {
                 switch services.keyboard.presence {
-                case .lastSeen: Badge("Active", "checkmark", tone: .success)
-                case .notSeen: Badge("Setup needed", tone: .warning)
                 case .noSharedFolder: Badge("Typing only", tone: .neutral)
                 case .unreadable: Badge("Cannot be read", tone: .error)
+                case .lastSeen, .notSeen:
+                    if facts.keyboard.fullAccess == .on {
+                        Badge("Active", "checkmark", tone: .success)
+                    } else {
+                        Badge("Setup needed", tone: .warning)
+                    }
                 }
             }
             .accessibilityIdentifier("full-access")
@@ -160,15 +132,13 @@ struct SetupView: View {
     }
 
     private var walkthrough: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let guide = services.guide(to: .keyboard)
+        return VStack(alignment: .leading, spacing: 14) {
             Text("Turn on the keyboard").font(.headline).accessibilityAddTraits(.isHeader)
-            step(1, Text("Open **Settings**, then **Keyboards**"))
-            step(2, Text("Turn on **\(services.identity.displayName)**"))
-            step(
-                3,
-                Text(
-                    "Turn on **Allow Full Access**. It lets the keyboard talk to this app. The keyboard never uses the internet."
-                ))
+            TapList(taps: guide.taps)
+            Text(guide.wayToApp).font(.footnote).foregroundStyle(EzraTheme.muted)
+            Text("Full Access lets the keyboard talk to this app. The keyboard never uses the internet.")
+                .font(.subheadline)
             SettingsButton("Open Keyboard Settings").buttonStyle(.wideAccent)
             Text("Without Full Access you can still type everywhere, but not dictate.")
                 .font(.footnote)
@@ -176,18 +146,11 @@ struct SetupView: View {
         }
         .card()
     }
+}
 
-    private func step(_ number: Int, _ text: Text) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(number, format: .number)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(EzraTheme.accent)
-                .frame(minWidth: 24, minHeight: 24)
-                .background(Tone.accent.soft, in: .circle)
-            text.font(.subheadline)
-        }
-        .accessibilityElement(children: .combine)
-    }
+extension URL {
+    /// This app's page in the Settings app.
+    static let appSettings = URL(string: UIApplication.openSettingsURLString)!
 }
 
 /// Opens this app's page in Settings.
@@ -198,7 +161,7 @@ struct SettingsButton: View {
     init(_ title: LocalizedStringKey = "Open Settings") { self.title = title }
 
     var body: some View {
-        Button(title) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+        Button(title) { openURL(.appSettings) }
     }
 }
 
@@ -319,66 +282,6 @@ private struct ReadyCard: View {
         case .needsForeground: "iOS did not allow transcription in the background."
         case .expired, .stopped, nil:
             "During a session the microphone stays on, so the keyboard can dictate without opening this app."
-        }
-    }
-}
-
-// MARK: Trying it
-
-private struct TestPad: View {
-    let dictation: DictationController
-    let keyboardName: String
-    /// Two lines and nothing else.
-    let isSmall: Bool
-    @State private var text = ""
-    @State private var isConnected = false
-    @FocusState.Binding var isFocused: Bool
-
-    var body: some View {
-        // The field keeps its place in this stack, or it would lose the keyboard when the phone turns.
-        VStack(alignment: .leading, spacing: 12) {
-            if !isSmall {
-                HStack {
-                    Text("Quick Test Pad").font(.headline).accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Button("Clear") {
-                        text = ""
-                        isConnected = false
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .opacity(text.isEmpty ? 0 : 1)
-                    .disabled(text.isEmpty)
-                    .accessibilityIdentifier("sample-clear")
-                }
-            }
-            TextField(
-                "Sample text", text: $text,
-                prompt: Text(
-                    "Tap here, switch to \(keyboardName) with the globe key, then tap the orange mic."
-                )
-                .foregroundStyle(EzraTheme.muted), axis: .vertical
-            )
-            .lineLimit(isSmall ? 2...2 : 4...10)
-            .focused($isFocused)
-            .padding(.horizontal, 12)
-            .padding(.vertical, isSmall ? 8 : 12)
-            .background(EzraTheme.well, in: .rect(cornerRadius: 12))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(isFocused ? EzraTheme.accent : EzraTheme.hairline)
-            }
-            // The padding belongs to the field too.
-            .onTapGesture { isFocused = true }
-            .accessibilityIdentifier("sample")
-            if isConnected, !isSmall {
-                Badge("The keyboard is connected and works", "checkmark", tone: .success)
-                    .accessibilityIdentifier("sample-works")
-            }
-        }
-        .card(verticalPadding: isSmall ? 10 : 16)
-        .onChange(of: text) { old, new in
-            // A dictation arrives in one piece, and typing does not.
-            if case .finished = dictation.phase, new.count > old.count + 1 { isConnected = true }
         }
     }
 }

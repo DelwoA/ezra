@@ -67,6 +67,8 @@ targets:
         product: EzraAudio
       - package: EzraKit
         product: EzraInference
+      - package: EzraKit
+        product: EzraSetup
       - package: EzraWhisperKit
         product: EzraWhisperKit
       - package: EzraLlama

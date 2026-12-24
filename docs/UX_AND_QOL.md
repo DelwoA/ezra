@@ -16,15 +16,15 @@ This document defines how Ezra behaves for the person using it. The [architectur
 
 ## The app and the keyboard
 
-The keyboard is the product. The app sets it up and holds the models, and has no recorder of its own. It has three pages:
+The keyboard is the product. The app sets it up and holds the models, and has no recorder of its own. The first launch shows an [introduction](#onboarding), and after that there are three pages:
 
 | Page | What is there |
 |---|---|
-| Setup (opens first) | A list of what is still missing: model, microphone, keyboard with Full Access, and the steps in Settings. Once all is there, one card that also starts and ends a session. Below it, the Quick Test Pad to try the keyboard |
+| Home (opens first) | One line that says whether dictation works. If something is missing, one row names the first thing and has a button for it. Below it, a field to try the keyboard, and four small ticks: Model, Mic, Keyboard, Full Access |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
-| Customize | Colours, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the version |
+| Customize | Colours, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
 
-Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the Setup page shows only the test pad with two lines, because the title and the keyboard leave less than 100 points between them.
+Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the home page shows only the field with two lines, because the title and the keyboard leave less than 100 points between them.
 
 ## Keyboard views
 
@@ -200,7 +200,7 @@ The keyboard's own insertion also triggers the text-changed callbacks, sometimes
 
 - The user can choose Off, 1 (default), 3, 5 or 15 minutes, or 1 hour. The time counts from the last use, and each dictation restarts it. With Off, the microphone stops after each dictation.
 - A session always ends 60 minutes after it started. If a dictation is running at that moment, it finishes first.
-- A session starts with a dictation, or with Start session on the app's Setup page. That page counts down to the end of the session and has an End button.
+- A session starts with a dictation, or with Start session on the app's Setup page, which Customize leads to. That page counts down to the end of the session and has an End button.
 - The Live Activity shows the remaining time and a Stop button. Stop turns off the microphone at once. If a recording is running, what was said so far is still transcribed and inserted.
 - During a dictation the Live Activity counts up and says "Listening". It never shows what was said.
 - If the user has disabled Live Activities, the session still works, and the app and keyboard show its state. Customize says that the Lock Screen does not show the session.
@@ -222,18 +222,43 @@ A diagnostic for TestFlight, not a feature. It is in Customize, under "For testi
 
 ## Onboarding
 
-The Setup page covers these steps in a list that ticks itself off. A flow of its own for the first launch is not built.
+The first launch is a short walk with one thing per page. `SetupFlow` in `EzraSetup` decides which page comes next, and `PageWriter` in the app writes what it says.
 
-1. **Promise:** "Your voice stays on this iPhone. Ezra uses the internet only to download models."
-2. **Microphone:** ask for permission, and explain the orange indicator before the user first sees it.
-3. **Model:** preselect one for this iPhone, show its size, download and check it. Then prepare it with a progress screen. Preparation can take a minute and must stay in the foreground.
-4. **Keyboard:** show the steps in Settings to add Ezra.
-5. **Full Access:** explain that the keyboard needs it to exchange commands and text with the app, and that the keyboard makes no network requests. Say that QWERTY works without it.
-6. **Try it:** a text field in the app for a first dictation.
+| Page | What the user does | What ticks it off |
+|---|---|---|
+| Welcome | Taps Get started | Nothing to tick |
+| Speech model | Taps Download. The page goes on by itself, and the download shows at the top from then on | The engine can transcribe with the model |
+| Microphone | Taps Continue and answers iOS | iOS says that the app may record |
+| Keyboard | Taps Open Settings and turns on two switches. A moving picture shows which | iOS lists the keyboard among the active ones |
+| Try it | Chooses Ezra with the globe key, taps the orange microphone and speaks | Full Access: the keyboard's marker. First words: a dictation arrived in the field |
+| All set | Nothing. The home page opens by itself | |
 
-The app cannot read the Full Access setting. The keyboard writes a small marker once it has access, and onboarding waits for it. If access is turned off later, the marker is out of date, so the app shows when it last heard from the keyboard.
+**Rules**
 
-After step 3, everything works in airplane mode.
+- A tick is never remembered. Each time the app comes to the screen it asks iOS again, and the ticks on the home page follow.
+- Only the page is saved, so the flow goes on where the user left it. This matters even without leaving on purpose: iOS ends the app when Full Access or the microphone changes in Settings.
+- A step that is done already is left out. Back shows it anyway, and then nothing moves by itself.
+- Whoever used Ezra before it had an introduction does not see it. The sign is a marker from the keyboard and an answered question for the microphone.
+- After a tick the page goes on by itself. With VoiceOver or Switch Control it waits for Next.
+- Every step can be left for later, except the first download and the question for the microphone, which take one tap. Try it offers "Do this later" until the user speaks. The last page then says what is missing, and the home page has the button for it.
+- The microphone page says Continue and not Allow, because the next thing on screen is iOS's own question.
+
+**Settings.** One button opens the app's own page in Settings with `UIApplication.openSettingsURLString`. From there it is Keyboards, the switch for Ezra, Allow Full Access, and Allow. This is the same on iOS 18, 26 and 27, and `SettingsGuide` holds it in one place for each iOS version. The app has an empty `Settings.bundle`, because without one this page may not exist before the first permission. iOS sometimes opens the first page of Settings instead, as the iOS 27.3 Simulator does, so the page also says: Apps, then Ezra. Where an iPhone lands is **(unproven)**.
+
+**What the app knows about its keyboard**
+
+- *Added:* iOS puts the identifiers of the active keyboards among the defaults of every app, as `AppleKeyboards`. The key is not documented. If it is missing, the marker decides.
+- *Full Access:* iOS has no answer for the app. The keyboard writes a marker each time it opens, and only a keyboard with Full Access can. If the keyboard is on screen in the app's own field for four seconds without a new marker, Full Access is off.
+- If Full Access is turned off later, the tick stays until the keyboard opens in the app the next time. The keyboard itself says at once what is missing, and the setup page shows when the app last heard from it.
+
+**The model**
+
+- The download goes on while the user does the other steps, and after they leave the app. If iOS ended the app meanwhile, it goes on at the next start.
+- Without internet, iOS waits and reports nothing. After 15 seconds without progress the app says that it waits.
+- With too little storage the page says how much to free, and offers Later.
+- Preparing the model needs the app on screen, so the texts then ask to keep it open. If iOS ends the app in the background during that, the next start prepares the model again and does not blame it. This also holds if the download ended in the background.
+
+With VoiceOver, each page starts at its title, and a change is announced. With Reduce Motion, larger accessibility sizes or in landscape, a numbered list replaces the moving picture, and pictures without information go.
 
 ## Colours
 
@@ -249,8 +274,8 @@ After step 3, everything works in airplane mode.
 - Punctuation keys are spoken by name. Caps lock is also an action on Shift, because two quick taps are not possible with VoiceOver.
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
 - Text follows the chosen text size. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
-- In the app, rows become columns and screens scroll at the largest sizes.
-- Reduce Motion replaces the waveform with a level bar, and stops the ring, the arc and the arrows on the handoff page. The listening sheet then only fades and does not grow.
+- In the app, rows become columns and screens scroll at the largest sizes. In the introduction the buttons then scroll with the text.
+- Reduce Motion replaces the waveform with a level bar, and stops the ring, the arc and the arrows on the handoff page, and everything that moves in the introduction. The listening sheet then only fades and does not grow.
 - Recording is shown by shape and text as well as colour.
 
 ## Keyboard memory rules

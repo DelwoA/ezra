@@ -6,6 +6,7 @@ struct CustomizeView: View {
     let services: AppServices
     /// Also set by the keyboard's shortcut.
     @Binding var showsGlossary: Bool
+    let showModels: () -> Void
 
     var body: some View {
         @Bindable var settings = services.settings
@@ -46,6 +47,16 @@ struct CustomizeView: View {
                     }
                     .accessibilityIdentifier("session-timeout")
                     microphone
+                    NavigationLink {
+                        SetupView(services: services, showModels: showModels)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Setup")
+                            Text("Every step, and the microphone session")
+                                .font(.footnote).foregroundStyle(EzraTheme.muted)
+                        }
+                    }
+                    .accessibilityIdentifier("setup")
                 } header: {
                     Text("Microphone")
                 } footer: {
@@ -154,7 +165,7 @@ struct CustomizeView: View {
         } else if services.session.activity.isAllowed {
             "After a dictation the microphone stays on for this long, so that you can dictate again without opening this app. It never stays on for more than an hour. Only what you dictate is kept."
         } else {
-            "After a dictation the microphone stays on for this long, but never for more than an hour. Live Activities are off, so the Lock Screen does not show it. You can end the session on the Setup page."
+            "After a dictation the microphone stays on for this long, but never for more than an hour. Live Activities are off, so the Lock Screen does not show it. You can end the session in Setup."
         }
     }
 }

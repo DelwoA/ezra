@@ -11,6 +11,7 @@ let package = Package(
         .library(name: "EzraFormatting", targets: ["EzraFormatting"]),
         .library(name: "EzraAudio", targets: ["EzraAudio"]),
         .library(name: "EzraInference", targets: ["EzraInference"]),
+        .library(name: "EzraSetup", targets: ["EzraSetup"]),
     ],
     targets: [
         .target(name: "EzraIPC"),
@@ -19,11 +20,13 @@ let package = Package(
         .target(
             name: "EzraInference", dependencies: ["EzraAudio", "EzraFormatting"],
             resources: [.process("Resources")]),
+        .target(name: "EzraSetup"),
         .testTarget(name: "EzraIPCTests", dependencies: ["EzraIPC"]),
         .testTarget(name: "EzraFormattingTests", dependencies: ["EzraFormatting"]),
         .testTarget(name: "EzraAudioTests", dependencies: ["EzraAudio"]),
         .testTarget(
             name: "EzraInferenceTests", dependencies: ["EzraInference", "EzraAudio", "EzraFormatting"]),
+        .testTarget(name: "EzraSetupTests", dependencies: ["EzraSetup"]),
     ],
     swiftLanguageModes: [.v6]
 )
