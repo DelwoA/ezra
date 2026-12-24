@@ -279,7 +279,7 @@ final class DictationUITests: KeyboardTestCase {
         screenshot("live-words-after-the-tick")
         waitForValue(Self.cleanTranscript, of: field)
         waitForKeys()
-        XCTAssertFalse(element("live-words", in: app).exists)
+        XCTAssertTrue(element("live-words", in: app).waitForNonExistence(timeout: 5))
         screenshot("live-words-inserted")
     }
 
