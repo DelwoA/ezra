@@ -9,6 +9,8 @@ final class KeyboardViewController: UIInputViewController {
         static let unused = ["dictationMode", "appDefaultMode", "appearance"]
         /// The last emoji and the skin tones. They stay in the keyboard, so they need no Full Access.
         static let emoji = "emoji"
+        /// True if the keys stay in one piece with the phone on its side.
+        static let keepsKeysTogether = "keepsKeysTogether"
     }
     /// Fast enough for a smooth waveform.
     private static let tickInterval: TimeInterval = 0.1
@@ -213,6 +215,7 @@ final class KeyboardViewController: UIInputViewController {
                     insertDictation($0)
                 })
             followHapticSettings(of: client)
+            followKeys(of: client)
             updateShortcuts()
             if let link { open(link) }
         }
@@ -790,8 +793,24 @@ final class KeyboardViewController: UIInputViewController {
         ])
     }
 
+    /// Kept here too: the first keys appear before a file of the app is read, and without Full Access none is read.
+    private var splitsKeys: Bool {
+        get { !UserDefaults.standard.bool(forKey: DefaultsKey.keepsKeysTogether) }
+        set { UserDefaults.standard.set(!newValue, forKey: DefaultsKey.keepsKeysTogether) }
+    }
+
+    private func followKeys(of client: DictationClient) {
+        guard let splits = client.splitsKeys, splits != splitsKeys else { return }
+        splitsKeys = splits
+        updateMetrics()
+    }
+
     private func updateMetrics() {
-        metrics = traitCollection.verticalSizeClass == .compact ? .onItsSide : .upright
+        let onItsSide: KeyboardMetrics = splitsKeys ? .split : .onItsSide
+        let metrics = traitCollection.verticalSizeClass == .compact ? onItsSide : .upright
+        // Everything starts upright.
+        guard metrics != self.metrics else { return }
+        self.metrics = metrics
         heightConstraint?.constant = metrics.height
         topBarHeight?.constant = metrics.topBar
         surface.use(metrics)
