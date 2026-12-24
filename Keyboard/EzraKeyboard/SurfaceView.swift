@@ -6,8 +6,8 @@ import UIKit
 /// grey and ends at nothing, so there is no edge between the two. This works only in the colours that iOS draws in, light
 /// or dark, which are those of the app in front. So the keyboard has no choice of its own.
 ///
-/// Upright, the GPU draws a gradient, so this needs no memory for a picture. With the phone on its side it stretches a
-/// small one.
+/// Upright, the GPU draws a gradient, so this needs no memory for a picture. With the phone on its side it stretches two
+/// small ones.
 final class SurfaceView: UIView {
     /// - `at`: points from the top.
     /// - `depth`: from iOS's grey, 0, to the keyboard's own, 1.
@@ -23,7 +23,9 @@ final class SurfaceView: UIView {
 
     override class var layerClass: AnyClass { CAGradientLayer.self }
     private var gradient: CAGradientLayer { layer as! CAGradientLayer }
-    /// For the phone on its side. Made when it is first needed, and kept: turning back and forth makes no new one.
+    /// For the phone on its side. Made when they are first needed, and kept: turning back and forth makes no new ones.
+    /// The lower one has iOS's own grey everywhere, the upper one the keyboard's own in its middle.
+    private let evenPicture = UIImageView()
     private let picture = UIImageView()
     private var metrics = KeyboardMetrics.upright
 
@@ -35,9 +37,12 @@ final class SurfaceView: UIView {
         gradient.startPoint = CGPoint(x: 0.5, y: 0)
         gradient.endPoint = CGPoint(x: 0.5, y: 1)
         gradient.locations = Self.upright.map { NSNumber(value: $0.at / KeyboardMetrics.upright.height) }
-        picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        addSubview(picture)
+        for view in [evenPicture, picture] {
+            view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            addSubview(view)
+        }
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: SurfaceView, _) in
+            view.evenPicture.image = nil
             view.picture.image = nil
             view.update()
         }
@@ -51,6 +56,10 @@ final class SurfaceView: UIView {
         update()
     }
 
+    /// With the phone on its side, the deeper grey is the ground that the keys stand on. Without keys it would be a
+    /// cloud around the waveform. What lies behind stays covered.
+    func setEven(_ isEven: Bool) { picture.alpha = isEven ? 0 : 1 }
+
     private func update() {
         let isUpright = metrics == .upright
         let edge = Theme.strip.resolvedColor(with: traitCollection)
@@ -62,8 +71,12 @@ final class SurfaceView: UIView {
             ? Self.upright.map {
                 edge.mixed(with: middle, share: $0.depth).withAlphaComponent($0.cover).cgColor
             } : nil
+        evenPicture.isHidden = isUpright
         picture.isHidden = isUpright
-        if !isUpright, picture.image == nil { picture.image = makePicture(edge: edge, middle: middle) }
+        if !isUpright, picture.image == nil {
+            evenPicture.image = makePicture(edge: edge, middle: edge)
+            picture.image = makePicture(edge: edge, middle: middle)
+        }
         CATransaction.commit()
     }
 
