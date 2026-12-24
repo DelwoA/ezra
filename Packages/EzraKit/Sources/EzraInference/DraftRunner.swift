@@ -70,11 +70,11 @@ struct DraftRunner: Sendable {
                 switch audio.state.withLock({ $0.startDraft() }) {
                 case .closed: return
                 case .quiet: showChange()
-                case .speech(let speech):
+                case .speech(let speech, let isLast):
                     let time = await draft(speech, isInFront: isInFront)
                     showChange()
                     guard drafts.health.end == nil else { continue }
-                    try await Task.sleep(for: drafts.pace.rest(after: time, at: drafts.heat()))
+                    try await Task.sleep(for: drafts.pace.rest(after: time, at: drafts.heat(), isLast: isLast))
                 }
             }
         }

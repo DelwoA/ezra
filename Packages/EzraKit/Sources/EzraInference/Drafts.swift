@@ -75,10 +75,9 @@ public struct DraftPace: Equatable, Sendable {
     /// The model then rests for this part of the time that the draft took, and at least for `shortestRest`. A longer
     /// rest keeps the phone cooler, and the words further behind the voice.
     public var restShare = 0.5
-    /// The same on a warm iPhone, where the model then works a third of the time.
+    /// The same on a warm or hot iPhone, but only before another look at the same piece. After the last draft of a piece
+    /// the newest words wait already, and with a long rest there too they came up to 10 seconds behind the voice.
     public var warmRestShare = 2.0
-    /// And on a seriously hot one: a fifth of the time.
-    public var hotRestShare = 4.0
     public var shortestRest = Duration.milliseconds(300)
     public var nextQuestion = Duration.milliseconds(500)
 
@@ -92,13 +91,9 @@ public struct DraftPace: Equatable, Sendable {
         audio >= newAudio ? nil : max(newAudio - audio, Self.piece)
     }
 
-    func rest(after time: Duration, at heat: ProcessInfo.ThermalState) -> Duration {
-        let share =
-            switch heat {
-            case .nominal: restShare
-            case .fair: warmRestShare
-            default: hotRestShare
-            }
+    /// - Parameter isLast: it was the last draft of its piece.
+    func rest(after time: Duration, at heat: ProcessInfo.ThermalState, isLast: Bool) -> Duration {
+        let share = heat == .nominal || isLast ? restShare : warmRestShare
         return max(time * share, shortestRest)
     }
 }
