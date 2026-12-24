@@ -247,11 +247,7 @@ final class ListeningSheetView: UIView {
 
     /// Steps back for the keys. Words that were inserted go up instead, to where the text is.
     func leave(completion: @escaping () -> Void) {
-        let others = isInserted ? rest : self
-        let animator = Motion.ease(0.15) {
-            others.alpha = 0
-            if !Motion.isReduced { others.transform = CGAffineTransform(translationX: 0, y: 6) }
-        }
+        let animator = Motion.stepBack(isInserted ? rest : self)
         guard isInserted else { return animator.addCompletion { _ in completion() } }
         Motion.leave(0.21) { [self] in
             words.alpha = 0

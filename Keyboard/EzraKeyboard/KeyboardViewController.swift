@@ -711,12 +711,7 @@ final class KeyboardViewController: UIInputViewController {
             view.bringSubviewToFront(sheet)
             sheet.leave { sheet.removeFromSuperview() }
         } else {
-            Motion.ease(0.15) {
-                front.alpha = 0
-                if !Motion.isReduced { front.transform = CGAffineTransform(translationX: 0, y: 6) }
-            } completion: {
-                front.removeFromSuperview()
-            }
+            Motion.stepBack(front).addCompletion { _ in front.removeFromSuperview() }
         }
         Motion.ease(0.25) { self.setAway(false) }
     }

@@ -29,6 +29,15 @@ enum Motion {
         return animator
     }
 
+    /// What was in front of the keys makes room for them.
+    @discardableResult
+    static func stepBack(_ view: UIView) -> UIViewPropertyAnimator {
+        ease(0.15) {
+            view.alpha = 0
+            if !isReduced { view.transform = CGAffineTransform(translationX: 0, y: 6) }
+        }
+    }
+
     /// Slow at first, and faster towards the end: something that goes, and does not come back.
     static func leave(
         _ duration: TimeInterval, _ changes: @escaping () -> Void, completion: @escaping () -> Void
