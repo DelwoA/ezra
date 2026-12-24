@@ -30,6 +30,8 @@ final class KeyGridView: UIView {
 
     /// A real control on top of its key, because iOS wants its touches. Hidden when iOS shows its own globe.
     private let globeControl: UIControl?
+    /// Where a held key shows what else it types.
+    private let holdRow: HoldRowView
     private var slots: [KeyLayout.Slot] = []
     /// Fingers that are down, oldest first, with the key under each.
     private var presses: [(touch: UITouch, key: Key, start: CGPoint)] = []
@@ -37,17 +39,21 @@ final class KeyGridView: UIView {
     private var pressedKeys: Set<Key> = []
     private var deleteTimer: Timer?
     private var deleteTicks = 0
-    private var spaceTimer: Timer?
+    /// Runs while the newest finger may be about to hold its key.
+    private var holdTimer: Timer?
+    /// The finger that opened the Row, and what the Row offers it.
+    private var rowFinger: (touch: UITouch, items: [String])?
     /// While the space bar is a trackpad. No other key reacts then.
     private var trackpad: (touch: UITouch, cursor: SpaceCursor)?
     /// Made with the first key that needs it, and moved from key to key.
     private var popup: KeyPopup?
     private var laidOutSize = CGSize.zero
 
-    init(layout: KeyLayout, spaceTitle: String, globeControl: UIControl?) {
+    init(layout: KeyLayout, spaceTitle: String, globeControl: UIControl?, holdRow: HoldRowView) {
         self.layout = layout
         self.spaceTitle = spaceTitle
         self.globeControl = globeControl
+        self.holdRow = holdRow
         super.init(frame: .zero)
         backgroundColor = .clear
         isMultipleTouchEnabled = true
@@ -90,6 +96,7 @@ final class KeyGridView: UIView {
 
     private func rebuild() {
         guard bounds.width > 0, bounds.height > 0 else { return }
+        let hasFinger = closeRow()
         laidOutSize = bounds.size
         slots = layout.slots(in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin)
         let globeSlot = slots.first { $0.key == .globe }
@@ -98,6 +105,7 @@ final class KeyGridView: UIView {
         globeControl?.frame = globeSlot?.touchFrame ?? .zero
         accessibilityElements = makeAccessibilityElements()
         setNeedsDisplay()
+        if hasFinger { pressesChanged() }
     }
 
     // MARK: Drawing
@@ -226,7 +234,7 @@ final class KeyGridView: UIView {
 
     private func title(for key: Key) -> String {
         switch key {
-        case .character(let text): shift == .off ? text : text.uppercased()
+        case .character(let text): shift.apply(to: text)
         case .space: String(localized: "space")
         case .enter: returnTitle
         case .layer(.letters): String(localized: "ABC")
@@ -262,12 +270,13 @@ final class KeyGridView: UIView {
         for touch in touches where trackpad == nil {
             let point = touch.location(in: self)
             guard let key = key(at: point) else { continue }
-            let held = presses.map(\.key)
+            // In fast typing a letter can be held so long that its Row opens. The next finger types it.
+            let held = presses.map(\.key) + [takeFromRow()].compactMap(\.self)
             presses.removeAll { $0.key.typesOnRelease }
             presses.append((touch, key, point))
             KeyLanding.land(on: key, held: held, feel: { onTouchDown?($0) }, type: { onKey?($0) })
             if key == .delete { startDeleting() }
-            if key == .space { waitForTrackpad(touch) }
+            waitForHold(on: key, hasLanded: true)
         }
         pressesChanged(hasLanded: true)
     }
@@ -278,6 +287,10 @@ final class KeyGridView: UIView {
             if trackpad?.touch == touch {
                 let steps = trackpad?.cursor.move(to: point.x) ?? 0
                 if steps != 0 { onCursorMove?(steps) }
+                continue
+            }
+            if rowFinger?.touch == touch {
+                holdRow.slide(to: touch.location(in: holdRow))
                 continue
             }
             guard let index = presses.firstIndex(where: { $0.touch == touch }) else { continue }
@@ -296,6 +309,7 @@ final class KeyGridView: UIView {
             if press.key.typesOnRelease, key.typesOnRelease {
                 presses[index].key = key
                 pressesChanged()
+                waitForHold(on: key, hasLanded: false)
             }
         }
     }
@@ -305,6 +319,11 @@ final class KeyGridView: UIView {
             if trackpad?.touch == touch {
                 trackpad = nil
                 setNeedsDisplay()
+                continue
+            }
+            if rowFinger?.touch == touch {
+                rowFinger = nil
+                holdRow.letGo()
                 continue
             }
             guard let index = presses.firstIndex(where: { $0.touch == touch }) else { continue }
@@ -324,15 +343,14 @@ final class KeyGridView: UIView {
         if trackpad != nil { setNeedsDisplay() }
         trackpad = nil
         stopDeleting()
+        rowFinger = nil
+        holdRow.close()
         pressesChanged()
     }
 
     /// - Parameter hasLanded: false for a finger that slid to another key or lifted.
     private func pressesChanged(hasLanded: Bool = false) {
-        if !presses.contains(where: { $0.key == .space }) {
-            spaceTimer?.invalidate()
-            spaceTimer = nil
-        }
+        if !presses.contains(where: \.key.typesOnRelease) { stopWaiting() }
         let keys = Set(presses.map(\.key))
         for key in keys.symmetricDifference(pressedKeys) where key != .globe {
             setPressed(key, keys.contains(key))
@@ -384,52 +402,92 @@ final class KeyGridView: UIView {
         CATransaction.commit()
     }
 
-    // MARK: The space bar as a trackpad
+    // MARK: Holding a key
 
-    private func waitForTrackpad(_ touch: UITouch) {
-        spaceTimer?.invalidate()
-        let timer = Timer(timeInterval: SpaceCursor.delay, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.startTrackpad() }
+    /// The space bar becomes a trackpad, and some keys open a Row. The others wait for nothing.
+    ///
+    /// - Parameter hasLanded: false for a finger that slid here from another key.
+    private func waitForHold(on key: Key, hasLanded: Bool) {
+        stopWaiting()
+        let delay: TimeInterval
+        if key == .space, hasLanded {
+            delay = SpaceCursor.delay
+        } else if layout.menu(for: key) != nil {
+            delay = HoldMenu.delay
+        } else {
+            return
+        }
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.holdReached() }
         }
         RunLoop.main.add(timer, forMode: .common)
-        spaceTimer = timer
+        holdTimer = timer
     }
 
-    private func startTrackpad() {
-        guard let press = presses.last, press.key == .space else { return }
-        trackpad = (press.touch, SpaceCursor(at: press.touch.location(in: self).x))
+    private func stopWaiting() {
+        holdTimer?.invalidate()
+        holdTimer = nil
+    }
+
+    private func holdReached() {
+        stopWaiting()
+        guard let index = presses.lastIndex(where: \.key.typesOnRelease) else { return }
+        let press = presses[index]
+        if press.key == .space {
+            startTrackpad(press.touch)
+        } else if let menu = layout.menu(for: press.key),
+            let slot = slots.first(where: { $0.key == press.key })
+        {
+            // From here on the Row decides what the finger types when it lifts. The key and its popup are done.
+            presses.remove(at: index)
+            pressesChanged()
+            open(menu, above: slot.frame, under: press.touch)
+        }
+    }
+
+    private func startTrackpad(_ touch: UITouch) {
+        let x = touch.location(in: self).x
+        trackpad = (touch, SpaceCursor(at: x))
         // The finger types no space when it lifts.
         presses = []
         pressesChanged()
         setNeedsDisplay()
-        showPulse(at: press.touch.location(in: self).x)
+        if !Motion.isReduced, let slot = slots.first(where: { $0.key == .space }) {
+            layer.showPulse(at: CGPoint(x: x, y: slot.frame.midY), for: traitCollection)
+        }
         onCursorStart?()
     }
 
-    /// A ring that leaves the finger: the space bar is something else from here on.
-    private func showPulse(at x: CGFloat) {
-        guard !Motion.isReduced, let slot = slots.first(where: { $0.key == .space }) else { return }
-        let ring = CALayer()
-        ring.frame = CGRect(x: x - 27, y: slot.frame.midY - 27, width: 54, height: 54)
-        ring.cornerRadius = 27
-        ring.borderWidth = 2.5
-        ring.borderColor = Theme.accent.resolvedColor(with: traitCollection).cgColor
-        ring.opacity = 0
-        CATransaction.begin()
-        CATransaction.setCompletionBlock { ring.removeFromSuperlayer() }
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = 1
-        fade.toValue = 0
-        let growth = CABasicAnimation(keyPath: "transform.scale")
-        growth.fromValue = 0.6
-        growth.toValue = 1.7
-        let animation = CAAnimationGroup()
-        animation.animations = [fade, growth]
-        animation.duration = 0.42
-        animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 0.8, 0.3, 1)
-        ring.add(animation, forKey: nil)
-        layer.addSublayer(ring)
-        CATransaction.commit()
+    private func open(_ menu: KeyMenu, above frame: CGRect, under touch: UITouch) {
+        let key = convert(frame, to: holdRow)
+        let row = HoldRow(
+            count: menu.count, above: key, width: holdRow.bounds.width, sideMargin: metrics.rowMargin,
+            itemSize: metrics.rowItem)
+        let items = menu.items(plainAt: row.itemAboveKey)
+        rowFinger = (touch, items)
+        holdRow.open(
+            HoldMenu(row: row, hasPlainItem: menu.plain != nil, finger: touch.location(in: holdRow)),
+            items: items.map(shift.apply(to:)), above: key, from: self
+        ) { [weak self] in
+            self?.onKey?(.character(items[$0]))
+        }
+    }
+
+    /// Closes a Row that is under a finger. Returns what the finger had chosen, which it would have typed.
+    private func takeFromRow() -> Key? {
+        guard let items = rowFinger?.items else { return nil }
+        rowFinger = nil
+        return holdRow.take().map { .character(items[$0]) }
+    }
+
+    /// The keys change or move, for example because the phone turns. A finger in the Row then goes on as a finger on
+    /// a key, and types what it had chosen when it lifts. Returns true if there is one.
+    private func closeRow() -> Bool {
+        // It may also stand open without a finger.
+        defer { holdRow.close() }
+        guard let touch = rowFinger?.touch, let key = takeFromRow() else { return false }
+        presses.append((touch, key, touch.location(in: self)))
+        return true
     }
 
     // MARK: Delete
@@ -466,26 +524,37 @@ final class KeyGridView: UIView {
             let element = KeyElement(accessibilityContainer: self)
             element.accessibilityFrameInContainerSpace = slot.frame
             element.accessibilityTraits = .keyboardKey
-            // Without the attribute, VoiceOver can stay silent on a key such as the comma.
-            element.accessibilityAttributedLabel = NSAttributedString(
-                string: label(for: slot.key),
-                attributes: slot.key.isCharacter ? [.accessibilitySpeechPunctuation: true] : [:])
+            let label = label(for: slot.key)
+            element.accessibilityAttributedLabel =
+                slot.key.isCharacter ? .spokenCharacter(label) : NSAttributedString(string: label)
             element.accessibilityHint = hint(for: slot.key)
             element.accessibilityIdentifier = identifier(for: slot.key)
             if slot.key == .shift, shift != .off { element.accessibilityTraits.insert(.selected) }
-            if slot.key == .shift, shift != .locked {
-                let lock = UIAccessibilityCustomAction(name: String(localized: "Caps lock")) {
-                    [weak self] _ in
-                    self?.onCapsLock?()
-                    return true
-                }
-                element.accessibilityCustomActions = [lock]
-            }
             element.activate = { [weak self] in
                 self?.onTouchDown?(slot.key)
                 self?.onKey?(slot.key)
             }
+            element.makeActions = { [weak self] in self?.makeActions(for: slot.key) ?? [] }
             return element
+        }
+    }
+
+    /// What two quick taps or a hold do, for people who cannot use those.
+    private func makeActions(for key: Key) -> [UIAccessibilityCustomAction] {
+        if key == .shift, shift != .locked {
+            let lock = UIAccessibilityCustomAction(name: String(localized: "Caps lock")) { [weak self] _ in
+                self?.onCapsLock?()
+                return true
+            }
+            return [lock]
+        }
+        return (layout.menu(for: key)?.others ?? []).map { item in
+            UIAccessibilityCustomAction(attributedName: .spokenCharacter(shift.apply(to: item))) {
+                [weak self] _ in
+                self?.onTouchDown?(.character(item))
+                self?.onKey?(.character(item))
+                return true
+            }
         }
     }
 
@@ -589,12 +658,28 @@ private final class KeyPopup: UIView {
     }
 }
 
-private final class KeyElement: UIAccessibilityElement {
+final class KeyElement: UIAccessibilityElement {
     var activate: (() -> Void)?
+    var makeActions: (() -> [UIAccessibilityCustomAction])?
+    /// Made when VoiceOver asks, and not before: every change of shift makes new elements for all keys, in the middle
+    /// of typing.
+    private lazy var actions = makeActions?()
 
     override func accessibilityActivate() -> Bool {
         activate?()
         return true
+    }
+
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get { actions }
+        set { actions = newValue }
+    }
+}
+
+extension NSAttributedString {
+    /// Without the attribute, VoiceOver can stay silent on a key such as the comma.
+    static func spokenCharacter(_ text: String) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [.accessibilitySpeechPunctuation: true])
     }
 }
 

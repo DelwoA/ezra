@@ -22,6 +22,7 @@ final class KeyboardViewController: UIInputViewController {
     private var grid: KeyGridView?
     private var sheet: ListeningSheetView?
     private var testView: KeyboardTestView?
+    private let holdRow = HoldRowView()
     /// The latest keyboard test. It may still be letting go of the microphone after its view has closed.
     private var test: Task<Void, Never>?
     private var metrics = KeyboardMetrics.upright
@@ -76,6 +77,9 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         view.addSubview(topBar)
+        holdRow.onFeel = { [weak self] in self?.haptics.play($0) }
+        holdRow.onOpenChange = { [weak self] in self?.setBack($0) }
+        place(holdRow, below: view.topAnchor)
         apply(
             UserDefaults.standard.string(forKey: DefaultsKey.appearance)
                 .flatMap(KeyboardOptions.Appearance.init) ?? .dark)
@@ -134,6 +138,7 @@ final class KeyboardViewController: UIInputViewController {
         lastInsertion.clear()
         // A running dictation keeps its sheet, and goes on without the finger.
         endHold()
+        holdRow.close(animated: false)
         topBar.closeShortcuts()
         closeTest()
         dismissNotice()
@@ -517,6 +522,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func openSheet() {
         closeTest()
+        holdRow.close()
         let sheet = ListeningSheetView(
             globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText) : nil)
         sheet.onTouchDown = { [weak self] in self?.haptics.press($0) }
@@ -599,6 +605,14 @@ final class KeyboardViewController: UIInputViewController {
         grid?.transform = isAway && !Motion.isReduced ? .init(scaleX: 0.965, y: 0.965) : .identity
     }
 
+    /// Behind an open Row, the keys and the bar above them are half as strong.
+    private func setBack(_ isBack: Bool) {
+        Motion.ease(0.18) {
+            self.topBar.alpha = isBack ? 0.5 : 1
+            self.grid?.alpha = isBack ? 0.5 : 1
+        }
+    }
+
     private func showKeys() {
         layer = .letters
         shift = ShiftState()
@@ -617,7 +631,7 @@ final class KeyboardViewController: UIInputViewController {
         let grid = KeyGridView(
             layout: .qwerty(layer, showsGlobe: needsInputModeSwitchKey),
             spaceTitle: identity?.displayName ?? String(localized: "space"),
-            globeControl: makeGlobe(color: Theme.text))
+            globeControl: makeGlobe(color: Theme.text), holdRow: holdRow)
         grid.metrics = metrics
         grid.onTouchDown = { [weak self] in self?.haptics.press(.init($0)) }
         grid.onKey = { [weak self] in self?.press($0) }
