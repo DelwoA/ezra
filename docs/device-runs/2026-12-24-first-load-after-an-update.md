@@ -32,3 +32,16 @@ Core ML prepares the model again after an install. The app did not know that, wh
 
 - Section 5.2 of the architecture document left open whether an update makes Core ML prepare the model again. It does, at least for an app that is installed over itself like this. An update from TestFlight has not been measured.
 - `prewarm` costs about a tenth of a second once the model is prepared, and the app needs less memory after it.
+
+## Would the App Group keep the prepared model?
+
+The folder of the app changes with each install, and the shared folder of the App Group does not. So the same iPhone loaded the model from there too, on the same day and just as hot.
+
+| Start | Place of the model | Load, seconds |
+|---|---|---|
+| After an install | The app's own folder | 137.48 |
+| Model moved, then started | App Group | 80.38 |
+| Next start | App Group | 1.59 |
+| After an install | App Group | 110.29 |
+
+It does not help. The model stays in the app's own folder.
