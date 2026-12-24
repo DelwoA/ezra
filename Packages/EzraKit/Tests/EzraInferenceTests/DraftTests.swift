@@ -967,7 +967,8 @@ private struct Waiters<Value> {
     /// Catches a wrong share of work, which nobody would see until the phone is hot.
     @Test func theModelRestsAShareOfTheDraft() {
         #expect(DraftPace().rest(after: .seconds(2), at: .nominal, isLast: false) == .seconds(1))
-        #expect(DraftPace().rest(after: .milliseconds(100), at: .nominal, isLast: false) == .milliseconds(300))
+        #expect(
+            DraftPace().rest(after: .milliseconds(100), at: .nominal, isLast: false) == .milliseconds(300))
     }
 
     /// Catches an iPhone that gets hotter and hotter because the model works as much as on a cool one.
