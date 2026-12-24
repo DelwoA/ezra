@@ -314,7 +314,8 @@ final class DictationUITests: KeyboardTestCase {
         let done = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label == %@", text), object: title)
         XCTAssertEqual(
-            XCTWaiter().wait(for: [done], timeout: 10), .completed,
+            // The app comes to the front and starts to record. That took more than 10 seconds on a machine of GitHub.
+            XCTWaiter().wait(for: [done], timeout: 30), .completed,
             "title is \"\(title.exists ? title.label : "nothing")\", expected \"\(text)\"", file: file,
             line: line)
     }
@@ -325,7 +326,7 @@ final class DictationUITests: KeyboardTestCase {
         app.launch()
         app.tabBars.buttons["Customize"].tap()
         let toggle = app.switches[identifier].firstMatch
-        for _ in 0..<4 where !(toggle.waitForExistence(timeout: 2) && toggle.isHittable) { app.swipeUp() }
+        scroll(to: toggle)
         XCTAssertTrue(toggle.exists)
         let value = isOn ? "1" : "0"
         if toggle.value as? String != value { flip(toggle) }

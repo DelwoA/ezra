@@ -42,4 +42,4 @@ The keyboard and the app are two processes. Either can stop between any two line
 - [ ] A new step or state is added to the random walk in `NoDuplicateTests` and to the walk in `HandoffFlagTests`.
 - [ ] Break the safeguard on purpose and see a test fail.
 
-Then run `scripts/verify.sh` and `scripts/ui-tests.sh`. Anything about suspension, memory or the handoff also needs the `device-proof` skill.
+Then run `scripts/verify.sh`, and the UI tests on GitHub: `gh workflow run ui-tests.yml --ref <branch>`. Anything about suspension, memory or the handoff also needs the `device-proof` skill.

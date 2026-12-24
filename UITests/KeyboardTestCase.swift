@@ -127,7 +127,7 @@ class KeyboardTestCase: XCTestCase {
         app.launch()
         let field = app.descendants(matching: .any)["sample"].firstMatch
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
-        for _ in 0..<4 where !(field.exists && field.isHittable) { app.swipeUp() }
+        scroll(to: field)
         field.tap()
         showKeyboard(in: app)
         // The keyboard grows once it has loaded, and the page has to follow.
@@ -142,11 +142,23 @@ class KeyboardTestCase: XCTestCase {
         wait(for: NSPredicate(format: "hittable == true"), on: element, file: file, line: line) { message }
     }
 
+    /// Down the page, until the element is above the floating tab bar. Below the bar iOS calls it hittable too, but
+    /// the tap lands on the bar.
+    func scroll(to element: XCUIElement) {
+        let bar = app.tabBars.firstMatch
+        for _ in 0..<6 {
+            if element.waitForExistence(timeout: 2), element.isHittable, element.frame.maxY < bar.frame.minY {
+                return
+            }
+            app.swipeUp()
+        }
+    }
+
     /// The page with every step of the setup and the session, from any tab.
     func openSetupPage() {
         app.tabBars.buttons["Customize"].tap()
         let row = app.buttons["setup"].firstMatch
-        for _ in 0..<4 where !(row.waitForExistence(timeout: 2) && row.isHittable) { app.swipeUp() }
+        scroll(to: row)
         row.tap()
         XCTAssertTrue(app.navigationBars["Setup"].waitForExistence(timeout: 5))
     }
