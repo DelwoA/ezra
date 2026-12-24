@@ -23,9 +23,8 @@ enum EzraTheme {
 
     static let destructive = Color(Palette.destructive)
 
-    /// The empty part of a progress ring, a dot still to come, and a switch that is off.
-    static let track = Color(uiColor: UIColor(.init(dark: Palette.popup.dark, light: Palette.tray.light)))
-    /// Above a card, such as an alert in the moving picture of Settings.
+    static let track = Color(Palette.track)
+    /// As in the moving picture of Settings.
     static let popup = Color(Palette.popup)
 }
 
