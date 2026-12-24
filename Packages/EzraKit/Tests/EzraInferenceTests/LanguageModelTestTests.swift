@@ -137,6 +137,7 @@ import Testing
                 == ["load \(file) on CPU"] + Self.oneRun + ["load \(file) on Metal"] + Self.oneRun)
         #expect(report.runs.map(\.outcome) == [.finished, .finished])
         #expect(report.runs.map(\.answers.count) == [6, 6])
+        #expect(report.end == .done)
     }
 
     /// Catches a test that goes on without the person, one that loses what it had measured, and one that keeps half
@@ -151,6 +152,7 @@ import Testing
         }
         let report = try await task.value
         #expect(report.runs.map(\.outcome) == [.stopped])
+        #expect(report.end == .unfinished)
         #expect(report.runs[0].answers.count == 2)
         #expect(engine.calls.withLock { $0.last } == "unload")
     }

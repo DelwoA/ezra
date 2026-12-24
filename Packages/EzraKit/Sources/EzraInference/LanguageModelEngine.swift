@@ -11,7 +11,8 @@ public enum ComputeUnit: String, Sendable, CaseIterable {
 /// engine.
 ///
 /// Call the steps in this order. Loading and preparing are apart, so that a test can measure the memory of each.
-/// Cancelling the calling task stops `complete` after the next word.
+/// Cancelling the calling task stops `complete` before the next word. While the engine reads the prompt, which can
+/// take seconds, nothing stops it.
 public protocol LanguageModelEngine: Sendable {
     /// Loads one model file. A model that was loaded before is unloaded first.
     func load(_ file: URL, on unit: ComputeUnit) async throws

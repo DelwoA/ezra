@@ -101,17 +101,20 @@ public struct LanguageModelTestReport: Equatable, Sendable {
 
     /// Why the test ended.
     public enum End: String, Sendable {
+        /// Also what the page shows if iOS ends the app during the test.
+        case unfinished = "on screen; the test did not get to its end"
         case done = "on screen the whole time"
         case userStopped = "on screen; the test was stopped by hand"
         case leftScreen = "left the screen, which stopped the test"
         case dictationStarted = "on screen; a dictation stopped the test"
+        case speechModelLoading = "on screen; a speech model that had to load stopped the test"
     }
 
     public var setup: Setup
     public var modelID: String
     /// The first 8 characters.
     public var modelHash: String
-    public var end = End.done
+    public var end = End.unfinished
     public var memoryBefore: ProcessMemory
     public var heatBefore: ProcessInfo.ThermalState
     public var heatAfter: ProcessInfo.ThermalState?

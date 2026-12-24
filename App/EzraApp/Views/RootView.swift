@@ -43,10 +43,12 @@ struct RootView: View {
                 services.readSavedDataIfNeeded()
                 // The model first: a request from the keyboard needs to know whether there is one.
                 services.library.open()
+                services.languageModelTester.open()
                 services.dictation.setActive(true)
                 services.publishStatus()
                 services.keyboard.setActive(true)
             } else if phase == .background {
+                services.languageModelTester.stop(.leftScreen)
                 services.keyboard.setActive(false)
                 services.dictation.setActive(false)
             }
@@ -58,6 +60,7 @@ struct RootView: View {
                 services.keyboard.open(url)
             }
         }
+        .onChange(of: services.languageModelTester.obstacle) { services.languageModelTester.makeWay() }
         .onChange(of: services.library.hasUsableModel) { services.publishStatus() }
         .onChange(of: services.settings.keyboardOptions) { services.publishStatus() }
         .onChange(of: services.settings.sessionTimeout) { _, timeout in

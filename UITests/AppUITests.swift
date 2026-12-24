@@ -42,6 +42,43 @@ final class AppUITests: KeyboardTestCase {
         XCTAssertTrue(app.tabBars.buttons["Models"].isSelected)
     }
 
+    /// Catches a test page that nobody can reach, and a download of half a gigabyte without a question.
+    func testTheLanguageModelTestAsksBeforeItDownloads() {
+        app.launchArguments = ["--demo"]
+        app.launch()
+        let customize = app.tabBars.buttons["Customize"]
+        XCTAssertTrue(customize.waitForExistence(timeout: 10))
+        customize.tap()
+        let row = app.buttons["language-model-test"]
+        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Qwen3.5 0.8B"].waitForExistence(timeout: 5))
+        let test = app.buttons["Test here"]
+        XCTAssertTrue(test.exists)
+        XCTAssertFalse(test.isEnabled, "without the model there is nothing to test")
+        screenshot("page-language-model-test")
+        app.buttons["Download"].tap()
+        XCTAssertTrue(app.staticTexts["Download Qwen3.5 0.8B?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Download 532.5 MB"].exists, "the question names the size")
+        screenshot("page-language-model-test-question")
+        XCTAssertFalse(app.buttons["Pause"].exists, "nothing downloads before the answer")
+    }
+
+    /// Catches a build that leaves the licences out, which other people's code requires.
+    func testTheAppShowsTheThirdPartyNotices() {
+        app.launchArguments = ["--demo"]
+        app.launch()
+        let customize = app.tabBars.buttons["Customize"]
+        XCTAssertTrue(customize.waitForExistence(timeout: 10))
+        customize.tap()
+        let row = app.buttons["third-party-notices"]
+        for _ in 0..<5 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        let first = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'llama.cpp and ggml'"))
+        XCTAssertTrue(first.firstMatch.waitForExistence(timeout: 5))
+        screenshot("page-notices")
+    }
+
     /// The tab bar floats above the page, so the end of each page must stop before it.
     func testTheEndOfEachPageIsClearOfTheTabBar() {
         app.launchArguments = ["--demo"]

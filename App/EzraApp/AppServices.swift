@@ -2,6 +2,7 @@ import EzraAudio
 import EzraFormatting
 import EzraIPC
 import EzraInference
+import EzraLlama
 import EzraWhisperKit
 import Foundation
 import Observation
@@ -17,6 +18,7 @@ final class AppServices {
     let dictation: DictationController
     let glossary: GlossaryLibrary
     let keyboard: KeyboardLink
+    let languageModelTester: LanguageModelTester
     /// iOS does not report a change, so this is read again whenever the app comes to the screen.
     private(set) var microphone = MicrophoneSource.permission
 
@@ -24,6 +26,8 @@ final class AppServices {
     @ObservationIgnored private var hasReadSavedData = UIApplication.shared.isProtectedDataAvailable
 
     init() throws {
+        // Before any model is loaded.
+        let memoryAtStart = ProcessMemory.current
         identity = try AppIdentity()
         settings = AppSettings()
 
@@ -36,13 +40,14 @@ final class AppServices {
         let storage = try ModelStorage(root: support.appending(path: "Models"))
         let loadGuard = try ModelLoadGuard(
             directory: support.appending(path: ModelLoadGuard.Folder.speech.rawValue),
-            appBuild: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")
+            appBuild: AppVersion.build)
         try loadGuard.recoverAtLaunch()
         let engine = WhisperKitSpeechEngine()
+        // One for both kinds of model: iOS allows only one owner of a background session.
+        let downloader = ModelDownloader.background(
+            root: storage.root, identifier: "\(identity.bundleIDBase).models")
         library = ModelLibrary(
-            catalog: try ModelCatalog.bundled(), device: .current, storage: storage,
-            downloader: ModelDownloader.background(
-                root: storage.root, identifier: "\(identity.bundleIDBase).models"),
+            catalog: try ModelCatalog.bundled(), device: .current, storage: storage, downloader: downloader,
             loadGuard: loadGuard, engine: engine, settings: settings)
 
         var source: any AudioSource = MicrophoneSource()
@@ -60,6 +65,19 @@ final class AppServices {
             session: session, engine: speech, settings: settings, library: library, glossary: glossary,
             needsMicrophone: needsMicrophone)
         keyboard = KeyboardLink(identity: identity, dictation: dictation, microphone: session)
+
+        let testGuard = try ModelLoadGuard(
+            directory: support.appending(path: ModelLoadGuard.Folder.language.rawValue),
+            appBuild: AppVersion.build)
+        // A page for testing must not keep the app from starting.
+        try? testGuard.recoverAtLaunch()
+        guard let languageModel = try LanguageModelCatalog.bundled().models.first else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        languageModelTester = LanguageModelTester(
+            model: languageModel, storage: storage, downloader: downloader, loadGuard: testGuard,
+            engine: LlamaEngine(), memoryAtAppStart: memoryAtStart, settings: settings, library: library,
+            dictation: dictation, session: session)
         session.onChange = { [weak keyboard] in keyboard?.publishSession() }
     }
 

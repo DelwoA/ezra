@@ -112,20 +112,15 @@ final class ModelLibrary {
         downloadErrors[model.id] = nil
         downloads[model.id] = InstallProgress(completedBytes: 0, totalBytes: model.downloadSize)
         installs[model.id] = Task {
-            let (updates, continuation) = AsyncStream.makeStream(
-                of: InstallProgress.self, bufferingPolicy: .bufferingNewest(1))
-            let display = Task { for await update in updates { downloads[model.id] = update } }
             do {
                 let installer = ModelInstaller(storage: storage, transport: downloader)
-                try await installer.install(model) { continuation.yield($0) }
+                try await installer.install(model, showing: { self.downloads[model.id] = $0 })
                 finished(model)
             } catch is CancellationError {
                 // The user paused it. The row shows how to continue.
             } catch {
                 downloadErrors[model.id] = UserMessage.text(for: error)
             }
-            continuation.finish()
-            await display.value
             downloads[model.id] = nil
             installs[model.id] = nil
             refresh()
@@ -276,12 +271,33 @@ final class ModelLibrary {
         }
     }
 
-    private func refresh() {
+    /// Call when files changed. The language model of the test page is in the same storage.
+    func refresh() {
         states = Dictionary(uniqueKeysWithValues: catalog.models.map { ($0.id, storage.state(of: $0)) })
         shortfalls = catalog.models.reduce(into: [:]) { result, model in
             if case .installed = states[model.id] { return }
             result[model.id] = storage.shortfall(for: model)
         }
         footprint = storage.footprint()
+    }
+}
+
+extension ModelInstaller {
+    /// Shows the progress on the main actor, in order. Nothing more is shown after this returns.
+    func install(
+        _ model: some DownloadableModel, showing show: @escaping (InstallProgress) -> Void
+    ) async throws {
+        let (updates, continuation) = AsyncStream.makeStream(
+            of: InstallProgress.self, bufferingPolicy: .bufferingNewest(1))
+        let display = Task { for await update in updates { show(update) } }
+        let result: Result<Void, any Error>
+        do {
+            result = .success(try await install(model, progress: { continuation.yield($0) }))
+        } catch {
+            result = .failure(error)
+        }
+        continuation.finish()
+        await display.value
+        try result.get()
     }
 }

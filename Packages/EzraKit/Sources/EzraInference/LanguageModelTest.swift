@@ -27,7 +27,8 @@ public struct LanguageModelTest: Sendable {
         self.loadGuard = loadGuard
     }
 
-    /// Cancelling the task stops the test, and what was measured until then is returned.
+    /// Cancelling the task stops the test, and what was measured until then is returned. The caller knows why, and
+    /// sets `end`.
     /// - Throws: if not even the first run could start, for example because too little memory is free.
     /// - Parameter units: Metal belongs last. Once iOS has refused it, the engine needs a new model for anything else.
     public func run(
@@ -53,6 +54,7 @@ public struct LanguageModelTest: Sendable {
             report.heatAfter = ProcessInfo.processInfo.thermalState
             await onEvent(.measured(report))
         }
+        if !Task.isCancelled { report.end = .done }
         return report
     }
 
