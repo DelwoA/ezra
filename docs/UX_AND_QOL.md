@@ -25,7 +25,7 @@ The keyboard is the product. The app sets it up and holds the models, and has no
 |---|---|
 | Home (opens first) | One line that says whether dictation works. If something is missing, one row names the first thing and has a button for it. Below it, a field to try the keyboard, and four small ticks: Model, Mic, Keyboard, Full Access |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
-| Customize | Colours, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
+| Customize | Colours, live words, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
 
 Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the home page shows only the field with two lines, because the title and the keyboard leave less than 100 points between them.
 
@@ -133,27 +133,44 @@ Nothing that is typed is kept, logged or learned. All of this works the same wit
 
 ```
 +------------------------------------------------+
-| [globe]                                        |
+|  write a function that parses the date and     |
+|  returns nothing when the text is empty        |
 |                                                |
-|         orange waveform, with a soft light     |
 |                                                |
-|                     0:07                       |
-|  (X)             Listening…               (✓)  |
+|  (X)         ||||||||||||||||||||         (✓)  |
+|                0:07  Listening…                |
 +------------------------------------------------+
 ```
 
+- What the user has said so far stands above the buttons, with an orange waveform between them. See [Live words](#live-words). Without words, a large waveform takes their place, and the time stands above "Listening…".
 - It takes the place of the whole keyboard exactly as long as a dictation runs, also when the user comes back from the app in the middle of a recording.
 - X and the check mark are in the bottom corners, where the thumbs are. X discards the recording. The check mark stops it and inserts the text.
 - The light behind the waveform appears with the first audio and changes only when more arrives. It gets a little stronger with the voice.
 - The time turns amber for the last 10 seconds of the 5 minutes.
-- While a finger holds the microphone, "Swipe left to cancel" stands below the time.
-- The globe is there only on iPhones with a home button. Elsewhere iOS draws its own below the keyboard.
+- While a finger holds the microphone, "Swipe left to cancel" takes the place of "Listening…".
+- The globe is there only on iPhones with a home button, at the top left, and the words begin to the right of it. Elsewhere iOS draws its own below the keyboard.
+
+### Live words
+
+While the user speaks, the sheet shows what the app has understood so far. The final text is made separately and is often better, so only that is inserted. The switch "Live words" in Customize is on at first. It costs battery, and the switch says so.
+
+- **Grey, then solid.** The words are grey while they can still change, and the last two are softer, because the next draft changes those most often. At the tick all of them turn solid.
+- **New words** come in groups, about every one or two seconds, and fade in where they stand.
+- **A corrected word** with words after it that stay is orange for 0.7 seconds. If more than eight change at once, as when a finished part replaces its drafts, none is marked. Commas and capitals do not count, because the model sets them anew almost every time.
+- **Lines:** six upright and four on its side, or four and three at the largest text size. The newest line is always there. When it needs room, all lines move up by one, and the top line is softer while there is more above it. If a draft is one line shorter again, the lines stay where they are. Nobody can scroll here.
+- **"Say something"** stands in the place of the first word until the microphone has heard a voice, and does not come back in this dictation. After that the place stays empty until the first words, a second or two later.
+- **When words end during a dictation**, because the iPhone is too slow, too hot or saving power, they fade out and the waveform grows back to its large size. Nothing is announced, because nothing is lost.
+- **The text that was inserted** takes the place of the words, and leaves through the top edge while the keys come back. After X or a failure, the words fade with the sheet.
+- **When the keyboard leaves the screen**, it forgets the words. If the dictation still runs when it comes back, the app sends them again.
+- The sheet opens in the layout of the last dictation, and changes it at once if the app says something else in the first 0.3 seconds. After that the change is a movement.
+
+`LiveWords`, `LineWindow`, `ListeningLayout` and `SpeechHint` in `EzraFormatting` decide all of this, and `WordsView` in the keyboard draws it.
 
 ### Keyboard test
 
 A diagnostic for TestFlight, not a feature. It is off until the user turns it on in Customize, under "For testing". It answers two questions on a real iPhone: can the keyboard record by itself, and how much memory does it have?
 
-- A tap on Test covers the keys with a panel and listens for about 1.5 seconds. The panel then shows each step in plain words: the permission, the audio session, the start of the recording, how many buffers arrived and the loudest sample. It also shows the memory before and during the recording, whether the app had its microphone on, the iPhone model and the iOS version.
+- A tap on Test covers the keys with a panel and listens for about 1.5 seconds. The panel then shows each step in plain words: the permission, the audio session, the start of the recording, how many buffers arrived and the loudest sample. It also shows the memory before and during the recording and the highest since iOS started the keyboard, whether the app had its microphone on, the iPhone model and the iOS version.
 - "Insert result" types that text at the cursor. X closes the panel, and also stops a test that is still running. So does leaving the keyboard.
 - Each buffer is measured and dropped. Nothing is written, logged or sent, and the result is gone when the panel closes.
 - The result is in English on every phone, because it goes back to the people who build the app.
@@ -171,9 +188,9 @@ If a dictation cannot start or has failed, the bar above the keys says so in a f
 | Setup unfinished | Keys | Starts the handoff, if enabled. The app then says what is missing |
 | Session off | Keys | Starts the handoff |
 | Ready | Keys; green dot during a session | Starts recording; during a session it can also be held |
-| Preparing | Sheet, faint dots, "Connecting mic…" | X cancels; the check mark waits |
-| Recording | Sheet, live waveform, elapsed time, "Listening…" | X cancels; the check mark stops and inserts |
-| Transcribing | Sheet, faint dots, "Transcribing…", progress in the check mark | X cancels |
+| Preparing | Sheet without words, faint dots, "Connecting mic…" | X cancels; the check mark waits |
+| Recording | Sheet, the words so far or "Say something", live waveform, elapsed time, "Listening…" | X cancels; the check mark stops and inserts |
+| Transcribing | Sheet, the words in solid colour, faint dots, "Transcribing…", progress in the check mark | X cancels |
 | Inserted | Keys, "Undo" beside two next words | Starts recording |
 | Stopped at 5 minutes | The text is inserted, and a message says why it ended | Starts recording |
 | Result waiting | Keys, "Insert" beside two words, or "Again?" if it may already be in the text. In a field without words, "Insert last" or "Insert again?" | Starts recording |
@@ -191,7 +208,7 @@ Every failure names its cause: microphone permission missing, model missing, int
 - **First word:** during a session the app keeps the last 0.4 seconds of audio in memory, so the first word is not cut off. This audio is never written to disk unless a dictation starts.
 - **Length:** one dictation can last 5 minutes. Ezra then stops and transcribes what it has.
 - **Fits in:** the keyboard adds the spaces a dictation needs around it, and a capital at the start of a sentence, unless the field switches capitals off. Names and code such as "iPhone" or "parseDate()" keep their form.
-- **Text arrives once:** the app transcribes while you speak to shorten the wait, but the keyboard inserts only the final text.
+- **Text arrives once:** the app transcribes while you speak to shorten the wait, but the keyboard inserts only the final text. The [live words](#live-words) are never inserted.
 - Ezra never presses Return or Send. In a field where Return sends, searches or goes on, a dictated line break becomes a space.
 
 ## Opening Ezra when no session is active
@@ -315,13 +332,13 @@ A diagnostic for TestFlight, not a feature. It is in Customize, under "For testi
 
 ## Live words test
 
-A diagnostic for TestFlight, not a feature. It is in Customize, under "For testing", and answers one question on a real iPhone: is the speech model fast enough to show words while the user speaks? Nothing shows words yet.
+A diagnostic for TestFlight, not a feature. It is in Customize, under "For testing", and answers one question on a real iPhone: is the speech model fast enough for [live words](#live-words), and what do they cost?
 
-- The switch "Draft while I speak" is read at the start of a dictation, and it is off again each time the app starts. With it on, the speech model also works on what was said so far, again and again, while the user dictates. The words of these drafts stay in the app's memory until the dictation ends, and nobody sees them. The text that is inserted stays the same, and it always comes first: a draft stops when a part of the dictation is ready for the model, and at the tick.
+- With live words on, the speech model also works on what was said so far, again and again, while the user dictates. Each time is a draft. The text that is inserted stays the same, and it always comes first: a draft stops when a part of the dictation is ready for the model, and at the tick.
 - Drafts use more battery. They run only while a dictation records, and not in Low Power Mode or on an iPhone that is seriously hot.
 - If the iPhone turns out to be too slow for drafts, there are no more until Ezra starts again or another speech model is chosen. The page then says "No more drafts with this model" and why.
-- The page lists the last ten dictations, with and without drafts, so that the two can be compared. A dictation that was cancelled with X is not listed.
-- For each dictation it shows how long it was, how many drafts ran and failed, how long they took, how far behind the voice their words would have been, how long a running draft took to stop, how long the text took after the tick, heat and memory.
+- The page lists the last ten dictations, with live words and without them, so that the two can be compared. A dictation that was cancelled with X is not listed.
+- For each dictation it shows how long it was, how many drafts ran and failed, how long they took, how far behind the voice their words were, how long a running draft took to stop, how long the text took after the tick, heat and memory.
 - "Copy result" copies the list as text. It is in English on every phone, like the keyboard test, and it never holds a word that was said.
 - The list is kept in memory only. It is gone when the app closes.
 
@@ -370,7 +387,7 @@ With VoiceOver, each page starts at its title, and a change is announced. With R
 The keyboard has one deep grey surface. It lies over the grey that iOS draws around every keyboard and ends at nothing at the edges, so no second tone shows between the two. The light set works the same way.
 
 - **Keys** catch light on their top edge: a gradient, a thin bright line along the top, a hard line below and one soft shadow. Function keys are darker than letters. A pressed key is lighter, and a key that was let go stays a little brighter for a fifth of a second.
-- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the symbol of the emoji group on screen, the arrow of Undo, the line under a correction, the button for a waiting text, "Transcribing…" with its spinner, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
+- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the symbol of the emoji group on screen, the arrow of Undo, the line under a correction, the button for a waiting text, "Transcribing…" with its spinner, for a moment a corrected word among the live words, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
 - **Buttons** and suggested words in the bar have no background until a finger lands on them. Messages and offers have one.
 - **The bar above a held key** is lighter than the keys, with the same bright line on its top edge. Everything behind it is at half strength.
 - **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too. The bar above a held key stays 20 points away from those edges, so that its shadow is not cut off.
@@ -394,6 +411,11 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 | Dictation starts | The keys step back while the sheet comes up from 12 points below, and the microphone turns into the check mark, within 0.35 seconds | A fade of 0.1 seconds |
 | Dictation ends | The same way back | A fade of 0.1 seconds |
 | New suggested words | Fade in within 0.17 seconds. The places stay | A fade of 0.1 seconds |
+| New words, and the tick | A fade of 0.2 seconds | A fade of 0.1 seconds |
+| The words need one more line | All lines move up by one in 0.26 seconds | The same fade, without movement |
+| A word is corrected | Orange, and grey again within 0.7 seconds | The same, with a shorter fade |
+| The inserted text leaves the sheet | Up by 70 points in 0.21 seconds, while it fades | A fade of 0.1 seconds |
+| Words begin or end during a dictation | The waveform changes its place and size in 0.25 seconds | A fade of 0.1 seconds |
 | Undo, a message, the shortcuts | Fade in from 3 points below in 0.17 seconds | A fade of 0.1 seconds |
 
 `Motion` in the keyboard holds the durations and springs. No animation delays a key or a tap.
@@ -419,6 +441,8 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 - Reduce Motion replaces the waveform with a level bar, holds the light behind it still, and stops the ring, the arc and the arrows on the handoff page, and everything that moves in the introduction. [Motion](#motion) lists the rest of the keyboard.
 - Every control in the keyboard's bar and on the listening sheet reacts on at least 44 by 44 points, upright and on its side. An emoji is at least 44 points wide and 41 high, or 37 in the row at the top with the phone on its side. The symbols of the groups are narrower on an upright iPhone, as [Emoji](#emoji) says.
 - Recording is shown by shape and text as well as colour.
+- Live words are one element for VoiceOver, and it reads them when the user goes there. VoiceOver never reads them by itself: the phone would hear its own voice and write that down too. The focus starts on the check mark, and the text is announced once it is inserted.
+- The words have a contrast of at least 4.4 to 1 in both sets of colours, and the last two and the top line about 3 to 1. This was computed from the greys of a real iPhone's keyboard, with the light behind the words at its strongest. The final text is never that soft.
 
 ## Keyboard memory rules
 
@@ -427,7 +451,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 1. UIKit only. No SwiftUI, WebKit or Core ML in the extension. AVFAudio is there for the [keyboard test](#keyboard-test) alone, in one file. The keyboard links it even while the test is off, and what that costs has not been measured on an iPhone.
 2. Only the view in front exists. The key grid is released once the emoji or the listening sheet have replaced it, and drawn again when they leave.
 3. QWERTY is one view that draws its keys and finds touches itself, not a view per key. A key press draws only that key and the edges of its neighbours again. The keys of a row share one shadow. One for each key would take longer, and one for all rows would need a buffer as large as the keyboard.
-4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. The surface, the round buttons and the letter above the finger are gradient layers, which need none. A shadow on a layer always has a path, and nothing is masked.
+4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. The surface, the round buttons and the letter above the finger are gradient layers, which need none. A shadow on a layer always has a path, and nothing is masked. The live words are one picture, only of the lines that can be seen and one more.
 5. The waveform is one shape layer fed from a small fixed buffer. It is redrawn for each frame only while the bars move to a new level.
 6. Audio, models, glossary, formatting and history stay in the app.
 7. No images where an SF Symbol works, and no custom fonts.
@@ -441,6 +465,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Suggested words | Three labels and two lines. The two lists, 520 KB together, are mapped from their files, so iOS loads only the pages that a search touches and can drop them again. At most 4,000 names and replacements from iOS. What iOS's spelling checker needs has not been measured on an iPhone |
 | Listening sheet | A few labels, two buttons and one gradient layer for the light, in place of the keys |
 | Waveform | One layer and 32 numbers |
+| Live words | One picture of 2.8 MB upright and at most 4.5 MB on its side, computed for an iPhone 12 Pro Max, and a second one during a fade. TextKit for the text. Drawn again only when a draft differs, and gone with the sheet |
 | QWERTY | One view, and one small view for the letter above the finger. It goes when iOS warns about memory |
 | Bar above a held key | One view, empty and hidden. One label for each item, at most eight, only while it is open |
 | Emoji | Only while they are open, in place of the keys: the list as text (16 KB in the binary), one cell and one picture of about 17 KB for each emoji on screen and for the few cells that wait to be used again, nine symbols and two keys. What iOS keeps afterwards is in rule 9 |
