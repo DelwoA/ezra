@@ -164,7 +164,7 @@ If Ezra closes during the test, open it and look at the page: it says so, and a 
 
 The test shows whether this iPhone is fast enough to show words while you speak, also behind another app, and what that costs in time, heat and battery. The Simulator can answer none of it. Use a TestFlight build.
 
-1. Open Ezra and wait until the speech model is ready, so that loading does not count. Turn off Low Power Mode, and unplug the iPhone.
+1. Open Ezra and wait until the speech model is ready, so that loading does not count. Turn off Low Power Mode, and unplug the iPhone. Let a hot iPhone cool down first, because it makes no drafts.
 2. In Customize, under For testing, open Live words test. The switch is off.
 3. Go to Notes. Dictate the same sentences, about 20 seconds long, three times.
 4. Open the page again, turn on Draft while I speak, and dictate the same sentences in Notes three more times. Do not close Ezra in between, because that turns the switch off and drops the numbers.
@@ -176,6 +176,7 @@ The test shows whether this iPhone is fast enough to show words while you speak,
 |---|---|
 | Does iOS allow drafts behind another app? | More than 0 "behind another app", and "failed 0" |
 | How far are the words behind the voice? | "Up to 14 s together": at most 2.5 s, longest at most 5 s |
+| Is this iPhone fast enough? | No line "No more drafts with this model" |
 | Does the tick wait for a draft? | "Stopping a draft ... at the tick": at most 0.15 s |
 | Does the text come later? | "Text after the tick": at most 0.2 s more than for the same sentences with the switch off |
 | Heat | Never "serious" in the 5 minutes |

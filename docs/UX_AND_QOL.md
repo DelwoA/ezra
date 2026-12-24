@@ -317,8 +317,9 @@ A diagnostic for TestFlight, not a feature. It is in Customize, under "For testi
 
 A diagnostic for TestFlight, not a feature. It is in Customize, under "For testing", and answers one question on a real iPhone: is the speech model fast enough to show words while the user speaks? Nothing shows words yet.
 
-- The switch "Draft while I speak" is read at the start of a dictation, and it is off again each time the app starts. With it on, the speech model also works on what was said so far, again and again, while the user dictates. Each draft is thrown away. The text that is inserted stays the same, and it always comes first: a draft stops when a part of the dictation is ready for the model, and at the tick.
-- Drafts use more battery. They run only while a dictation records.
+- The switch "Draft while I speak" is read at the start of a dictation, and it is off again each time the app starts. With it on, the speech model also works on what was said so far, again and again, while the user dictates. The words of these drafts stay in the app's memory until the dictation ends, and nobody sees them. The text that is inserted stays the same, and it always comes first: a draft stops when a part of the dictation is ready for the model, and at the tick.
+- Drafts use more battery. They run only while a dictation records, and not in Low Power Mode or on an iPhone that is seriously hot.
+- If the iPhone turns out to be too slow for drafts, there are no more until Ezra starts again or another speech model is chosen. The page then says "No more drafts with this model" and why.
 - The page lists the last ten dictations, with and without drafts, so that the two can be compared. A dictation that was cancelled with X is not listed.
 - For each dictation it shows how long it was, how many drafts ran and failed, how long they took, how far behind the voice their words would have been, how long a running draft took to stop, how long the text took after the tick, heat and memory.
 - "Copy result" copies the list as text. It is in English on every phone, like the keyboard test, and it never holds a word that was said.
