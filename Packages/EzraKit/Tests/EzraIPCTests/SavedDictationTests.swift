@@ -388,6 +388,28 @@ import Testing
         #expect(world.client.state == .ready)
     }
 
+    // Bug: iOS refuses to delete the recording, and its result goes all the same. The keyboard then drops the receipt, and
+    // the next start writes the same text again.
+    @Test func aRecordingThatStaysKeepsItsResult() throws {
+        let id = try record()
+        world.host?.startedTranscribing(id, now: world.now)
+        world.sounds.refusesToDelete = true
+        world.host?.complete(id, text: "Hello", now: world.now)
+        world.refresh()
+        #expect(world.document == ["Hello"])
+        world.host?.cleanUp(now: world.now)
+        #expect(try world.keyboardStore.readResult(id) != nil)
+        world.restartKeyboard()
+        world.killHost()
+
+        world.sounds.refusesToDelete = false
+        #expect(world.openApp() == nil)
+        #expect(world.sounds.files.isEmpty)
+        world.restartKeyboard()
+        #expect(world.openApp() == nil)
+        #expect(world.document == ["Hello"])
+    }
+
     // Row 5 without a keyboard. Bug: the text expires after 10 minutes, and its recording is deleted because of it.
     @Test func aTextThatNobodyHasSeenLastsAsLongAsItsRecording() throws {
         let id = try record()
