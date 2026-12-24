@@ -71,6 +71,7 @@ final class EmojiPanelView: UIView {
 
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(hold(_:)))
         hold.minimumPressDuration = HoldMenu.delay
+        hold.delegate = self
         addGestureRecognizer(hold)
 
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self]) {
@@ -123,6 +124,8 @@ final class EmojiPanelView: UIView {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0, laidOutSize != bounds.size else { return }
         laidOutSize = bounds.size
+        // Before anything moves: a list that changes its size scrolls by itself, and the bar follows it.
+        let group = groupBar.current
         // The emoji move, for example because the phone turns.
         holdRow.close()
 
@@ -149,7 +152,7 @@ final class EmojiPanelView: UIView {
 
         recent = memory.firstRow(of: list, count: place(recentRow))
         recentRow.reloadData()
-        layoutGroups()
+        layoutGroups(staysAt: group)
     }
 
     /// Gives every emoji a whole number of points, so that a row holds as many as it should. What is left goes to both
@@ -170,8 +173,7 @@ final class EmojiPanelView: UIView {
         return columns
     }
 
-    private func layoutGroups() {
-        let group = groupBar.current
+    private func layoutGroups(staysAt group: Int) {
         place(groups, sideMargin: Self.sideMargin, titleHeight: EmojiGroupTitle.height)
         groups.layoutIfNeeded()
         starts = list.groups.indices.map {
@@ -246,13 +248,6 @@ final class EmojiPanelView: UIView {
         return nil
     }
 
-    /// An emoji without skin tones waits for nothing, and is typed when the finger lifts. So are the keys below.
-    override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-        // iOS also asks about its own.
-        guard recognizer.view === self else { return super.gestureRecognizerShouldBegin(recognizer) }
-        return held(at: recognizer.location(in: self)) != nil
-    }
-
     @objc private func hold(_ recognizer: UILongPressGestureRecognizer) {
         let finger = recognizer.location(in: holdRow)
         switch recognizer.state {
@@ -273,6 +268,14 @@ final class EmojiPanelView: UIView {
     override func accessibilityPerformEscape() -> Bool {
         onClose?()
         return true
+    }
+}
+
+extension EmojiPanelView: UIGestureRecognizerDelegate {
+    /// An emoji without skin tones is typed when the finger lifts, however long that takes, and a held delete goes on.
+    /// Saying no only once the time is up would be too late: on an iPhone, iOS has then taken the touch away from both.
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        held(at: touch.location(in: self)) != nil
     }
 }
 
