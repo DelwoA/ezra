@@ -270,6 +270,9 @@ final class HoldRowView: UIView {
         guard !item.isCharacter else {
             label.font = .keyboard(24, max: 30, for: traitCollection)
             label.text = item.title
+            // With twelve items in a row, a wide letter in a large font has to get smaller.
+            label.adjustsFontSizeToFitWidth = true
+            label.minimumScaleFactor = 0.6
             return label
         }
         let font = UIFont.keyboard(15, max: 19, weight: .semibold, for: traitCollection)

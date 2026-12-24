@@ -206,8 +206,9 @@ public struct ShiftState: Equatable, Sendable {
 
         /// How a character looks on its key, and what it types.
         public func apply(to character: String) -> String {
-            // Its capital would be two letters, and nobody expects those from one key.
-            self == .off || character == "ß" ? character : character.uppercased()
+            // The capital of the first would be two letters, and nobody expects those from one key. The capital of the
+            // second is the plain I, which has a place of its own.
+            self == .off || ["ß", "ı"].contains(character) ? character : character.uppercased()
         }
     }
 

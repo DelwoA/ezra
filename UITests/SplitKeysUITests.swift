@@ -87,7 +87,7 @@ final class SplitKeysUITests: KeyboardTestCase {
         waitForTwoHalves()
         hold("y", slide: 0)
         waitForValue("Y", of: field)
-        hold("y", slide: 42)
+        hold("y", slide: -42)
         waitForValue("Yÿ", of: field)
         hold("g-right", slide: 0)
         waitForValue("Yÿg", of: field)

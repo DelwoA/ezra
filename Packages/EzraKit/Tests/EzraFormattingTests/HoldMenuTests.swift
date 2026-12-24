@@ -52,7 +52,7 @@ private let phone = Phone(width: 390, isUpright: true)
     @Test func onlyKeysThatOfferSomethingOpenARow() {
         let letters = KeyLayout.qwerty(.letters, showsGlobe: true)
         let opening = letters.keys.filter { letters.menu(for: $0) != nil }
-        #expect(Set(opening) == Set("aceilnosuyz".map { .character(String($0)) } + [.layer(.numbers)]))
+        #expect(Set(opening) == Set("acdeghiklnorstuwyz".map { .character(String($0)) } + [.layer(.numbers)]))
         for (layer, expected) in [(KeyLayer.numbers, "0-/$&\".?!'"), (.symbols, "%=.?!'")] {
             let layout = KeyLayout.qwerty(layer, showsGlobe: true)
             let opening = layout.keys.filter { layout.menu(for: $0) != nil }
@@ -82,17 +82,21 @@ private let phone = Phone(width: 390, isUpright: true)
                 let name = try #require(accent.unicodeScalars.first?.properties.name)
                 let words = name.split(separator: " ").prefix { $0 != "WITH" }
                 let base = try #require(words.last)
-                #expect(name.hasPrefix("LATIN SMALL") && base.hasPrefix(letter.uppercased()), "\(name)")
+                // The Icelandic one that has a name of its own.
+                let isEth = accent == "ð" && letter == "d"
+                #expect(
+                    name.hasPrefix("LATIN SMALL") && (isEth || base.hasPrefix(letter.uppercased())),
+                    "\(name)")
             }
         }
     }
 
-    /// Catches a capital that becomes two letters, as Swift's own "SS" does.
+    /// Catches a capital that becomes two letters, as Swift's own "SS" does, and a second plain I in the Row of I.
     @Test func everyCapitalIsOneLetter() {
         for accent in KeyMenu.accents.values.joined() {
             let capital = ShiftState.Mode.locked.apply(to: accent)
             #expect(capital.count == 1, "\(capital)")
-            #expect((capital != accent) == (accent != "ß"), "\(capital)")
+            #expect((capital != accent) == !["ß", "ı"].contains(accent), "\(capital)")
         }
     }
 
@@ -138,7 +142,8 @@ private let phone = Phone(width: 390, isUpright: true)
             #expect(row.frame.maxX <= phone.width - phone.sideMargin + 0.01, "\(key)")
             #expect(row.frame.minY >= 2, "\(key)")
             #expect(row.frame.maxY <= frame.minY, "\(key)")
-            #expect(row.itemWidth >= 38, "\(key)")
+            // All twelve of the letter A, on the narrowest iPhone without a zoomed display.
+            #expect(row.itemWidth >= (phone.width < 375 ? 25 : 30), "\(key)")
             #expect(abs(row.itemFrame(menu.count - 1).maxX - row.frame.width) < 0.01, "\(key)")
         }
     }
@@ -155,14 +160,16 @@ private let phone = Phone(width: 390, isUpright: true)
     /// Catches a change to the sizes that were chosen: against the left edge, against the right one, and centred.
     @Test func theBarIsWhereTheDesignHasIt() throws {
         let e = try phone.held(.character("e"))
-        #expect(e.row.frame == CGRect(x: 5, y: 3, width: 6 * 42, height: 48))
-        #expect(e.menu.items(plainAt: e.row.itemAboveKey) == ["è", "é", "e", "ê", "ë", "ē"])
+        #expect(e.row.frame == CGRect(x: 5, y: 3, width: 380, height: 48))
+        #expect(
+            e.menu.items(plainAt: e.row.itemAboveKey)
+                == ["è", "é", "e", "ê", "ë", "ē", "ė", "ę", "ě", "ẽ"])
         let l = try phone.held(.character("l"))
-        #expect(l.row.frame == CGRect(x: 385 - 2 * 42, y: 57, width: 2 * 42, height: 48))
-        #expect(l.menu.items(plainAt: l.row.itemAboveKey) == ["ł", "l"])
+        #expect(l.row.frame == CGRect(x: 385 - 4 * 42, y: 57, width: 4 * 42, height: 48))
+        #expect(l.menu.items(plainAt: l.row.itemAboveKey) == ["ł", "ľ", "ļ", "l"])
         let n = try phone.held(.character("n"))
         #expect(abs(n.row.frame.midX - n.frame.midX) < 0.01)
-        #expect(n.row.itemAboveKey == 1)
+        #expect(n.row.itemAboveKey == 2)
     }
 }
 
@@ -259,7 +266,7 @@ private let phone = Phone(width: 390, isUpright: true)
     @Test func aSlideGoesFromItemToItemAndBack() throws {
         var (menu, finger) = try open(.character("e"))
         var steps: [Int?] = []
-        for x in [20, 42, 60, 84, 42, 0, -42] as [CGFloat] {
+        for x in [20, 42, 50, 84, 42, 0, -42] as [CGFloat] {
             let isNew = menu.slide(to: move(finger, x))
             steps.append(isNew ? menu.chosen : nil)
         }
@@ -271,10 +278,10 @@ private let phone = Phone(width: 390, isUpright: true)
     @Test func aSlideOffEveryItemChoosesNothing() throws {
         for (offset, expected) in [
             (CGPoint(x: 150, y: 0), HoldMenu.LetGo.choose(5)), (CGPoint(x: 230, y: 0), .cancel),
-            (CGPoint(x: 0, y: 60), .cancel), (CGPoint(x: 0, y: -40), .choose(2)),
+            (CGPoint(x: 0, y: 60), .cancel), (CGPoint(x: 0, y: -40), .choose(1)),
             (CGPoint(x: 0, y: -150), .cancel),
         ] {
-            var (menu, finger) = try open(.character("e"))
+            var (menu, finger) = try open(.character("s"))
             let isNew = menu.slide(to: move(finger, offset.x, offset.y))
             if expected == .cancel { #expect(!isNew, "nothing to feel at \(offset)") }
             #expect(menu.letGo() == expected, "\(offset)")

@@ -27,8 +27,8 @@ final class HoldRowUITests: KeyboardTestCase {
 
         // Far below the bar there is no item. A letter without accents is typed as ever.
         hold("e", slide: 0, 120)
-        key("t").press(forDuration: Self.hold)
-        waitForValue("EéÉat", of: field)
+        key("m").press(forDuration: Self.hold)
+        waitForValue("EéÉam", of: field)
         XCTAssertFalse(app.keys["row-e"].exists)
     }
 
