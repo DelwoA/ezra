@@ -65,11 +65,55 @@ final class ClipboardWorld {
     /// What the app has published.
     var published: ClipboardOptions? { (try? processes.keyboardStore.readStatus())??.clipboard }
 
-    /// What the app does after each change of the history, and each time it comes to the screen.
-    func eraseInTheApp(_ disk: TestDisk = TestDisk()) throws {
-        guard let options = processes.options.clipboard else { return }
-        try ClipboardEraser(directory: directory, disk: disk.disk).erase(retiredBy: options)
+    // MARK: The app
+
+    /// Where iOS can end the app, besides the changes that it makes to the folder of the history.
+    enum AppCrash: CaseIterable { case beforeSaving, beforePublishing, afterPublishing }
+
+    /// The user switches the history on or off in the app, or clears it. Returns whether nothing is left to do.
+    @discardableResult
+    func change(isOn: Bool, _ disk: TestDisk = TestDisk(), dying crash: AppCrash? = nil) throws -> Bool {
+        try ClipboardHost(directory: directory, disk: disk.disk).change(
+            isOn: isOn, after: processes.options.clipboard, now: now, save: { try save($0, crash) },
+            publish: { try publish(crash) })
     }
+
+    /// The app comes to the screen. Returns whether nothing is left to do.
+    @discardableResult
+    func visitApp(_ disk: TestDisk = TestDisk(), dying crash: AppCrash? = nil) throws -> Bool {
+        try ClipboardHost(directory: directory, disk: disk.disk).visit(
+            saved: processes.options.clipboard, published: processes.host?.status.clipboard, now: now,
+            save: { try save($0, crash) }, publish: { try publish(crash) })
+    }
+
+    /// The app has ended, and the user opens it again.
+    @discardableResult
+    func reopenApp() throws -> Bool {
+        processes.startHost()
+        return try visitApp()
+    }
+
+    private func save(_ choice: ClipboardOptions, _ crash: AppCrash?) throws {
+        if crash == .beforeSaving { throw TestDisk.Crash() }
+        processes.options.clipboard = choice
+    }
+
+    private func publish(_ crash: AppCrash?) throws -> Bool {
+        if crash == .beforePublishing { throw TestDisk.Crash() }
+        let isPublished = processes.publishOptions()
+        if crash == .afterPublishing { throw TestDisk.Crash() }
+        return isPublished
+    }
+
+    /// Nobody can write `status.json` meanwhile, as on a full iPhone.
+    func withoutStatus<Result>(_ run: () throws -> Result) throws -> Result {
+        let folder = processes.directory.appending(path: "ipc").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+        return try run()
+    }
+
+    // MARK: Keyboards
 
     func followApp() async {
         await keyboard.follow(published)

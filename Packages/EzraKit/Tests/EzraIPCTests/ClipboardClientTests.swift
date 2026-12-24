@@ -219,8 +219,7 @@ private typealias Occasion = ClipboardClient.Occasion
             await other.follow(world.published)
             #expect(await other.eraseAll())
         case "erased, signal lost":
-            world.processes.changeClipboard(isOn: false)
-            try world.eraseInTheApp()
+            try world.change(isOn: false)
         default:
             await world.keyboard.follow(nil)
         }
@@ -256,8 +255,7 @@ private typealias Occasion = ClipboardClient.Occasion
             let card = try #require(await world.items()?.first)
             #expect(await world.keyboard.delete(card.id))
         case "cleared in the app":
-            world.processes.changeClipboard(isOn: true)
-            try world.eraseInTheApp()
+            try world.change(isOn: true)
         default:
             world.now += day
             world.eraser.sweep(now: world.now)
@@ -366,12 +364,8 @@ private typealias Occasion = ClipboardClient.Occasion
         world.copy("one")
         await world.look(.opened)
         let published = world.published
-        // The file cannot be replaced while its folder is closed.
-        let folder = world.processes.directory.appending(path: "ipc").path
-        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
-        #expect(!world.processes.changeClipboard(isOn: false), "the app must be able to say that it failed")
-        try world.eraseInTheApp()
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
+        let isDone = try world.withoutStatus { try world.change(isOn: false) }
+        #expect(!isDone, "the app must be able to say that it failed")
         #expect(world.published == published)
 
         await world.restartKeyboard()
@@ -380,8 +374,8 @@ private typealias Occasion = ClipboardClient.Occasion
         #expect(await world.keyboard.content(now: world.now) == .off)
         #expect(world.files.isEmpty)
 
-        // The app tries again, and the user switches the history on again.
-        #expect(world.processes.changeClipboard(isOn: true))
+        // The user switches the history on again.
+        #expect(try world.change(isOn: true))
         await world.followApp()
         #expect(await world.look(.opened))
         #expect(await world.cards() == ["two"])
@@ -410,8 +404,7 @@ private typealias Occasion = ClipboardClient.Occasion
         let world = await ClipboardWorld.on()
         world.processes.changeClipboard(isOn: wasOn)
         let old = world.published
-        world.processes.changeClipboard(isOn: true)
-        try world.eraseInTheApp()
+        try world.change(isOn: true)
         await world.followApp()
         world.copy("one")
         await world.look(.opened)
@@ -433,8 +426,7 @@ private typealias Occasion = ClipboardClient.Occasion
         let world = ClipboardWorld()
         world.processes.changeClipboard(isOn: true)
         let old = world.published
-        world.processes.changeClipboard(isOn: false)
-        try world.eraseInTheApp()
+        try world.change(isOn: false)
         await world.keyboard.follow(old)
         world.copy("one")
         await world.look(.opened)
@@ -537,8 +529,7 @@ private typealias Occasion = ClipboardClient.Occasion
         await world.restartKeyboard()
         #expect(await world.keyboard.note == .lastCopy)
         if inTheApp {
-            world.processes.changeClipboard(isOn: true)
-            try world.eraseInTheApp()
+            try world.change(isOn: true)
             await world.followApp()
         } else {
             #expect(await world.keyboard.eraseAll())
@@ -759,7 +750,7 @@ private typealias Occasion = ClipboardClient.Occasion
         var total = ClipboardWalk.Totals()
         for seed in (batch * 10)..<(batch * 10 + 10) {
             let walk = await ClipboardWalk(seed: seed)
-            for _ in 0..<100 { try await walk.step() }
+            for _ in 0..<120 { try await walk.step() }
             total.add(walk.totals)
         }
         #expect(total.kept > 20, "a walk that keeps nothing proves nothing")

@@ -58,10 +58,14 @@ final class TwoProcesses {
     // MARK: Processes
 
     func launchHost(setup: StatusRecord.Setup = .ready) {
-        let host = HostSession(store: hostStore, now: now, post: { _ in })
-        host.publish(setup: setup, options: options, now: now)
-        host.publish(canRecord: canRecord, sessionExpiresAt: nil, now: now)
-        self.host = host
+        startHost()
+        host?.publish(setup: setup, options: options, now: now)
+        host?.publish(canRecord: canRecord, sessionExpiresAt: nil, now: now)
+    }
+
+    /// A new process of the app, which has not come to the screen yet.
+    func startHost() {
+        host = HostSession(store: hostStore, now: now, post: { _ in })
     }
 
     /// The session starts or ends while the app is in the background.
@@ -70,11 +74,16 @@ final class TwoProcesses {
         host?.publish(canRecord: canRecord, sessionExpiresAt: expiresAt, now: now)
     }
 
-    /// The user switches the clipboard history on or off, or clears it. Returns whether the keyboard can know.
+    /// The first half of what the app does when the user switches the clipboard history on or off, or clears it.
+    /// Returns whether the keyboard can know. `ClipboardWorld.change` does all of it.
     @discardableResult
     func changeClipboard(isOn: Bool) -> Bool {
         options.clipboard = ClipboardOptions(isOn: isOn, after: options.clipboard, now: now)
-        return host?.publish(setup: .ready, options: options, now: now) ?? false
+        return publishOptions()
+    }
+
+    func publishOptions() -> Bool {
+        host?.publish(setup: .ready, options: options, now: now) ?? false
     }
 
     func killHost() {

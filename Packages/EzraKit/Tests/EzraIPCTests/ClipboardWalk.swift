@@ -105,8 +105,10 @@ final class ClipboardWalk {
                 await follow(index)
             }
         case 16: await restart(index)
-        case 17: try changeInTheApp()
-        case 18: try eraseInTheApp()
+        case 17:
+            let isOn = !happens(oneIn: 4)
+            try useTheApp { try world.change(isOn: isOn, $0, dying: $1) }
+        case 18: try useTheApp { try world.visitApp($0, dying: $1) }
         case 19: keyboards[index].heard = world.published
         case 20: await follow(index)
         case 21: await clear(index)
@@ -215,35 +217,41 @@ final class ClipboardWalk {
         for index in keyboards.indices { await restart(index) }
     }
 
-    /// The user switches the history on or off, or clears it. Now and then the status cannot be written, or the app
-    /// dies before it has erased anything.
-    private func changeInTheApp() throws {
-        let folder = world.processes.directory.appending(path: "ipc").path
+    /// The user changes the history in the app, or only opens it. Now and then the status cannot be written, or the
+    /// app ends somewhere in the middle. Then the user opens it again, at once or later. iOS may have lost what the app
+    /// had saved last.
+    private func useTheApp(_ run: (TestDisk, ClipboardWorld.AppCrash?) throws -> Bool) throws {
+        let saved = world.processes.options.clipboard
         let isLost = happens(oneIn: 5)
-        if isLost {
-            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
-        }
-        let isPublished = world.processes.changeClipboard(isOn: !happens(oneIn: 4))
-        expect(isPublished != isLost, "the app must know whether the keyboard can know")
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
-        if !happens(oneIn: 4) { try eraseInTheApp() }
-    }
-
-    /// What the app does after a change, and each time it comes to the screen.
-    private func eraseInTheApp() throws {
-        guard let options = world.processes.options.clipboard else { return }
-        let current = options.isOn ? options.generation : nil
         let disk = TestDisk()
         if happens(oneIn: 5) { disk.crash(after: pick(3)) }
+        let crash = happens(oneIn: 5) ? ClipboardWorld.AppCrash.allCases[pick(3)] : nil
+        var isDone = false
+        var hasEnded = false
         do {
-            try world.eraseInTheApp(disk)
-            dropReads { $0 != current }
-            let isAnythingLeft = world.files.contains { !$0.hasPrefix(current?.name ?? "none") }
-            expect(!isAnythingLeft, "an old generation is still there")
-        } catch {
-            expect(disk.hasCrashed, "erasing failed")
-            totals.crashes += 1
+            isDone = isLost ? try world.withoutStatus { try run(disk, crash) } : try run(disk, crash)
+            hasEnded = disk.hasCrashed
+        } catch is TestDisk.Crash {
+            hasEnded = true
         }
+        expect(isDone == !(isLost || hasEnded), "the app must know whether something is left to do")
+        guard hasEnded else { return expectOnlyWhatCounts() }
+        totals.crashes += 1
+        world.processes.startHost()
+        guard happens(oneIn: 2) else { return }
+        if !isLost, happens(oneIn: 2) { world.processes.options.clipboard = saved }
+        let isFinished = try world.visitApp()
+        expect(isFinished, "the next visit must finish")
+        expectOnlyWhatCounts()
+    }
+
+    /// The app has erased everything that is not the current history.
+    private func expectOnlyWhatCounts() {
+        let choice = world.processes.options.clipboard
+        let current = choice?.isOn == true ? choice?.generation : nil
+        dropReads { $0 != current }
+        let isAnythingLeft = world.files.contains { !$0.hasPrefix(current?.name ?? "none") }
+        expect(!isAnythingLeft, "an old generation is still there")
     }
 
     private func clear(_ index: Int) async {
