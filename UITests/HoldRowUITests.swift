@@ -42,6 +42,11 @@ final class HoldRowUITests: KeyboardTestCase {
         XCTAssertTrue(key("a").exists, "the letters stay")
         type("numbers", "1")
         waitForValue("A?1", of: field)
+
+        // The numbers have Rows too: °, with 0 above the finger.
+        hold("0", slide: -42)
+        waitForValue("A?1°", of: field)
+        XCTAssertTrue(key("0").exists, "the numbers stay")
     }
 
     /// Catches a hold that is the only way to a symbol, and an open Row that cannot be closed or that stays in front

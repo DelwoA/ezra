@@ -1032,7 +1032,9 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func keys(of layer: KeyLayer) -> KeyLayout {
-        .qwerty(layer, showsGlobe: needsInputModeSwitchKey)
+        .qwerty(
+            layer, showsGlobe: needsInputModeSwitchKey,
+            money: MoneySign(currency: Locale.current.currency?.identifier))
     }
 
     private func makeGrid(_ layout: KeyLayout) -> KeyGridView {

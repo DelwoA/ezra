@@ -55,6 +55,7 @@ struct SplitKeys {
         // A row below something else.
         default: return nil
         }
+        func keys(_ characters: String) -> [Key] { characters.map(layout.money.key) }
         var rows = characters.map { (left: keys($0), right: keys($1)) }
         rows[2].left.insert(outer, at: 0)
         rows[2].right.append(.delete)
@@ -62,8 +63,6 @@ struct SplitKeys {
         rows.append((left: globe + [next, .layer(.emoji), .space], right: [.space, .enter]))
         return rows
     }
-
-    private static func keys(_ characters: String) -> [Key] { characters.map { .character(String($0)) } }
 
     func slots(spacing: CGFloat, lineSpacing: CGFloat) -> [KeyLayout.Slot] {
         rows.enumerated().flatMap { index, row in

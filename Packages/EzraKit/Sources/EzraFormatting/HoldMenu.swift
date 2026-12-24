@@ -31,18 +31,35 @@ public struct KeyMenu: Equatable, Sendable {
         "y": ["ÿ"],
         "z": ["ž", "ź", "ż"],
     ]
+    /// On the layers with numbers and symbols. The key for money has its own.
+    static let signs: [String: [String]] = [
+        "0": ["°"],
+        // The two dashes that are longer than a hyphen.
+        "-": ["\u{2013}", "\u{2014}", "•"],
+        "/": ["\\"],
+        "&": ["§"],
+        "\"": ["«", "»", "„", "“", "”"],
+        ".": ["…"],
+        "?": ["¿"],
+        "!": ["¡"],
+        "'": ["`", "‘", "’"],
+        "%": ["‰"],
+        "=": ["≈", "≠"],
+    ]
     static let quickSymbols = [".", ",", "?", "!", "@", "-", "'"]
 }
 
 extension KeyLayout {
     /// Nil for a key that does nothing else when it is held.
     public func menu(for key: Key) -> KeyMenu? {
-        guard layer == .letters else { return nil }
-        switch key {
-        case .character(let letter):
-            return KeyMenu.accents[letter].map { KeyMenu(plain: letter, others: $0) }
-        case .layer(.numbers): return KeyMenu(plain: nil, others: KeyMenu.quickSymbols)
-        case .shift, .delete, .space, .enter, .layer, .globe: return nil
+        switch (layer, key) {
+        case (.letters, .character(let letter)):
+            KeyMenu.accents[letter].map { KeyMenu(plain: letter, others: $0) }
+        case (.letters, .layer(.numbers)): KeyMenu(plain: nil, others: KeyMenu.quickSymbols)
+        case (.numbers, .character(money.sign)): KeyMenu(plain: money.sign, others: money.menu)
+        case (.numbers, .character(let sign)), (.symbols, .character(let sign)):
+            KeyMenu.signs[sign].map { KeyMenu(plain: sign, others: $0) }
+        default: nil
         }
     }
 }

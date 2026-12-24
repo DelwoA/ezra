@@ -24,7 +24,7 @@ import Testing
             }
         }
         let printable = Set((32..<127).map { Character(UnicodeScalar($0)) })
-        // The backtick is on no iPhone layer without a long press.
+        // For the backtick, the apostrophe has to be held.
         #expect(printable.subtracting(typed) == ["`"])
     }
 
@@ -151,6 +151,45 @@ import Testing
                 #expect(slot.frame.width >= 24, "\(slot.key)")
             }
         }
+    }
+}
+
+@Suite struct MoneySignTests {
+    private func keys(_ layer: KeyLayer, _ currency: String?, isSplit: Bool = false) -> String {
+        KeyLayout.qwerty(layer, showsGlobe: false, money: MoneySign(currency: currency))
+            .slots(in: CGSize(width: 692, height: 162), isSplit: isSplit)
+            .compactMap { if case .character(let text) = $0.key { text } else { nil } }.joined()
+    }
+
+    /// Catches a dollar that nobody in the euro area can type any more, a sign that is there twice, and a region without
+    /// a sign of its own that gets an empty key.
+    @Test(
+        arguments: [
+            (nil, "$", "€£¥"), ("USD", "$", "€£¥"), ("LKR", "$", "€£¥"), ("CHF", "$", "€£¥"),
+            ("EUR", "€", "$£¥"), ("GBP", "£", "€$¥"), ("JPY", "¥", "€£$"), ("INR", "₹", "€£$"),
+        ] as [(String?, String, String)])
+    func theKeyFollowsTheRegion(currency: String?, sign: String, others: String) {
+        #expect(keys(.numbers, currency) == "1234567890-/:;()\(sign)&@\".,?!'")
+        #expect(keys(.symbols, currency) == "[]{}#%^*+=_\\|~<>\(others)•.,?!'")
+        // In two halves too.
+        #expect(keys(.numbers, currency, isSplit: true).contains(")\(sign)&@"))
+        #expect(keys(.symbols, currency, isSplit: true).contains(">\(others)•"))
+        #expect(keys(.letters, currency) == keys(.letters, nil))
+    }
+
+    /// Catches a Row that offers what is on its key already, and one without the dollar.
+    @Test(
+        arguments: [
+            (nil, ["₽", "¥", "€", "¢", "£", "₩"]), ("EUR", ["₽", "¥", "$", "¢", "£", "₩"]),
+            ("INR", ["$", "₽", "¥", "€", "¢", "£", "₩"]),
+        ] as [(String?, [String])])
+    func theRowHasTheOtherCurrencies(currency: String?, others: [String]) throws {
+        let money = MoneySign(currency: currency)
+        let layout = KeyLayout.qwerty(.numbers, showsGlobe: false, money: money)
+        let menu = try #require(layout.menu(for: .character(money.sign)))
+        #expect(menu.plain == money.sign)
+        #expect(menu.others == others)
+        #expect(layout.showing(.letters).showing(.numbers).keys == layout.keys, "after 123 and ABC")
     }
 }
 

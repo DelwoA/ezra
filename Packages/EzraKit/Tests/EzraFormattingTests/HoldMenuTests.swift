@@ -18,13 +18,19 @@ private struct Phone: CustomTestStringConvertible {
 
     /// Every key that opens a menu. The frames are in the keyboard's own view.
     var held: [(key: Key, menu: KeyMenu, frame: CGRect, touchFrame: CGRect, row: HoldRow)] {
-        let layout = KeyLayout.qwerty(.letters, showsGlobe: false)
+        // The one for money is longest where the sign of the region is not one of Apple's.
+        let layouts = [KeyLayer.letters, .numbers, .symbols].map {
+            KeyLayout.qwerty($0, showsGlobe: false, money: MoneySign(currency: "INR"))
+        }
         let size = CGSize(width: width, height: isUpright ? 216 : 162)
-        return layout.slots(in: size, lineSpacing: isUpright ? 12 : 8, margin: isUpright ? 0 : 3).compactMap {
-            guard let menu = layout.menu(for: $0.key) else { return nil }
-            let frame = $0.frame.offsetBy(dx: 0, dy: topBar)
+        return layouts.flatMap { layout in
+            layout.slots(in: size, lineSpacing: isUpright ? 12 : 8, margin: isUpright ? 0 : 3)
+                .map { (layout, $0) }
+        }.compactMap { layout, slot in
+            guard let menu = layout.menu(for: slot.key) else { return nil }
+            let frame = slot.frame.offsetBy(dx: 0, dy: topBar)
             return (
-                $0.key, menu, frame, $0.touchFrame.offsetBy(dx: 0, dy: topBar),
+                slot.key, menu, frame, slot.touchFrame.offsetBy(dx: 0, dy: topBar),
                 HoldRow(
                     count: menu.count, above: frame, width: width, sideMargin: sideMargin,
                     itemSize: CGSize(width: 42, height: isUpright ? 48 : 44))
@@ -41,16 +47,29 @@ private struct Phone: CustomTestStringConvertible {
 private let phone = Phone(width: 390, isUpright: true)
 
 @Suite struct KeyMenuTests {
-    /// Catches a Row that opens on the numbers, where the key with the same name goes back from the symbols, and
-    /// one on a letter that has nothing to offer.
-    @Test func onlyLettersWithAccentsAnd123OpenARow() {
+    /// Catches a Row on #+=, where the key with the same name goes back to the numbers, one on a key that has nothing to
+    /// offer, and one that is missing.
+    @Test func onlyKeysThatOfferSomethingOpenARow() {
         let letters = KeyLayout.qwerty(.letters, showsGlobe: true)
         let opening = letters.keys.filter { letters.menu(for: $0) != nil }
         #expect(Set(opening) == Set("aceilnosuyz".map { .character(String($0)) } + [.layer(.numbers)]))
-        for layer in [KeyLayer.numbers, .symbols] {
+        for (layer, expected) in [(KeyLayer.numbers, "0-/$&\".?!'"), (.symbols, "%=.?!'")] {
             let layout = KeyLayout.qwerty(layer, showsGlobe: true)
-            #expect(layout.keys.allSatisfy { layout.menu(for: $0) == nil }, "\(layer)")
+            let opening = layout.keys.filter { layout.menu(for: $0) != nil }
+            #expect(Set(opening) == Set(expected.map { .character(String($0)) }), "\(layer)")
         }
+    }
+
+    /// Catches a sign that is missing or in another order than Apple's, and a key whose tap types something else than its
+    /// Row does without a slide.
+    @Test(arguments: [
+        ("0", "°"), ("-", "\u{2013}\u{2014}•"), ("/", "\\"), ("$", "₽¥€¢£₩"), ("&", "§"), ("\"", "«»„“”"),
+        (".", "…"), ("?", "¿"), ("!", "¡"), ("'", "`‘’"),
+    ])
+    func aHeldNumberOrSymbolOffersApplesSigns(key: String, others: String) throws {
+        let menu = try #require(KeyLayout.qwerty(.numbers, showsGlobe: false).menu(for: .character(key)))
+        #expect(menu.plain == key)
+        #expect(menu.others.joined() == others)
     }
 
     /// Catches an accent under the wrong letter, and one that is stored as two characters, of which the delete key

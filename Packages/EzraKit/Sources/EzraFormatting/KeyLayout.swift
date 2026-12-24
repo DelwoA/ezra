@@ -85,6 +85,7 @@ public struct KeyLayout: Sendable {
 
     /// Nil for the row below something else.
     public let layer: KeyLayer?
+    let money: MoneySign
     private let rows: [Row]
 
     /// The row below the copies, with room for a note after ABC.
@@ -94,12 +95,16 @@ public struct KeyLayout: Sendable {
     private static func belowPanel(_ keys: [Key]) -> KeyLayout {
         // As wide as the keys at both ends of the third row, and ABC a little wider.
         let row: [(Key, CGFloat)] = [(.layer(.letters), 64 / 39)] + keys.map { ($0, 51 / 39) }
-        return KeyLayout(layer: nil, rows: [Row(keys: row, fills: true)])
+        return KeyLayout(layer: nil, money: MoneySign(), rows: [Row(keys: row, fills: true)])
     }
 
     /// The full keyboard: three rows of characters, and a row with the space bar. For the emoji, only the row below
     /// them, with room for the groups between its two keys.
-    public static func qwerty(_ layer: KeyLayer, showsGlobe: Bool) -> KeyLayout {
+    ///
+    /// - Parameter money: what is on the key for it.
+    public static func qwerty(
+        _ layer: KeyLayer, showsGlobe: Bool, money: MoneySign = MoneySign()
+    ) -> KeyLayout {
         let characters: [String]
         let left: Key
         switch layer {
@@ -116,19 +121,19 @@ public struct KeyLayout: Sendable {
         var bottom: [Key] = [.layer(layer == .letters ? .numbers : .letters), .layer(.emoji)]
         if showsGlobe { bottom.insert(.globe, at: 0) }
         let rows = [
-            Row(keys: characters[0].map { (.character(String($0)), 1) }),
-            Row(keys: characters[1].map { (.character(String($0)), 1) }),
+            Row(keys: characters[0].map { (money.key(for: $0), 1) }),
+            Row(keys: characters[1].map { (money.key(for: $0), 1) }),
             Row(
-                keys: [(left, 1.5)] + third.map { (.character(String($0)), width) } + [(.delete, 1.5)],
+                keys: [(left, 1.5)] + third.map { (money.key(for: $0), width) } + [(.delete, 1.5)],
                 hasEdgeGaps: true),
             Row(keys: bottom.map { ($0, bottomWidth) } + [(.space, 0), (.enter, enterWidth)], fills: true),
         ]
-        return KeyLayout(layer: layer, rows: rows)
+        return KeyLayout(layer: layer, money: money, rows: rows)
     }
 
     /// The same keyboard with other keys.
     public func showing(_ layer: KeyLayer) -> KeyLayout {
-        .qwerty(layer, showsGlobe: keys.contains(.globe))
+        .qwerty(layer, showsGlobe: keys.contains(.globe), money: money)
     }
 
     public var keys: [Key] { rows.flatMap { $0.keys.map(\.key) } }

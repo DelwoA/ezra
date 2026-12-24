@@ -8,7 +8,7 @@ This document defines how Ezra behaves for the person using it. The [architectur
 |---|---|---|
 | Microphone | Tap to start and stop; hold to talk during a warm session | Adjustable hold delay |
 | Editing | Space bar as a trackpad, swipe on delete for a word, two spaces for a full stop | Moving by line |
-| Holding a key | Accents on letters, seven symbols on 123, skin tones on emoji | Menus for other buttons |
+| Holding a key | Accents on letters, more signs on numbers and symbols, seven symbols on 123, skin tones on emoji | Menus for other buttons |
 | Undo | Last insertion | History |
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
@@ -57,6 +57,7 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - Return is orange where it sends, searches, goes somewhere or is done. Where the app asks for it, Return is grey while the field is empty. It then does nothing, and the finger feels nothing.
 - Shift [turns itself on](#capitals-and-shift) where a sentence starts.
 - [123 changes the keys](#123-and-abc) when the finger lands, and one slide types a symbol.
+- The key for money has the sign of the region that is set on the iPhone, if there is one that people write: € in the euro area, £, ¥, ₩, ₽, ₹, ₺ and six more. Everywhere else it is $. The dollar is then on #+=.
 - The bar above the keys has the button of the [clipboard](#clipboard) on the left and the orange microphone on the right. Neither ever moves. Between them are three [suggested words](#suggested-words). When there is a reason, Undo or a waiting dictation takes the first place, or one short message takes all three. "Recording saved" is wider than one place: beside it two words stay where each still gets 56 points, and otherwise the best guess alone.
 - A green dot on the microphone means that a session is running, so a dictation starts at once and without opening the app.
 - iOS leaves out its own microphone key below the keyboard, because the keyboard says that it has one (`hasDictationKey`). It does so also without Full Access, when Ezra's microphone can only say what is missing.
@@ -124,11 +125,12 @@ The Row is one straight bar of items above the held key. `HoldMenu` in `EzraForm
 - More than one item past an end of the bar, or more than 96 points above or below its middle, nothing is highlighted. A finger that landed low on a card may go 24 points lower than where it landed. Letting go there chooses nothing, and coming back highlights again.
 - **Letters:** a, c, e, i, l, n, o, s, u, y and z have accents. The plain letter is above the finger and highlighted from the start, so holding a letter and letting go types it once. The accents keep one order, and near the left and right edge the plain letter moves instead. Capitals follow shift, which then ends as after any letter. ß stays ß, because its capital would be two letters. Any other letter is typed when the finger lifts, however long that takes.
 - **123:** full stop, comma, question mark, exclamation mark, @, hyphen and apostrophe. Nothing is highlighted until the finger moves by 9 points. Sliding to a symbol and letting go types it, and the letters stay. Letting go without a slide leaves the bar open: a tap on a symbol types it, and a tap beside the bar closes it. A short tap on 123 still shows the numbers.
+- **Numbers and symbols:** twelve of them offer more, such as ° on 0, longer dashes and • on the hyphen, … on the full stop, ¿ on the question mark, ≈ and ≠ on =, and curly quotation marks. The key for money has the other currencies. They work like a letter with accents, and the numbers stay, except after an apostrophe.
 - **Fast typing:** if a letter is held so long that its bar opens, the next finger on the keys first types what is highlighted, and then its own key.
 - If iOS takes the touch away, or the keyboard goes, the bar closes and types nothing. If the phone turns, the bar closes too, and the finger goes on as on any key: it types one character when it lifts.
 - **Split keys:** the bar is above the key that is held, also for a key beside the gap, where it lies over the gap.
 - **Emoji:** hands and people have skin tones. See [Emoji](#emoji).
-- On the layers with numbers and symbols, no key opens a bar. The microphone has a [hold of its own](#recording), also without one.
+- The microphone has a [hold of its own](#recording), also without one.
 
 ### Water on the screen
 
@@ -635,7 +637,7 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
 - [Split keys](#split-keys) are read row by row, across the gap. The two G keys, V keys and space bars have the same name, because they do the same.
 - A grey Return is dimmed for VoiceOver.
-- Accents and the symbols of 123 are actions on their keys, in VoiceOver and in Switch Control, so nobody has to hold a key. If someone does, each item under the finger is announced. A bar that stays open is a row of keys with a Close button, and the escape gesture closes it.
+- Accents, the other signs of a number or symbol, and the symbols of 123 are actions on their keys, in VoiceOver and in Switch Control, so nobody has to hold a key. If someone does, each item under the finger is announced. A bar that stays open is a row of keys with a Close button, and the escape gesture closes it.
 - VoiceOver reads each emoji by the name that iOS has for it. The skin tones are actions on the emoji, the names of the groups are headings, the symbols are buttons with the name of their group, and the escape gesture leads back to the keys.
 - A card of the clipboard reads its text, how old it is or that it is pinned, whether it is a link, and its number after a tap. Pin, Unpin and Delete are actions on the card, and VoiceOver says when one is done or why it did not work. A copy that joins by itself is announced as "Added to the clipboard", without its text and without interrupting. The title says how many copies there are, and the escape gesture leads back to the keys. The keyboard never reads out a copy by itself.
 - Each suggested word is a button that says its word and what a tap does. New words are not announced, because they change with every key.
