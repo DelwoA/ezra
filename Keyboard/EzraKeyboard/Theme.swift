@@ -2,24 +2,56 @@ import UIKit
 
 /// The keyboard's colours and sizes. The values are in `Palette`.
 enum Theme {
-    /// Behind the keys. A plain colour, which costs no memory.
-    static let background = UIColor(.init(dark: Palette.page.dark, light: Palette.panel.light))
-    /// Behind the listening sheet, a little lighter than the keys in the dark.
-    static let sheet = UIColor(Palette.panel)
-    static let hairline = UIColor(.init(dark: Palette.hairline.dark, light: Palette.tray.light))
+    /// A surface that is lit from above.
+    struct Fill {
+        let top: UIColor
+        let bottom: UIColor
+
+        init(top: Palette.Shade, bottom: Palette.Shade) {
+            self.top = UIColor(top)
+            self.bottom = UIColor(bottom)
+        }
+
+        init(_ color: UIColor) { (top, bottom) = (color, color) }
+
+        /// Layers and drawing need colours that no longer change.
+        func colors(for traits: UITraitCollection) -> [CGColor] {
+            [top, bottom].map { $0.resolvedColor(with: traits).cgColor }
+        }
+    }
+
+    /// What iOS draws around the keyboard. It shows through, so this is needed only where it cannot.
+    static let strip = UIColor(Palette.strip)
+    /// The depth of the keyboard itself, over iOS's grey.
+    static let graphite = UIColor(Palette.graphite, opacity: 1, inLight: 0.31)
 
     /// White keys on a light keyboard, as people know them.
-    static let key = UIColor(.init(dark: Palette.raised.dark, light: Palette.card.light))
-    static let keyPressed = UIColor(.init(dark: Palette.popup.dark, light: Palette.tray.light))
-    static let functionKey = UIColor(Palette.tray)
-    static let functionKeyPressed = UIColor(.init(dark: Palette.raised.dark, light: Palette.card.light))
-    static let keyShadow = UIColor { UIColor(white: 0, alpha: $0.userInterfaceStyle == .light ? 0.22 : 0.42) }
-    static let popup = UIColor(Palette.popup)
+    static let key = Fill(top: Palette.keyTop, bottom: Palette.keyBottom)
+    static let keyPressed = UIColor(Palette.keyPressed)
+    static let functionKey = Fill(top: Palette.functionKeyTop, bottom: Palette.functionKeyBottom)
+    static let functionKeyPressed = UIColor(Palette.functionKeyPressed)
+    static let popup = Fill(top: Palette.popupTop, bottom: Palette.popupBottom)
     /// Shift while it makes a capital: the opposite of the keys around it.
     static let shiftOn = UIColor(.init(dark: Palette.text.dark, light: Palette.card.light))
     static let onShift = UIColor(.init(dark: Palette.panel.dark, light: Palette.text.light))
-    /// Buttons that are not the main one.
-    static let control = UIColor(Palette.card)
+
+    /// The light on the top edge of a key. On white keys there is none to see.
+    static let keyEdge = UIColor(Palette.edgeLight, opacity: 0.2, inLight: 0)
+    static let functionKeyEdge = UIColor(Palette.edgeLight, opacity: 0.1, inLight: 0)
+    static let accentEdge = UIColor(Palette.edgeLight, opacity: 0.38, inLight: 0.38)
+    /// The hard line under a key, and the soft shadow around it.
+    static let keyLine = UIColor(Palette.shadow, opacity: 0.6, inLight: 0.28)
+    static let keyShadow = UIColor(Palette.shadow, opacity: 0.28, inLight: 0.1)
+    static let popupShadow = UIColor(Palette.shadow, opacity: 0.32, inLight: 0.32)
+    /// Fades away over a key that was let go.
+    static let keyReleased = UIColor(Palette.ink, opacity: 0.12, inLight: 0.08)
+
+    /// Buttons that are not the main one. The grey of the keyboard shows through.
+    static let tool = UIColor(Palette.ink, opacity: 0.07, inLight: 0.07)
+    static let toolPressed = UIColor(Palette.ink, opacity: 0.16, inLight: 0.16)
+    static let toolEdge = UIColor(Palette.ink, opacity: 0.12, inLight: 0.12)
+    /// Behind coloured text, which would be too weak on iOS's light grey.
+    static let chip = UIColor(.init(dark: Palette.functionKeyTop.dark, light: Palette.card.light))
 
     static let text = UIColor(Palette.text)
     static let secondaryText = UIColor(Palette.secondary)
@@ -28,7 +60,11 @@ enum Theme {
 
     static let accent = UIColor(Palette.accent)
     static let accentPressed = UIColor(Palette.accentPressed)
-    static let accentSoft = UIColor(soft: Palette.accent)
+    /// The microphone and the check mark.
+    static let accentLit = Fill(top: Palette.accentHighlight, bottom: Palette.accent)
+    static let accentSoft = UIColor(
+        .init(dark: Palette.accent.dark, light: Palette.card.light), opacity: 0.17, inLight: 1)
+    static let accentRing = UIColor(Palette.accent, opacity: 0.2, inLight: 0.2)
     static let accentGlow = UIColor(Palette.accentGlow)
     /// Small text in the accent colour. Darker in the light set, so that it stays readable.
     static let accentText = UIColor(.init(dark: Palette.accent.dark, light: Palette.accentPressed.light))
@@ -47,13 +83,14 @@ struct KeyboardMetrics: Equatable {
     /// Left and right of the keys, besides half a gap.
     let margin: CGFloat
     let cornerRadius: CGFloat
-    let micButton: CGFloat
+    /// The letter above a pressed key. Above the first row it still has to fit in the keyboard.
+    let popupHeight: CGFloat
     let waveform: CGFloat
 
     static let upright = KeyboardMetrics(
-        height: 264, topBar: 44, rowGap: 10, margin: 0, cornerRadius: 6, micButton: 36, waveform: 52)
+        height: 264, topBar: 48, rowGap: 12, margin: 0, cornerRadius: 6, popupHeight: 52, waveform: 72)
     static let onItsSide = KeyboardMetrics(
-        height: 206, topBar: 38, rowGap: 8, margin: 3, cornerRadius: 5, micButton: 32, waveform: 38)
+        height: 206, topBar: 44, rowGap: 8, margin: 3, cornerRadius: 5, popupHeight: 46, waveform: 52)
 }
 
 extension UIFont {
@@ -73,25 +110,47 @@ extension UIFont {
     }
 }
 
+extension UIBezierPath {
+    /// The strip of light along the top edge of a rounded shape. As a path of its own, it needs no clipping.
+    static func topEdge(of rect: CGRect, cornerRadius radius: CGFloat, thickness: CGFloat) -> UIBezierPath {
+        let path = UIBezierPath()
+        let left = CGPoint(x: rect.minX + radius, y: rect.minY + radius)
+        let right = CGPoint(x: rect.maxX - radius, y: rect.minY + radius)
+        path.addArc(withCenter: left, radius: radius, startAngle: .pi, endAngle: 1.5 * .pi, clockwise: true)
+        path.addArc(withCenter: right, radius: radius, startAngle: 1.5 * .pi, endAngle: 0, clockwise: true)
+        // The same curve on the way back, a little lower.
+        path.addArc(
+            withCenter: CGPoint(x: right.x, y: right.y + thickness), radius: radius, startAngle: 0,
+            endAngle: 1.5 * .pi, clockwise: false)
+        path.addArc(
+            withCenter: CGPoint(x: left.x, y: left.y + thickness), radius: radius, startAngle: 1.5 * .pi,
+            endAngle: .pi, clockwise: false)
+        path.close()
+        return path
+    }
+}
+
 extension UIButton {
-    /// Fills the button with one colour, and with another while a finger is on it.
+    /// Gives the button one colour, and another while a finger is on it. It also gets a little smaller then.
     func setFill(_ color: UIColor, pressed: UIColor) {
         configurationUpdateHandler = { button in
-            button.configuration?.background.backgroundColor = button.isHighlighted ? pressed : color
+            let isPressed = button.isHighlighted
+            button.configuration?.background.backgroundColor = isPressed ? pressed : color
+            Motion.press(button, isDown: isPressed)
         }
         setNeedsUpdateConfiguration()
     }
 
     /// The colour is smaller than what a finger can hit.
-    func setCapsule(inset: CGFloat, stroke: UIColor? = nil) {
-        configuration?.cornerStyle = .capsule
-        configuration?.background.backgroundInsets = .init(top: inset, leading: 0, bottom: inset, trailing: 0)
-        configuration?.background.strokeColor = stroke
-        configuration?.background.strokeWidth = stroke == nil ? 0 : 1
+    func setShape(cornerRadius: CGFloat, inset: CGFloat, sideInset: CGFloat = 0) {
+        configuration?.cornerStyle = .fixed
+        configuration?.background.cornerRadius = cornerRadius
+        configuration?.background.backgroundInsets = .init(
+            top: inset, leading: sideInset, bottom: inset, trailing: sideInset)
     }
 
-    func setTitle(_ title: String, size: CGFloat, max: CGFloat) {
-        let font = UIFont.label(.systemFont(ofSize: size, weight: .medium), max: max)
+    func setTitle(_ title: String, size: CGFloat, max: CGFloat, weight: UIFont.Weight = .medium) {
+        let font = UIFont.label(.systemFont(ofSize: size, weight: weight), max: max)
         configuration?.attributedTitle = AttributedString(title, attributes: .init([.font: font]))
     }
 }
