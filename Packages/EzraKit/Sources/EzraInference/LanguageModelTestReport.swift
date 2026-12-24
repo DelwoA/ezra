@@ -64,7 +64,7 @@ public struct LanguageModelTestReport: Equatable, Sendable {
             case let error as LanguageModelError: .failed("\(error)")
             case ModelLoadError.notEnoughMemory(let needed, let available):
                 .failed("not enough free memory: \(needed) bytes needed, \(available) left")
-            default: .failed("\((error as NSError).domain) \((error as NSError).code)")
+            default: .failed(nameAndNumber(of: error))
             }
         }
 
@@ -209,16 +209,4 @@ extension LanguageModelTestReport.Answer {
 
 extension Duration {
     fileprivate var inMilliseconds: String { String(format: "%.0f ms", self / .milliseconds(1)) }
-}
-
-extension ProcessInfo.ThermalState {
-    fileprivate var name: String {
-        switch self {
-        case .nominal: "nominal"
-        case .fair: "fair"
-        case .serious: "serious"
-        case .critical: "critical"
-        @unknown default: "unknown"
-        }
-    }
 }

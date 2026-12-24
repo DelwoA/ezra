@@ -1,7 +1,6 @@
 import EzraAudio
 import EzraFormatting
 import Foundation
-import Synchronization
 
 public enum DictationError: Error, Equatable {
     case noSpeech
@@ -17,43 +16,70 @@ public struct Dictation: Equatable, Sendable {
 
 /// Turns one dictation into the text to show or insert. It transcribes finished chunks while the recording
 /// goes on, so that little work is left at the end, and drops the audio of each chunk after that.
+///
+/// The model does one thing at a time. When a chunk is ready, a running draft is cancelled, and the chunk starts once
+/// the draft has stopped.
 public final class DictationProcessor: Sendable {
     /// Below this a microphone delivers no sound at all, not even a quiet room. Whisper invents text for it.
     static let silence: Float = 0.001
 
-    private struct Input {
-        var chunker: SpeechChunker
-        var sampleCount = 0
-    }
-
-    private let input: Mutex<Input>
+    private let audio: SharedAudio
     private let chunks: AsyncStream<SpeechChunk>.Continuation
     private let work: Task<Transcript, any Error>
+    private let hasDrafts: Bool
 
-    /// - Parameter transcribe: called for one chunk after another, never for two at once.
+    /// Ends when nothing of this dictation, or of those before it, uses the model any more. That is after `finish` or
+    /// `cancel`, which can come before a step of the model has ended. For the `previous` of the next dictation.
+    public let modelIsFree: Task<Void, Never>
+
+    /// - Parameters:
+    ///   - previous: the `modelIsFree` of the dictation before. Audio is taken at once, but the model is used only
+    ///     after this has ended.
+    ///   - drafts: nil for a dictation without drafts.
+    ///   - transcribe: called for one chunk after another, never for two at once, and never during a draft.
     public init(
-        limits: SpeechChunker.Limits = .init(),
+        limits: SpeechChunker.Limits = .init(), previous: Task<Void, Never>? = nil, drafts: Drafts? = nil,
         transcribe: @escaping @Sendable (PCM16kMono) async throws -> Transcript
     ) {
-        input = Mutex(Input(chunker: SpeechChunker(limits: limits)))
+        let audio = SharedAudio(limits: limits)
+        let runner = drafts.map { DraftRunner(drafts: $0, audio: audio, previous: previous) }
         let (stream, continuation) = AsyncStream.makeStream(of: SpeechChunk.self)
-        chunks = continuation
-        work = Task {
+        let work = Task {
             var parts: [Transcript] = []
-            for await chunk in stream where Self.mayContainSpeech(chunk) {
-                let part = try await transcribe(chunk.audio)
-                parts.append(Self.cleaned(part, startingAt: chunk.start))
+            var drafting = runner?.start()
+            for await chunk in stream {
+                await runner?.stop(drafting)
+                if Self.mayContainSpeech(chunk) {
+                    await previous?.value
+                    let part = try await transcribe(chunk.audio)
+                    parts.append(Self.cleaned(part, startingAt: chunk.start))
+                }
+                audio.state.withLock { $0.chunkIsDone() }
+                drafting = runner?.start()
             }
+            await runner?.stop(drafting)
             try Task.checkCancellation()
             return Self.joined(parts)
         }
+        self.audio = audio
+        chunks = continuation
+        self.work = work
+        hasDrafts = drafts != nil
+        modelIsFree = Task {
+            await previous?.value
+            _ = await work.result
+        }
+    }
+
+    /// What the drafts showed so far. Nil without drafts. Complete once `finish` has returned.
+    public var draftSummary: DraftSummary? {
+        hasDrafts ? audio.state.withLock { $0.summary } : nil
     }
 
     /// Adds audio, in the order it was recorded.
     public func append(_ samples: [Float]) {
-        input.withLock { input in
-            input.sampleCount += samples.count
-            for chunk in input.chunker.append(samples) { chunks.yield(chunk) }
+        audio.state.withLock { audio in
+            for chunk in audio.append(samples) { chunks.yield(chunk) }
         }
     }
 
@@ -61,9 +87,9 @@ public final class DictationProcessor: Sendable {
     public func finish(formatter: TranscriptFormatter) async throws -> Dictation {
         let clock = ContinuousClock()
         let start = clock.now
-        let sampleCount = input.withLock { input in
-            if let rest = input.chunker.finish() { chunks.yield(rest) }
-            return input.sampleCount
+        let sampleCount = audio.state.withLock { audio in
+            if let rest = audio.finish() { chunks.yield(rest) }
+            return audio.sampleCount
         }
         chunks.finish()
         let transcript = try await withTaskCancellationHandler {
@@ -80,13 +106,14 @@ public final class DictationProcessor: Sendable {
 
     /// Stops the work and drops the audio. Does nothing after `finish` has returned.
     public func cancel() {
+        audio.state.withLock { $0.cancel() }
         chunks.finish()
         work.cancel()
     }
 
     // MARK: Chunks
 
-    private static func mayContainSpeech(_ chunk: SpeechChunk) -> Bool {
+    static func mayContainSpeech(_ chunk: SpeechChunk) -> Bool {
         !chunk.isQuiet && chunk.audio.samples.contains { abs($0) >= silence }
     }
 
