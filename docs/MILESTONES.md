@@ -155,7 +155,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 
 - [x] With a test clock: 15 minutes without use ends the session, use extends it, and 60 minutes always ends it. `WarmSessionTests`.
 - [x] A dictation running at the cap finishes, and then the session ends. `WarmSessionTests`.
-- [x] No audio outside a dictation reaches the disk. No code writes audio at all, and `WarmSourceTests` shows that only 0.4 seconds stay in memory.
+- [x] No audio outside a dictation reaches the disk. `WarmSourceTests` shows that only 0.4 seconds stay in memory. The recording of a dictation is in a file since December 2026, and only `SoundWriter` writes it: `SavedSoundTests`.
 
 **Shown so far, without an iPhone**
 

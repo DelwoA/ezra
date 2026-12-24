@@ -11,10 +11,11 @@ description: Use when preparing a TestFlight or App Store submission, answering 
 
 | Promise | Where it is kept | What proves it |
 |---|---|---|
-| For a dictation, the microphone starts only while the app is on screen, after a tap | `DictationController`, `HostSession.isExpected` | `CrashTests`, `HandoffFlagTests` |
+| For a dictation, and for "Get the text", the microphone starts only while the app is on screen, after a tap | `DictationController`, `HostSession.isExpected` | `CrashTests`, `HandoffFlagTests` |
 | The keyboard opens the microphone only for the keyboard test, after a tap on Test, and stores and logs nothing | `MicrophoneTest`, `KeyboardShortcut` | `check-boundaries.sh`, `KeyboardOptionsTests` |
 | A session ends after the timeout, and after 60 minutes at the latest | `SessionPolicy`, `WarmSession` | `WarmSessionTests` |
 | Outside a dictation only 0.4 seconds of audio are kept, in memory | `WarmSource` | `WarmSourceTests` |
+| The recording of a dictation is in a protected file in the app's own container, in no backup and in no log. It goes once its text is ready, and otherwise after one day, at the next run of the app | `SoundFolder`, `SoundDecision`, `HostSession.cleanUp` | `SavedSoundTests`, `SoundDecisionTests`, `SavedDictationTests`, `check-boundaries.sh`; `check-promises.sh` for the texts, and an iPhone for the lock |
 | Stop turns the microphone off at once | `StopSessionIntent`, `WarmSession.end` | `WarmSessionTests`, and an iPhone |
 | The Live Activity carries no words | `SessionAttributes` | `check-boundaries.sh` |
 | The language model test runs only on screen, after a tap, and on built-in sentences | `LanguageModelTester`, `FixedSentence` | `LanguageModelTestTests` for the sentences and the report; an iPhone for the rest |
