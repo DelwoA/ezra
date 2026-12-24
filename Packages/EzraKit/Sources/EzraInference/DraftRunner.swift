@@ -74,7 +74,7 @@ struct DraftRunner: Sendable {
                     let time = await draft(speech, isInFront: isInFront)
                     showChange()
                     guard drafts.health.end == nil else { continue }
-                    try await Task.sleep(for: drafts.pace.rest(after: time))
+                    try await Task.sleep(for: drafts.pace.rest(after: time, at: drafts.heat()))
                 }
             }
         }

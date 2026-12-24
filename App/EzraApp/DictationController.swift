@@ -425,7 +425,7 @@ final class DictationController {
         return draftHealth
     }
 
-    /// Not in Low Power Mode, and not on a seriously hot iPhone.
+    /// Not in Low Power Mode, and not on an iPhone that is critically hot.
     private var mayDraft: Bool {
         let process = ProcessInfo.processInfo
         return Drafts.mayRun(at: process.thermalState, isLowPowerMode: process.isLowPowerModeEnabled)
