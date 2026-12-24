@@ -174,7 +174,7 @@ struct CustomizeView: View {
     }
 }
 
-/// Three cards that show a few keys in the colours of each choice.
+/// Three cards that show a small page of the app in the colours of each choice.
 private struct AppearancePicker: View {
     @Binding var choice: AppSettings.Appearance
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -219,12 +219,12 @@ private struct AppearancePicker: View {
 
     @ViewBuilder private func preview(_ appearance: AppSettings.Appearance) -> some View {
         switch appearance {
-        case .dark: Keys().environment(\.colorScheme, .dark)
-        case .light: Keys().environment(\.colorScheme, .light)
+        case .dark: Page().environment(\.colorScheme, .dark)
+        case .light: Page().environment(\.colorScheme, .light)
         case .system:
-            Keys().environment(\.colorScheme, .dark)
+            Page().environment(\.colorScheme, .dark)
                 .overlay {
-                    Keys().environment(\.colorScheme, .light)
+                    Page().environment(\.colorScheme, .light)
                         .mask(alignment: .trailing) {
                             GeometryReader { space in
                                 Rectangle().frame(width: space.size.width / 2).offset(x: space.size.width / 2)
@@ -234,23 +234,19 @@ private struct AppearancePicker: View {
         }
     }
 
-    private struct Keys: View {
+    /// A title, a card and the lines of a page.
+    private struct Page: View {
         var body: some View {
-            VStack(spacing: 5) {
-                HStack {
-                    Spacer()
-                    Circle().fill(EzraTheme.accent).frame(width: 9, height: 9)
-                }
-                ForEach(0..<2, id: \.self) { _ in
-                    HStack(spacing: 4) {
-                        ForEach(0..<5, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: 2).fill(EzraTheme.key).frame(height: 10)
-                        }
+            VStack(alignment: .leading, spacing: 5) {
+                Capsule().fill(EzraTheme.text).frame(width: 26, height: 5)
+                RoundedRectangle(cornerRadius: 3).fill(EzraTheme.card).frame(height: 16)
+                    .overlay(alignment: .leading) {
+                        Circle().fill(EzraTheme.accent).frame(width: 6, height: 6).padding(.leading, 5)
                     }
-                }
+                Capsule().fill(EzraTheme.muted).frame(width: 40, height: 3)
             }
-            .padding(7)
-            .frame(maxHeight: .infinity)
+            .padding(8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(EzraTheme.page)
         }
     }
