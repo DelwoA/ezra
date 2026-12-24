@@ -110,4 +110,4 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Third-party notices in the app | M4 | `THIRD_PARTY_NOTICES.md`, `App/EzraApp/Views/ThirdPartyNoticesView.swift` | `AppUITests` | | Built |
 | Privacy manifests | M4 | `PrivacyInfo.xcprivacy` in each target | `scripts/check-privacy.sh` | n/a | Proven |
 
-UI tests are in `UITests/` and run with `scripts/ui-tests.sh`. Package paths are short for the `Sources/` folders of `Packages/EzraKit`, `Packages/EzraWhisperKit` and `Packages/EzraLlama`.
+UI tests are in `UITests/`. `scripts/ui-tests.sh` runs them, on GitHub through the `ui-tests` workflow. Package paths are short for the `Sources/` folders of `Packages/EzraKit`, `Packages/EzraWhisperKit` and `Packages/EzraLlama`.
