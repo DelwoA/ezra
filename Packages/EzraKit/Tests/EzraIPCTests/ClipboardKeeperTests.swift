@@ -627,6 +627,49 @@ struct ClipboardKeeperTests {
         #expect(desk.keeper.note == .lastCopy(.lastCopy), "a tap adds it")
     }
 
+    /// The same after a tap on the offer, whose look runs or still waits for another one. Catches a tap that counts for
+    /// the copy after it.
+    @Test(arguments: [false, true]) func aTapFromBeforeAClearIsNotForTheNextCopy(waits: Bool) async throws {
+        let desk = await Desk.keeping("one")
+        await desk.open()
+        desk.world.copy("two")
+        await desk.pass()
+        #expect(desk.keeper.note == .lastCopy(.newCopy))
+        let reads = desk.pasteboard.reads
+        desk.pasteboard.isSlow = true
+        if waits {
+            desk.keeper.appear()
+            await desk.settle()
+        }
+        await desk.keeper.tapNote()
+        await desk.settle()
+        #expect(desk.pasteboard.isWaiting)
+
+        desk.world.copy("made-up password")
+        try desk.world.clearInApp()
+        desk.keeper.follow(desk.world.published)
+        desk.pasteboard.isSlow = false
+        desk.pasteboard.answer()
+        await desk.settle()
+        await desk.pass()
+        #expect(desk.pasteboard.reads == reads)
+        #expect(desk.cards == [])
+        #expect(desk.keeper.note == .lastCopy(.lastCopy), "another tap adds it")
+    }
+
+    /// The user has chosen a list in the app just before. Catches a panel that never looks for the new copy.
+    @Test func aPanelThatOpensDuringNewsFromTheAppStillLooks() async {
+        let desk = await Desk.keeping("one")
+        desk.world.copy("two")
+        desk.pasteboard.afterFacts = {
+            #expect(throws: Never.self) { try desk.world.choose(layout: .list) }
+            desk.keeper.follow(desk.world.published)
+        }
+        await desk.open()
+        #expect(desk.cards == ["two", "one"])
+        #expect(!desk.keeper.isOpening)
+    }
+
     /// The app copies something while the keyboard looks at the copy before that. Catches its word taken for one about
     /// the older copy: the app's own copy would then prove that iOS does not ask.
     @Test func aWordDuringALookIsAboutTheNextCopy() async {
