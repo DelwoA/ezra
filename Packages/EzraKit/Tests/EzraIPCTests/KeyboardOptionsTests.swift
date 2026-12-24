@@ -159,7 +159,7 @@ import Testing
     @Test func aKeyboardFromBeforeTheClipboardReadsTheStatus() throws {
         world.launchHost()
         world.changeClipboard(isOn: true)
-        world.host?.publish(ownCopy: 12, now: world.now)
+        world.host?.publishOwnCopy(now: world.now)
         world.showKeyboard()
         world.startRecording()
         let data = try Data(contentsOf: world.directory.appending(path: "ipc/status.json"))
@@ -270,7 +270,7 @@ import Testing
             isOn: true, after: world.options.clipboard, isClearAll: true, now: world.now
         ).with(layout: .list, lifetime: .week)
         #expect(world.publishOptions())
-        world.host?.publish(ownCopy: 12, now: world.now)
+        world.host?.publishOwnCopy(now: world.now)
         let data = try Data(contentsOf: world.directory.appending(path: "ipc/status.json"))
         let status = try JSONDecoder().decode(EarlierStatus.self, from: data)
         #expect(status.v == IPCVersion.current)
@@ -278,22 +278,27 @@ import Testing
         #expect(status.clipboard?.generation == world.options.clipboard?.generation)
     }
 
-    /// Catches a count that the next change of the status takes away, and one that does not survive the app: the
-    /// keyboard may look only much later.
+    /// Catches a number that the next change of the status takes away, one that does not survive the app, because the
+    /// keyboard may look only much later, and one that comes twice.
     @Test func theAppsOwnCopyReachesTheKeyboard() {
         world.launchHost()
         #expect(world.client.ownCopy == nil, "nobody knows")
         world.showKeyboard()
         #expect(world.client.ownCopy == 0, "it has made none")
-        world.host?.publish(ownCopy: 12, now: world.now)
+        world.host?.publishOwnCopy(now: world.now)
         world.refresh()
-        #expect(world.client.ownCopy == 12)
+        let first = world.client.ownCopy
+        #expect(first != 0)
+        world.host?.publishOwnCopy(now: world.now)
+        world.refresh()
+        let second = world.client.ownCopy
+        #expect(second != first, "also in the same moment")
         world.setSession(expiresAt: world.now + 900)
         #expect(world.publishOptions())
         world.killHost()
         world.launchHost()
         world.restartKeyboard()
-        #expect(world.client.ownCopy == 12)
+        #expect(world.client.ownCopy == second)
     }
 
     // MARK: The keyboard test

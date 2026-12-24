@@ -13,10 +13,8 @@ final class ClipboardWorld {
     static let secretType = "org.nspasteboard.ConcealedType"
 
     let processes = TwoProcesses()
-    /// What iOS's count says in a keyboard.
+    /// What iOS's count says in a keyboard. In the app it can say something else.
     private(set) var change = 57
-    /// What it says in the app, at the same moment. On an iPhone, iOS counts for the app and the keyboard on their own.
-    var changeInApp: Int { change + 6 }
     /// Nil while iOS's clipboard is empty.
     private(set) var copy: Copy?
     /// Whether iOS, or the user, says no when Ezra reads.
@@ -140,7 +138,7 @@ final class ClipboardWorld {
     /// The user copies something in the app, for example in its test field. iOS tells the app.
     func copyInApp(_ text: String?) {
         copy(text)
-        processes.host?.publish(ownCopy: changeInApp, now: now)
+        processes.host?.publishOwnCopy(now: now)
     }
 
     // MARK: Keyboards
