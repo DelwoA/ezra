@@ -22,6 +22,9 @@
     "Again?" : {
       "comment" : "Insert the text again?"
     },
+    "Activity" : {
+
+    },
     "Allow the microphone in %@" : {
 
     },
@@ -67,6 +70,9 @@
     "Download a speech model there, or wait until it is ready." : {
 
     },
+    "Emoji" : {
+
+    },
     "Enable Full Access in Settings" : {
 
     },
@@ -74,6 +80,12 @@
 
     },
     "Finishes the word you are typing" : {
+
+    },
+    "Flags" : {
+
+    },
+    "Food" : {
 
     },
     "Glossary" : {
@@ -130,6 +142,9 @@
     "Microphone level" : {
 
     },
+    "Nature" : {
+
+    },
     "Model not ready, open %@" : {
 
     },
@@ -148,6 +163,9 @@
     "Numbers" : {
 
     },
+    "Objects" : {
+
+    },
     "Open %@ to arm the mic" : {
 
     },
@@ -163,7 +181,13 @@
     "Opens the app and starts recording" : {
 
     },
+    "People" : {
+
+    },
     "Ready" : {
+
+    },
+    "Recently used" : {
 
     },
     "Recording, %@" : {
@@ -191,6 +215,9 @@
 
     },
     "Slide to move" : {
+
+    },
+    "Smileys" : {
 
     },
     "Start a session there, then come back here." : {
@@ -233,6 +260,9 @@
 
     },
     "Transcription failed" : {
+
+    },
+    "Travel" : {
 
     },
     "Turns capitals off" : {

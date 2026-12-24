@@ -7,6 +7,8 @@ public enum KeyLayer: Equatable, Sendable {
     case numbers
     /// #+=
     case symbols
+    /// The emoji panel, which has only two keys of its own.
+    case emoji
 }
 
 public enum Key: Hashable, Sendable {
@@ -34,7 +36,8 @@ public struct KeyLayout: Sendable {
     private struct Row {
         /// Widths are in units of one letter key. The row is centred.
         var keys: [(key: Key, width: CGFloat)]
-        /// Gives all the space that is left to the space bar.
+        /// From one edge to the other. The space bar gets what the other keys leave, and where there is none, a gap
+        /// stays behind the first key.
         var fills = false
         var hasEdgeGaps = false
     }
@@ -43,42 +46,44 @@ public struct KeyLayout: Sendable {
     /// The keys at both ends of the third row are drawn a little smaller than what reacts, which sets them
     /// apart from the letters.
     private static let edgeGap: CGFloat = 0.2
-    /// Return, and what stands on the other side of the space bar, so that the space bar is in the middle.
-    private static let bottomSide: CGFloat = 2.4
-    /// Two keys beside the space bar need a little more: 44 points each on a screen of 320 points.
-    private static let bottomPair: CGFloat = 1.375
+    private static let enterWidth: CGFloat = 2.4
+    /// 123, the emoji key, and the globe where there is one: 44 points on a screen of 390, and as much between them as
+    /// between letters.
+    private static let bottomWidth: CGFloat = 50 / 39
+    /// Beside the space bar, no key reacts on less, however narrow the phone is.
+    private static let fingerWidth: CGFloat = 44
 
     let layer: KeyLayer
     private let rows: [Row]
 
-    /// The full keyboard. Three rows of characters, and a row with the space bar.
+    /// The full keyboard: three rows of characters, and a row with the space bar. For the emoji, only the row below
+    /// them, with room for the groups between its two keys.
     public static func qwerty(_ layer: KeyLayer, showsGlobe: Bool) -> KeyLayout {
-        let characters: [String] =
-            switch layer {
-            case .letters: ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
-            case .numbers: ["1234567890", "-/:;()$&@\"", ".,?!'"]
-            case .symbols: ["[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'"]
-            }
-        let left: Key =
-            switch layer {
-            case .letters: .shift
-            case .numbers: .layer(.symbols)
-            case .symbols: .layer(.numbers)
-            }
+        let characters: [String]
+        let left: Key
+        switch layer {
+        case .letters: (characters, left) = (["qwertyuiop", "asdfghjkl", "zxcvbnm"], .shift)
+        case .numbers:
+            (characters, left) = (["1234567890", "-/:;()$&@\"", ".,?!'"], .layer(.symbols))
+        case .symbols:
+            (characters, left) = (["[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'"], .layer(.numbers))
+        case .emoji:
+            // As wide as the keys at both ends of the third row, and ABC a little wider.
+            let keys: [(Key, CGFloat)] = [(.layer(.letters), 64 / 39), (.delete, 51 / 39)]
+            return KeyLayout(layer: layer, rows: [Row(keys: keys, fills: true)])
+        }
         let third = characters[2]
         // Five punctuation keys share the space of seven letters.
         let width = 7 / CGFloat(third.count)
-        let other = Key.layer(layer == .letters ? .numbers : .letters)
+        var bottom: [Key] = [.layer(layer == .letters ? .numbers : .letters), .layer(.emoji)]
+        if showsGlobe { bottom.insert(.globe, at: 0) }
         let rows = [
             Row(keys: characters[0].map { (.character(String($0)), 1) }),
             Row(keys: characters[1].map { (.character(String($0)), 1) }),
             Row(
                 keys: [(left, 1.5)] + third.map { (.character(String($0)), width) } + [(.delete, 1.5)],
                 hasEdgeGaps: true),
-            Row(
-                keys: (showsGlobe ? [(.globe, bottomPair), (other, bottomPair)] : [(other, bottomSide)])
-                    + [(.space, 1), (.enter, bottomSide)],
-                fills: true),
+            Row(keys: bottom.map { ($0, bottomWidth) } + [(.space, 0), (.enter, enterWidth)], fills: true),
         ]
         return KeyLayout(layer: layer, rows: rows)
     }
@@ -92,14 +97,21 @@ public struct KeyLayout: Sendable {
         let unit = (size.width - 2 * margin) / Self.columns
         let height = size.height / CGFloat(rows.count)
         return rows.enumerated().flatMap { index, row in
-            let used = row.keys.reduce(0) { $0 + $1.width }
-            let extra = row.fills ? max(0, Self.columns - used) : 0
+            var widths = row.keys.map { $0.width * unit }
+            var gap: CGFloat = 0
+            if row.fills {
+                let space = row.keys.firstIndex { $0.key == .space }
+                for index in widths.indices where index != space {
+                    widths[index] = max(widths[index], Self.fingerWidth)
+                }
+                let rest = max(0, Self.columns * unit - widths.reduce(0, +))
+                if let space { widths[space] = rest } else { gap = rest }
+            }
             let y = CGFloat(index) * height
-            var x = (size.width - (used + extra) * unit) / 2
+            var x = (size.width - widths.reduce(gap, +)) / 2
             return row.keys.enumerated().map { position, item in
-                let width = (item.width + (item.key == .space ? extra : 0)) * unit
-                let cell = CGRect(x: x, y: y, width: width, height: height)
-                x += width
+                let cell = CGRect(x: x, y: y, width: widths[position], height: height)
+                x += widths[position] + (position == 0 ? gap : 0)
                 // The first and last keys of a row also take the margin beside them.
                 let left = position == 0 ? 0 : cell.minX
                 let right = position == row.keys.count - 1 ? size.width : cell.maxX

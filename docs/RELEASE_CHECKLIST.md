@@ -19,6 +19,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] The first load of `small.en` stays under 75% of the launch value of `os_proc_available_memory()`. Use a model that this phone has never loaded.
 - [ ] After a forced kill during loading, the next launch does not repeat the load, and offers a smaller model.
 - [ ] The keyboard uses under 30 MB in steady use and under 45 MB at peak, also at the largest text size and with VoiceOver on.
+- [ ] Emoji: note the memory that the [keyboard test](#how-to-run-the-keyboard-test) shows in a keyboard that has just started. Then open the emoji, scroll from the first to the last one, go back with ABC, and run the test again. The keyboard does not disappear, and both numbers are in `docs/device-runs/`. A second round adds next to nothing.
 
 **Keyboard test**
 
@@ -60,6 +61,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] iOS shows no microphone key of its own below the keyboard, with Full Access on and off.
 - [ ] Fast typing, holding the space bar, holding e and 123 and sliding along the bar, and opening and closing the listening sheet run without a stutter on the iPhone 12.
 - [ ] In fast typing with both thumbs, no bar opens above a letter by accident.
+- [ ] The emoji are sharp, scroll without a stutter, and none is an empty box: look through all nine groups, also on the oldest iOS that a tester has. The bar with the skin tones is right above the finger, also for the first and last emoji of a row.
 
 **Suggested words**
 
@@ -73,7 +75,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 **Accessibility**
 
 - [ ] With VoiceOver, a suggested word says its word and what a tap does, and typing is not interrupted when the words change.
-- [ ] With VoiceOver: download a model, set up the keyboard, dictate, undo, cancel and stop a session. Comma and full stop keys are read aloud, and caps lock, accents and the symbols of 123 work through the Actions rotor.
+- [ ] With VoiceOver: download a model, set up the keyboard, dictate, undo, cancel and stop a session. Comma and full stop keys are read aloud, and caps lock, accents, the symbols of 123 and the skin tones of emoji work through the Actions rotor. Emoji are read by name, and each group can be reached.
 - [ ] At the largest text size, every screen of the app can be read and used, and no text in the keyboard is cut off, upright and on its side.
 - [ ] With Reduce Motion, one level bar replaces the waveform, the swipe hint stands still, and nothing in the keyboard moves or grows.
 - [ ] With Bold Text and Increase Contrast, the keys stay readable.
@@ -82,6 +84,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] After a restart, the first dictation works through the handoff, and the glossary and settings are still there.
 - [ ] After an update of iOS, and after an update of the app, the app says that the model is prepared again, does so on screen, and does not accept a dictation until it is ready.
+- [ ] After two updates of the app, its size in Settings, General, iPhone Storage has not grown by a prepared model for each. A start from the Home Screen after one from Xcode does not prepare the model again.
 - [ ] With too little storage, the download is refused with the amount to free, and the model still says "Download" and not "Resume".
 - [ ] With storage that fills up during a download, the message says so, and Resume works after freeing space.
 

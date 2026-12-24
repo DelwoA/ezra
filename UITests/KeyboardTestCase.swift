@@ -174,6 +174,12 @@ class KeyboardTestCase: XCTestCase {
         (host ?? app).keys["key-\(name)"].firstMatch
     }
 
+    /// A place on the screen. It stays the same when what is there moves or goes away, unlike a coordinate that was
+    /// made from an element.
+    func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+    }
+
     func type(_ keys: String...) {
         for name in keys { key(name).tap() }
     }

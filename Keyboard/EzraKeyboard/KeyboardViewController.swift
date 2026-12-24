@@ -7,6 +7,8 @@ final class KeyboardViewController: UIInputViewController {
     private enum DefaultsKey {
         /// Written by earlier builds, and read by nobody now.
         static let unused = ["dictationMode", "appDefaultMode", "appearance"]
+        /// The last emoji and the skin tones. They stay in the keyboard, so they need no Full Access.
+        static let emoji = "emoji"
     }
     /// Fast enough for a smooth waveform.
     private static let tickInterval: TimeInterval = 0.1
@@ -20,6 +22,7 @@ final class KeyboardViewController: UIInputViewController {
     private lazy var words = WordLookup { [weak self] in self?.wordContext }
     /// Only the one in front exists, apart from the moment when one replaces the other.
     private var grid: KeyGridView?
+    private var emojiPanel: EmojiPanelView?
     private var sheet: ListeningSheetView?
     private var testView: KeyboardTestView?
     private let holdRow = HoldRowView()
@@ -29,6 +32,7 @@ final class KeyboardViewController: UIInputViewController {
     private var heightConstraint: NSLayoutConstraint?
     private var topBarHeight: NSLayoutConstraint?
 
+    /// What the grid shows. Never the emoji, which are a view of their own.
     private var layer = KeyLayer.letters
     private var shift = ShiftState()
     private var lastInsertion = LastInsertion()
@@ -112,7 +116,8 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// iOS ends a keyboard that uses too much. Everything else here is on screen.
+    /// iOS ends a keyboard that uses too much. Only the letter above the finger goes. Open emoji need the most, and
+    /// stay: closing them under the finger has to wait until an iPhone shows that it is necessary.
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         grid?.releasePopup()
@@ -154,6 +159,7 @@ final class KeyboardViewController: UIInputViewController {
         endHold()
         holdRow.close(animated: false)
         topBar.closeShortcuts()
+        closeEmoji()
         closeTest()
         // On the way to the app, the user has not read it yet.
         if !notice.isWaitingForUser { dismissNotice() }
@@ -582,6 +588,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func openSheet() {
         closeTest()
+        closeEmoji()
         grid?.stopWaiting()
         holdRow.close()
         let sheet = ListeningSheetView(
@@ -613,30 +620,69 @@ final class KeyboardViewController: UIInputViewController {
         guard let sheet else { return }
         self.sheet = nil
         endHold()
+        bringKeysBack(from: sheet)
+    }
+
+    private func openEmoji() {
+        guard emojiPanel == nil else { return }
+        grid?.stopWaiting()
+        let panel = EmojiPanelView(
+            memory: EmojiMemory(data: UserDefaults.standard.data(forKey: DefaultsKey.emoji)),
+            keys: makeGrid(.emoji), holdRow: holdRow)
+        panel.onTouchDown = { [weak self] in self?.haptics.press($0) }
+        panel.onFeel = { [weak self] in self?.haptics.play($0) }
+        panel.onEmoji = { [weak self, weak panel] in
+            self?.press(.character($0))
+            UserDefaults.standard.set(panel?.memory.data, forKey: DefaultsKey.emoji)
+        }
+        panel.onClose = { [weak self] in self?.show(.letters) }
+        panel.use(metrics)
+        emojiPanel = panel
+        place(panel, below: view.topAnchor)
+        view.layoutIfNeeded()
+        change(to: panel) { [weak self] in
+            // The user may have closed it again already.
+            guard let self, emojiPanel === panel else { return }
+            grid?.removeFromSuperview()
+            grid = nil
+            topBar.isHidden = true
+        }
+        if isOnScreen { UIAccessibility.post(notification: .screenChanged, argument: nil) }
+    }
+
+    /// Nothing of the panel stays, apart from what it remembers.
+    private func closeEmoji() {
+        guard let panel = emojiPanel else { return }
+        emojiPanel = nil
+        bringKeysBack(from: panel)
+    }
+
+    private func bringKeysBack(from front: UIView) {
         topBar.isHidden = false
         if grid == nil {
             showKeys()
             setAway(true)
         }
-        sheet.isUserInteractionEnabled = false
-        sheet.accessibilityElementsHidden = true
+        front.isUserInteractionEnabled = false
+        front.accessibilityElementsHidden = true
         view.layoutIfNeeded()
-        changeBack(from: sheet)
+        changeBack(from: front)
         if isOnScreen { UIAccessibility.post(notification: .screenChanged, argument: nil) }
     }
 
-    /// The keys step back, the sheet comes up from below, and the microphone turns into the check mark.
-    private func change(to sheet: ListeningSheetView, completion: @escaping () -> Void) {
+    /// The keys step back, the sheet or the emoji come up from below, and for the sheet the microphone turns into the
+    /// check mark.
+    private func change(to front: UIView, completion: @escaping () -> Void) {
         guard animatesChanges else {
             setAway(true)
             return completion()
         }
-        sheet.alpha = 0
-        if !Motion.isReduced { sheet.transform = CGAffineTransform(translationX: 0, y: 12) }
-        sheet.morphDone(from: topBar.micFrame(in: view), in: view)
+        front.alpha = 0
+        if !Motion.isReduced { front.transform = CGAffineTransform(translationX: 0, y: 12) }
+        (front as? ListeningSheetView)?.morphDone(from: topBar.micFrame(in: view), in: view)
         Motion.ease(0.26) {
-            sheet.alpha = 1
-            sheet.transform = .identity
+            front.alpha = 1
+            front.transform = .identity
         } completion: {
             completion()
         }
@@ -644,17 +690,17 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     /// The same way back.
-    private func changeBack(from sheet: ListeningSheetView) {
+    private func changeBack(from front: UIView) {
         guard animatesChanges else {
             setAway(false)
-            return sheet.removeFromSuperview()
+            return front.removeFromSuperview()
         }
-        topBar.morphMic(from: sheet.doneFrame(in: topBar))
+        if let sheet = front as? ListeningSheetView { topBar.morphMic(from: sheet.doneFrame(in: topBar)) }
         Motion.ease(0.15) {
-            sheet.alpha = 0
-            if !Motion.isReduced { sheet.transform = CGAffineTransform(translationX: 0, y: 6) }
+            front.alpha = 0
+            if !Motion.isReduced { front.transform = CGAffineTransform(translationX: 0, y: 6) }
         } completion: {
-            sheet.removeFromSuperview()
+            front.removeFromSuperview()
         }
         Motion.ease(0.25) { self.setAway(false) }
     }
@@ -666,33 +712,37 @@ final class KeyboardViewController: UIInputViewController {
         grid?.transform = isAway && !Motion.isReduced ? .init(scaleX: 0.965, y: 0.965) : .identity
     }
 
-    /// Behind an open Row, the keys and the bar above them are half as strong.
+    /// Behind an open Row, the keys and the bar above them are half as strong. So are the emoji.
     private func setBack(_ isBack: Bool) {
         Motion.ease(0.18) {
             self.topBar.alpha = isBack ? 0.5 : 1
             self.grid?.alpha = isBack ? 0.5 : 1
+            self.emojiPanel?.alpha = isBack ? 0.5 : 1
         }
     }
 
     private func showKeys() {
         layer = .letters
         shift = ShiftState()
-        let grid = makeGrid()
+        let grid = makeGrid(layer)
         self.grid = grid
         place(grid, below: topBar.bottomAnchor)
         updateReturnKey()
     }
 
     private func show(_ newLayer: KeyLayer) {
+        guard newLayer != .emoji else { return openEmoji() }
         layer = newLayer
         grid?.layout = .qwerty(newLayer, showsGlobe: needsInputModeSwitchKey)
+        closeEmoji()
     }
 
-    private func makeGrid() -> KeyGridView {
+    private func makeGrid(_ layer: KeyLayer) -> KeyGridView {
         let grid = KeyGridView(
             layout: .qwerty(layer, showsGlobe: needsInputModeSwitchKey),
             spaceTitle: identity?.displayName ?? String(localized: "space"),
-            globeControl: makeGlobe(color: Theme.text), holdRow: holdRow)
+            // There is no globe below the emoji.
+            globeControl: layer == .emoji ? nil : makeGlobe(color: Theme.text), holdRow: holdRow)
         grid.metrics = metrics
         grid.onTouchDown = { [weak self] in self?.haptics.press(.init($0)) }
         grid.onKey = { [weak self] in self?.press($0) }
@@ -726,7 +776,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func updateGlobe() {
         guard let grid, grid.layout.keys.contains(.globe) != needsInputModeSwitchKey else { return }
-        show(layer)
+        grid.layout = .qwerty(layer, showsGlobe: needsInputModeSwitchKey)
     }
 
     private func place(_ content: UIView, below top: NSLayoutYAxisAnchor) {
@@ -747,6 +797,7 @@ final class KeyboardViewController: UIInputViewController {
         surface.use(metrics)
         topBar.use(metrics)
         grid?.metrics = metrics
+        emojiPanel?.use(metrics)
         sheet?.use(metrics)
     }
 

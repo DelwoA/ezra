@@ -14,7 +14,8 @@ Last updated: 24 December 2026. It covers the Ezra app, its keyboard and its Liv
 | Dictated text | Kept in a private folder that only the app and its keyboard can open, until it is inserted. If it is not inserted, it expires after 10 minutes, and the app deletes it the next time it runs. |
 | Text around the cursor | The keyboard reads it to add spaces correctly, to undo an insertion, and to suggest words. It is not stored or sent, and the keyboard does not learn from it. |
 | Names in your contacts and your text replacements | iOS gives them to every keyboard, so that it can suggest them. Ezra keeps them in memory while the keyboard is in use, and does not store or send them. It cannot see anything else in your contacts. |
-| What you type | Goes to the app you type in. The keyboard does not store or send it. |
+| What you type | Goes to the app you type in. The keyboard does not send it, and stores nothing of it except the emoji in the next row. |
+| Emoji you use | The keyboard remembers the last 24 emoji that you typed with it, and the skin tone you chose for up to 60 emoji, so that it can offer them again. It does not remember when or where you used them. This stays in the keyboard's own storage on your iPhone until you delete the app. It can be part of your own iPhone backup. |
 | Which keyboards are switched on | Ezra looks whether its own keyboard is among them, to show what is left to set up. It keeps only the time when its own was missing or did not answer. |
 | Glossary and settings | Kept until you change them or delete the app. They can be part of your own iPhone backup. |
 | Models | Speech models are kept until you delete them in Models, and the language model until you delete it on its test page. Deleting the app deletes them all. They are not backed up. |
