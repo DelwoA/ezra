@@ -17,6 +17,7 @@ description: Use when preparing a TestFlight or App Store submission, answering 
 | Outside a dictation only 0.4 seconds of audio are kept, in memory | `WarmSource` | `WarmSourceTests` |
 | Stop turns the microphone off at once | `StopSessionIntent`, `WarmSession.end` | `WarmSessionTests`, and an iPhone |
 | The Live Activity carries no words | `SessionAttributes` | `check-boundaries.sh` |
+| The language model test runs only on screen, after a tap, and on built-in sentences | `LanguageModelTester`, `FixedSentence` | `LanguageModelTestTests` for the sentences and the report; an iPhone for the rest |
 | Only the model downloader uses the network | `ModelDownloader` | `check-boundaries.sh` |
 | The background mode is `audio` and nothing else | `App/EzraApp/Info.plist` | `check-live-activity-binary.sh` |
 | No tracking, no collected data, and every required-reason API is declared | `PrivacyInfo.xcprivacy` in each target | `check-privacy.sh` |

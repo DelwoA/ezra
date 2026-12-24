@@ -107,7 +107,7 @@ We found no published figures for Whisper `small` on an iPhone 12.
 
 The Stop button of the Live Activity uses `LiveActivityIntent`, which runs in the host process. The extension therefore needs no IPC and has no App Group entitlement.
 
-### 4.2 Two packages
+### 4.2 Packages
 
 ```
 ezra/
@@ -126,15 +126,16 @@ ezra/
 │   │   ├── EzraIPC                contract, file store, both sides' decisions, identity reader, feature flags
 │   │   ├── EzraFormatting         formatter, commands, glossary, insertion and undo planning, key layouts
 │   │   ├── EzraAudio              microphone, warm session and its limits, conversion, splitting at pauses
-│   │   └── EzraInference          SpeechEngine, models (catalogue, download, storage), load guard, fake engine
-│   └── EzraWhisperKit/            depends on EzraKit and WhisperKit 1.2.0
+│   │   └── EzraInference          SpeechEngine, LanguageModelEngine, models (catalogues, download, storage), load guard, fake engine
+│   ├── EzraWhisperKit/            depends on EzraKit and WhisperKit 1.2.0
+│   └── EzraLlama/                 depends on EzraKit and the llama.cpp framework b13368
 ├── scripts/
 └── docs/
 ```
 
-`EzraKit` declares no external packages, so nothing in it can bring WhisperKit into the keyboard. Only `EzraWhisperKit` imports WhisperKit. Tests for `EzraKit` run on a Mac with `swift test`, without a Simulator.
+`EzraKit` declares no external packages, so nothing in it can bring an engine into the keyboard. Only `EzraWhisperKit` imports WhisperKit, and only `EzraLlama` imports llama.cpp. Tests for `EzraKit` run on a Mac with `swift test`, without a Simulator.
 
-Because `.xcodeproj` is not committed, neither is its `Package.resolved`. External packages are therefore pinned with `exact:`.
+Because `.xcodeproj` is not committed, neither is its `Package.resolved`. External packages are therefore pinned with `exact:`, and the llama.cpp framework by its SHA-256.
 
 ### 4.3 Identity in one file
 
@@ -414,10 +415,22 @@ If a 4 GB phone runs out of memory, try these in order:
 
 whisper.cpp comes last because its Metal path [cannot run in the background](https://github.com/ggml-org/whisper.cpp/issues/3531). It would run on the CPU, or use a Core ML encoder with the same iOS 27 rule.
 
+### 7.6 Language model (test only)
+
+One page of the app can download Qwen3.5 0.8B and run it, to find out whether an iPhone can hold a language model beside Whisper. Dictation does not use it. Speed and memory on an iPhone are **(unproven)**.
+
+- **One store, two lists.** `language-models.json` is separate from the speech models, so no page can offer a language model for dictation. Both use the same downloader, storage and manifest script. A language model has its own load guard folder, so one that ended the app never blocks speech.
+- **llama.cpp comes as the official framework**, pinned by SHA-256 in `EzraLlama`. It has code for iPhones and Macs, and none for the Simulator. With `FOR_SIMULATOR=1`, `Package.swift` leaves it out and the engine refuses to load. Without the variable the framework is always included, and `check-frameworks.sh` fails if the app for a device lacks it. Never archive with it set.
+- **On the processor, llama.cpp gets an empty device list.** Zero layers on Metal is not enough, because it still sends large steps there. iOS refuses Metal in the background, so a later background test must be sure that none is used. Metal runs last, with a model loaded for it.
+- **The prompt is ours, not the template in the file.** It ends with an empty think block, so the model does not think first. The transcript is read as plain text: llama.cpp is told to ignore control tokens in it, and the engine splits it after each "<", because llama.cpp still finds tokens that the file marks as "user defined".
+- **The answer is the most likely one**, the same each time, and is cut off at one and a half times the length of the transcript plus 16 tokens.
+- **The framework for iPhones is compiled without the dot product instructions** that every iPhone since the iPhone 11 has. A build of our own could be faster on the processor. The half for Macs is slower still, because it uses no hand-written ARM code for this model's format. Do not compare Mac speeds with an iPhone.
+
 ## 8. Concurrency and audio
 
 - Swift 6 language mode in every target and package. The app and keyboard use main-actor isolation by default; packages do not.
 - One actor in `EzraWhisperKit` owns the WhisperKit object. That file may use `@preconcurrency import WhisperKit`. `@unchecked Sendable` is not allowed anywhere else.
+- One actor in `EzraLlama` owns the language model. It runs on a serial queue of its own, because llama.cpp blocks its thread for seconds. The main actor stays free to answer the keyboard.
 - The audio tap runs on an audio thread. Create its closure in a `nonisolated` function, because a closure that inherits the main actor can crash there. It must not start a task for each buffer.
 - The capture flag and pre-roll buffer sit behind a `Mutex` from the `Synchronization` module, held for a short copy only.
 - Darwin callbacks go into an `AsyncStream<Void>` that keeps only the newest value.
@@ -435,16 +448,17 @@ Trust is built in four layers: architecture, static checks, real verification, t
 | Step | Fails when |
 |---|---|
 | `swift format lint --strict` | Code is not formatted. The tool comes with Xcode 27.2; nothing to install. |
-| `swift test` in `EzraKit` and `EzraWhisperKit` | A unit test fails |
-| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting` (and `AVFAudio` in `MicrophoneTest.swift` only, which may not store or log anything), opens a link outside `HostLauncher.swift`, or uses the glossary or formatter. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
+| `swift test` in `EzraKit`, `EzraWhisperKit` and `EzraLlama` | A unit test fails |
+| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting` (and `AVFAudio` in `MicrophoneTest.swift` only, which may not store or log anything), opens a link outside `HostLauncher.swift`, or uses the glossary or formatter. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`, or llama.cpp outside `EzraLlama`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests, except the address of the framework in the `Package.swift` of `EzraLlama`. Code outside `EzraWhisperKit` relaxes a concurrency check. |
 | `check-colors.sh` | A way of making a colour in `Design` crashes when iOS asks for it off the main thread, or gives the same colour in light and dark mode |
 | `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |
-| `xcodegen generate` and a Release Simulator build | The project does not build without signing |
+| `xcodegen generate` and two Release builds, for the Simulator and for an iPhone | The project does not build without signing. The checks below look at the app for an iPhone, because it is the one that ships |
+| `check-frameworks.sh` | The app contains another framework than llama.cpp, or lacks it |
 | `check-live-activity-binary.sh` | The Live Activity links an audio, Core ML or network framework or contains code of our packages, or the app does not declare Live Activities and exactly the `audio` background mode |
-| `check-privacy.sh` | The app or an extension has no privacy manifest, the manifest declares tracking or collected data, or it does not match the required-reason APIs in the binary |
+| `check-privacy.sh` | The app or an extension has no privacy manifest, the manifest declares tracking or collected data, or it does not match the required-reason APIs in the binary. The frameworks inside the app count as the app |
 | `check-iphone-only.sh` | The app or an extension also claims to run on iPad |
 | `update-strings.sh --check` | A text in the code is missing from its `Localizable.xcstrings`. Run it without `--check` to update them |
-| `check-keyboard-binary.sh` | The keyboard links Core ML, AVFoundation, Speech, SwiftUI or WebKit, or contains WhisperKit symbols |
+| `check-keyboard-binary.sh` | The keyboard links Core ML, AVFoundation, Speech, SwiftUI or WebKit, or contains WhisperKit or llama.cpp symbols |
 
 The binary check uses a Release build, because Debug builds move code into a separate library. It uses both `otool -L` for frameworks and `nm` for symbols, because Swift packages are linked statically and do not show in `otool`.
 
@@ -497,6 +511,7 @@ M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IP
 | Text goes into the wrong field | Field check, then the chip |
 | Full Access worries users | Plain explanation, no keyboard network code, checked by script |
 | A name conflict forces a rename | One identity file |
+| A language model does not fit beside Whisper on 4 GB, or is too slow | The test page measures it first; then a smaller speech model, or no language model on those phones |
 | A model publisher changes or removes files | Pinned commits and hashes; a mirror needs a manifest change only |
 
 ## 12. Decisions
@@ -506,7 +521,7 @@ M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IP
 | 1 | WhisperKit behind `SpeechEngine` | Runs on the Neural Engine, MIT licence |
 | 2 | XcodeGen, with no committed `.xcodeproj` | Readable project file, no merge conflicts |
 | 3 | iOS 18.0 minimum | Runs on every target phone; provides `Mutex` |
-| 4 | Two packages, `EzraKit` and `EzraWhisperKit` | The keyboard cannot reach inference code |
+| 4 | `EzraKit` in one package, each engine in its own (`EzraWhisperKit`, `EzraLlama`) | The keyboard cannot reach inference code |
 | 5 | UIKit only in the keyboard | Protects the memory budget |
 | 6 | One writer per IPC file, with receipts | No lost or repeated insertions from shared writes |
 | 7 | Handoff behind one flag | A review rejection does not force a redesign |
@@ -518,3 +533,5 @@ M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IP
 | 13 | MIT licence | Matches WhisperKit |
 | 14 | Build M1 to M4 before M0.5 | No test iPhone yet; every device result stays marked as unproven |
 | 15 | `small.en` for every phone from the iPhone 12 on; the large model is optional from 8 GB | One default to measure and support |
+| 16 | llama.cpp for language models, from the official framework | MIT licence, runs Qwen3.5 on the processor and on Metal, and needs no toolchain of our own |
+| 17 | Measure a language model on an iPhone before building on it | Memory beside Whisper and speed on an iPhone 12 are unknown, and a feature that needs them could be wasted work |

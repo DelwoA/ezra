@@ -24,6 +24,10 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] The [keyboard test](#how-to-run-the-keyboard-test) ran once with the app's microphone off and once with it on, and both results are in `docs/device-runs/`.
 
+**Language model test**
+
+- [ ] The [language model test](#how-to-run-the-language-model-test) ran once beside the speech model that the phone uses, and the result is in `docs/device-runs/`. This informs a later feature and does not block a release.
+
 **Real microphone**
 
 - [ ] Dictations of 5, 30 and 120 seconds, in a quiet and in a loud room. No words are lost where chunks meet.
@@ -111,3 +115,17 @@ The test shows whether the keyboard can record by itself on this iPhone, and how
 9. Send the note. It holds numbers, error codes, the iPhone model and the iOS version, and nothing that you said.
 
 If the keyboard disappears during the test, note that too: iOS may have ended it. Record the results with the `device-proof` skill, and turn the switch off again.
+
+## How to run the language model test
+
+The test shows how much memory a language model needs beside Whisper, and how fast it is on the processor and on Metal. The Simulator cannot run it, and a Mac's speed says nothing about an iPhone. Use a TestFlight build and Wi-Fi.
+
+1. Open Ezra. On the Models page, wait until the speech model in use is ready. In Setup, end the session if one is active.
+2. In Customize, under For testing, open Language model test. Tap Download, and confirm.
+3. When the page says "Verified on", force-quit Ezra and open it again, so that the memory at app start is a fresh number. Wait until the speech model is ready.
+4. Open the page again and tap Test here. Do not leave Ezra until the result appears.
+5. Tap Copy result, and send the text. It holds numbers, the iPhone model, versions and the six built-in sentences, and nothing that you dictated.
+6. Dictate once from the keyboard, to see that dictation still works after the test.
+7. Delete the model on the same page if you need the space.
+
+If Ezra closes during the test, open it and look at the page: it says so, and a result from the processor may still be there. That is a result too. Record it with the `device-proof` skill.

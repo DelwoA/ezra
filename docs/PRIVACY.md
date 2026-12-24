@@ -15,11 +15,12 @@ Last updated: 24 December 2026. It covers the Ezra app, its keyboard and its Liv
 | Text around the cursor | The keyboard reads it to add spaces correctly and to undo an insertion. It is not stored or sent. |
 | What you type | Goes to the app you type in. The keyboard does not store or send it. |
 | Glossary and settings | Kept until you change them or delete the app. They can be part of your own iPhone backup. |
-| Speech models | Kept until you delete them in Models, or delete the app. They are not backed up. |
+| Models | Speech models are kept until you delete them in Models, and the language model until you delete it on its test page. Deleting the app deletes them all. They are not backed up. |
+| The language model test | Runs only when you tap Test here in Customize. It uses six sentences that are part of the app, and nothing that you dictated or typed. The last result stays in the app until the next test. It goes nowhere unless you copy it. |
 
 ## When Ezra uses the internet
 
-Only to download the speech model that you choose. The files come from [Hugging Face](https://huggingface.co/privacy). As with any download, that server sees your IP address and which file was asked for. Ezra sends no name, identifier or dictated content. After the download, dictation works in airplane mode.
+Only to download the models that you choose: speech models, and the language model of the test page if you ask for it. The files come from [Hugging Face](https://huggingface.co/privacy). As with any download, that server sees your IP address and which file was asked for. Ezra sends no name, identifier or dictated content. After the download, dictation works in airplane mode.
 
 The keyboard makes no network requests.
 
