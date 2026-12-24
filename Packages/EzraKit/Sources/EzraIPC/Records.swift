@@ -173,15 +173,15 @@ public struct StatusRecord: IPCRecord {
 public struct ResultRecord: IPCRecord {
     /// How long a result may be offered or kept.
     public static let lifetime: TimeInterval = 10 * 60
-    /// The same for the text of a recording that was cut off. The keyboard can be off the screen for the whole call.
+    /// The same for a text with `keepUntil`. The keyboard can be off the screen for a whole call.
     public static let longestLifetime: TimeInterval = 24 * 60 * 60
 
     public let v: Int
     public let requestId: UUID
     public let text: String
     public let completedAt: Date
-    /// Set for a recording that was cut off. Nil means `lifetime` after `completedAt`, also from a host without this
-    /// field.
+    /// Set for a recording that was cut off, and for a text that came late or from the saved recording. Nil means
+    /// `lifetime` after `completedAt`, also from a host without this field.
     public let keepUntil: Date?
 
     public init(requestId: UUID, text: String, completedAt: Date, keepUntil: Date? = nil) {

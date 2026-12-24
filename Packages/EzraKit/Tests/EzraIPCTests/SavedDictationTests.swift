@@ -152,6 +152,38 @@ import Testing
         #expect(world.host?.isTextWaiting(now: world.now) == false)
     }
 
+    // iOS only paused the app, which then writes the text from memory. Bug: the keyboard has said that it is saved, and the
+    // text goes after 10 minutes, or goes in by itself hours later.
+    @Test(arguments: [(4.0, false), (30.0, false), (3 * 3_600.0, true)])
+    func aPausedAppKeepsItsTextForTheSameDay(seconds: Double, isSameField: Bool) throws {
+        let id = try record()
+        let end = world.now + Self.day
+        world.client.finish(now: world.now)
+        world.runHost()
+        world.host?.startedTranscribing(id, now: world.now)
+        world.setSession(expiresAt: nil)
+        world.losesSignals = true
+        world.wait(seconds)
+        #expect(world.refresh() == .soundWaiting)
+        world.losesSignals = false
+        #expect(world.openApp() == nil, "its own run has the sound")
+        #expect(world.host?.complete(id, text: "Hello", now: world.now) == end)
+        #expect(world.sounds.files.isEmpty)
+        #expect(world.host?.isTextWaiting(now: world.now) == true)
+
+        if !isSameField { world.field = UUID() }
+        world.wait(11 * 60)
+        world.host?.cleanUp(now: world.now)
+        world.restartKeyboard()
+        #expect(world.document.isEmpty)
+        #expect(world.client.state == .resultWaiting(mayBeInserted: false))
+        #expect(world.client.holdsDictation)
+        world.tapMic()
+        #expect(world.requestId == id)
+        #expect(world.tapChip())
+        #expect(world.document == ["Hello"])
+    }
+
     // Bug: the app is on the screen or has a session, and is opened all the same, or asked and never answered.
     @Test func anAppThatIsThereNeedsNoLink() throws {
         let id = try record()
@@ -623,12 +655,18 @@ import Testing
     // MARK: The end of the day
 
     // Bug: sound and text last a day each, or the text gets none because the day was nearly over.
-    @Test func soundAndTextShareOneDay() throws {
+    @Test(arguments: [true, false])
+    func soundAndTextShareOneDay(isOnlyPaused: Bool) throws {
         let id = try record()
         let end = world.now + Self.day
-        world.killHost()
+        if !isOnlyPaused { world.killHost() }
         world.wait(23 * 3_600)
-        #expect(world.openApp() == .recover(requestId: id))
+        if isOnlyPaused {
+            // Its run notices the cut only now.
+            world.host?.startedTranscribing(id, wasCutOff: true, now: world.now)
+        } else {
+            #expect(world.openApp() == .recover(requestId: id))
+        }
         #expect(world.host?.complete(id, text: "Hello", now: world.now) == end)
         world.restartKeyboard()
         #expect(world.client.state == .resultWaiting(mayBeInserted: false))

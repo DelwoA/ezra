@@ -26,9 +26,10 @@ public final class HostSession {
     private let post: (DarwinNotification.Kind) -> Void
     /// False until the status of the last process was read, or was found to be missing.
     private var knowsOldStatus = false
-    /// When the last word was said, if the text that is written now has to wait for the user. Nil for a dictation that
-    /// ended as usual, whose text is there within seconds.
-    private var keptSince: Date?
+    /// When the last word was said of the dictation whose text is written now.
+    private var lastWordAt: Date?
+    /// That text is kept for the day in any case: the recording was cut off, or it is the saved one.
+    private var isTextKept = false
 
     /// Marks work that an earlier process left unfinished as failed, and deletes old recordings and results.
     public init(
@@ -198,7 +199,8 @@ public final class HostSession {
     }
 
     private func recover(_ sound: SavedSound, now: Date) -> Command {
-        keptSince = min(sound.changedAt, now)
+        lastWordAt = min(sound.changedAt, now)
+        isTextKept = true
         savedSound = nil
         status.phase = .transcribing
         status.error = nil
@@ -304,7 +306,6 @@ public final class HostSession {
         status.recordingStartedAt = nil
         status.error = nil
         status.savesSound = nil
-        keptSince = nil
         defer { save(at: now) }
         switch intent.desired {
         case .record:
@@ -341,7 +342,10 @@ public final class HostSession {
     /// - Parameter wasCutOff: whether the recording ended before the user stopped it.
     public func startedTranscribing(_ requestId: UUID, wasCutOff: Bool = false, now: Date) {
         guard isRunning(requestId) else { return }
-        keptSince = wasCutOff ? now : nil
+        // Not simply now: iOS can have paused the app in the middle of the recording, for hours.
+        let sound = (try? sounds.all())?.first { $0.requestId == requestId }
+        lastWordAt = min(sound?.changedAt ?? now, now)
+        isTextKept = wasCutOff
         update(requestId, now: now) {
             $0.phase = .transcribing
             $0.wasCutOff = wasCutOff ? true : nil
@@ -369,8 +373,7 @@ public final class HostSession {
     public func complete(_ requestId: UUID, text: String, now: Date) -> Date? {
         guard isRunning(requestId) else { return nil }
         let result = ResultRecord(
-            requestId: requestId, text: text, completedAt: now,
-            keepUntil: keptSince?.addingTimeInterval(SavedSound.lifetime))
+            requestId: requestId, text: text, completedAt: now, keepUntil: keepUntil(now: now))
         do {
             try store.writeResult(result)
         } catch {
@@ -380,6 +383,14 @@ public final class HostSession {
         try? sounds.delete(requestId)
         update(requestId, now: now) { $0.phase = .ready }
         return result.expiresAt
+    }
+
+    /// Nil for a dictation that ended as usual, whose text is there within seconds. If it took longer than the keyboard
+    /// waits for a silent app, the keyboard may have said that the dictation is saved, and that has to stay true.
+    private func keepUntil(now: Date) -> Date? {
+        guard let lastWordAt else { return nil }
+        let isLate = abs(now.timeIntervalSince(lastWordAt)) >= DictationClient.hostSilenceLimit
+        return isTextKept || isLate ? lastWordAt.addingTimeInterval(SavedSound.lifetime) : nil
     }
 
     /// For the listening sheet. Nil means that there are no more words in this dictation, and is final.
