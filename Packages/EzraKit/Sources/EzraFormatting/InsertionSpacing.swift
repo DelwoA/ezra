@@ -24,7 +24,7 @@ public enum InsertionSpacing {
         return first.uppercased() + text.dropFirst()
     }
 
-    private static func startsSentence(after before: String) -> Bool {
+    static func startsSentence(after before: String) -> Bool {
         var rest = Substring(before)
         while let last = rest.last, last.isWhitespace {
             if last.isNewline { return true }
@@ -43,7 +43,7 @@ public enum InsertionSpacing {
         text.split(whereSeparator: \.isNewline).joined(separator: " ")
     }
 
-    private static let closingMarks: Set<Character> = [
+    static let closingMarks: Set<Character> = [
         ".", ",", "!", "?", ";", ":", "…", ")", "]", "}", "”", "’",
     ]
     /// Characters that the next word attaches to, as in "(note", "@name" and "docs/file".

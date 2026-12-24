@@ -121,9 +121,10 @@ class KeyboardTestCase: XCTestCase {
     // MARK: The keyboard
 
     /// Opens the app, which starts on its home page, with the keyboard under the test field.
+    /// - Parameter arguments: more of them, such as a choice that counts for this start only.
     @discardableResult
-    func openSampleField() -> XCUIElement {
-        app.launchArguments = ["--demo"]
+    func openSampleField(_ arguments: String...) -> XCUIElement {
+        app.launchArguments = ["--demo"] + arguments
         app.launch()
         let field = app.descendants(matching: .any)["sample"].firstMatch
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
@@ -235,6 +236,14 @@ class KeyboardTestCase: XCTestCase {
     ) {
         wait(for: NSPredicate(format: "value == %@", value), on: element, file: file, line: line) {
             "text is \"\(element.value ?? "nothing")\", expected \"\(value)\""
+        }
+    }
+
+    /// An empty field may report its placeholder as its value.
+    func waitUntilEmpty(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let isEmpty = NSPredicate(format: "value == nil OR value == '' OR value == placeholderValue")
+        wait(for: isEmpty, on: element, file: file, line: line) {
+            "text is \"\(element.value ?? "nothing")\", expected none"
         }
     }
 

@@ -38,7 +38,7 @@ Copy this section into "Notes" in App Store Connect.
 > 3. Tap Next, tap the field, and switch to Ezra with the globe key. Once the top of the screen shows a tick for the model, tap the orange microphone, say something, and tap the check mark. The first preparation of the model can take a minute or two, and needs Ezra on the screen. Ezra then shows its home page.
 > 4. Open Notes, start a note, and switch to Ezra. It opens as a normal QWERTY keyboard.
 > 5. Tap the orange microphone. If no session is active, Ezra opens and starts recording. Swipe right along the bottom edge to go back to Notes, and speak.
-> 6. Tap the check mark. The text is inserted. If iOS reports a different text field, tap "Insert last".
+> 6. Tap the check mark. The text is inserted. If iOS reports a different text field, tap "Insert" above the keys.
 > 7. Tap the microphone again within a minute. This time the recording starts without leaving Notes.
 > 8. Finish that dictation, and lock the iPhone right after it. The Live Activity shows the remaining time. Tap Stop. The orange indicator goes away.
 > 9. Turn on airplane mode and repeat steps 5 to 7. Everything still works.

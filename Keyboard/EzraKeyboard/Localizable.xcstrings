@@ -16,6 +16,12 @@
     "ABC" : {
 
     },
+    "Adds this word" : {
+
+    },
+    "Again?" : {
+      "comment" : "Insert the text again?"
+    },
     "Activity" : {
 
     },
@@ -38,6 +44,9 @@
 
     },
     "Connecting mic…" : {
+
+    },
+    "Corrects the word you are typing" : {
 
     },
     "Delete" : {
@@ -70,6 +79,9 @@
     "Finish setup in %@" : {
 
     },
+    "Finishes the word you are typing" : {
+
+    },
     "Flags" : {
 
     },
@@ -80,6 +92,9 @@
 
     },
     "Hides this message" : {
+
+    },
+    "Insert" : {
 
     },
     "Insert again?" : {
@@ -107,6 +122,9 @@
 
     },
     "It starts recording. Swipe back and keep speaking." : {
+
+    },
+    "Keeps the word as you typed it" : {
 
     },
     "Letters" : {

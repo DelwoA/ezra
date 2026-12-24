@@ -12,7 +12,8 @@ This document defines how Ezra behaves for the person using it. The [architectur
 | Undo | Last insertion | History |
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
-| QWERTY | Three layers, shift, repeat delete, globe | Autocorrect, suggestions, swipe typing |
+| QWERTY | Three layers, shift, repeat delete, globe | Autocorrect, swipe typing |
+| Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one | Learning from the user, other languages |
 | Emoji | All that this iOS can draw, the last ones used, skin tones | Search, two people with two skin tones |
 | Session | 1 minute since last use, 60-minute cap, Live Activity | Action Button shortcut |
 
@@ -36,7 +37,7 @@ The extension is UIKit only. It shows the keys, or in their place the emoji or t
 
 ```
 +------------------------------------------------+
-|  ...            Undo or a message        (mic) |
+|  ...    "tomor" |  tomorrow  |  and      (mic) |
 |  q   w   e   r   t   y   u   i   o   p         |
 |    a   s   d   f   g   h   j   k   l           |
 | [shift]  z   x   c   v   b   n   m   [delete]  |
@@ -54,7 +55,7 @@ The extension is UIKit only. It shows the keys, or in their place the emoji or t
 - Two quick spaces after a word type a full stop and a space.
 - Return is orange where it sends, searches, goes somewhere or is done.
 - Not in v1: automatic capitals while typing.
-- The bar above the keys has a small button on the left and the orange microphone on the right. Neither ever moves. Between them there is nothing most of the time, so nothing distracts. Undo, Insert last or one short message appears there when there is a reason.
+- The bar above the keys has a small button on the left and the orange microphone on the right. Neither ever moves. Between them are three [suggested words](#suggested-words). When there is a reason, Undo or a waiting dictation takes the first place, or one short message takes all three.
 - A green dot on the microphone means that a session is running, so a dictation starts at once and without opening the app.
 - iOS leaves out its own microphone key below the keyboard, because the keyboard says that it has one (`hasDictationKey`). It does so also without Full Access, when Ezra's microphone can only say what is missing.
 - The button on the left shows two shortcuts into the app: its settings and the glossary. X closes them, and so does the next key. The shortcuts are there only while the keyboard may open the app, so not without Full Access and not with the handoff turned off.
@@ -102,6 +103,32 @@ The Row is one straight bar of items above the held key. `HoldMenu` in `EzraForm
 - The globe is not here. ABC leads back to it.
 - When the phone turns, the panel stays at its group. When the keyboard goes or a dictation starts, the panel closes.
 
+### Suggested words
+
+The middle of the bar has three places, always equally wide, with a thin line between them. Nothing moves when the words change: the new ones fade in where the old ones were. `WordSuggester` in `EzraFormatting` decides which words stand there, `SuggestedWord` what a tap does to the text, and `WordRow` draws them.
+
+| When | Left | Middle | Right |
+|---|---|---|---|
+| While typing | The word as typed, in quotation marks if it is not a known word | The best guess: the finished word, or a correction with an orange line under it | The second guess, or a word that may come next |
+| After a space | Second | The most likely next word | Third |
+| Start of a field or a sentence | "I" | "Thanks" | "The" |
+| After a dictation | Undo | The most likely next word | Second |
+
+- **The best guess** is in the middle, heavier and in the colour of text. The other two are grey. Beside Undo no word stands out, because each of the two is only a guess. If nothing longer fits the finished word, it stands in the middle itself.
+- **A tap** replaces the word in front of the cursor, or adds the next word, and types a space. It never changes the text after the cursor. If a space is there already, the cursor moves past it instead.
+- **The space it typed** gives way: a full stop, comma or other mark closes up to the word, and a space bar tapped out of habit adds no second one. Two quick spaces still make a full stop.
+- **Nothing corrects itself.** The space bar types a space. A word that was typed stays as it is until the user taps another one.
+- **No words** while text is selected or the cursor is inside a word. The places stay empty then, and do not move.
+- **Fields that ask for no help** get none, and the bar is empty as before: autocorrection or spell checking off, web and e-mail addresses, numbers, user names, passwords and codes. Undo then stands alone in the middle.
+- **Priority:** a message covers all three places for its four seconds. Undo and a waiting dictation need only the first, with one word: "Undo", "Insert", or "Again?" if the text may already be there. The shortcuts cover everything until they close.
+- **Capitals** follow shift, caps lock, what was typed, and the start of a sentence, unless the field switches capitals off. "Monday", "iPhone" and "I'm" keep their form.
+
+**Where the words come from.** The keyboard has two lists, made by `scripts/update-words.py` from English sentences of Tatoeba: 22,704 words with how common each is, and which words usually follow one or two others. They decide the order, so a rare word never stands in front of a common one. iOS's spelling checker (`UITextChecker`) is asked only about letters that the list does not know. Its order is no help, because it returns completions by the alphabet. Names from the contacts and the user's text replacements come from iOS too (`UILexicon`), which gives them to every keyboard. Swear words are known, so they are not called wrong, but never offered.
+
+**Typing never waits for the words.** A key types its letter first. The lookup starts 35 milliseconds later, away from the main thread, and never twice at once. If the text has changed meanwhile, the answer is dropped and the lookup starts again. iOS wants its checker on the main thread. After an answer that took more than 4 milliseconds, the keyboard leaves it alone for twenty times as long, and the words come from the list. Meanwhile, letters that the list does not know get no quotation marks and no correction, because they may be a name. The checker is asked again when its rest is over. Its first answer does not count, because iOS then loads the dictionary. `LookupTurn` and `CheckerPace` hold these rules.
+
+Nothing that is typed is kept, logged or learned. All of this works the same without Full Access. Terms of the [glossary](#personal-glossary) are not offered, because the keyboard never loads it.
+
 ### Listening sheet
 
 ```
@@ -147,9 +174,9 @@ If a dictation cannot start or has failed, the bar above the keys says so in a f
 | Preparing | Sheet, faint dots, "Connecting mic…" | X cancels; the check mark waits |
 | Recording | Sheet, live waveform, elapsed time, "Listening…" | X cancels; the check mark stops and inserts |
 | Transcribing | Sheet, faint dots, "Transcribing…", progress in the check mark | X cancels |
-| Inserted | Keys, "Undo" | Starts recording |
+| Inserted | Keys, "Undo" beside two next words | Starts recording |
 | Stopped at 5 minutes | The text is inserted, and a message says why it ended | Starts recording |
-| Result waiting | Keys, "Insert last", or "Insert again?" if it may already be in the text | Starts recording |
+| Result waiting | Keys, "Insert" beside two words, or "Again?" if it may already be in the text. In a field without words, "Insert last" or "Insert again?" | Starts recording |
 | App stopped answering | "Session ended, tap the mic" | Starts again |
 | Failed | The reason in a few words | Tries again |
 
@@ -172,7 +199,7 @@ Every failure names its cause: microphone permission missing, model missing, int
 1. The user taps the mic. The keyboard opens the Ezra app, which starts recording at once.
 2. The app shows one full page: "Mic armed", how long it stays ready, and how to go back. It says so only once audio arrives. X throws the recording away, and Stop also turns the microphone off. The page has a window of its own, so an open glossary editor cannot cover it and keeps what was typed. If the model or the permission is missing, the page says so and has the button that solves it. If the user was in Ezra already, for example at the test pad, there is no way back to show, so the page stays away.
 3. The user swipes back, speaks, and taps the check mark on the keyboard's listening sheet. The app's page is gone the next time the app is opened, unless the dictation is still running.
-4. The text is inserted if iOS says that the same field is still active. Otherwise the "Insert last" button appears. In the Simulator that is the case after every handoff.
+4. The text is inserted if iOS says that the same field is still active. Otherwise the button for a waiting dictation appears. In the Simulator that is the case after every handoff.
 
 Since iOS 26.4 an app cannot return the user automatically, so no text in Ezra may promise that.
 
@@ -218,7 +245,7 @@ After an insertion, a button above the keys offers one-tap undo.
 
 - It removes exactly the inserted characters, and only when the text before the cursor still ends with them. iOS may show the keyboard only part of a long text, so Ezra compares the part it can see.
 - The text after the cursor and the field must be the same too, and nothing may be selected.
-- It disappears on any key press, edit, cursor move or new dictation, or when the keyboard closes.
+- It disappears on any key press, suggested word, edit, cursor move or new dictation, or when the keyboard closes.
 - If the text cannot be checked, Undo is not offered. Undo must never delete something the user wrote.
 
 The keyboard's own insertion also triggers the text-changed callbacks, sometimes before the new text is visible. The code ignores that first change, and checks the text again 0.2 seconds later.
@@ -231,7 +258,7 @@ The feedback comes when the finger lands on a key or a button, before the text c
 |---|---|---|
 | Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands |
 | Emoji | The same as a letter | It gets larger under the finger. None for a finger that scrolls |
-| Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands |
+| Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, a suggested word, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands |
 | Delete | Heavy impact at 50%, 65% or 80% | Finger lands |
 | Each repeat of a held delete | Light impact at 60%, 80% or 100% | Before the text goes. None once the field is empty |
 | Trackpad starts, word deleted, the held microphone records, or lifting the finger now cancels | Rigid impact | At that moment |
@@ -331,8 +358,8 @@ With VoiceOver, each page starts at its title, and a change is announced. With R
 The keyboard has one deep grey surface. It lies over the grey that iOS draws around every keyboard and ends at nothing at the edges, so no second tone shows between the two. The light set works the same way.
 
 - **Keys** catch light on their top edge: a gradient, a thin bright line along the top, a hard line below and one soft shadow. Function keys are darker than letters. A pressed key is lighter, and a key that was let go stays a little brighter for a fifth of a second.
-- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the symbol of the emoji group on screen, the arrow of Undo, the button for a waiting text, "Transcribing…" with its spinner, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
-- **Buttons** in the bar have no background until a finger lands on them. Messages and offers have one.
+- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the symbol of the emoji group on screen, the arrow of Undo, the line under a correction, the button for a waiting text, "Transcribing…" with its spinner, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
+- **Buttons** and suggested words in the bar have no background until a finger lands on them. Messages and offers have one.
 - **The bar above a held key** is lighter than the keys, with the same bright line on its top edge. Everything behind it is at half strength.
 - **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too. The bar above a held key stays 20 points away from those edges, so that its shadow is not cut off.
 - **Light and dark:** the keyboard has no choice of its own. iOS draws its grey light or dark, as the app in front wants it, and the keyboard always has the same set of colours. A dark keyboard on iOS's light grey was a black slab in a light frame, which is how build 5 looked in Messages on a phone in light mode.
@@ -354,6 +381,7 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 | Another group of emoji | The mark glides to its symbol with a small bounce. The emoji are there at once | The mark is there at once |
 | Dictation starts | The keys step back while the sheet comes up from 12 points below, and the microphone turns into the check mark, within 0.35 seconds | A fade of 0.1 seconds |
 | Dictation ends | The same way back | A fade of 0.1 seconds |
+| New suggested words | Fade in within 0.17 seconds. The places stay | A fade of 0.1 seconds |
 | Undo, a message, the shortcuts | Fade in from 3 points below in 0.17 seconds | A fade of 0.1 seconds |
 
 `Motion` in the keyboard holds the durations and springs. No animation delays a key or a tap.
@@ -373,7 +401,8 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
 - Accents and the symbols of 123 are actions on their keys, in VoiceOver and in Switch Control, so nobody has to hold a key. If someone does, each item under the finger is announced. A bar that stays open is a row of keys with a Close button, and the escape gesture closes it.
 - VoiceOver reads each emoji by the name that iOS has for it. The skin tones are actions on the emoji, the names of the groups are headings, the symbols are buttons with the name of their group, and the escape gesture leads back to the keys.
-- Text follows the chosen text size. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
+- Each suggested word is a button that says its word and what a tap does. New words are not announced, because they change with every key.
+- Text follows the chosen text size. A suggested word grows to 19 points, then gets smaller to fit its place, and ends in "…" if it is still too long. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
 - In the app, rows become columns and screens scroll at the largest sizes. In the introduction the buttons then scroll with the text.
 - Reduce Motion replaces the waveform with a level bar, holds the light behind it still, and stops the ring, the arc and the arrows on the handoff page, and everything that moves in the introduction. [Motion](#motion) lists the rest of the keyboard.
 - Every control in the keyboard's bar and on the listening sheet reacts on at least 44 by 44 points, upright and on its side. An emoji is at least 44 points wide and 41 high, or 37 in the row at the top with the phone on its side. The symbols of the groups are narrower on an upright iPhone, as [Emoji](#emoji) says.
@@ -397,6 +426,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 |---|---|
 | Surface | One gradient layer |
 | Top bar | Three buttons, plus the last inserted text. The two shortcuts exist only while they are shown |
+| Suggested words | Three labels and two lines. The two lists, 520 KB together, are mapped from their files, so iOS loads only the pages that a search touches and can drop them again. At most 4,000 names and replacements from iOS. What iOS's spelling checker needs has not been measured on an iPhone |
 | Listening sheet | A few labels, two buttons and one gradient layer for the light, in place of the keys |
 | Waveform | One layer and 32 numbers |
 | QWERTY | One view, and one small view for the letter above the finger. It goes when iOS warns about memory |

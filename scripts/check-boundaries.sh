@@ -132,5 +132,10 @@ found=$(matches '\.write\(|createFile|FileHandle|OutputStream' <<<"$clipboard" |
     grep -vE 'disk\.write\(|\.write\(.*completeFileProtection([^A-Za-z]|$)' || true)
 [ -z "$found" ] || report "the clipboard must write with complete file protection" "$found"
 
+# 12. iOS hands over names and text replacements on a thread of its own. A closure from the keyboard's code belongs to
+# the main thread, and Swift ends the process when it runs elsewhere. The compiler does not see this.
+found=$(swift_files Keyboard | matches 'requestSupplementaryLexicon[[:space:]]*(\{|\([^)])' || true)
+[ -z "$found" ] || report "await requestSupplementaryLexicon() instead of passing a closure" "$found"
+
 [ "$failed" = 0 ] || exit 1
 echo "Boundaries: ok"
