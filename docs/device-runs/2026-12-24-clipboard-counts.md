@@ -28,4 +28,11 @@
 - In the Simulator both counts are equal, so every test there passed.
 - After the app in front had been ended, what was left of the old keyboard went on looking for a while.
 
-The app now sends a number of its own instead of iOS's count, and the keyboard only looks whether it has changed.
+## After the fix
+
+The app now sends a number of its own instead of iOS's count, and the keyboard only looks whether it has changed. The same tests ran again with that build, one hour later:
+
+- The wrong conclusion of the build before was still in `state.json`. So iOS asked once more for a copy that nobody had tapped for. The question covered the keys for 12 seconds, that read gave nothing, and the keyboard then took the conclusion back, as it should.
+- After that, no copy was read before the user opened the clipboard or tapped the offer. Each copy from the app itself was read in 6 to 34 ms, and none passed for a proof.
+- Twice, what was left of a keyboard found that its controller was gone, and stopped.
+- Then a word was copied in Settings. The keyboard saw it at once, read nothing until the clipboard was opened, and waited 4.4 seconds for the answer to the question of iOS.
