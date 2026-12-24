@@ -416,7 +416,7 @@ The tests are `CrashTests`, `CutOffDeliveryTests` for a recording that was cut o
 | 1 | H, before the first piece | `preparing`, no recording | K says after 3.5 seconds that Ezra stopped, above the keys | Nothing was said |
 | 2 | H, between two pieces | `recording`, the recording | K raises its alarm after 1.5 seconds and offers "Get the text". H writes the text at its next visit to the screen, also without a tap | About 0.1 seconds |
 | 3 | H, in the middle of a piece | The same, and perhaps half a sample | The same. The half sample is left out | About 0.1 seconds |
-| 4 | H, after the tick | `transcribing`, the recording | The same, without "Recording stopped early" | Nothing |
+| 4 | H, after the tick | `transcribing`, the recording | K shows the sheet after 3.5 seconds, without the alarm, and offers "Get the text". H writes the text from the recording, also at its next visit to the screen without a tap | Nothing |
 | 5 | H, after the result, before the recording goes | Both | K inserts or offers the text. H sets `keepUntil`, then deletes the recording | Nothing |
 | 6 | As 5. K inserts, H starts before the first unlock, and later again | Receipt, result, recording | Before the unlock, H changes nothing. After it, H deletes the recording, then the result | Nothing |
 | 7 | H, after the recording is gone, before `ready` | The result | K inserts or offers it. The next launch finds the result and says `ready`, not `failed` | Nothing |
