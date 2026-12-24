@@ -32,7 +32,6 @@ final class SurfaceView: UIView {
         isUserInteractionEnabled = false
         layer.cornerRadius = Self.corner
         layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-        layer.masksToBounds = true
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: SurfaceView, _) in view.update() }
         update()
     }
