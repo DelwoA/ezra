@@ -11,7 +11,7 @@ public enum ModelLoadError: Error, Equatable {
 ///
 /// When a load takes too much memory, iOS ends the process and no error handler runs. So a marker file is
 /// written before each load and deleted after it. A marker found at launch means that the load never returned.
-/// Force-quitting the app during a load leaves the same marker, which is why the user may try again.
+/// Some other crash during a load leaves the same marker, which is why the user may try again.
 public struct ModelLoadGuard: Sendable {
     struct Marker: Codable, Equatable {
         let modelID: String
@@ -60,12 +60,24 @@ public struct ModelLoadGuard: Sendable {
 
     /// Call once at launch, before any load. Turns a marker that was left behind into a lasting flag.
     public func recoverAtLaunch() throws {
+        try? FileManager.default.removeItem(at: pausedFile)
         guard let data = try? Data(contentsOf: markerFile) else { return }
         if let marker = try? JSONDecoder().decode(Marker.self, from: data) {
             try save(interrupted().filter { $0.modelID != marker.modelID } + [marker])
         }
         // Last, so that a crash here repeats the step instead of losing it.
         try FileManager.default.removeItem(at: markerFile)
+    }
+
+    /// Call when the app leaves the screen. iOS can end it there for reasons that say nothing about the model: the
+    /// user changes Full Access or the microphone in Settings, or swipes the app away.
+    public func pause() {
+        try? FileManager.default.moveItem(at: markerFile, to: pausedFile)
+    }
+
+    /// Call when the app is back while a load still runs. From here on, a sudden end counts again.
+    public func resume() {
+        try? FileManager.default.moveItem(at: pausedFile, to: markerFile)
     }
 
     /// The models that must not load until the user says so.
@@ -100,7 +112,10 @@ public struct ModelLoadGuard: Sendable {
         let marker = Marker(
             modelID: id, osVersion: osVersion, appBuild: appBuild, startedAt: .now)
         try JSONEncoder().encode(marker).write(to: markerFile, options: .atomic)
-        defer { try? FileManager.default.removeItem(at: markerFile) }
+        defer {
+            try? FileManager.default.removeItem(at: pausedFile)
+            try? FileManager.default.removeItem(at: markerFile)
+        }
         let result = try await work()
         // Best effort: without it, the next load only counts as a slow one again.
         try? JSONEncoder().encode(Prepared(modelID: id, osVersion: osVersion))
@@ -127,6 +142,8 @@ public struct ModelLoadGuard: Sendable {
     }
 
     var markerFile: URL { directory.appending(path: "loading.json") }
+    /// The marker while the app is not on screen.
+    private var pausedFile: URL { directory.appending(path: "paused.json") }
     private var interruptedFile: URL { directory.appending(path: "interrupted.json") }
 
     private func interrupted() -> [Marker] {

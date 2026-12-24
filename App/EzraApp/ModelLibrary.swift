@@ -99,12 +99,16 @@ final class ModelLibrary {
 
     /// Call when the app comes to the foreground. Models load only there.
     func open() {
+        if case .preparing = engineState { loadGuard.resume() }
         refresh()
         guard !hasOpened else { return }
         hasOpened = true
         applyLoadPlan()
         Task { await continueRunningDownloads() }
     }
+
+    /// Call when the app leaves the screen.
+    func leave() { loadGuard.pause() }
 
     // MARK: Downloads
 
