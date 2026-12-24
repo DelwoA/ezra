@@ -32,7 +32,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Model checked and prepared again after an iOS update | M4 | `EzraInference/ModelLoadGuard.swift`, `App/EzraApp/ModelLibrary.swift` | `ModelLoadGuardTests`; the app's message has no test | | Built |
 | Model storage and deletion | M1 | `EzraInference/ModelStorage.swift`, `App/EzraApp/ModelLibrary.swift` | `ModelInstallerTests` | | Built |
 | Offline load, tokenizer included | M1 | `EzraWhisperKit/WhisperKitSpeechEngine.swift`, `EzraWhisperKit/OfflineConfiguration.swift`, `EzraInference/FileVerifier.swift` | `TokenizerPreflightTests`, `OfflineConfigurationTests`, `WhisperKitSpeechEngineTests`; `RealModelTests` on request | | Built |
-| Loading guard and crash marker | M1 | `EzraInference/ModelLoadGuard.swift` | `ModelLoadGuardTests`, `LoadPlanTests` | | Built |
+| Loading guard and crash marker | M1 | `EzraInference/ModelLoadGuard.swift`, `App/EzraApp/ModelLibrary.swift` | `ModelLoadGuardTests`, `LoadPlanTests` | | Built |
 | Language model list, download and deletion | M0.5 | `EzraInference/LanguageModelCatalog.swift`, `EzraInference/DownloadableModel.swift`, `App/EzraApp/LanguageModelTester.swift`, `scripts/update-model-manifest.py` | `LanguageModelCatalogTests`, `ModelInstallerTests`; `AppUITests` for the question before the download | | Built |
 | llama.cpp engine | M0.5 | `EzraLlama/LlamaEngine.swift`, `EzraInference/LanguageModelEngine.swift`, `EzraInference/LanguageModelPrompt.swift` | `LlamaBuildTests`, `LlamaEngineTests`, `LanguageModelPromptTests`, `scripts/check-frameworks.sh`; `RealLanguageModelTests` on request | | Started |
 | Language model test page | M0.5 | `App/EzraApp/Views/LanguageModelTestView.swift`, `App/EzraApp/LanguageModelTester.swift`, `App/EzraApp/BackgroundTime.swift`, `EzraInference/LanguageModelTest.swift`, `EzraInference/LanguageModelTestReport.swift`, `EzraInference/FixedSentence.swift` | `LanguageModelTestTests`, `FixedSentenceTests`, `ModelLoadGuardTests`; `AppUITests` opens the page. No test runs the model in the app, so leaving it and changing the speech model during a test need an iPhone | | Built |
@@ -88,19 +88,20 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Warm recording with capture flag | M3 | `EzraAudio/WarmSource.swift` | `WarmSourceTests` | | Built |
 | Live Activity with Stop | M3 | `Widgets/EzraLiveActivity/`, `Widgets/Shared/`, `App/EzraApp/SessionActivity.swift` | `scripts/check-live-activity-binary.sh`, `scripts/check-identity.sh`; no test presses Stop | | Built |
 | Interruption or termination ends the session | M3 | `EzraAudio/MicrophoneSource.swift`, `App/EzraApp/SessionController.swift`, `App/EzraApp/AppDelegate.swift` | `WarmSourceTests`, `WarmSessionTests`, `SessionStatusTests` | | Built |
-| Setup, test pad and options | M1 | `App/EzraApp/Views/SetupView.swift`, `App/EzraApp/Views/CustomizeView.swift`, `App/EzraApp/AppSettings.swift` | `AppUITests` covers the pages, their ends above the tab bar and the open setup steps; `TypingUITests` covers the test pad in landscape; `DictationUITests` covers the ready card with the session switch, the glossary, the test pad and the switch for filler words | n/a | Built |
+| Home page, setup page and options | M1 | `App/EzraApp/Views/HomeView.swift`, `App/EzraApp/Views/SetupView.swift`, `App/EzraApp/Views/CustomizeView.swift`, `App/EzraApp/AppSettings.swift`, `EzraSetup/SetupFacts.swift` | `GapTests` covers what is missing; `AppUITests` covers the pages, their ends above the tab bar, and a home page and setup page with open steps; `TypingUITests` covers the field in landscape; `DictationUITests` covers the ready state, the session switch, the glossary, the field and the switch for filler words | n/a | Built |
 | App icon | M4 | `App/EzraApp/Assets.xcassets/` | None: the build fails without it, and the look is checked by eye | n/a | Built |
 | One set of colours | M4 | `Design/`, `App/EzraApp/EzraTheme.swift`, `Keyboard/EzraKeyboard/Theme.swift`, `Widgets/EzraLiveActivity/LiveActivityTheme.swift` | `scripts/check-colors.sh` for use off the main thread and for light and dark; looks are checked by eye | [Crashed in build 1](device-runs/2026-12-23-first-run.md); the fix is not yet shown on an iPhone | Built |
 | Settings and glossary after a restart | M4 | `App/EzraApp/AppServices.swift`, `App/EzraApp/AppSettings.swift`, `App/EzraApp/GlossaryLibrary.swift` | None: app target only | | Started |
-| Onboarding | M2 | *`App/EzraApp/Onboarding/`* | *`OnboardingUITests`* | | Planned |
+| Onboarding | M4 | `EzraSetup/`, `App/EzraApp/Onboarding/` | `SetupFlowTests`, `PauseTests`, `KeyboardEvidenceTests`, `TryStageTests`, `SettingsGuideTests`; `OnboardingUITests` walks it with the real Settings app of the Simulator | | Built |
+| Way to the app's page in Settings | M4 | `App/EzraApp/Settings.bundle/`, `EzraSetup/SettingsGuide.swift` | `SettingsGuideTests` for the words; the Simulator opens the first page of Settings, so nothing shows where the button leads | | Built |
 
 ## Accessibility, language and privacy
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |
 |---|---|---|---|---|---|
-| VoiceOver labels, hints and announcements | M4 | `Keyboard/EzraKeyboard/KeyGridView.swift`, `Keyboard/EzraKeyboard/ListeningSheetView.swift`, `Keyboard/EzraKeyboard/TopBar.swift`, `App/EzraApp/Views/` | `ShiftStateTests` for caps lock; nothing checks the labels as a whole | | Started |
-| Dynamic Type | M4 | `Keyboard/EzraKeyboard/Theme.swift`, `App/EzraApp/Views/AdaptiveRow.swift`, `App/EzraApp/Views/HandoffOverlayView.swift` | None yet | | Started |
-| Reduce Motion | M4 | `Keyboard/EzraKeyboard/WaveformView.swift`, `App/EzraApp/Views/HandoffOverlayView.swift` | None yet | | Started |
+| VoiceOver labels, hints and announcements | M4 | `Keyboard/EzraKeyboard/KeyGridView.swift`, `Keyboard/EzraKeyboard/ListeningSheetView.swift`, `Keyboard/EzraKeyboard/TopBar.swift`, `App/EzraApp/Views/`, `App/EzraApp/Onboarding/` | `ShiftStateTests` for caps lock; nothing checks the labels as a whole | | Started |
+| Dynamic Type | M4 | `Keyboard/EzraKeyboard/Theme.swift`, `App/EzraApp/Views/AdaptiveRow.swift`, `App/EzraApp/Views/HandoffOverlayView.swift`, `App/EzraApp/Onboarding/OnboardingView.swift` | None yet | | Started |
+| Reduce Motion | M4 | `Keyboard/EzraKeyboard/WaveformView.swift`, `App/EzraApp/Views/HandoffOverlayView.swift`, `App/EzraApp/Onboarding/` | None yet | | Started |
 | Strings ready for translation | M4 | `Localizable.xcstrings` in each target | `scripts/update-strings.sh --check` | n/a | Proven |
 | Third-party notices in the app | M4 | `THIRD_PARTY_NOTICES.md`, `App/EzraApp/Views/ThirdPartyNoticesView.swift` | `AppUITests` | | Built |
 | Privacy manifests | M4 | `PrivacyInfo.xcprivacy` in each target | `scripts/check-privacy.sh` | n/a | Proven |

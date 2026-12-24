@@ -48,7 +48,7 @@ Prove the assumptions the Simulator cannot show. M1 to M4 are being built before
 | 1 | Can Whisper use the Neural Engine in the background while the microphone is open? | 10 dictations of 10 seconds finish in the background, each within twice the foreground time | Test CPU only. If `base.en` on the CPU is slower than real time, redesign the warm session before M1. |
 | 2 | Can our team sign the Background Inference entitlement, and does the build still run on iOS 18 to 26? | A signed build installs and runs | Same as 1 |
 | 3 | How much memory does the first model load take? | Peak stays under 75% of the launch value of `os_proc_available_memory()` for at least one `small.en` variant | Default 4 GB phones to `base.en` |
-| 4 | Does the crash marker work? | After a forced kill during loading, the next launch offers a smaller model and does not repeat the load | Fix before M1; there is no fallback |
+| 4 | Does the crash marker work? | After a forced kill during loading, with the app on screen, the next launch offers a smaller model and does not repeat the load | Fix before M1; there is no fallback |
 | 5 | How can a UIKit keyboard open the app? | At least one public method opens it from Notes, Messages and Safari | Turn off `coldHandoffEnabled` |
 | 6 | How does the user get back? | The swipe works; record whether a back arrow appears | Record only |
 | 7 | Do keyboard haptics fire while the app records? | Every event in the haptics table is felt, with Full Access on | Rely on visual feedback |
@@ -186,17 +186,18 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [x] String catalogs for all three targets. English is the only language so far.
 - [x] Low storage, restart and iOS update handling.
 - [x] Privacy manifests, [privacy policy](PRIVACY.md) and [release checklist](RELEASE_CHECKLIST.md).
-- [x] Keyboard first: the keyboard opens with QWERTY and dictates on a listening sheet. The app has the pages Setup, Models and Customize, and no recorder of its own.
+- [x] Keyboard first: the keyboard opens with QWERTY and dictates on a listening sheet. The app has the pages Home, Models and Customize, and no recorder of its own.
 - [x] Hold to talk, the space bar as a trackpad, a swipe on delete for a word, and a full stop with two spaces.
 - [x] Colours, haptic strength and shorter sessions as choices in the app.
 - [x] One set of dark and orange colours for the app, the keyboard and the Live Activity.
-- [ ] Onboarding. The Setup page lists what is missing and how to solve it, but there is no first-run flow.
+- [x] Onboarding: a first launch page by page, with ticks that follow the state of the iPhone, and a home page that shows only what is missing.
 - [x] App icon.
 - [ ] TestFlight build and App Review submission.
 
 **Acceptance criteria**
 
 - [ ] VoiceOver users can complete onboarding, dictate, undo and stop a session.
+- [ ] On an iPhone with iOS 18, 26 and 27: Open Settings lands on the app's page, each switch gives its tick, and the flow goes on where it was after iOS ended the app.
 - [ ] After a restart, the first dictation works through the handoff.
 - [ ] After an iOS update, the model is prepared again in the foreground, not during a dictation.
 - [ ] With too little storage, the download stops with a clear message and leaves no partial model.
@@ -206,6 +207,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 **Shown so far, without an iPhone**
 
 - `ModelInstallerTests`: a first download that does not fit is refused before anything is written. A paused one needs space only for the rest, and keeps what it has.
+- `OnboardingUITests`: a new user comes from the first page to a home page with four ticks, with the real question for the microphone and the real switches in the Settings of the iOS 27.3 Simulator. Whoever refuses everything comes to the home page too. The download, the microphone and the speech are made up.
 - `ModelLoadGuardTests`: with another iOS version, the next load counts as a long one and first compares every file with its hash. A damaged file never reaches the engine. A restart alone changes nothing.
 - `StoreTests` and `HostRelaunchTests`: a new process repairs a damaged status, ends the old session, and deletes damaged results and text that was still being written.
 - `scripts/check-privacy.sh` and `scripts/update-strings.sh --check` run in `scripts/verify.sh`.

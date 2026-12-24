@@ -2,8 +2,8 @@
 
 Ezra is an offline dictation keyboard for iOS that runs Whisper on the phone. This document records the design, the evidence behind it and the decisions taken.
 
-- **Status:** M0 (scaffold) is done. M1 (Whisper in the app), M2 (keyboard and IPC), M3 (warm session) and most of M4 (release quality) are built and checked without an iPhone. Onboarding is not built. M0.5 (hardware validation) and all measurements on iPhones are still open.
-- **Last updated:** 23 December 2026.
+- **Status:** M0 (scaffold) is done. M1 (Whisper in the app), M2 (keyboard and IPC), M3 (warm session) and most of M4 (release quality) are built and checked without an iPhone. M0.5 (hardware validation) and all measurements on iPhones are still open.
+- **Last updated:** 24 December 2026.
 - **Related:** [UX](docs/UX_AND_QOL.md), [milestones](docs/MILESTONES.md), [feature map](docs/FEATURE_MAP.md).
 
 Statements marked **(unproven)** need a physical iPhone. Milestone M0.5 tests them before we build on them.
@@ -126,7 +126,8 @@ ezra/
 │   │   ├── EzraIPC                contract, file store, both sides' decisions, identity reader, feature flags
 │   │   ├── EzraFormatting         formatter, commands, glossary, insertion and undo planning, key layouts
 │   │   ├── EzraAudio              microphone, warm session and its limits, conversion, splitting at pauses
-│   │   └── EzraInference          SpeechEngine, LanguageModelEngine, models (catalogues, download, storage), load guard, fake engine
+│   │   ├── EzraInference          SpeechEngine, LanguageModelEngine, models (catalogues, download, storage), load guard, fake engine
+│   │   └── EzraSetup              pages of the first launch, what is still missing, the way through Settings
 │   ├── EzraWhisperKit/            depends on EzraKit and WhisperKit 1.2.0
 │   └── EzraLlama/                 depends on EzraKit and the llama.cpp framework b13368
 ├── scripts/
@@ -280,7 +281,7 @@ The host deletes results, so if iOS kills it first, the text stays until its nex
 
 ### 6.1 Warm session
 
-1. The host starts the microphone in the foreground and starts the Live Activity. A dictation does this, and so does Start session on the app's Setup page.
+1. The host starts the microphone in the foreground and starts the Live Activity. A dictation does this, and so does Start session on the app's Setup page, which Customize leads to.
 2. Audio flows all the time. A capture flag decides whether it is kept (`WarmSource`).
 3. The user taps the mic in the keyboard, and the host sets the flag.
 4. The host transcribes finished chunks at pauses while recording continues, so little work is left after stop.
@@ -312,7 +313,7 @@ The microphone stays on until transcription ends. If it stopped earlier, iOS cou
 
 ### 6.3 Setup
 
-Microphone permission, model download and check, first model load in the foreground, keyboard, Full Access, test dictation. See [onboarding](docs/UX_AND_QOL.md#onboarding).
+Speech model, microphone, keyboard with Full Access, first dictation. The model downloads and is prepared while the user does the rest. `EzraSetup` holds the order of the pages, what counts as done, and the way through Settings for each iOS version, so that all of it is tested without a phone. It changes nothing between the app and the keyboard: the app reads `keyboard-seen.json`, which the keyboard writes each time it opens. See [onboarding](docs/UX_AND_QOL.md#onboarding).
 
 ## 7. Models
 
@@ -352,7 +353,7 @@ The host prepares a model only in the foreground: after a download, and again af
 3. Load with `prewarm`, which prepares one part at a time to lower the peak.
 4. Delete the marker when the load succeeds or returns an error.
 
-If the marker is still there at launch, the last load ended the process. Ezra does not repeat it. It switches to a smaller model if one is installed, or offers to download one, and explains why. The user can also retry, because force-quitting the app during a load leaves the same marker.
+If the marker is still there at launch, the last load ended the process. Ezra does not repeat it. It switches to a smaller model if one is installed, or offers to download one, and explains why. The user can also retry, because any other crash during a load leaves the same marker. While the app is not on screen, the marker is set aside: iOS then ends the app for other reasons too, such as a change of Full Access in Settings.
 
 A warm session never triggers a first load.
 
