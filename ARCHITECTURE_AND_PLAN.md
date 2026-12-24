@@ -367,7 +367,7 @@ The tests are `CrashTests`, `CutOffDeliveryTests` for a recording that was cut o
 | Host dies while transcribing | No answer to a probe | The same sheet after 3.5 seconds, without the alarm: the user has stopped speaking |
 | The microphone gives nothing more, but the host lives, as with a muted headset | Answers to the probes, and no new loudness | The alarm and the sheet. "Get the text" is the tick. If sound comes back first, the listening sheet comes back too |
 | The host is too busy to answer, but records | New loudness, and an old `updatedAt` | Nothing. The dictation goes on |
-| `meter.bin` cannot be written or read, or its date is in the future | No loudness that proves anything | The probe and 3.5 seconds decide. No alarm in a dictation that goes on |
+| `meter.bin` is not there or cannot be read, or its date is in the future | No loudness that proves anything | The probe and 3.5 seconds decide. No alarm in a dictation that goes on. A loudness that cannot be written any more looks like a recording that has stopped, and "Get the text" then works as the check mark |
 | The clock is set forward in the middle of a recording | A loudness that looks old | At most one false alarm, until the next loudness about 0.1 seconds later |
 | The loudness was written, and the host dies before it says `recording` | `preparing`, and a fresh loudness | As with a host that dies before the first piece |
 | iOS pauses the host because the user went back early | No answer to a probe | The same. If the user opens Ezra again, it finishes from memory, and the text arrives, with `keepUntil` |
