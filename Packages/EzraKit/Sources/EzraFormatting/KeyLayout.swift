@@ -25,8 +25,22 @@ public enum Key: Hashable, Sendable {
 
 /// Which keys there are, and where. Sizes are in points.
 public struct KeyLayout: Sendable {
-    public struct Slot: Sendable {
+    /// Which key, and which of the two if it is there twice: with the keys in two halves, G, V and the space bar stand on
+    /// both sides. They do the same, but only the one under the finger may look pressed.
+    public struct Place: Hashable, Sendable {
         public let key: Key
+        /// The one on the right half.
+        public let isSecond: Bool
+
+        public init(_ key: Key, isSecond: Bool = false) {
+            self.key = key
+            self.isSecond = isSecond
+        }
+    }
+
+    public struct Slot: Sendable {
+        public let place: Place
+        public var key: Key { place.key }
         /// What is drawn.
         public let frame: CGRect
         /// What reacts to a touch. These cover the whole view, so there are no dead gaps between keys.
@@ -90,10 +104,30 @@ public struct KeyLayout: Sendable {
 
     public var keys: [Key] { rows.flatMap { $0.keys.map(\.key) } }
 
-    /// Places the keys in a view of this size. `margin` is on the left and the right, besides half a gap.
+    /// Where the letter above a pressed key is: over the middle of the key, but never beyond the left or right edge of
+    /// the keyboard, because iOS cuts off what is drawn there.
+    ///
+    /// - Parameter width: of the keyboard.
+    public static func popupFrame(above key: CGRect, size: CGSize, width: CGFloat) -> CGRect {
+        let sideMargin: CGFloat = 2
+        let x = min(max(key.midX - size.width / 2, sideMargin), width - size.width - sideMargin)
+        // It covers the top edge of the key, so that no line shows between the two.
+        return CGRect(origin: CGPoint(x: x, y: key.minY + 1 - size.height), size: size)
+    }
+
+    /// Places the keys in a view of this size, in the order in which they are read.
+    ///
+    /// - Parameters:
+    ///   - margin: on the left and the right, besides half a gap.
+    ///   - isSplit: in two halves, one for each thumb. Not where that would make the keys too narrow, and not for the
+    ///     row below the emoji.
     public func slots(
-        in size: CGSize, spacing: CGFloat = 6, lineSpacing: CGFloat = 10, margin: CGFloat = 0
+        in size: CGSize, spacing: CGFloat = 6, lineSpacing: CGFloat = 10, margin: CGFloat = 0,
+        isSplit: Bool = false
     ) -> [Slot] {
+        if isSplit, let halves = SplitKeys(self, in: size, margin: margin) {
+            return halves.slots(spacing: spacing, lineSpacing: lineSpacing)
+        }
         let unit = (size.width - 2 * margin) / Self.columns
         let height = size.height / CGFloat(rows.count)
         return rows.enumerated().flatMap { index, row in
@@ -121,7 +155,7 @@ public struct KeyLayout: Sendable {
                     if position > 0 { frame.origin.x += Self.edgeGap * unit }
                 }
                 return Slot(
-                    key: item.key, frame: frame,
+                    place: Place(item.key), frame: frame,
                     touchFrame: CGRect(x: left, y: y, width: right - left, height: height))
             }
         }
