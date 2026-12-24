@@ -381,7 +381,7 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 
 ## Keyboard memory rules
 
-The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not publish its limit; reports range from about 30 to 90 MB. These numbers are targets until M0.5 and M2 measure them.
+The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not publish its limit; reports range from about 30 to 90 MB. An iPhone 12 Pro Max allowed about 77 MB, and the keyboard used 19 MB while typing and 50 MB at most, after a scroll through every emoji ([Debug build](device-runs/2026-12-24-keyboard-memory.md)). A Release build is still to be measured.
 
 1. UIKit only. No SwiftUI, WebKit or Core ML in the extension. AVFAudio is there for the [keyboard test](#keyboard-test) alone, in one file. The keyboard links it even while the test is off, and what that costs has not been measured on an iPhone.
 2. Only the view in front exists. The key grid is released once the emoji or the listening sheet have replaced it, and drawn again when they leave.
@@ -391,7 +391,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 6. Audio, models, glossary, formatting and history stay in the app.
 7. No images where an SF Symbol works, and no custom fonts.
 8. The process is reused, so leaks add up. The memory test shows and hides the keyboard 50 times.
-9. Emoji are drawn in one size, at two pixels for each point, and only when they come on screen. The panel, its cells and their pictures go when it closes. But iOS keeps something of every emoji that a process has drawn, and offers no way to release it. On a Mac, all 1,923 emoji left about 16 MB that count against the limit, so about 8 KB each, and larger pictures that the system took back by itself. Drawing at three pixels took more than three times as long. So the cost grows with the number of different emoji that were on screen, and has an end. **What it is on an iPhone is unproven.** The [release checklist](RELEASE_CHECKLIST.md) says how to measure it.
+9. Emoji are drawn in one size, at two pixels for each point, and only when they come on screen. The panel, its cells and their pictures go when it closes. But iOS keeps something of every emoji that a process has drawn, and offers no way to release it. On a Mac, all 1,923 emoji left about 16 MB that count against the limit, so about 8 KB each, and larger pictures that the system took back by itself. Drawing at three pixels took more than three times as long. So the cost grows with the number of different emoji that were on screen, and has an end. On an iPhone 12 Pro Max it was about 29 MB, and a second scroll added nothing ([measured](device-runs/2026-12-24-keyboard-memory.md) in a Debug build). The [release checklist](RELEASE_CHECKLIST.md) says how to measure it in a Release build.
 
 | Feature | Cost in the keyboard |
 |---|---|
