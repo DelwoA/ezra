@@ -307,7 +307,7 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 - **Buttons** in the bar have no background until a finger lands on them. Messages and offers have one.
 - **The bar above a held key** is lighter than the keys, with the same bright line on its top edge. Everything behind it is at half strength.
 - **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too. The bar above a held key stays 20 points away from those edges, so that its shadow is not cut off.
-- **Two sets of colours:** what iOS draws follows the phone, or the app in front. When the keyboard is dark and iOS's grey is light, or the other way round, the grey cannot show through. The keyboard is then a card with round corners and its own grey.
+- **Light and dark:** the keyboard has no choice of its own. iOS draws its grey light or dark, as the app in front wants it, and the keyboard always has the same set of colours. A dark keyboard on iOS's light grey was a black slab in a light frame, which is how build 5 looked in Messages on a phone in light mode.
 
 ### Motion
 
@@ -328,7 +328,7 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 
 ## Colours
 
-`Design/Palette.swift` holds every colour once, and the app, the keyboard and the Live Activity compile it. The dark set was designed first: near-black pages, charcoal cards, and one warm orange accent. The app and the keyboard are dark unless the user chooses Light, or System to follow the phone. The Live Activity is always dark.
+`Design/Palette.swift` holds every colour once, and the app, the keyboard and the Live Activity compile it. The dark set was designed first: near-black pages, charcoal cards, and one warm orange accent. The app is dark unless the user chooses Light, or System to follow the phone. The keyboard has the colours of the app it is used in. The Live Activity is always dark.
 
 - The accent marks the one main action, the running microphone and what is chosen. Green means ready, amber needs attention, and red is only for errors, deleting and the Stop button of the Live Activity.
 - The accent is never decoration. [Look](#look) lists where the keyboard uses it.

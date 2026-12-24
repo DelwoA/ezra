@@ -10,9 +10,6 @@ enum EzraTheme {
     /// A field inside a card.
     static let well = Color(uiColor: UIColor(.init(dark: Palette.panel.dark, light: Palette.page.light)))
 
-    /// In the small pictures of the keyboard, as on the keyboard itself.
-    static let key = Color(uiColor: UIColor(.init(dark: Palette.raised.dark, light: Palette.card.light)))
-
     static let text = Color(Palette.text)
     static let secondary = Color(Palette.secondary)
     static let muted = Color(Palette.muted)
@@ -53,7 +50,7 @@ extension Color {
     fileprivate init(_ shade: Palette.Shade) { self.init(uiColor: UIColor(shade)) }
 }
 
-extension KeyboardOptions.Appearance {
+extension AppSettings.Appearance {
     /// Nil follows the phone.
     var colorScheme: ColorScheme? {
         switch self {
