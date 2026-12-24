@@ -68,6 +68,10 @@ struct RootView: View {
         .onChange(of: services.languageModelTester?.obstacle) {
             services.languageModelTester?.makeWayForDictation()
         }
+        .onChange(of: services.onboarding.flow?.page == nil) { _, isThrough in
+            // Started from Customize, it still ends on the home page, which has the button for what is missing.
+            if !isThrough { page = .home }
+        }
         .onChange(of: services.library.hasUsableModel) { services.publishStatus() }
         .onChange(of: services.settings.keyboardOptions) { services.publishStatus() }
         .onChange(of: services.settings.sessionTimeout) { _, timeout in
@@ -93,8 +97,10 @@ struct RootView: View {
     }
 
     /// A shortcut from the keyboard, or the way out of the handoff. During the introduction there are no tabs, but it
-    /// has a page for the model. It ends on the home page, so the tab stays as it is.
+    /// has a page for the model. It ends on the home page, so the tab stays as it is. Whoever only looks at the
+    /// introduction again gets the page they asked for.
     private func show(_ linked: AppPage) {
+        services.onboarding.endSecondLook()
         guard services.onboarding.flow?.page == nil else {
             if linked == .models { services.onboarding.open(.model) }
             return

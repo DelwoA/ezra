@@ -203,9 +203,9 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     // MARK: The clipboard
 
     /// A copy has just joined the history by itself. The symbol of the clipboard is filled for a second, or as soon as
-    /// the bar is back.
-    func showJoin() {
-        guard !isHidden else {
+    /// the bar is back. While something covers the bar, it is transparent at first and hidden only later.
+    func showJoin(isCovered: Bool) {
+        guard !isHidden, !isCovered else {
             owesJoinSign = true
             return
         }
@@ -221,7 +221,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     }
 
     override var isHidden: Bool {
-        didSet { if !isHidden, owesJoinSign { showJoin() } }
+        didSet { if !isHidden, owesJoinSign { showJoin(isCovered: false) } }
     }
 
     private func setClipboard(_ symbol: String) {

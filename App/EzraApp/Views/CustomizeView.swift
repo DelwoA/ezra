@@ -109,6 +109,8 @@ struct CustomizeView: View {
                 .themedRows()
 
                 Section("About") {
+                    Button("Show the introduction") { services.onboarding.startAgain() }
+                        .accessibilityIdentifier("introduction")
                     DisclosureGroup("Spoken commands") {
                         LabeledContent("\"new line\"", value: String(localized: "Line break"))
                         LabeledContent("\"new paragraph\"", value: String(localized: "Empty line"))
