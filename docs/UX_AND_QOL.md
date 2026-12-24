@@ -72,7 +72,7 @@ The Row is one straight bar of items above the held key. `HoldMenu` in `EzraForm
 - **Letters:** a, c, e, i, l, n, o, s, u, y and z have accents. The plain letter is above the finger and highlighted from the start, so holding a letter and letting go types it once. The accents keep one order, and near the left and right edge the plain letter moves instead. Capitals follow shift, which then ends as after any letter. ß stays ß, because its capital would be two letters. Any other letter is typed when the finger lifts, however long that takes.
 - **123:** full stop, comma, question mark, exclamation mark, @, hyphen and apostrophe. Nothing is highlighted until the finger moves by 9 points. Sliding to a symbol and letting go types it, and the letters stay. Letting go without a slide leaves the bar open: a tap on a symbol types it, and a tap beside the bar closes it. A short tap on 123 still shows the numbers.
 - **Fast typing:** if a letter is held so long that its bar opens, the next finger on the keys first types what is highlighted, and then its own key.
-- If iOS takes the touch away, or the keyboard goes, the bar closes and types nothing. If the phone turns, the bar closes too, and the finger types what it had highlighted when it lifts.
+- If iOS takes the touch away, or the keyboard goes, the bar closes and types nothing. If the phone turns, the bar closes too, and the finger goes on as on any key: it types one character when it lifts.
 - On the layers with numbers and symbols, no key opens a bar. The microphone has a [hold of its own](#recording), also without one.
 
 ### Listening sheet

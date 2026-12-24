@@ -424,7 +424,9 @@ final class KeyGridView: UIView {
         holdTimer = timer
     }
 
-    private func stopWaiting() {
+    /// A key that is still down then opens no Row and no trackpad. The controller calls this when a dictation starts:
+    /// the keys stay for a moment while the listening sheet comes up, and a Row must not open in front of it.
+    func stopWaiting() {
         holdTimer?.invalidate()
         holdTimer = nil
     }
@@ -481,7 +483,8 @@ final class KeyGridView: UIView {
     }
 
     /// The keys change or move, for example because the phone turns. A finger in the Row then goes on as a finger on
-    /// a key, and types what it had chosen when it lifts. Returns true if there is one.
+    /// a key: it types one character when it lifts, which is what it had chosen only if it has not moved to another
+    /// key since. Returns true if there is one.
     private func closeRow() -> Bool {
         // It may also stand open without a finger.
         defer { holdRow.close() }

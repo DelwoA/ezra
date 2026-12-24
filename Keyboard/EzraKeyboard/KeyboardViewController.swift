@@ -522,6 +522,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func openSheet() {
         closeTest()
+        grid?.stopWaiting()
         holdRow.close()
         let sheet = ListeningSheetView(
             globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText) : nil)

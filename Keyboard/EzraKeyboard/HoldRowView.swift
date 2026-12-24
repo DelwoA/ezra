@@ -178,7 +178,8 @@ final class HoldRowView: UIView {
         showChosen()
         // Someone who holds with VoiceOver on cannot see where the finger is.
         guard isOnItem, let chosen = menu?.chosen else { return }
-        UIAccessibility.post(notification: .announcement, argument: labels[chosen].text)
+        let spoken = NSAttributedString.spokenCharacter(labels[chosen].text ?? "")
+        UIAccessibility.post(notification: .announcement, argument: spoken)
     }
 
     private func release() {
