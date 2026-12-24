@@ -44,7 +44,7 @@ import Testing
     }
 
     /// Catches steps in the wrong order, and a setting that changes nothing for one of the keys.
-    @Test(arguments: keys)
+    @Test(arguments: keys + [.menuOpened, .menuChosen, .menuCancelled])
     func theStepsGetStronger(event: Event) throws {
         let subtle = try intensity(event, .subtle)
         let standard = try intensity(event, .standard)
@@ -80,6 +80,16 @@ import Testing
         }
     }
 
+    /// Catches a step of a held key that feels like another one, or like the key that was just pressed.
+    @Test(arguments: KeyboardOptions.HapticStrength.allCases)
+    func theStepsOfAHeldKeyFeelDifferent(strength: KeyboardOptions.HapticStrength) {
+        let feedback = KeyboardFeedback(strength: strength)
+        let events: [Event] = [
+            .letter, .functionKey, .menuOpened, .menuItem, .menuChosen, .menuCancelled,
+        ]
+        #expect(Set(events.map { feedback.haptic(for: $0)?.generator }).count == events.count)
+    }
+
     /// Catches a generator that is still asleep when its moment comes, so that the feedback is late. The one for
     /// Undo was never woken.
     @Test(
@@ -89,7 +99,10 @@ import Testing
             (.deleteRepeat, .deleteRepeat), (.functionKey, .threshold), (.threshold, .cursorStep),
             (.cursorStep, .cursorStep), (.recordingStart, .threshold), (.recordingStart, .cancel),
             (.recordingStart, .failed), (.threshold, .recordingDone), (.recordingDone, .inserted),
-            (.inserted, .undo), (.undo, .failed),
+            (.inserted, .undo), (.undo, .failed), (.letter, .menuOpened), (.functionKey, .menuOpened),
+            (.menuOpened, .menuItem), (.menuOpened, .menuChosen), (.menuItem, .menuItem),
+            (.menuItem, .menuChosen), (.menuItem, .menuCancelled), (.menuChosen, .letter),
+            (.functionKey, .menuItem),
         ] as [(Event?, Event)])
     func whatComesNextIsAwake(event: Event?, next: Event) throws {
         let feedback = KeyboardFeedback()

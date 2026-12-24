@@ -102,7 +102,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(LIVE_ACTIVITY_BUNDLE_ID)
         INFOPLIST_FILE: Widgets/EzraLiveActivity/Info.plist
 
-  # Drives the keyboard and the app in the Simulator. Run it with scripts/ui-tests.sh.
+  # Drives the keyboard and the app in the Simulator. The ui-tests workflow runs it on GitHub with scripts/ui-tests.sh.
   EzraUITests:
     type: bundle.ui-testing
     platform: iOS

@@ -86,7 +86,7 @@ enum KeyboardStatus: Equatable {
             Message(title: String(localized: "Allow the microphone in \(appName)"), page: .setup)
         case .needsModel:
             Message(
-                title: String(localized: "Get a model in \(appName)"),
+                title: String(localized: "Model not ready, open \(appName)"),
                 advice: String(localized: "Download a speech model there, or wait until it is ready."),
                 page: .models)
         case .ready, nil:
@@ -102,7 +102,7 @@ enum KeyboardStatus: Equatable {
                 advice: String(localized: "Open Settings and allow it for \(appName)."), tone: .error)
         case .modelMissing:
             Message(
-                title: String(localized: "Get a model in \(appName)"),
+                title: String(localized: "Model not ready, open \(appName)"),
                 advice: String(localized: "Download a speech model there, or wait until it is ready."),
                 page: .models)
         case .interrupted:

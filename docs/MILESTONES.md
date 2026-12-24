@@ -131,7 +131,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - The SDK declares `documentIdentifier` as never nil, but it was nil for a moment while text changed, and that crashed the keyboard. The keyboard now treats it as an unknown field.
 - `HandoffFlagTests` covers the flag. A build with the flag off was not tried by hand.
 - On an iPhone 18 Pro Simulator, where iOS draws its own globe under the keyboard, Ezra shows no second one. No UI test covers this: `scripts/ui-tests.sh` uses a phone with a home button.
-- The UI tests do not run in CI yet.
+- The UI tests do not run on every pull request. The `ui-tests` workflow runs them on GitHub when it is started for a branch.
 
 **Device checklist (iPhone 12)**
 
@@ -188,6 +188,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [x] Privacy manifests, [privacy policy](PRIVACY.md) and [release checklist](RELEASE_CHECKLIST.md).
 - [x] Keyboard first: the keyboard opens with QWERTY and dictates on a listening sheet. The app has the pages Home, Models and Customize, and no recorder of its own.
 - [x] Hold to talk, the space bar as a trackpad, a swipe on delete for a word, and a full stop with two spaces.
+- [x] [Holding a key](UX_AND_QOL.md#holding-a-key): accents on letters and symbols on 123, in one bar above the finger.
 - [x] Colours, haptic strength and shorter sessions as choices in the app.
 - [x] One set of dark and orange colours for the app, the keyboard and the Live Activity.
 - [x] A [look](UX_AND_QOL.md#look) for the keyboard that goes with iOS's own: one surface without a step to the grey around it, lit keys, a quiet bar, the buttons of the listening sheet near the thumbs, and movements that follow Reduce Motion.
@@ -200,7 +201,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [ ] VoiceOver users can complete onboarding, dictate, undo and stop a session.
 - [ ] On an iPhone with iOS 18, 26 and 27: Open Settings lands on the app's page, each switch gives its tick, and the flow goes on where it was after iOS ended the app.
 - [ ] After a restart, the first dictation works through the handoff.
-- [ ] After an iOS update, the model is prepared again in the foreground, not during a dictation.
+- [ ] After an update of iOS or of the app, the model is prepared again in the foreground, not during a dictation.
 - [ ] With too little storage, the download stops with a clear message and leaves no partial model.
 - [ ] Every v1 row in the feature map has automated or device proof.
 - [ ] TestFlight testers have used it on iOS 18, 26 and 27.
@@ -220,6 +221,10 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - On a width of 320 points, tried once with the keyboard made narrower by hand, every button measured at least 44 by 44 points, also with the keyboard test in the shortcuts, and nothing overlapped.
 - `leaks` found the same blocks in the keyboard (about 40, under 2 KB) before and after the listening sheet was opened and closed 12 times under a UI test, so the sheet leaks nothing. In an earlier run with allocation stacks on, every block but one of 32 bytes came from iOS: the Objective-C runtime loading Apple's accessibility code, and a closed UIKit session.
 - The new look costs the keyboard no memory in steady use: the same UI test measured 30 MB with the keys, 31 MB after 12 listening sheets and 28 MB with the sheet open, before and after the change. The peak was 35 MB instead of 34. This was one run each, in the Simulator in a Debug build. The Simulator counts memory differently from a phone, so the device check stays open.
+- `HoldRowTests` and `HoldMenuTests` check the bar above a held key on screens of 320 to 440 points, and on two sizes of a phone on its side. It stays inside the keyboard and above its key. Wherever on the key the finger lands, letting go without a slide types the plain letter. `HoldRowUITests` types with it in the real keyboard.
+- Two fingers at once, a phone that turns and an app that is left under a held key were tried once on an iPhone SE and an iPhone 17e Simulator, with tests that are not kept because they need private API. No letter was lost or typed twice.
+- The bar was looked at on an iPhone 17e Simulator with iOS 27.3, in light and dark mode, upright and on its side, over e, n, u, 123 and the keys at both edges. Nobody has looked at it on a screen of 320 points, at the largest text size, or used it with VoiceOver. The VoiceOver actions of the letters, 123 and Shift were read and run by a test, not by ear.
+- After the bar had opened and closed 3 times and then 20 more, `leaks` found the same 43 blocks (1,376 bytes) in the keyboard, the peak stayed at 37 MB, and no label of a closed bar was left. The keyboard used 27 MB before and 29 MB after the 20. This was one run in the Simulator in a Debug build.
 - Reading the settings and glossary again after an unlock has no automated test, because that code is in the app target.
 
 **Device checklist:** Part 1 of the [release checklist](RELEASE_CHECKLIST.md).

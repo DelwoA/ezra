@@ -71,22 +71,61 @@ import Testing
         #expect(abs(shift.frame.height - 45) < 0.01)
     }
 
-    /// Without a globe key, the space bar is in the middle. With one, both keys beside it are wide enough for a
-    /// finger on the narrowest phone, and Return does not move.
+    /// Catches a layer without the way to the emoji, or with it in another place than beside 123.
     @Test(arguments: layers)
-    func theBottomRowIsBalanced(layer: KeyLayer) throws {
-        let size = CGSize(width: 320, height: 216)
-        let plain = KeyLayout.qwerty(layer, showsGlobe: false).slots(in: size)
-        let space = try #require(plain.first { $0.key == .space })
-        #expect(abs(space.frame.midX - 160) < 0.01)
-
-        let withGlobe = KeyLayout.qwerty(layer, showsGlobe: true).slots(in: size)
-        let globe = try #require(withGlobe.firstIndex { $0.key == .globe })
-        for slot in withGlobe[globe...].prefix(2) {
-            #expect(slot.touchFrame.width >= 44, "\(slot.key)")
-            #expect(slot.touchFrame.height >= 44, "\(slot.key)")
+    func theEmojiKeyIsBeside123(layer: KeyLayer) throws {
+        for showsGlobe in [true, false] {
+            let bottom = KeyLayout.qwerty(layer, showsGlobe: showsGlobe).keys.suffix(showsGlobe ? 5 : 4)
+            let other = Key.layer(layer == .letters ? .numbers : .letters)
+            #expect(Array(bottom) == (showsGlobe ? [.globe] : []) + [other, .layer(.emoji), .space, .enter])
         }
-        #expect(withGlobe.last?.frame == plain.last?.frame)
+    }
+
+    /// Catches a change to the widths that were chosen in the design, on the screen it was drawn for.
+    @Test func theBottomRowIsAsWideAsTheDesignHasIt() {
+        let size = CGSize(width: 390, height: 216)
+        let bottom = KeyLayout.qwerty(.letters, showsGlobe: false).slots(in: size, lineSpacing: 12).suffix(4)
+        for (slot, (x, width)) in zip(
+            bottom, [(3, 44), (53, 44), (103, 190), (299, 88)] as [(CGFloat, CGFloat)])
+        {
+            #expect(abs(slot.frame.minX - x) < 0.5, "\(slot.key)")
+            #expect(abs(slot.frame.width - width) < 0.5, "\(slot.key)")
+        }
+    }
+
+    /// Catches a key that is too narrow for a finger once three stand beside the space bar, a space bar that is no
+    /// longer the widest, and a Return that moves when the globe appears.
+    @Test(arguments: [320, 375, 390, 428, 440, 568, 667, 956] as [CGFloat])
+    func theBottomRowFitsFingers(width: CGFloat) throws {
+        for layer in Self.layers {
+            let rows = [true, false].map {
+                KeyLayout.qwerty(layer, showsGlobe: $0).slots(in: CGSize(width: width, height: 216)).suffix(
+                    $0 ? 5 : 4)
+            }
+            for row in rows {
+                let space = try #require(row.first { $0.key == .space })
+                for slot in row {
+                    #expect(slot.touchFrame.width >= 43.99, "\(slot.key)")
+                    #expect(slot.key == .space || slot.frame.width < space.frame.width, "\(slot.key)")
+                }
+            }
+            let (withGlobe, plain) = (try #require(rows[0].last), try #require(rows[1].last))
+            #expect(abs(withGlobe.frame.minX - plain.frame.minX) < 0.01)
+            #expect(abs(withGlobe.frame.width - plain.frame.width) < 0.01)
+        }
+    }
+
+    /// Catches a row below the emoji without a way back, and groups that have too little room between its keys.
+    @Test(arguments: [320, 375, 390, 428, 956] as [CGFloat])
+    func theRowBelowTheEmojiHasRoomForTheGroups(width: CGFloat) throws {
+        let layout = KeyLayout.qwerty(.emoji, showsGlobe: true)
+        #expect(layout.keys == [.layer(.letters), .delete])
+        let slots = layout.slots(in: CGSize(width: width, height: 54), lineSpacing: 12)
+        #expect(slots.allSatisfy { $0.touchFrame.width >= 44 && $0.touchFrame.height == 54 })
+        #expect(slots[0].touchFrame.minX == 0 && slots[1].touchFrame.maxX == width)
+        // Nine symbols. A finger that slides along them is not bound to one.
+        #expect(slots[1].touchFrame.minX - slots[0].touchFrame.maxX >= 9 * 24)
+        #expect(layout.keys.allSatisfy { layout.menu(for: $0) == nil })
     }
 
     @Test(arguments: sizes)

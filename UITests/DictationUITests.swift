@@ -263,6 +263,22 @@ final class DictationUITests: KeyboardTestCase {
         setSwitch("keyboard-test", isOn: false)
     }
 
+    /// The app is in front already, so its link leads nowhere. Catches a message that waits for a return that never
+    /// comes.
+    func testAMessageLeavesByItselfInTheAppToo() {
+        // Without the made-up engine, and this Simulator has no model.
+        app.launchArguments = ["-onboardingPage", "finished"]
+        app.launch()
+        let field = app.descendants(matching: .any)["sample"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        showKeyboard(in: app)
+        app.buttons["mic-button"].tap()
+        let notice = app.buttons["notice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 20), "it stays")
+    }
+
     /// The app is not running at all.
     func testAColdStartFromTheKeyboard() {
         // Once with `--demo`, so that the introduction is over.
@@ -280,7 +296,7 @@ final class DictationUITests: KeyboardTestCase {
         settings.activate()
         let notice = settings.buttons["notice"]
         XCTAssertTrue(notice.waitForExistence(timeout: 10))
-        XCTAssertTrue(notice.label.hasPrefix("Get a model in"), notice.label)
+        XCTAssertTrue(notice.label.hasPrefix("Model not ready"), notice.label)
         screenshot("no-model")
         XCTAssertFalse(settings.buttons["insert-last"].exists)
         // The message leads to the page that solves it.
@@ -298,7 +314,8 @@ final class DictationUITests: KeyboardTestCase {
         let done = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label == %@", text), object: title)
         XCTAssertEqual(
-            XCTWaiter().wait(for: [done], timeout: 10), .completed,
+            // The app comes to the front and starts to record. That took more than 10 seconds on a machine of GitHub.
+            XCTWaiter().wait(for: [done], timeout: 30), .completed,
             "title is \"\(title.exists ? title.label : "nothing")\", expected \"\(text)\"", file: file,
             line: line)
     }
@@ -309,7 +326,7 @@ final class DictationUITests: KeyboardTestCase {
         app.launch()
         app.tabBars.buttons["Customize"].tap()
         let toggle = app.switches[identifier].firstMatch
-        for _ in 0..<4 where !(toggle.waitForExistence(timeout: 2) && toggle.isHittable) { app.swipeUp() }
+        scroll(to: toggle)
         XCTAssertTrue(toggle.exists)
         let value = isOn ? "1" : "0"
         if toggle.value as? String != value { flip(toggle) }

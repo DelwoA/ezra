@@ -27,7 +27,7 @@ final class OnboardingUITests: KeyboardTestCase {
 
         // The button leads to the page of the app in Settings, and the taps are the ones that the picture shows.
         main.tap()
-        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 40), "Settings did not open")
         turnOnKeyboardOnAppPage()
         // iOS ends the app when Full Access changes, so the user comes back to a new start.
         app.launchArguments = []
@@ -79,7 +79,7 @@ final class OnboardingUITests: KeyboardTestCase {
 
         waitForPage("Switch on the keyboard")
         main.tap()
-        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 40), "Settings did not open")
         app.activate()
         waitForPage("Not switched on yet")
         side.tap()

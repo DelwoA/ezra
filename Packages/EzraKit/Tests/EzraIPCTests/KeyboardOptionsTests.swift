@@ -41,7 +41,102 @@ import Testing
         #expect(world.client.state != .needsSetup(nil), "the status was read")
         #expect(world.client.hapticStrength == .standard)
         #expect(!world.client.showsKeyboardTest)
+        #expect(world.client.clipboard == nil, "the app has not said anything, which is not the same as off")
     }
+
+    // MARK: The clipboard history
+
+    @Test func theChoiceForTheClipboardReachesTheKeyboard() {
+        world.launchHost()
+        world.showKeyboard()
+        #expect(world.client.clipboard == nil)
+        #expect(world.changeClipboard(isOn: true))
+        world.refresh()
+        #expect(world.client.clipboard?.isOn == true)
+        #expect(world.client.clipboard == world.options.clipboard)
+        // Clear all: still on, and another generation.
+        let first = world.client.clipboard
+        #expect(world.changeClipboard(isOn: true))
+        world.killHost()
+        world.restartKeyboard()
+        #expect(world.client.clipboard?.isOn == true)
+        #expect(world.client.clipboard != first, "the app's last word counts after a crash")
+    }
+
+    /// iOS answers as if nothing had been saved when the app starts before the first unlock. Catches a start that
+    /// switches the history off, for the running app and for one that has just been launched.
+    @Test func anAppThatCannotReadItsSettingsTakesNothingBack() {
+        world.launchHost()
+        world.changeClipboard(isOn: true)
+        let chosen = world.options.clipboard
+        world.options = KeyboardOptions()
+        world.host?.publish(setup: .ready, options: world.options, now: world.now)
+        world.refresh()
+        #expect(world.client.clipboard == chosen)
+        world.killHost()
+        world.launchHost()
+        world.refresh()
+        #expect(world.client.clipboard == chosen)
+        // A real choice still wins.
+        world.options.clipboard = chosen
+        world.changeClipboard(isOn: false)
+        world.refresh()
+        #expect(world.client.clipboard?.isOn == false)
+    }
+
+    /// `status.json` as the keyboard of TestFlight build 5 knows it.
+    private struct EarlierStatus: Decodable {
+        let v: Int
+        let hostLaunchId: UUID
+        let updatedAt: Date
+        let requestId: UUID?
+        let ackedSeq: Int?
+        let phase: StatusRecord.Phase
+        let recordingStartedAt: Date?
+        let setup: StatusRecord.Setup
+        let canRecord: Bool?
+        let sessionExpiresAt: Date?
+        let hapticsEnabled: Bool
+        let hapticStrength: KeyboardOptions.HapticStrength?
+        let appearance: String?
+        let showsKeyboardTest: Bool?
+        let error: StatusRecord.Failure?
+    }
+
+    /// iOS can keep the old keyboard running after an update. Catches a new field that ends its dictation.
+    @Test func aKeyboardFromBeforeTheClipboardReadsTheStatus() throws {
+        world.launchHost()
+        world.changeClipboard(isOn: true)
+        world.showKeyboard()
+        world.startRecording()
+        let data = try Data(contentsOf: world.directory.appending(path: "ipc/status.json"))
+        #expect(String(decoding: data, as: UTF8.self).contains("clipboard"))
+        let status = try JSONDecoder().decode(EarlierStatus.self, from: data)
+        #expect(status.v == 1, "another version would drop a dictation that still waits")
+        #expect(IPCVersion.current == 1)
+        #expect(status.phase == .recording)
+        #expect(status.requestId == world.requestId)
+    }
+
+    /// The format of the choice. Catches a change that makes the keyboard lose the whole status after an update.
+    @Test func theChoiceIsReadFromAFile() throws {
+        world.launchHost()
+        world.changeClipboard(isOn: true)
+        let file = world.directory.appending(path: "ipc/status.json")
+        var status = try #require(
+            try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        status["clipboard"] = [
+            "isOn": false, "somethingLater": "list",
+            "generation": ["milliseconds": 1_778_307_100_000, "id": "0F8FAD5B-D9CB-469F-A165-70867728950E"],
+        ]
+        try JSONSerialization.data(withJSONObject: status).write(to: file)
+        world.refresh()
+        let choice = try #require(world.client.clipboard)
+        #expect(!choice.isOn)
+        #expect(choice.generation.name == "1778307100000-0F8FAD5B-D9CB-469F-A165-70867728950E")
+    }
+
+    // MARK: The keyboard test
 
     /// Catches a test that everyone sees, and one that stays after the switch is off again. The signal is lost
     /// here, so the keyboard finds out when it next comes on screen.

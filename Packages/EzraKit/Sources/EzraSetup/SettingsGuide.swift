@@ -9,6 +9,8 @@ public struct SettingsGuide: Equatable, Sendable {
         case keyboard
         case fullAccess
         case microphone
+        /// iOS stops asking before the keyboard reads something that was copied in another app.
+        case paste
     }
 
     public struct Tap: Equatable, Sendable {
@@ -19,6 +21,8 @@ public struct SettingsGuide: Equatable, Sendable {
             case fullAccessSwitch
             case allowButton
             case microphoneSwitch
+            /// iOS shows it only after it has asked once.
+            case pasteRow
             /// Back to the app.
             case back
         }
@@ -76,6 +80,16 @@ public struct SettingsGuide: Equatable, Sendable {
             ]
             inShort = String(
                 localized: "In Settings: Apps, \(app), then switch on Microphone.", bundle: .main)
+        case .paste:
+            taps = [
+                Tap(
+                    target: .pasteRow,
+                    words: String(localized: "Tap Paste from Other Apps", bundle: .main)),
+                Tap(target: .allowButton, words: String(localized: "Tap Allow", bundle: .main)),
+            ]
+            inShort = String(
+                localized: "In Settings: Apps, \(app), Paste from Other Apps, then tap Allow.",
+                bundle: .main)
         }
         return SettingsGuide(
             taps: taps + [Tap(target: .back, words: String(localized: "Come back to \(app)", bundle: .main))],

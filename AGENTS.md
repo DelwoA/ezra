@@ -13,6 +13,7 @@ Trust is built in four layers. Fix a problem in the lowest layer that can hold i
 
 - Generate the project: `xcodegen generate`. Never edit or commit `.xcodeproj`.
 - Before handing work back: `scripts/verify.sh`.
+- UI tests: `gh workflow run ui-tests.yml --ref <branch>` runs them on GitHub. Do not run `scripts/ui-tests.sh` on a Mac that is in use: its Simulator has overloaded one.
 
 ## Rules
 
