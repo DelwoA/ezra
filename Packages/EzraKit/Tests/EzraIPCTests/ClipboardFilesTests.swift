@@ -229,6 +229,19 @@ import Testing
         #expect(generations.isEmpty)
     }
 
+    /// The app and a keyboard erase the same folder at the same moment. Catches an app that says it could not
+    /// finish, although nothing is left.
+    @Test(arguments: [ClipboardDisk.Change.move, .delete])
+    func anotherProcessThatErasesFasterIsNoFailure(change: ClipboardDisk.Change) throws {
+        try put(name(age: 5).fileName, in: ClipboardStamp(now - day))
+        let other = eraser
+        let off = off
+        let disk = TestDisk()
+        disk.before(change) { try? other.erase(retiredBy: off) }
+        try ClipboardEraser(directory: directory, disk: disk.disk).erase(retiredBy: off)
+        #expect(generations.isEmpty)
+    }
+
     /// Catches "erased" on the screen while something is left, and one failure that keeps all the rest.
     @Test func aFailureIsReportedAndDoesNotKeepTheOthers() throws {
         let stuck = ClipboardStamp(now - day)

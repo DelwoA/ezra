@@ -295,6 +295,14 @@ private typealias Occasion = ClipboardClient.Occasion
         world.emptyClipboard()
         await world.look(.appeared)
         #expect(await world.cards() == ["three", "one"])
+
+        // The same without a look in between. The count is two further, so what left was not the last kept copy.
+        world.copy("four")
+        await world.look(.opened)
+        world.copy("not seen")
+        world.emptyClipboard()
+        await world.look(.appeared)
+        #expect(await world.cards() == ["four", "three", "one"])
     }
 
     /// The limit of that rule, which is why no text for the user mentions it: captured at one count, emptied
@@ -417,6 +425,25 @@ private typealias Occasion = ClipboardClient.Occasion
         #expect(await world.cards() == ["one"])
         await world.look(.opened)
         #expect(await world.cards() == ["two", "one"])
+    }
+
+    /// iOS had paused a keyboard before it made the folder of its first generation, so the app found nothing to erase
+    /// when the user switched the history off. Catches what the keyboard then keeps, if it outlives the next status.
+    @Test func aGenerationThatBeginsTooLateEndsWithTheNextStatus() async throws {
+        let world = ClipboardWorld()
+        world.processes.changeClipboard(isOn: true)
+        let old = world.published
+        world.processes.changeClipboard(isOn: false)
+        try world.eraseInTheApp()
+        await world.keyboard.follow(old)
+        world.copy("one")
+        await world.look(.opened)
+        #expect(world.textsOnDisk == ["one"], "the keyboard cannot know yet")
+
+        await world.followApp()
+        #expect(world.files.isEmpty)
+        #expect(await world.keyboard.content(now: world.now) == .off)
+        #expect(await !world.look(.opened))
     }
 
     // MARK: Crashes, a full disk, and files that are damaged or missing

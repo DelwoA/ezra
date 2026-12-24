@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import EzraIPC
@@ -212,7 +213,7 @@ import Testing
         #expect(try texts == ["one", "two"])
     }
 
-    /// Catches a copy that is gone although the new one could not be saved, and half a text that stays on the disk.
+    /// Catches a copy that is gone although the new one could not be saved.
     @Test func aFullDiskLosesNothing() throws {
         try save("one")
         let disk = TestDisk()
@@ -223,6 +224,30 @@ import Testing
         #expect(try files.count == 1)
         try full.deleteAll(in: generation)
         #expect(try files.isEmpty, "erasing needs no space")
+    }
+
+    /// The text is written, and then its rename fails. Catches private text in a hidden file that stays until a
+    /// sweep takes it, 10 minutes later.
+    @Test func aSaveThatFailsHalfwayLeavesNoText() throws {
+        try save("one")
+        let name = ClipboardName(time: now)
+        let hidden = recent.appending(path: name.unfinishedFileName)
+        // A file cannot take the place of a folder.
+        let inTheWay = recent.appending(path: name.fileName)
+        let wasWritten = Mutex(false)
+        let disk = TestDisk()
+        disk.before(.move) {
+            wasWritten.withLock { $0 = FileManager.default.fileExists(atPath: hidden.path) }
+            try? FileManager.default.createDirectory(at: inTheWay, withIntermediateDirectories: false)
+        }
+        #expect(throws: (any Error).self) {
+            try ClipboardStore(directory: directory, disk: disk.disk)
+                .save("two", as: name, in: generation, now: now)
+        }
+        #expect(wasWritten.withLock { $0 })
+        #expect(!FileManager.default.fileExists(atPath: hidden.path))
+        try FileManager.default.removeItem(at: inTheWay)
+        #expect(try texts == ["one"])
     }
 
     /// Catches copies that outlive everything in a backup. A crash can come between the folder and its mark.
