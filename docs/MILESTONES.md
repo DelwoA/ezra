@@ -190,6 +190,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [x] Hold to talk, the space bar as a trackpad, a swipe on delete for a word, and a full stop with two spaces.
 - [x] Colours, haptic strength and shorter sessions as choices in the app.
 - [x] One set of dark and orange colours for the app, the keyboard and the Live Activity.
+- [x] A [look](UX_AND_QOL.md#look) for the keyboard that goes with iOS's own: one surface without a step to the grey around it, lit keys, a quiet bar, the buttons of the listening sheet near the thumbs, and movements that follow Reduce Motion.
 - [x] Onboarding: a first launch page by page, with ticks that follow the state of the iPhone, and a home page that shows only what is missing.
 - [x] App icon.
 - [ ] TestFlight build and App Review submission.
@@ -211,11 +212,14 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - `ModelLoadGuardTests`: with another iOS version, the next load counts as a long one and first compares every file with its hash. A damaged file never reaches the engine. A restart alone changes nothing. A load that runs or starts while the app is off screen is not blamed if the app ends there.
 - `StoreTests` and `HostRelaunchTests`: a new process repairs a damaged status, ends the old session, and deletes damaged results and text that was still being written.
 - `scripts/check-privacy.sh` and `scripts/update-strings.sh --check` run in `scripts/verify.sh`.
-- In the iOS 27.2 Simulator the app opened, and its first screen could be read at the largest text size. Nobody has checked the other screens or the keyboard at that size, or used VoiceOver or Reduce Motion with it.
+- In the iOS 27.2 Simulator the app opened, and its first screen could be read at the largest text size. The keyboard was looked at in that size with iOS 27.3, upright and on its side: the symbols on shift and delete were larger than their keys, and now are not. Nobody has checked the other screens at that size, or used VoiceOver or Reduce Motion.
 - In the last full run of `scripts/ui-tests.sh`, on a new iPhone SE Simulator with iOS 27.2, all 18 UI tests passed, among them the one that measures the shortcuts button and the one for the keyboard test switch. The test for the pad in landscape also passed on an iPhone 18 Pro Simulator, which has less room.
-- The three pages, the keyboard, a pressed key and the listening sheet were looked at in light and dark mode on an iPhone 18 Pro Simulator, and the keyboard and the sheet also in landscape in dark mode. The large forms of the Live Activity have not been seen.
-- `leaks` found the same blocks in the keyboard (about 70, under 4 KB) before and after the listening sheet was opened and closed 12 times under a UI test, so the sheet leaks nothing. With allocation stacks on, every block but one of 32 bytes came from iOS: the Objective-C runtime loading Apple's accessibility code, and a closed UIKit session.
-- The keyboard used about 29 MB, and 31 MB at peak, in the Simulator in a Debug build. The Simulator counts memory differently from a phone, so the device check stays open.
+- The three pages of the app were looked at in light and dark mode on an iPhone 18 Pro Simulator. The large forms of the Live Activity have not been seen.
+- The new look of the keyboard was compared with the old one on an iPhone 17e Simulator with iOS 27.3: letters, numbers, shift, a pressed key, the shortcuts, Undo and the listening sheet, in light and dark mode, and letters and sheet also in landscape in dark mode. No edge showed between the keyboard and iOS's grey, and iOS's own microphone key was gone. On iOS 18 and 26, iOS draws another grey, and nobody has looked at it there.
+- With the keyboard dark and the phone light, the keyboard is a card on iOS's grey, as described under [Look](UX_AND_QOL.md#look).
+- On a width of 320 points, tried once with the keyboard made narrower by hand, every button measured at least 44 by 44 points, also with the keyboard test in the shortcuts, and nothing overlapped.
+- `leaks` found the same blocks in the keyboard (about 40, under 2 KB) before and after the listening sheet was opened and closed 12 times under a UI test, so the sheet leaks nothing. In an earlier run with allocation stacks on, every block but one of 32 bytes came from iOS: the Objective-C runtime loading Apple's accessibility code, and a closed UIKit session.
+- The new look costs the keyboard no memory in steady use: the same UI test measured 30 MB with the keys, 31 MB after 12 listening sheets and 28 MB with the sheet open, before and after the change. The peak was 35 MB instead of 34. This was one run each, in the Simulator in a Debug build. The Simulator counts memory differently from a phone, so the device check stays open.
 - Reading the settings and glossary again after an unlock has no automated test, because that code is in the app target.
 
 **Device checklist:** Part 1 of the [release checklist](RELEASE_CHECKLIST.md).

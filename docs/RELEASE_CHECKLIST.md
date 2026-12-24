@@ -54,11 +54,17 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] In fast typing, each key is felt when the finger lands. Subtle can still be felt clearly.
 - [ ] With Keyboard Clicks on in iOS, each key clicks, with Full Access on and off. With it off, nothing does.
 
+**Look and movement**
+
+- [ ] No edge shows between the keyboard and iOS's grey, in dark and light mode, upright and on its side.
+- [ ] iOS shows no microphone key of its own below the keyboard, with Full Access on and off.
+- [ ] Fast typing, holding the space bar, and opening and closing the listening sheet run without a stutter on the iPhone 12.
+
 **Accessibility**
 
 - [ ] With VoiceOver: download a model, set up the keyboard, dictate, undo, cancel and stop a session. Comma and full stop keys are read aloud, and caps lock works through the Actions rotor.
 - [ ] At the largest text size, every screen of the app can be read and used, and no text in the keyboard is cut off, upright and on its side.
-- [ ] With Reduce Motion, one level bar replaces the waveform, and the swipe hint stands still.
+- [ ] With Reduce Motion, one level bar replaces the waveform, the swipe hint stands still, and nothing in the keyboard moves or grows.
 - [ ] With Bold Text and Increase Contrast, the keys stay readable.
 
 **Restart, update and storage**
@@ -71,7 +77,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 ## 2. The build
 
 - [ ] `scripts/verify.sh` and `scripts/ui-tests.sh` pass on the release commit.
-- [ ] The app also runs on iOS 18 and iOS 26.
+- [ ] The app also runs on iOS 18 and iOS 26, and the keyboard has no visible edge there either.
 - [ ] The app icon looks right on the Home Screen, in Settings and in the App Store.
 - [ ] `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml` are raised. Each upload needs a new build number.
 - [ ] `Config/LocalSigning.xcconfig` holds the release team. It is not committed.

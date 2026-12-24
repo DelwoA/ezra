@@ -28,29 +28,31 @@ Each page ends 16 points above the floating tab bar, so the bar never covers a b
 
 ## Keyboard views
 
-The extension is UIKit only. It shows the keys, or the listening sheet in front of them.
+The extension is UIKit only. It shows the keys, or the listening sheet in their place. Both lie on one deep grey surface, described under [Look](#look).
 
 ### Keys (default)
 
 ```
 +------------------------------------------------+
-| [...]           Undo or a message        (mic) |
+|  ...            Undo or a message        (mic) |
 |  q   w   e   r   t   y   u   i   o   p         |
 |    a   s   d   f   g   h   j   k   l           |
 | [shift]  z   x   c   v   b   n   m   [delete]  |
-| [globe] [123]          [Ezra]         [return] |
+| [   123   ]        [ Ezra ]        [ return ]  |
 +------------------------------------------------+
 ```
 
 - Letters, numbers (`123`) and symbols (`#+=`), with shift, caps lock (double tap), space, return and repeat delete.
 - A pressed letter shows larger above the finger.
+- The space bar is in the middle, with 123 and Return equally wide beside it. On an iPhone with a home button, the globe and 123 share the left side. Return stays where it is.
 - Holding delete removes characters, and after about two seconds whole words. A quick swipe to the left that starts on delete removes one word.
-- Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. The letters fade meanwhile, and no space is typed.
+- Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed.
 - Two quick spaces after a word type a full stop and a space.
 - Return is orange where it sends, searches, goes somewhere or is done.
 - Not in v1: automatic capitals while typing, and accents on a long press.
-- The bar above the keys has a small button on the left and the orange microphone on the right. Between them there is nothing most of the time, so nothing distracts. Undo, Insert last or one short message appears there when there is a reason.
-- A green dot and a ring on the microphone mean that a session is running, so a dictation starts at once and without opening the app.
+- The bar above the keys has a small button on the left and the orange microphone on the right. Neither ever moves. Between them there is nothing most of the time, so nothing distracts. Undo, Insert last or one short message appears there when there is a reason.
+- A green dot on the microphone means that a session is running, so a dictation starts at once and without opening the app.
+- iOS leaves out its own microphone key below the keyboard, because the keyboard says that it has one (`hasDictationKey`). It does so also without Full Access, when Ezra's microphone can only say what is missing.
 - The button on the left shows two shortcuts into the app: its settings and the glossary. X closes them, and so does the next key. The shortcuts are there only while the keyboard may open the app, so not without Full Access and not with the handoff turned off.
 - With "Show the keyboard test" on in Customize, the same button also offers Test. The two shortcuts then show only their symbols, so that every button stays at least 44 points wide on a screen of 320 points. See [Keyboard test](#keyboard-test).
 - The space bar shows the keyboard's name. VoiceOver says "space".
@@ -62,19 +64,21 @@ The extension is UIKit only. It shows the keys, or the listening sheet in front 
 
 ```
 +------------------------------------------------+
-| (X)                                        (✓) |
+| [globe]                                        |
 |                                                |
-|               orange waveform                  |
-|               0:07 · Listening…                |
+|         orange waveform, with a soft light     |
 |                                                |
-| [globe]      ‹ Swipe left to cancel            |
+|                     0:07                       |
+|  (X)             Listening…               (✓)  |
 +------------------------------------------------+
 ```
 
-- It covers the whole keyboard exactly as long as a dictation runs, also when the user comes back from the app in the middle of a recording.
-- X discards the recording. The check mark stops it and inserts the text.
+- It takes the place of the whole keyboard exactly as long as a dictation runs, also when the user comes back from the app in the middle of a recording.
+- X and the check mark are in the bottom corners, where the thumbs are. X discards the recording. The check mark stops it and inserts the text.
+- The light behind the waveform is there only while audio arrives, and gets a little stronger with the voice.
 - The time turns amber for the last 10 seconds of the 5 minutes.
-- The hint at the bottom appears only while a finger holds the microphone.
+- While a finger holds the microphone, "Swipe left to cancel" stands below the time.
+- The globe is there only on iPhones with a home button. Elsewhere iOS draws its own below the keyboard.
 
 ### Keyboard test
 
@@ -107,7 +111,7 @@ If a dictation cannot start or has failed, the bar above the keys says so in a f
 | App stopped answering | "Session ended, tap the mic" | Starts again |
 | Failed | The reason in a few words | Tries again |
 
-The waveform moves only when real audio arrives, so a dead microphone never looks alive.
+The waveform and the light behind it move only when real audio arrives, so a dead microphone never looks alive.
 
 Every failure names its cause: microphone permission missing, model missing, interrupted by a call, no speech heard, not enough memory, or Ezra was closed.
 
@@ -274,12 +278,36 @@ The first launch is a short walk with one thing per page. `SetupFlow` in `EzraSe
 
 With VoiceOver, each page starts at its title, and a change is announced. With Reduce Motion, larger accessibility sizes or in landscape, a numbered list replaces the moving picture, and pictures without information go.
 
+## Look
+
+The keyboard has one deep grey surface. It lies over the grey that iOS draws around every keyboard and ends at nothing at the edges, so no second tone shows between the two. The light set works the same way.
+
+- **Keys** catch light on their top edge: a gradient, a thin bright line along the top, a hard line below and one soft shadow. Function keys are darker than letters. A pressed key is lighter, and a key that was let go stays a little brighter for a fifth of a second.
+- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, and the arrow of Undo. Shift and caps lock turn light instead, and differ by their symbol.
+- **Buttons** in the bar have no background until a finger lands on them. Messages and offers have one.
+- **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too.
+- **Two sets of colours:** what iOS draws follows the phone, or the app in front. When the keyboard is dark and iOS's grey is light, or the other way round, the grey cannot show through. The keyboard is then a card with round corners and its own grey.
+
+### Motion
+
+| What | How | With Reduce Motion |
+|---|---|---|
+| Button under a finger | 92% of its size, and back with a small bounce in 0.22 seconds | Only the colour changes |
+| Letter above a finger | Grows out of the key in 0.13 seconds. Gone at once when the finger lifts | There at once |
+| Key let go | A light on it fades within 0.2 seconds | None |
+| Trackpad starts | A ring leaves the finger | None |
+| Dictation starts | The keys step back while the sheet comes up from 12 points below, and the microphone turns into the check mark, within 0.35 seconds | A fade of 0.1 seconds |
+| Dictation ends | The same way back | A fade of 0.1 seconds |
+| Undo, a message, the shortcuts | Fade in from 3 points below in 0.17 seconds | A fade of 0.1 seconds |
+
+`Motion` in the keyboard holds the durations and springs. No animation delays a key or a tap.
+
 ## Colours
 
 `Design/Palette.swift` holds every colour once, and the app, the keyboard and the Live Activity compile it. The dark set was designed first: near-black pages, charcoal cards, and one warm orange accent. The app and the keyboard are dark unless the user chooses Light, or System to follow the phone. The Live Activity is always dark.
 
 - The accent marks the one main action, the running microphone and what is chosen. Green means ready, amber needs attention, and red is only for errors, deleting and the Stop button of the Live Activity.
-- The strip that iOS draws above a keyboard follows the phone and not the keyboard. The light set is made to match it.
+- The accent is never decoration. [Look](#look) lists where the keyboard uses it.
 - Text on the accent is dark in the dark set and white in the light set, so that it stays readable.
 
 ## Accessibility
@@ -289,7 +317,8 @@ With VoiceOver, each page starts at its title, and a change is announced. With R
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
 - Text follows the chosen text size. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
 - In the app, rows become columns and screens scroll at the largest sizes. In the introduction the buttons then scroll with the text.
-- Reduce Motion replaces the waveform with a level bar, and stops the ring, the arc and the arrows on the handoff page, and everything that moves in the introduction. The listening sheet then only fades and does not grow.
+- Reduce Motion replaces the waveform with a level bar, holds the light behind it still, and stops the ring, the arc and the arrows on the handoff page, and everything that moves in the introduction. [Motion](#motion) lists the rest of the keyboard.
+- Every control in the keyboard's bar and on the listening sheet reacts on at least 44 by 44 points, upright and on its side.
 - Recording is shown by shape and text as well as colour.
 
 ## Keyboard memory rules
@@ -297,9 +326,9 @@ With VoiceOver, each page starts at its title, and a change is announced. With R
 The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not publish its limit; reports range from about 30 to 90 MB. These numbers are targets until M0.5 and M2 measure them.
 
 1. UIKit only. No SwiftUI, WebKit or Core ML in the extension. AVFAudio is there for the [keyboard test](#keyboard-test) alone, in one file. The keyboard links it even while the test is off, and what that costs has not been measured on an iPhone.
-2. Only the view in front exists. The key grid is released once the listening sheet covers it, and drawn again when the sheet leaves.
-3. QWERTY is one view that draws its keys and finds touches itself, not a view per key.
-4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. Backgrounds are plain colours, which need none.
+2. Only the view in front exists. The key grid is released once the listening sheet has replaced it, and drawn again when the sheet leaves.
+3. QWERTY is one view that draws its keys and finds touches itself, not a view per key. A key press draws only that key and the edges of its neighbours again. The keys of a row share one shadow. One for each key would take longer, and one for all rows would need a buffer as large as the keyboard.
+4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. The surface, the round buttons and the letter above the finger are gradient layers, which need none. A shadow on a layer always has a path, and nothing is masked.
 5. The waveform is one shape layer fed from a small fixed buffer. It is redrawn for each frame only while the bars move to a new level.
 6. Audio, models, glossary, formatting and history stay in the app.
 7. No images where an SF Symbol works, and no custom fonts.
@@ -307,10 +336,12 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 
 | Feature | Cost in the keyboard |
 |---|---|
+| Surface | One gradient layer |
 | Top bar | Three buttons, plus the last inserted text. The two shortcuts exist only while they are shown |
-| Listening sheet | A few labels and buttons, in place of the keys |
-| Waveform | One layer and 24 numbers |
-| QWERTY | One view, drawn once per key press or layer change, and one small view for the letter above the finger. It goes when iOS warns about memory |
+| Listening sheet | A few labels, two buttons and one gradient layer for the light, in place of the keys |
+| Waveform | One layer and 32 numbers |
+| QWERTY | One view, and one small view for the letter above the finger. It goes when iOS warns about memory |
+| Motion | A plain layer for each key that was let go, for 0.2 seconds |
 | Haptics and key clicks | Seven system generators, made once. iOS plays the click |
 | Keyboard test | AVFAudio is linked. The rest exists only while the panel is open, in place of the keys |
 | Glossary, commands, filler words | None; they run in the app |
