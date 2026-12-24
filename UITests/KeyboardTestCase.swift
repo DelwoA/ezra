@@ -22,7 +22,19 @@ class KeyboardTestCase: XCTestCase {
 
     // MARK: The Settings app
 
+    /// Xcode installs the app when a run starts it for the first time. That fails if the keyboard was switched on in
+    /// Settings just before, so a run that begins in Settings starts the app once first.
+    private static var isInstalled = false
+
     private func openKeyboardSettings() {
+        if !Self.isInstalled {
+            // Not `app`, so that the arguments of the test stay as they are.
+            let first = XCUIApplication()
+            first.launchArguments = ["--demo"]
+            first.launch()
+            first.terminate()
+            Self.isInstalled = true
+        }
         settings.terminate()
         settings.launch()
         tapSettingsRow("General")
