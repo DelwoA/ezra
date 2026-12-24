@@ -37,9 +37,12 @@ import Testing
         folder = try TemporaryFolder()
     }
 
-    private func makeGuard(available: Int64? = nil, iOS: String = "27.0") throws -> ModelLoadGuard {
+    private func makeGuard(
+        available: Int64? = nil, iOS: String = "27.0", installation: String = "/first/Some.app"
+    ) throws -> ModelLoadGuard {
         try ModelLoadGuard(
-            directory: folder.url, appBuild: "1", osVersion: iOS, availableMemory: { available })
+            directory: folder.url, appBuild: "1", osVersion: iOS, installation: installation,
+            availableMemory: { available })
     }
 
     /// What is on disk when iOS ends the app during a load: the marker, copied while it is there.
@@ -143,6 +146,29 @@ import Testing
         #expect(!after.needsLongPreparation(modelID: "test"))
         #expect(!after.isFirstLoadAfterUpdate(modelID: "test"))
         #expect(after.needsLongPreparation(modelID: "other"))
+    }
+
+    /// Measured on an iPhone: a minute for the first load of an updated app, and a second for the next ones.
+    @Test func anUpdateOfTheAppMeansALongPreparationOnce() async throws {
+        let model = try await installModel()
+        let before = try makeGuard()
+        try await before.load(model, with: LoadingEngine(marker: before.markerFile))
+
+        let after = try makeGuard(installation: "/second/Some.app")
+        #expect(after.needsLongPreparation(modelID: "test"))
+        #expect(after.isFirstLoadAfterUpdate(modelID: "test"))
+        try await after.load(model, with: LoadingEngine(marker: after.markerFile))
+        #expect(!after.needsLongPreparation(modelID: "test"))
+        #expect(!after.isFirstLoadAfterUpdate(modelID: "test"))
+    }
+
+    /// The version before this one did not write down where the app was.
+    @Test func aModelPreparedByAnOlderVersionIsPreparedAgain() async throws {
+        try Data(#"{"modelID":"test","osVersion":"27.0"}"#.utf8)
+            .write(to: folder.url.appending(path: "prepared.json"))
+        let after = try makeGuard()
+        #expect(after.needsLongPreparation(modelID: "test"))
+        #expect(after.isFirstLoadAfterUpdate(modelID: "test"))
     }
 
     @Test func anIOSUpdateChecksEveryFileOnce() async throws {

@@ -21,10 +21,14 @@ public final class ModelLoadGuard: Sendable {
         let startedAt: Date
     }
 
-    /// The last load that worked. iOS keeps what Core ML prepared until the next iOS update.
+    /// The last load that worked. iOS keeps what Core ML prepared until the next update of iOS or of the app.
+    /// It may also throw it away when the phone is short of storage or the app was not used for a while. Nothing
+    /// tells the app about that.
     private struct Prepared: Codable {
         let modelID: String
         let osVersion: String
+        /// Nil if a version of the app wrote this that did not know it yet.
+        let installation: String?
     }
 
     /// Each kind of model has its own folder, so that a language model that ended the app never blocks speech.
@@ -36,6 +40,8 @@ public final class ModelLoadGuard: Sendable {
     private let directory: URL
     private let appBuild: String
     private let osVersion: String
+    /// Where iOS put the app. It is another place after every update of the app.
+    private let installation: String
     private let availableMemory: @Sendable () -> Int64?
     /// The app is not on screen. The lock also keeps the marker in one place while it moves.
     private let isPaused = Mutex(false)
@@ -43,11 +49,13 @@ public final class ModelLoadGuard: Sendable {
     public init(
         directory: URL, appBuild: String,
         osVersion: String = ProcessInfo.processInfo.operatingSystemVersionString,
+        installation: String = Bundle.main.bundlePath,
         availableMemory: @escaping @Sendable () -> Int64? = ModelLoadGuard.systemAvailableMemory
     ) throws {
         self.directory = directory
         self.appBuild = appBuild
         self.osVersion = osVersion
+        self.installation = installation
         self.availableMemory = availableMemory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
@@ -117,8 +125,8 @@ public final class ModelLoadGuard: Sendable {
         if let available = availableMemory(), available < needed {
             throw ModelLoadError.notEnoughMemory(needed: needed, available: available)
         }
-        // An update rewrites much of the storage, and the next load is the expensive one anyway.
-        if isFirstLoadAfterUpdate(modelID: id) { try await model.verifyAllFiles(in: folder) }
+        // An update of iOS rewrites much of the storage, and the next load is the expensive one anyway.
+        if isFirstLoadAfterIOSUpdate(modelID: id) { try await model.verifyAllFiles(in: folder) }
         let marker = Marker(
             modelID: id, osVersion: osVersion, appBuild: appBuild, startedAt: .now)
         let data = try JSONEncoder().encode(marker)
@@ -131,19 +139,25 @@ public final class ModelLoadGuard: Sendable {
         }
         let result = try await work()
         // Best effort: without it, the next load only counts as a slow one again.
-        try? JSONEncoder().encode(Prepared(modelID: id, osVersion: osVersion))
+        try? JSONEncoder().encode(Prepared(modelID: id, osVersion: osVersion, installation: installation))
             .write(to: preparedFile, options: .atomic)
         return result
     }
 
     /// True if Core ML still has to prepare this model for the phone's chip, which can take minutes and a lot
-    /// of memory. That is so for a new model and after an iOS update. It must not happen during a dictation.
+    /// of memory. That is so for a new model, and after an update of iOS or of the app. It must not happen during
+    /// a dictation.
     public func needsLongPreparation(modelID: String) -> Bool {
-        prepared()?.modelID != modelID || prepared()?.osVersion != osVersion
+        prepared()?.modelID != modelID || isFirstLoadAfterUpdate(modelID: modelID)
     }
 
-    /// True if this model worked before, on another version of iOS.
+    /// True if this model worked before the last update of iOS or of the app.
     public func isFirstLoadAfterUpdate(modelID: String) -> Bool {
+        guard let prepared = prepared(), prepared.modelID == modelID else { return false }
+        return prepared.osVersion != osVersion || prepared.installation != installation
+    }
+
+    private func isFirstLoadAfterIOSUpdate(modelID: String) -> Bool {
         guard let prepared = prepared(), prepared.modelID == modelID else { return false }
         return prepared.osVersion != osVersion
     }

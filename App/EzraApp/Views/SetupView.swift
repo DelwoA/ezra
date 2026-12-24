@@ -43,7 +43,7 @@ struct SetupView: View {
         HStack(spacing: 12) {
             ProgressView().tint(EzraTheme.accent)
             Text(
-                "iOS was updated, so it prepares the speech model for this iPhone again. Keep the app open for a minute or two."
+                "After an update, iOS prepares the speech model for this iPhone again. Keep the app open for a minute or two."
             )
             .font(.subheadline)
         }

@@ -296,7 +296,7 @@ final class DictationUITests: KeyboardTestCase {
         settings.activate()
         let notice = settings.buttons["notice"]
         XCTAssertTrue(notice.waitForExistence(timeout: 10))
-        XCTAssertTrue(notice.label.hasPrefix("Get a model in"), notice.label)
+        XCTAssertTrue(notice.label.hasPrefix("Model not ready"), notice.label)
         screenshot("no-model")
         XCTAssertFalse(settings.buttons["insert-last"].exists)
         // The message leads to the page that solves it.

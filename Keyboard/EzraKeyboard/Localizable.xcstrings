@@ -64,9 +64,6 @@
     "Finish setup in %@" : {
 
     },
-    "Get a model in %@" : {
-
-    },
     "Glossary" : {
 
     },
@@ -113,6 +110,9 @@
 
     },
     "Microphone level" : {
+
+    },
+    "Model not ready, open %@" : {
 
     },
     "Next keyboard" : {

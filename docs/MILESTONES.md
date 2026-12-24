@@ -201,7 +201,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - [ ] VoiceOver users can complete onboarding, dictate, undo and stop a session.
 - [ ] On an iPhone with iOS 18, 26 and 27: Open Settings lands on the app's page, each switch gives its tick, and the flow goes on where it was after iOS ended the app.
 - [ ] After a restart, the first dictation works through the handoff.
-- [ ] After an iOS update, the model is prepared again in the foreground, not during a dictation.
+- [ ] After an update of iOS or of the app, the model is prepared again in the foreground, not during a dictation.
 - [ ] With too little storage, the download stops with a clear message and leaves no partial model.
 - [ ] Every v1 row in the feature map has automated or device proof.
 - [ ] TestFlight testers have used it on iOS 18, 26 and 27.

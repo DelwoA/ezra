@@ -63,7 +63,7 @@ final class ModelLibrary {
     var readyModelID: String? { if case .ready(let id) = engineState { id } else { nil } }
 
     /// True while a model is loaded or loading. Recording may start before a normal load ends, but not while
-    /// iOS prepares the model for minutes, as after an iOS update.
+    /// iOS prepares the model for minutes, as after an update.
     var hasUsableModel: Bool {
         switch engineState {
         case .ready: true
@@ -72,7 +72,7 @@ final class ModelLibrary {
         }
     }
     private(set) var isLongPreparation = false
-    /// The long preparation comes from an iOS update, and not from a new model.
+    /// The long preparation comes from an update of iOS or of the app, and not from a new model.
     private(set) var isAfterUpdate = false
 
     /// Returns once the active model can transcribe.
