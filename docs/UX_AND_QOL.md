@@ -193,13 +193,15 @@ If a dictation cannot start or has failed, the bar above the keys says so in a f
 | Transcribing | Sheet, the words in solid colour, faint dots, "Transcribing…", progress in the check mark | X cancels |
 | Inserted | Keys, "Undo" beside two next words | Starts recording |
 | Stopped at 5 minutes | The text is inserted, and a message says why it ended | Starts recording |
+| Recording stopped early: a call, Siri, a headset, or a microphone that went silent | What was said until then is transcribed and inserted, and a message says "Recording stopped early" | Starts the handoff, because the session has ended |
+| The same, and more than 10 minutes later or in another field | "Insert", as for any text that waits, for up to one day. The message comes after the tap | Starts a new dictation, and the text that waited is gone |
 | Result waiting | Keys, "Insert" beside two words, or "Again?" if it may already be in the text. In a field without words, "Insert last" or "Insert again?" | Starts recording |
 | App stopped answering | "Session ended, tap the mic" | Starts again |
 | Failed | The reason in a few words | Tries again |
 
 The waveform and the light behind it move only when real audio arrives, so a dead microphone never looks alive.
 
-Every failure names its cause: microphone permission missing, model missing, interrupted by a call, no speech heard, not enough memory, or Ezra was closed.
+Every failure names its cause: microphone permission missing, model missing, interrupted by a call in the first moment, no speech heard, not enough memory, or Ezra was closed.
 
 ## Recording
 
@@ -207,6 +209,8 @@ Every failure names its cause: microphone permission missing, model missing, int
 - **Hold:** holding the microphone for 0.35 seconds starts recording, and lifting the finger stops it and inserts the text. Sliding more than 60 points to the left first throws the recording away instead. It works only during a session, because the handoff would leave the app under the finger. Without a session, a long press is a tap. If iOS takes the touch away, the recording goes on without the finger.
 - **First word:** during a session the app keeps the last 0.4 seconds of audio in memory, so the first word is not cut off. This audio is never written to disk unless a dictation starts.
 - **Length:** one dictation can last 5 minutes. Ezra then stops and transcribes what it has.
+- **Cut off:** when a call, Siri or a headset takes the microphone away, Ezra does the same. It also does so when the microphone delivers nothing for 3 seconds without a notice from iOS. Nothing that was said before is thrown away. "Recording stopped early" names no cause, because iOS does not always tell it. Only a cut in the first moment after the tap says "Interrupted, tap to try again", because there is no word in it. So does one after which no speech was found.
+- **A muted headset** does not end a dictation. After 3 seconds of complete silence the waveform gets no new loudness, and the recording goes on.
 - **Fits in:** the keyboard adds the spaces a dictation needs around it, and a capital at the start of a sentence, unless the field switches capitals off. Names and code such as "iPhone" or "parseDate()" keep their form.
 - **Text arrives once:** the app transcribes while you speak to shorten the wait, but the keyboard inserts only the final text. The [live words](#live-words) are never inserted.
 - Ezra never presses Return or Send. In a field where Return sends, searches or goes on, a dictated line break becomes a space.
@@ -315,7 +319,7 @@ Each key and button also plays the click of iOS when the finger lands, and so do
 - During a dictation the Live Activity counts up and says "Listening". It never shows what was said.
 - If the user has disabled Live Activities, the session still works, and the app and keyboard show its state. Customize says that the Lock Screen does not show the session.
 - If the user swipes the Live Activity away, the session goes on and the activity stays away until the next session.
-- A phone call, Siri or a change of the microphone, such as a headset being connected, ends the session. iOS may not let the app restart the microphone from the background, so Ezra says the session ended.
+- A phone call, Siri or a change of the microphone, such as a headset being connected, ends the session. A dictation that is running keeps what was said, see [Recording](#recording). iOS may not let the app restart the microphone from the background, so the next dictation opens Ezra again. For a call that shows only as a banner, Ezra asks iOS to leave the microphone alone until the user accepts it.
 - Music in other apps goes on during a session.
 
 ## Language model test

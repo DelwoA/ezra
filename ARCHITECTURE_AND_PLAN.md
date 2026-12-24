@@ -253,7 +253,7 @@ idle -> preparing -> recording -> transcribing -> ready
             +------------+-------------+--> failed(error) or cancelled
 ```
 
-Four things end a recording, and all of them lead to `transcribing`: `finish`, the 5-minute limit, the end of a session at its cap, and a cut (`wasCutOff`). Only a cut in the first moment fails, with `interrupted`: below 0.7 seconds of sound, 0.4 of which are from before the tap, there is no word in it.
+Four things end a recording and lead to `transcribing`: `finish`, the 5-minute limit, the end of the session by its time or by Stop, and a cut (`wasCutOff`). Only a cut in the first moment fails, with `interrupted`: below 0.7 seconds of sound, 0.4 of which are from before the tap, there is no word in it.
 
 - **Start:** the keyboard writes a new `requestId` with `desired: record` and posts a notification.
 - **Acknowledge:** the host writes `status.json` with that `requestId` and `ackedSeq`. If the keyboard sees no acknowledgement within 400 ms, it treats the host as gone and sends the same request again as a handoff. Only a phone can show whether 400 ms is right **(unproven)**.
@@ -287,6 +287,8 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 
 ### 5.5 Crash and failure cases
 
+The tests are `CrashTests`, `CutOffDeliveryTests` for a recording that was cut off, and `LiveWordsTests`. `NoDuplicateTests` mixes all of it in random order.
+
 | What happens | What the next reader sees | Result |
 |---|---|---|
 | A signal to the keyboard is lost | The files, on the next read. The keyboard also polls while a request is active. | No effect |
@@ -308,8 +310,8 @@ Automatic insertion also needs the same `documentIdentifier` as when the dictati
 | iOS refuses to transcribe in the background | No answer to a probe, because the host turns the microphone off and is paused | Keyboard asks the user to open Ezra, which finishes the text |
 | Host dies after a cut, before it writes `transcribing` | `recording`, and no answer to a probe | As with any host that dies: the audio was only in its memory. The keyboard says that Ezra stopped |
 | Host dies after that, before it writes the result | `transcribing` with `wasCutOff`, and no answer | The same. The next launch writes `failed(hostRestarted)` without `wasCutOff` |
-| Host dies after the result, before it writes `ready` | `transcribing` with `wasCutOff`, and a result with `keepUntil` | The keyboard finds the text on its next read and inserts or offers it. The next launch deletes neither |
-| iOS pauses the host after a cut, before the text is written, or refuses to transcribe | No answer to a probe | The keyboard asks the user to open Ezra, which finishes the text, also hours later. If iOS ends the paused host first, the text is lost |
+| Host dies after the result, before it writes `ready` | `transcribing` with `wasCutOff`, and a result with `keepUntil` | The keyboard finds the text on its next read and inserts or offers it. The next launch writes `failed(hostRestarted)` and leaves the text |
+| iOS pauses the host after a cut, before the text is written, or refuses to transcribe | No answer to a probe | The keyboard asks the user to open Ezra, which finishes the text, also hours later. If iOS ends the paused host first, or the user taps the microphone and so starts a new dictation, the text is lost |
 | The signal for a cut or its text is lost | The files | The keyboard polls while a request is active. Otherwise it reads them when it appears |
 | A call of 40 minutes, and then the keyboard opens again | A result with `keepUntil`, and an intent that is older than 10 minutes | The text is offered, also in the first field |
 | The keyboard opens in another field after a cut | The same, and another field | The text is offered |

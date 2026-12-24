@@ -16,7 +16,7 @@ Copy this section into "Notes" in App Store Connect.
 > - Only the user starts a session, by tapping the microphone in the keyboard or Start session on the app's Setup page (Customize, Setup). It always starts while Ezra is on screen.
 > - While the microphone is on, iOS shows its orange indicator, and a Live Activity shows the remaining time with a Stop button. Stop turns the microphone off at once.
 > - A session ends by itself 1 minute after the last dictation. The user can choose 3, 5 or 15 minutes, 1 hour, or Off, which turns the microphone off after each dictation. After 60 minutes the session always ends; a dictation that is running at that moment may finish first.
-> - A phone call, Siri or a change of the microphone ends the session.
+> - A phone call, Siri or a change of the microphone ends the session. What the user had said before is still transcribed and handed to the keyboard, and nothing more is recorded.
 > - If the user has turned Live Activities off, the app's Setup page shows the state and an End session button.
 >
 > **What happens to the audio.** During a session but outside a dictation, the app keeps only the last 0.4 seconds, in memory, so that the first word is not cut off. During a dictation the audio is in memory until it is transcribed. Audio is never written to storage and never leaves the iPhone.
