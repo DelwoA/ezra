@@ -172,6 +172,7 @@ import Testing
                     requestId: id, seq: 7, desired: .record, createdAt: created, expiresAt: created + 2))
         let status = try #require(try keyboard.readStatus())
         #expect(status.acknowledges(intent))
+        #expect(status.words == nil, "a field that was added later")
         #expect(status.setup == .ready)
         #expect(!status.hapticsEnabled)
         #expect(status.hapticStrength == .crisp)

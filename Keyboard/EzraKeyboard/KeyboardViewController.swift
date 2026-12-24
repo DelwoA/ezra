@@ -165,6 +165,7 @@ final class KeyboardViewController: UIInputViewController {
         if !notice.isWaitingForUser { dismissNotice() }
         hostSignals?.cancel()
         hostSignals = nil
+        client?.disappear()
         updateTicker()
     }
 

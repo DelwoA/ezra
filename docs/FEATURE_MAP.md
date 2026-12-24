@@ -57,6 +57,7 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Host restart recovery | M2 | `EzraIPC/Records.swift`, `EzraIPC/HostSession.swift` | `HostRelaunchTests`, `CrashTests`, `StoreTests` | | Built |
 | Results deleted on time | M2 | `EzraIPC/HostStore.swift`, `App/EzraApp/KeyboardLink.swift` | `StoreTests`, `DictationFlowTests` | n/a | Built |
 | Session state for the keyboard | M3 | `EzraIPC/Records.swift`, `EzraIPC/HostSession.swift`, `App/EzraApp/KeyboardLink.swift` | `SessionStatusTests`, `NoDuplicateTests` | | Built |
+| Live words on their way to the keyboard, off and not drawn yet | M4 | `EzraIPC/Records.swift`, `EzraIPC/HostSession.swift`, `EzraIPC/DictationClient.swift`, `EzraIPC/IPCFiles.swift`, `App/EzraApp/DictationController.swift`, `App/EzraApp/KeyboardLink.swift`, `App/EzraApp/AppSettings.swift` | `LiveWordsTests`, `NoDuplicateTests`, `StoreTests`; no test covers the app's side of it, as long as nothing can switch it on | | Started |
 | Live level for the waveform | M2 | `EzraIPC/IPCFiles.swift`, `Keyboard/EzraKeyboard/WaveformView.swift` | `MeterTests` | | Built |
 
 ## Keyboard

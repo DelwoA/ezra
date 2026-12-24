@@ -12,6 +12,8 @@ final class DictationController {
     enum Report {
         case recording
         case level(Float)
+        /// What was said so far, or nil if there will be no more words in this dictation. It can come after the end.
+        case words(String?)
         case transcribing
         case finished(text: String)
         case failed(StatusRecord.Failure)
@@ -80,7 +82,9 @@ final class DictationController {
     var isRunning: Bool { work != nil }
 
     /// The latest request wins, so a running dictation is discarded.
-    func start(_ newRequestId: UUID) {
+    ///
+    /// - Parameter withWords: whether the keyboard was told to expect words.
+    func start(_ newRequestId: UUID, withWords: Bool) {
         work?.cancel()
         // Set now and not when the work starts, so that a stop or cancel that follows at once is not lost.
         requestId = newRequestId
@@ -91,7 +95,7 @@ final class DictationController {
         let previous = work
         let next = Task {
             await previous?.value
-            await run(for: newRequestId)
+            await run(for: newRequestId, withWords: withWords)
         }
         work = next
         Task {
@@ -120,7 +124,7 @@ final class DictationController {
 
     /// Uses its own request and not the property: a newer one may have replaced it, and must not get this one's
     /// reports.
-    private func run(for requestId: UUID) async {
+    private func run(for requestId: UUID, withWords: Bool) async {
         let report = { [onReport] (report: Report) -> Void in
             onReport?(requestId, report)
         }
@@ -145,7 +149,8 @@ final class DictationController {
         phase = .recording
         let heat = ProcessInfo.processInfo.thermalState
         let processor = DictationProcessor(
-            previous: modelIsFree, drafts: liveWordsTest.draftsWhileSpeaking ? drafts : nil
+            previous: modelIsFree,
+            drafts: withWords || liveWordsTest.draftsWhileSpeaking ? drafts(for: requestId) : nil
         ) { [weak self] audio in
             guard let self else { throw CancellationError() }
             return try await transcribe(audio)
@@ -237,22 +242,43 @@ final class DictationController {
 
     // MARK: Live words
 
+    /// Whether a dictation that starts now can show words.
+    var offersWords: Bool {
+        settings.showsLiveWords && currentDraftHealth().end == nil && mayDraft
+    }
+
     /// The words get the same formatting as the final text, so that few of them change at the tick.
-    private var drafts: Drafts {
+    private func drafts(for requestId: UUID) -> Drafts {
+        let formatter = self.formatter
+        return Drafts(health: currentDraftHealth()) { [weak self] in
+            await self?.draftPermission ?? .never
+        } transcribe: { [engine] audio in
+            try await engine.transcribe(audio, options: .init(isDraft: true))
+        } show: { [weak self] text in
+            // Off the main thread. Also when the keyboard expects no words and `HostSession` drops them, so that the live
+            // words test measures all of the work.
+            let words = text.map { formatter.format($0) }
+            await self?.report(words: words, for: requestId)
+        }
+    }
+
+    private func report(words: String?, for requestId: UUID) {
+        onReport?(requestId, .words(words))
+    }
+
+    /// Starts again with each model.
+    private func currentDraftHealth() -> DraftHealth {
         if draftHealthModelID != settings.activeModelID {
             draftHealthModelID = settings.activeModelID
             draftHealth = DraftHealth()
         }
-        let formatter = self.formatter
-        return Drafts(health: draftHealth) { [weak self] in
-            await self?.draftPermission ?? .never
-        } transcribe: { [engine] audio in
-            try await engine.transcribe(audio, options: .init(isDraft: true))
-        } show: { text in
-            // Nobody sees them yet, so they end here. They are formatted all the same, off the main thread, so that the
-            // live words test measures all of the work.
-            _ = text.map { formatter.format($0) }
-        }
+        return draftHealth
+    }
+
+    /// Not in Low Power Mode, and not on a seriously hot iPhone.
+    private var mayDraft: Bool {
+        let process = ProcessInfo.processInfo
+        return Drafts.mayRun(at: process.thermalState, isLowPowerMode: process.isLowPowerModeEnabled)
     }
 
     /// Unlike the final text, a draft waits for nothing: not for the model, and not until the user comes back.
@@ -260,10 +286,7 @@ final class DictationController {
         // Not `never`: between the tick and the end of the recording this is asked again, and the words must stay on
         // screen then.
         guard phase == .recording, !isStopRequested else { return .later }
-        let process = ProcessInfo.processInfo
-        guard Drafts.mayRun(at: process.thermalState, isLowPowerMode: process.isLowPowerModeEnabled) else {
-            return .never
-        }
+        guard mayDraft else { return .never }
         guard !needsModel || library.readyModelID != nil else { return .later }
         return .now(isInFront: isActive)
     }
