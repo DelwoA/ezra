@@ -56,8 +56,10 @@ struct TryPage: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: stage) {
-                // On a small iPhone the keyboard would hide the way out.
-                if content.main != nil || content.side != nil {
+                // On a small iPhone the keyboard would hide the way out. While there is something to do on this
+                // page, the words that say it matter more.
+                let hasWayOut = content.main != nil || content.side != nil
+                if hasWayOut, ![.tapField, .chooseKeyboard, .speak].contains(stage) {
                     withAnimation { scroller.scrollTo("buttons", anchor: .bottom) }
                 }
             }
@@ -81,13 +83,17 @@ struct TryPage: View {
         }
     }
 
-    /// The ticks earned on this page.
-    private var landed: some View {
-        HStack(spacing: 22) {
-            if facts.keyboard.fullAccess == .on { tick("Full Access") }
-            if onboarding.hasDictated { tick("First words") }
+    /// The ticks earned on this page. Without one there is no empty row, which on a small iPhone would push the
+    /// button below the keyboard.
+    @ViewBuilder private var landed: some View {
+        let hasFullAccess = facts.keyboard.fullAccess == .on
+        if hasFullAccess || onboarding.hasDictated {
+            HStack(spacing: 22) {
+                if hasFullAccess { tick("Full Access") }
+                if onboarding.hasDictated { tick("First words") }
+            }
+            .frame(minHeight: 28)
         }
-        .frame(minHeight: 28)
     }
 
     private func tick(_ name: LocalizedStringKey) -> some View {

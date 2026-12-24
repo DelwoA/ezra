@@ -39,11 +39,7 @@ final class OnboardingUITests: KeyboardTestCase {
         waitForPage("Keyboard added")
         main.tap()
 
-        // iOS shows the keyboard that was used last, which can be ours from an earlier test.
-        if !app.buttons["mic-button"].waitForExistence(timeout: 5) {
-            waitForPage("Hold the globe, choose \(keyboardName)")
-        }
-        showKeyboard(in: app)
+        chooseKeyboard()
         XCTAssertTrue(app.staticTexts["Full Access"].waitForExistence(timeout: 10), "no tick for Full Access")
         waitForPage("Tap the orange mic", timeout: 30)
         startListening()
@@ -98,12 +94,34 @@ final class OnboardingUITests: KeyboardTestCase {
             app.tabBars.buttons["Home"].waitForExistence(timeout: 10), "the introduction came again")
     }
 
+    /// Catches a page without a way on, for whoever does not want to speak now or does not find the globe.
+    func testNobodyHasToSpeakToGetPastTheLastStep() {
+        setFullAccess(true)
+        app.launchArguments = ["--demo", "-onboardingPage", "tryIt"]
+        app.launch()
+        chooseKeyboard()
+        waitForPage("Tap the orange mic")
+        side.tap()
+        waitForPage("All set")
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
+    }
+
     // MARK: Helpers
 
     private func startOver() {
         app.resetAuthorizationStatus(for: .microphone)
         app.launchArguments = ["--demo", "--onboarding"]
         app.launch()
+    }
+
+    /// On the page with the test field.
+    private func chooseKeyboard() {
+        // iOS shows the keyboard that was used last, which can be ours from an earlier test.
+        if !app.buttons["mic-button"].waitForExistence(timeout: 5) {
+            waitForPage("Hold the globe, choose \(keyboardName)")
+            waitUntilHittable(side, "no way on without the globe")
+        }
+        showKeyboard(in: app)
     }
 
     private func waitForPage(

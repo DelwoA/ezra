@@ -206,11 +206,11 @@ struct PageWriter {
     private func tryIt(_ stage: TryStage) -> PageContent {
         let later = next("Do this later")
         return switch stage {
-        case .tapField: PageContent(title: "Try it once", body: "Tap the field below.")
+        case .tapField: PageContent(title: "Try it once", body: "Tap the field below.", side: later)
         case .chooseKeyboard:
             PageContent(
                 title: "Hold the globe, choose \(name)", body: "It is at the bottom left.",
-                more: "You do this once. iOS remembers your last keyboard.")
+                more: "You do this once. iOS remembers your last keyboard.", side: later)
         case .fullAccessOff:
             PageContent(
                 title: "Full Access is off",
@@ -232,7 +232,7 @@ struct PageWriter {
             PageContent(
                 title: "Nearly ready", body: "The mic turns orange once the speech model is here.",
                 side: later)
-        case .speak: PageContent(title: "Tap the orange mic", body: "Then say anything.")
+        case .speak: PageContent(title: "Tap the orange mic", body: "Then say anything.", side: later)
         case .listening: PageContent(title: "Listening", body: "Say anything, then tap the tick.")
         case .transcribing: PageContent(title: "One moment", body: "Your words are on their way.")
         case .worked:

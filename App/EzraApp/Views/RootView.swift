@@ -92,13 +92,15 @@ struct RootView: View {
     }
 
     /// A shortcut from the keyboard, or the way out of the handoff. During the introduction there are no tabs, but it
-    /// has a page for the model.
+    /// has a page for the model. It ends on the home page, so the tab stays as it is.
     private func show(_ linked: AppPage) {
+        guard services.onboarding.flow?.page == nil else {
+            if linked == .models { services.onboarding.open(.model) }
+            return
+        }
         switch linked {
         case .setup: page = .home
-        case .models:
-            page = .models
-            services.onboarding.open(.model)
+        case .models: page = .models
         case .customize, .glossary:
             showsGlossary = linked == .glossary
             page = .customize

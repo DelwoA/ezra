@@ -193,7 +193,7 @@ struct HandoffOverlayView: View {
                 .buttonStyle(.accent)
                 .accessibilityIdentifier("handoff-models")
         case .microphoneDenied:
-            Button("Open Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+            Button("Open Settings") { openURL(.appSettings) }
                 .buttonStyle(.accent)
         default: EmptyView()
         }

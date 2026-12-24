@@ -152,16 +152,19 @@ private struct ModelPill: View {
     var body: some View {
         switch stage {
         case .missing(nil): EmptyView()
-        case .missing:
-            pill("Stopped", leadsOn: true) {
-                Image(systemName: "exclamationmark.circle").foregroundStyle(Tone.warning.color)
-            }
+        // Known before anything was started, so nothing has stopped.
+        case .missing(.needsSpace): pill("No space", leadsOn: true) { warning }
+        case .missing: pill("Stopped", leadsOn: true) { warning }
         case .downloading(let fraction):
             let percent = Text(fraction, format: .percent.precision(.fractionLength(0)))
             pill(isStalled ? Text("Waiting") : percent, leadsOn: isStalled) { ring(fraction) }
         case .preparing: pill("Preparing") { ProgressView().controlSize(.mini) }
         case .ready: pill("Model") { Tick(isOn: true, size: 18) }
         }
+    }
+
+    private var warning: some View {
+        Image(systemName: "exclamationmark.circle").foregroundStyle(Tone.warning.color)
     }
 
     private func pill(

@@ -132,9 +132,11 @@ struct SetupView: View {
     }
 
     private var walkthrough: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let guide = services.guide(to: .keyboard)
+        return VStack(alignment: .leading, spacing: 14) {
             Text("Turn on the keyboard").font(.headline).accessibilityAddTraits(.isHeader)
-            TapList(taps: services.guide(to: .keyboard).taps)
+            TapList(taps: guide.taps)
+            Text(guide.wayToApp).font(.footnote).foregroundStyle(EzraTheme.muted)
             Text("Full Access lets the keyboard talk to this app. The keyboard never uses the internet.")
                 .font(.subheadline)
             SettingsButton("Open Keyboard Settings").buttonStyle(.wideAccent)
