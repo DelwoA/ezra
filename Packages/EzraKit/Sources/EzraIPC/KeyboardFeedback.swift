@@ -14,6 +14,14 @@ public struct KeyboardFeedback: Equatable, Sendable {
         /// deleted, the held microphone records, or lifting the finger now cancels.
         case threshold
         case cursorStep
+        /// A held key opened a menu above the finger.
+        case menuOpened
+        /// The finger is on another item.
+        case menuItem
+        /// Letting go chose an item.
+        case menuChosen
+        /// Letting go beside every item chose nothing.
+        case menuCancelled
         /// The microphone button, before anything is recorded.
         case recordingStart
         /// The check mark, or lifting the finger that held the microphone.
@@ -56,7 +64,7 @@ public struct KeyboardFeedback: Equatable, Sendable {
     }
 
     public var isEnabled: Bool
-    /// Only for the keys, which are felt hundreds of times a day.
+    /// Only for the keys and the menus they open, which are felt hundreds of times a day.
     public var strength: KeyboardOptions.HapticStrength
 
     public init(isEnabled: Bool = true, strength: KeyboardOptions.HapticStrength = .standard) {
@@ -75,7 +83,11 @@ public struct KeyboardFeedback: Equatable, Sendable {
         // Eleven times a second, so it is lighter than the press that started it.
         case .deleteRepeat: return key(.light, subtle: 0.6, standard: 0.8, crisp: 1)
         case .threshold, .recordingDone: return .impact(.rigid, intensity: 1)
-        case .cursorStep: return .selection
+        case .cursorStep, .menuItem: return .selection
+        // Each is of a kind that no letter and no function key has, because the finger has just felt one of those.
+        case .menuOpened: return key(.heavy, subtle: 0.6, standard: 0.8, crisp: 1)
+        case .menuChosen: return key(.light, subtle: 0.8, standard: 0.9, crisp: 1)
+        case .menuCancelled: return key(.soft, subtle: 0.5, standard: 0.65, crisp: 0.8)
         case .recordingStart: return .impact(.heavy, intensity: 1)
         case .cancel: return .impact(.soft, intensity: 1)
         case .undo: return .impact(.soft, intensity: 0.7)
@@ -96,6 +108,7 @@ public struct KeyboardFeedback: Equatable, Sendable {
     private static func likelyEvents(after event: Event?) -> [Event] {
         switch event {
         case nil: [.letter, .functionKey, .delete, .recordingStart]
+        // A menu that opens shares its generator with delete, so a quick key wakes no more than before.
         case .letter: [.functionKey, .delete]
         // The space bar can become a trackpad.
         case .functionKey: [.letter, .delete, .threshold]
@@ -103,6 +116,8 @@ public struct KeyboardFeedback: Equatable, Sendable {
         case .deleteRepeat: [.letter, .delete]
         case .threshold: [.cursorStep, .recordingDone, .cancel]
         case .cursorStep: [.letter]
+        case .menuOpened, .menuItem: [.menuItem, .menuChosen, .menuCancelled]
+        case .menuChosen, .menuCancelled: [.letter, .functionKey, .delete]
         case .recordingStart: [.threshold, .recordingDone, .cancel, .failed]
         case .recordingDone: [.inserted, .failed]
         case .cancel, .failed: [.letter, .functionKey, .recordingStart]

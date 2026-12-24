@@ -31,6 +31,8 @@ enum Theme {
     static let functionKey = Fill(top: Palette.functionKeyTop, bottom: Palette.functionKeyBottom)
     static let functionKeyPressed = UIColor(Palette.functionKeyPressed)
     static let popup = Fill(top: Palette.popupTop, bottom: Palette.popupBottom)
+    /// The bar of a held key.
+    static let menu = UIColor(Palette.popup)
     /// Shift while it makes a capital: the opposite of the keys around it.
     static let shiftOn = UIColor(.init(dark: Palette.text.dark, light: Palette.card.light))
     static let onShift = UIColor(.init(dark: Palette.panel.dark, light: Palette.text.light))
@@ -43,6 +45,8 @@ enum Theme {
     static let keyLine = UIColor(Palette.shadow, opacity: 0.6, inLight: 0.28)
     static let keyShadow = UIColor(Palette.shadow, opacity: 0.28, inLight: 0.1)
     static let popupShadow = UIColor(Palette.shadow, opacity: 0.32, inLight: 0.32)
+    static let menuEdge = UIColor(Palette.edgeLight, opacity: 0.16, inLight: 0)
+    static let menuShadow = UIColor(Palette.shadow, opacity: 0.36, inLight: 0.36)
     /// Fades away over a key that was let go.
     static let keyReleased = UIColor(Palette.ink, opacity: 0.12, inLight: 0.08)
 
@@ -85,12 +89,19 @@ struct KeyboardMetrics: Equatable {
     let cornerRadius: CGFloat
     /// The letter above a pressed key. Above the first row it still has to fit in the keyboard.
     let popupHeight: CGFloat
+    /// One item in the bar of a held key. Narrower where the items would not all fit.
+    let rowItem: CGSize
+    /// Between that bar and the left or right edge of the keyboard. With the phone on its side, iOS's grey goes on
+    /// beyond the edge, and the shadow of the bar has to end before it.
+    let rowMargin: CGFloat
     let waveform: CGFloat
 
     static let upright = KeyboardMetrics(
-        height: 264, topBar: 48, rowGap: 12, margin: 0, cornerRadius: 6, popupHeight: 52, waveform: 72)
+        height: 264, topBar: 48, rowGap: 12, margin: 0, cornerRadius: 6, popupHeight: 52,
+        rowItem: CGSize(width: 42, height: 48), rowMargin: 5, waveform: 72)
     static let onItsSide = KeyboardMetrics(
-        height: 206, topBar: 44, rowGap: 8, margin: 3, cornerRadius: 5, popupHeight: 46, waveform: 52)
+        height: 206, topBar: 44, rowGap: 8, margin: 3, cornerRadius: 5, popupHeight: 46,
+        rowItem: CGSize(width: 42, height: 44), rowMargin: 20, waveform: 52)
 }
 
 extension UIFont {
