@@ -27,6 +27,7 @@ final class TwoProcesses {
 
     var hostStore: HostStore { HostStore(directory: directory.appending(path: "ipc")) }
     var keyboardStore: KeyboardStore { KeyboardStore(directory: directory.appending(path: "ipc")) }
+    var clipboardDirectory: URL { directory.appending(path: "clipboard") }
 
     private let isHandoffEnabled: Bool
     private let signals = Signals()
@@ -67,6 +68,13 @@ final class TwoProcesses {
     func setSession(expiresAt: Date?) {
         canRecord = expiresAt != nil
         host?.publish(canRecord: canRecord, sessionExpiresAt: expiresAt, now: now)
+    }
+
+    /// The user switches the clipboard history on or off, or clears it. Returns whether the keyboard can know.
+    @discardableResult
+    func changeClipboard(isOn: Bool) -> Bool {
+        options.clipboard = ClipboardOptions(isOn: isOn, after: options.clipboard, now: now)
+        return host?.publish(setup: .ready, options: options, now: now) ?? false
     }
 
     func killHost() {
@@ -155,5 +163,17 @@ final class TwoProcesses {
     func finishRecording(text: String = "Hello") {
         host?.startedTranscribing(requestId!, now: now)
         host?.complete(requestId!, text: text, now: now)
+    }
+}
+
+/// The same seed gives the same sequence, so a failure can be repeated.
+struct SplitMix: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
     }
 }
