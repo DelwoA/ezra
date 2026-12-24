@@ -24,12 +24,12 @@
 | Heat "serious" after | 45 seconds | 1 minute 45 seconds | 1 minute 16 seconds |
 | Heat "critical" | never | never | never |
 | Live words in the pictures at 0:31, 1:01, 1:31, 2:01, 4:01 and 4:51 | only at 0:31 | in all six | in all six |
-| Behind the voice | not measured | about 6 seconds at 4:01 and 11 at 4:51, counted in the pictures | median 3.7 seconds, longest 11.9 |
+| Behind the voice | not measured | about 6 seconds at 4:01 and 11 at 4:51, counted in the pictures | median 3.7 seconds, longest 11.9, without the first words after a finished chunk |
 | Longest gap between two pieces of sound | 0.12 seconds | 0.12 seconds | 0.12 seconds |
 | Words in the text | 1,083 | 1,086 | 1,086 |
 | Wrong words before the last sentence, which the check mark cut | none | one ("appeared" for "appear") | none |
 
-More of run C: 115 drafts, one every 2.5 seconds, and none failed. The first words after a finished chunk were 6.4 seconds behind the voice (median of 11), and the longest delay of all was 11.9 seconds. The text came 4.5 seconds after the check mark. The app used 91 MB, and at most 18 % of one core over a minute.
+More of run C: 115 drafts, one every 2.5 seconds, and none failed. The first words after a finished chunk were 6.4 seconds behind the voice (median of 11). Why the longest of the other delays was 11.9 seconds is not known. The text came 4.5 seconds after the check mark. The app used 91 MB, and at most 18 % of one core over a minute.
 
 - The heat was noted every 10 seconds, so its times are up to 10 seconds late.
 - A dictation that began on a hot iPhone, without the change, had no live words. Its text was complete too: 1,083 words, none wrong.
