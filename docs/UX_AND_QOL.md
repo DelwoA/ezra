@@ -12,7 +12,7 @@ This document defines how Ezra behaves for the person using it. The [architectur
 | Undo | Last insertion | History |
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
-| QWERTY | Three layers, shift, repeat delete, globe | Autocorrect, swipe typing |
+| QWERTY | Three layers, shift, repeat delete, globe, two halves with the phone on its side | Autocorrect, swipe typing |
 | Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one | Learning from the user, other languages |
 | Emoji | All that this iOS can draw, the last ones used, skin tones | Search, two people with two skin tones |
 | Session | 1 minute since last use, 60-minute cap, Live Activity | Action Button shortcut |
@@ -25,7 +25,7 @@ The keyboard is the product. The app sets it up and holds the models, and has no
 |---|---|
 | Home (opens first) | One line that says whether dictation works. If something is missing, one row names the first thing and has a button for it. Below it, a field to try the keyboard, and four small ticks: Model, Mic, Keyboard, Full Access |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
-| Customize | Colours, filler words, the glossary, haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
+| Customize | Colours, filler words, the glossary, a switch for [split keys](#split-keys), haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
 
 Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the home page shows only the field with two lines, because the title and the keyboard leave less than 100 points between them.
 
@@ -60,10 +60,32 @@ The extension is UIKit only. It shows the keys, or in their place the emoji or t
 - iOS leaves out its own microphone key below the keyboard, because the keyboard says that it has one (`hasDictationKey`). It does so also without Full Access, when Ezra's microphone can only say what is missing.
 - The button on the left shows two shortcuts into the app: its settings and the glossary. X closes them, and so does the next key. The shortcuts are there only while the keyboard may open the app, so not without Full Access and not with the handoff turned off.
 - With "Show the keyboard test" on in Customize, the same button also offers Test. The two shortcuts then show only their symbols, so that every button stays at least 44 points wide on a screen of 320 points. See [Keyboard test](#keyboard-test).
-- The space bar shows the keyboard's name. VoiceOver says "space".
+- The space bar shows the keyboard's name, except where there are [two of them](#split-keys). VoiceOver says "space".
 - The keys must work without Full Access and without a model. App Review guideline 4.4.1 requires this.
 - The globe key appears when `needsInputModeSwitchKey` is true.
 - Keys never gain a hidden second job, such as holding Return to dictate. Guideline 4.4.1 forbids it. What a held letter or 123 offers is typing: characters, and nothing else.
+
+### Split keys
+
+```
++--------------------------------------------------------------------+
+|  ...      "tomor"    |     tomorrow     |     and            (mic) |
+|  q   w   e   r   t                              y   u   i   o   p  |
+|    a   s   d   f   g                          g   h   j   k   l    |
+| [shift]  z   x   c   v                    v   b   n   m   [delete] |
+| [123] [emoji] [           ]            [           ] [   return  ] |
++--------------------------------------------------------------------+
+```
+
+With the phone on its side, the letters, numbers and symbols stand in two halves, so that both thumbs reach them. `SplitKeys` in `EzraFormatting` decides where each key is.
+
+- Each row starts about 20 points further in than the row above it, and the right half is the mirror of the left one. So the gap is a staircase in the form of a V. On an iPhone 12 Pro Max, where iOS gives the keyboard 692 points, it is 166 points wide in the first row and 44 in the last.
+- G and V are on both sides, because either thumb may type them, and each half has a space bar. Both space bars do everything: they type, turn into the trackpad when held, and make a full stop with two quick taps, also with one tap on each. They show no name. The one that is held says "Slide to move".
+- No touch between the keys is lost. In each row the gap belongs to the two keys beside it, half each. The space to the left of A belongs to A, and the one to the right of L to L.
+- Numbers and symbols have the same places as the letters. A few more symbols fill those of the second G and V.
+- The bar at the top, the suggested words, the emoji, the listening sheet, the shortcuts and the messages stay in one piece. Upright, nothing changes.
+- **The switch** is in Customize: "Split keys when the phone is on its side". It is on by default. Off, the keys stand in one piece, as wide as the keyboard. The keyboard remembers the choice, so without Full Access it does what the app said last.
+- Every letter reacts on at least 36 points. In a view of less than about 514 points there is no room for that and a gap, so the keys stay in one piece. No iPhone on its side is known to be that narrow.
 
 ### Holding a key
 
@@ -76,6 +98,7 @@ The Row is one straight bar of items above the held key. `HoldMenu` in `EzraForm
 - **123:** full stop, comma, question mark, exclamation mark, @, hyphen and apostrophe. Nothing is highlighted until the finger moves by 9 points. Sliding to a symbol and letting go types it, and the letters stay. Letting go without a slide leaves the bar open: a tap on a symbol types it, and a tap beside the bar closes it. A short tap on 123 still shows the numbers.
 - **Fast typing:** if a letter is held so long that its bar opens, the next finger on the keys first types what is highlighted, and then its own key.
 - If iOS takes the touch away, or the keyboard goes, the bar closes and types nothing. If the phone turns, the bar closes too, and the finger goes on as on any key: it types one character when it lifts.
+- **Split keys:** the bar is above the key that is held, also for a key beside the gap, where it lies over the gap.
 - **Emoji:** hands and people have skin tones. See [Emoji](#emoji).
 - On the layers with numbers and symbols, no key opens a bar. The microphone has a [hold of its own](#recording), also without one.
 
@@ -355,13 +378,13 @@ With VoiceOver, each page starts at its title, and a change is announced. With R
 
 ## Look
 
-The keyboard has one deep grey surface. It lies over the grey that iOS draws around every keyboard. That grey is glass, so on an upright phone the surface covers it wherever words, keys or emoji stand, and nothing of the app in front shines through there. At the edges it has iOS's own grey and ends at nothing, so no second tone shows between the two. The light set works the same way.
+The keyboard has one deep grey surface. It lies over the grey that iOS draws around every keyboard. That grey is glass, so the surface covers it wherever words, keys or emoji stand, and nothing of the app in front shines through there. At the edges it has iOS's own grey and ends at nothing, so no second tone shows between the two. The light set works the same way.
 
 - **Keys** catch light on their top edge: a gradient, a thin bright line along the top, a hard line below and one soft shadow. Function keys are darker than letters. A pressed key is lighter, and a key that was let go stays a little brighter for a fifth of a second.
 - **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the symbol of the emoji group on screen, the arrow of Undo, the line under a correction, the button for a waiting text, "Transcribing…" with its spinner, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
 - **Buttons** and suggested words in the bar have no background until a finger lands on them. Messages and offers have one.
 - **The bar above a held key** is lighter than the keys, with the same bright line on its top edge. Everything behind it is at half strength.
-- **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too. It covers only the middle, and behind the outer keys and words the app in front can still shine through a little. The bar above a held key stays 20 points away from those edges, so that its shadow is not cut off.
+- **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too. From 14 points inside the edges it covers everything: both halves of the keys, the gap between them and the words. The grey behind the keys is even, and gets lighter only towards the edges: over 118 points on the left and the right, behind the words at the top, and over 54 points at the bottom. The bar above a held key stays 20 points away from the left and right edges, so that its shadow is not cut off.
 - **Light and dark:** the keyboard has no choice of its own. iOS draws its grey light or dark, as the app in front wants it, and the keyboard always has the same set of colours. A dark keyboard on iOS's light grey was a black slab in a light frame, which is how build 5 looked in Messages on a phone in light mode.
 
 ### Motion
@@ -399,6 +422,7 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 - Every control has a VoiceOver label, and a hint where the label does not say what will happen. State changes are announced.
 - Punctuation keys are spoken by name. Caps lock is also an action on Shift, because two quick taps are not possible with VoiceOver.
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
+- [Split keys](#split-keys) are read row by row, across the gap. The two G keys, V keys and space bars have the same name, because they do the same.
 - Accents and the symbols of 123 are actions on their keys, in VoiceOver and in Switch Control, so nobody has to hold a key. If someone does, each item under the finger is announced. A bar that stays open is a row of keys with a Close button, and the escape gesture closes it.
 - VoiceOver reads each emoji by the name that iOS has for it. The skin tones are actions on the emoji, the names of the groups are headings, the symbols are buttons with the name of their group, and the escape gesture leads back to the keys.
 - Each suggested word is a button that says its word and what a tap does. New words are not announced, because they change with every key.
@@ -415,7 +439,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 1. UIKit only. No SwiftUI, WebKit or Core ML in the extension. AVFAudio is there for the [keyboard test](#keyboard-test) alone, in one file. The keyboard links it even while the test is off, and what that costs has not been measured on an iPhone.
 2. Only the view in front exists. The key grid is released once the emoji or the listening sheet have replaced it, and drawn again when they leave.
 3. QWERTY is one view that draws its keys and finds touches itself, not a view per key. A key press draws only that key and the edges of its neighbours again. The keys of a row share one shadow. One for each key would take longer, and one for all rows would need a buffer as large as the keyboard.
-4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. The surface, the round buttons and the letter above the finger are gradient layers, which need none. A shadow on a layer always has a path, and nothing is masked.
+4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. The upright surface, the round buttons and the letter above the finger are gradient layers, which need none. With the phone on its side, a gradient layer cannot end at nothing on all four edges, and a mask would need a buffer as large as the keyboard. So the surface is then one small picture, of which iOS stretches only the pixels in the middle. A shadow on a layer always has a path, and nothing is masked.
 5. The waveform is one shape layer fed from a small fixed buffer. It is redrawn for each frame only while the bars move to a new level.
 6. Audio, models, glossary, formatting and history stay in the app.
 7. No images where an SF Symbol works, and no custom fonts.
@@ -424,7 +448,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 
 | Feature | Cost in the keyboard |
 |---|---|
-| Surface | One gradient layer |
+| Surface | One gradient layer, and one picture of about 90 KB once the phone was on its side |
 | Top bar | Three buttons, plus the last inserted text. The two shortcuts exist only while they are shown |
 | Suggested words | Three labels and two lines. The two lists, 520 KB together, are mapped from their files, so iOS loads only the pages that a search touches and can drop them again. At most 4,000 names and replacements from iOS. What iOS's spelling checker needs has not been measured on an iPhone |
 | Listening sheet | A few labels, two buttons and one gradient layer for the light, in place of the keys |

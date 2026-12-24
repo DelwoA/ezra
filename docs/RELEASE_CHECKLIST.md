@@ -58,9 +58,14 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 **Look and movement**
 
 - [ ] No edge shows between the keyboard and iOS's grey, upright and on its side: in Messages with the phone in light mode, in Messages in dark mode, and in Ezra.
+- [ ] With the phone on its side, in Messages in light and dark mode, nothing of the page shows between the keys, in the gap or behind the words.
 - [ ] iOS shows no microphone key of its own below the keyboard, with Full Access on and off.
 - [ ] Fast typing, holding the space bar, holding e and 123 and sliding along the bar, and opening and closing the listening sheet run without a stutter on the iPhone 12.
 - [ ] In fast typing with both thumbs, no bar opens above a letter by accident.
+- [ ] [Split keys](UX_AND_QOL.md#split-keys): both thumbs reach every key of their half while the hands hold the phone, on the iPhone 12 and on the largest iPhone. Both G keys, V keys and space bars type, two quick taps make a full stop also with one on each space bar, and holding either moves the cursor.
+- [ ] In fast typing with both thumbs across the gap, no letter is lost. A tap in the gap, or at the outer edge beside A or L, types the letter next to it.
+- [ ] Turning the phone back and forth, also with the emoji or the listening sheet open, moves the keys once and without a stutter.
+- [ ] "Split keys when the phone is on its side" in Customize works in both directions. With Full Access turned off afterwards, the keys stay as they were.
 - [ ] The emoji are sharp, scroll without a stutter, and none is an empty box: look through all nine groups, also on the oldest iOS that a tester has. The bar with the skin tones is right above the finger, also for the first and last emoji of a row.
 
 **Suggested words**
@@ -75,7 +80,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 **Accessibility**
 
 - [ ] With VoiceOver, a suggested word says its word and what a tap does, and typing is not interrupted when the words change.
-- [ ] With VoiceOver: download a model, set up the keyboard, dictate, undo, cancel and stop a session. Comma and full stop keys are read aloud, and caps lock, accents, the symbols of 123 and the skin tones of emoji work through the Actions rotor. Emoji are read by name, and each group can be reached.
+- [ ] With VoiceOver: download a model, set up the keyboard, dictate, undo, cancel and stop a session. Comma and full stop keys are read aloud, and caps lock, accents, the symbols of 123 and the skin tones of emoji work through the Actions rotor. With the phone on its side, the rows are read from left to right across the gap. Emoji are read by name, and each group can be reached.
 - [ ] At the largest text size, every screen of the app can be read and used, and no text in the keyboard is cut off, upright and on its side.
 - [ ] With Reduce Motion, one level bar replaces the waveform, the swipe hint stands still, and nothing in the keyboard moves or grows.
 - [ ] With Bold Text and Increase Contrast, the keys stay readable.

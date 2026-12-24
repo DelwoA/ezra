@@ -9,8 +9,8 @@ struct SplitKeys {
     private static let tip: CGFloat = 0.055
     /// Letters in each half.
     private static let columns: CGFloat = 5
-    /// A letter that reacts on less is narrower than one on most upright iPhones. No iPhone on its side is that narrow,
-    /// but the view is for a moment, while the phone turns.
+    /// A letter that reacts on less is narrower than one on most upright iPhones. No iPhone on its side is known to be
+    /// that narrow, but the view is for a moment, while the phone turns.
     static let narrowestLetter: CGFloat = 36
 
     private let rows: [(left: [Key], right: [Key])]
@@ -36,8 +36,8 @@ struct SplitKeys {
     /// lies between them.
     private static func exact(_ value: CGFloat) -> CGFloat { (value * 256).rounded() / 256 }
 
-    /// G and V are on both sides, because either thumb may type them. The numbers and symbols have the same frames as the
-    /// letters. A few more symbols fill the places of the second G and V.
+    /// G and V are on both sides, because either thumb may type them. The numbers and symbols have the same frames as
+    /// the letters. A few more symbols fill the places of the second G and V.
     private static func rows(of layout: KeyLayout) -> [(left: [Key], right: [Key])]? {
         let characters: [(String, String)]
         let outer: Key
@@ -101,7 +101,8 @@ struct SplitKeys {
         let lines = edges.map(Self.exact)
         return keys.enumerated().map { index, key in
             let (x, next) = (lines[index], lines[index + 1])
-            // The outermost key also takes the margin and the indent beside it, and the innermost one its half of the gap.
+            // The outermost key also takes the margin and the indent beside it, and the innermost one its half of the
+            // gap.
             let left = index == 0 ? 0 : x
             let right = index == keys.count - 1 ? width / 2 : next
             return (

@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 
 /// The grey behind everything with the phone on its side. iOS's own grey goes on at all four edges then, so the
-/// surface ends at nothing on all four. A gradient layer fades along one line or around one point, and a mask would need
-/// memory for the whole keyboard. So this is a small picture, and only the pixels in its middle are stretched.
+/// surface ends at nothing on all four. A gradient layer fades along one line or around one point, and a mask would
+/// need memory for the whole keyboard. So this is a small picture, and only the pixels in its middle are stretched.
 public enum SideSurface {
     public typealias Color = (red: Double, green: Double, blue: Double)
     /// - `at`: points from an edge.
