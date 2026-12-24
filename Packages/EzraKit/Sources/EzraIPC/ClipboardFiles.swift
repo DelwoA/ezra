@@ -152,19 +152,15 @@ struct ClipboardDisk: Sendable {
     }
 }
 
-/// Erases copies. It can do nothing else, so the app has this and not the store: it reads names, and never what
-/// was copied.
-public struct ClipboardEraser: Sendable {
+/// Erases copies. It can do nothing else: it reads names, and never what was copied. The app reaches it only through
+/// `ClipboardHost`, which keeps the steps in order.
+struct ClipboardEraser: Sendable {
     static let recent = "recent"
 
     private let directory: URL
     private let disk: ClipboardDisk
 
-    public init(directory: URL) {
-        self.init(directory: directory, disk: ClipboardDisk())
-    }
-
-    init(directory: URL, disk: ClipboardDisk) {
+    init(directory: URL, disk: ClipboardDisk = ClipboardDisk()) {
         self.directory = directory
         self.disk = disk
     }
@@ -172,7 +168,7 @@ public struct ClipboardEraser: Sendable {
     /// Erases every copy whose time is over, in every generation, and what a process that died has left behind.
     /// Needs no word from the app. Returns when the next copy is due.
     @discardableResult
-    public func sweep(now: Date) -> Date? {
+    func sweep(now: Date) -> Date? {
         var next: Date?
         for name in (try? disk.names(in: directory)) ?? [] {
             let folder = directory.appending(path: name)
@@ -198,7 +194,7 @@ public struct ClipboardEraser: Sendable {
     /// before the first unlock, and that must erase nothing.
     ///
     /// Throws if something is left. The rest is erased all the same.
-    public func erase(retiredBy options: ClipboardOptions) throws {
+    func erase(retiredBy options: ClipboardOptions) throws {
         let current = options.isOn ? options.generation.name : nil
         try retire { $0 != current }
     }

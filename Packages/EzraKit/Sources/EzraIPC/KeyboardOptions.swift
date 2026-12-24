@@ -36,8 +36,9 @@ public struct ClipboardOptions: Codable, Equatable, Sendable {
     public let generation: ClipboardStamp
 
     /// Call each time the user switches the history on or off, and for Clear all. Each of them starts a new
-    /// generation and so retires what was kept until then.
-    public init(isOn: Bool, after previous: ClipboardOptions?, now: Date) {
+    /// generation and so retires what was kept until then. Not public, because the app has to go through
+    /// `ClipboardHost`, which also tells the keyboard and erases.
+    init(isOn: Bool, after previous: ClipboardOptions?, now: Date) {
         self.isOn = isOn
         generation = ClipboardStamp(after: previous?.generation, now: now)
     }
