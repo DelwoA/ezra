@@ -16,7 +16,7 @@ public struct KeyboardFeedback: Equatable, Sendable {
         case cursorStep
         /// A held key opened a menu above the finger.
         case menuOpened
-        /// The finger is on another item.
+        /// The finger is on another item, or on the symbol of another group of emoji.
         case menuItem
         /// Letting go chose an item.
         case menuChosen
@@ -110,8 +110,8 @@ public struct KeyboardFeedback: Equatable, Sendable {
         case nil: [.letter, .functionKey, .delete, .recordingStart]
         // A menu that opens shares its generator with delete, so a quick key wakes no more than before.
         case .letter: [.functionKey, .delete]
-        // The space bar can become a trackpad.
-        case .functionKey: [.letter, .delete, .threshold]
+        // The space bar can become a trackpad, and a finger can slide along the groups of emoji.
+        case .functionKey: [.letter, .delete, .threshold, .menuItem]
         case .delete: [.deleteRepeat, .threshold, .letter]
         case .deleteRepeat: [.letter, .delete]
         case .threshold: [.cursorStep, .recordingDone, .cancel]
