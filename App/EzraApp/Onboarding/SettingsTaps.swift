@@ -20,11 +20,20 @@ struct SettingsTaps: View {
 
 /// The taps as numbered lines.
 struct TapList: View {
-    let taps: [SettingsGuide.Tap]
+    private let steps: [String]
+
+    init(taps: [SettingsGuide.Tap]) {
+        self.init(steps: taps.map(\.words))
+    }
+
+    /// For a way that does not begin in Settings.
+    init(steps: [String]) {
+        self.steps = steps
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ForEach(Array(taps.enumerated()), id: \.offset) { index, tap in
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(index + 1, format: .number)
                         .font(.footnote.weight(.semibold))
@@ -32,7 +41,7 @@ struct TapList: View {
                         .padding(6)
                         .frame(minWidth: 28, minHeight: 28)
                         .background(EzraTheme.raised, in: .capsule)
-                    Text(tap.words).font(.body)
+                    Text(step).font(.body)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -107,7 +116,7 @@ private struct SettingsLoop: View {
             scene.asks = false
             scene.on.insert(.fullAccessSwitch)
         case .keyboardSwitch, .microphoneSwitch: scene.on.insert(target)
-        case .back: break
+        case .pasteRow, .back: break
         }
     }
 
@@ -124,7 +133,8 @@ private struct SettingsLoop: View {
             CGPoint(x: x, y: rowTop + rowHeight / 2 + index * (rowHeight + 6))
         }
         return switch target {
-        case .keyboardsRow: row(2, x: 265)
+        // The clipboard page shows its taps as a list, so there is no picture of the paste row yet.
+        case .keyboardsRow, .pasteRow: row(2, x: 265)
         case .keyboardSwitch, .microphoneSwitch: row(0, x: 253)
         case .fullAccessSwitch: row(1, x: 253)
         case .allowButton: CGPoint(x: 200, y: 123)

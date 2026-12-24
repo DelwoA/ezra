@@ -78,6 +78,15 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Key clicks that follow the setting in iOS | M2 | `Keyboard/EzraKeyboard/Haptics.swift`, `Keyboard/EzraKeyboard/KeyboardViewController.swift` | None: no test can hear a click | | Built |
 | Memory under 30 MB steady, 45 MB peak | M2 | All keyboard code | None possible in the Simulator | | Planned |
 
+## Clipboard
+
+| Feature | Milestone | Code path | Automated test | Device proof | Status |
+|---|---|---|---|---|---|
+| History of copied text: what is read, kept and erased | M4 | `EzraIPC/ClipboardClient.swift`, `EzraIPC/ClipboardStore.swift`, `EzraIPC/ClipboardFiles.swift` | `ClipboardClientTests`, `ClipboardStoreTests`, `ClipboardFilesTests`, `scripts/check-boundaries.sh`; nothing here can show the encryption while the iPhone is locked | | Started |
+| On, off and Clear all reach the keyboard | M4 | `EzraIPC/KeyboardOptions.swift`, `EzraIPC/Records.swift`, `EzraIPC/HostSession.swift`, `EzraIPC/DictationClient.swift` | `KeyboardOptionsTests`, `SessionStatusTests`, `ClipboardClientTests` | | Started |
+| The app switches the history on and off, clears it, and erases what is over its time at each visit | M4 | `EzraIPC/ClipboardHost.swift`, `App/EzraApp/AppServices.swift`, `App/EzraApp/AppSettings.swift`, `App/EzraApp/KeyboardLink.swift`, `App/EzraApp/Views/RootView.swift` | `ClipboardHostTests`, `ClipboardClientTests`; what the app keeps in its settings has no test | | Started |
+| Page with the switch, Clear all, what is kept, and how iOS stops asking | M4 | `App/EzraApp/Views/ClipboardSettingsView.swift`, `EzraSetup/SettingsGuide.swift` | `SettingsGuideTests` for the way through Settings. Nothing leads to the page yet, so no test opens it | | Started |
+
 ## Text
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |

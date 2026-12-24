@@ -69,9 +69,14 @@ final class KeyboardLink {
         startPendingHandoff()
     }
 
-    func publish(setup: StatusRecord.Setup, options: KeyboardOptions) {
-        session?.publish(setup: setup, options: options, now: .now)
+    /// Returns false if the keyboard cannot know it yet, because the file could not be written.
+    @discardableResult
+    func publish(setup: StatusRecord.Setup, options: KeyboardOptions) -> Bool {
+        session?.publish(setup: setup, options: options, now: .now) ?? false
     }
+
+    /// What the keyboard was told last about the clipboard history.
+    var publishedClipboard: ClipboardOptions? { session?.status.clipboard }
 
     /// Call when the session starts, is used or ends.
     func publishSession() {

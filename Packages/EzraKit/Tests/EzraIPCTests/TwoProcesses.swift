@@ -27,6 +27,7 @@ final class TwoProcesses {
 
     var hostStore: HostStore { HostStore(directory: directory.appending(path: "ipc")) }
     var keyboardStore: KeyboardStore { KeyboardStore(directory: directory.appending(path: "ipc")) }
+    var clipboardDirectory: URL { directory.appending(path: "clipboard") }
 
     private let isHandoffEnabled: Bool
     private let signals = Signals()
@@ -57,16 +58,32 @@ final class TwoProcesses {
     // MARK: Processes
 
     func launchHost(setup: StatusRecord.Setup = .ready) {
-        let host = HostSession(store: hostStore, now: now, post: { _ in })
-        host.publish(setup: setup, options: options, now: now)
-        host.publish(canRecord: canRecord, sessionExpiresAt: nil, now: now)
-        self.host = host
+        startHost()
+        host?.publish(setup: setup, options: options, now: now)
+        host?.publish(canRecord: canRecord, sessionExpiresAt: nil, now: now)
+    }
+
+    /// A new process of the app, which has not come to the screen yet.
+    func startHost() {
+        host = HostSession(store: hostStore, now: now, post: { _ in })
     }
 
     /// The session starts or ends while the app is in the background.
     func setSession(expiresAt: Date?) {
         canRecord = expiresAt != nil
         host?.publish(canRecord: canRecord, sessionExpiresAt: expiresAt, now: now)
+    }
+
+    /// The first half of what the app does when the user switches the clipboard history on or off, or clears it.
+    /// Returns whether the keyboard can know. `ClipboardWorld.change` does all of it.
+    @discardableResult
+    func changeClipboard(isOn: Bool) -> Bool {
+        options.clipboard = ClipboardOptions(isOn: isOn, after: options.clipboard, now: now)
+        return publishOptions()
+    }
+
+    func publishOptions() -> Bool {
+        host?.publish(setup: .ready, options: options, now: now) ?? false
     }
 
     func killHost() {
@@ -155,5 +172,17 @@ final class TwoProcesses {
     func finishRecording(text: String = "Hello") {
         host?.startedTranscribing(requestId!, now: now)
         host?.complete(requestId!, text: text, now: now)
+    }
+}
+
+/// The same seed gives the same sequence, so a failure can be repeated.
+struct SplitMix: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
     }
 }

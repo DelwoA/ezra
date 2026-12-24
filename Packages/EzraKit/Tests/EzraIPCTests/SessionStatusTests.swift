@@ -93,6 +93,17 @@ import Testing
         #expect(world.refresh() == .sessionOff)
     }
 
+    /// Catches a page that says "off and erased" although the keyboard cannot know.
+    @Test func aStatusThatCannotBeWrittenIsReported() throws {
+        world.launchHost()
+        let host = try #require(world.host)
+        #expect(host.publish(setup: .ready, options: world.options, now: world.now))
+        let folder = world.directory.appending(path: "ipc").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+        #expect(!host.publish(setup: .ready, options: world.options, now: world.now))
+    }
+
     /// `canRecord` is an optional addition to version 1, so a status without it is still readable.
     @Test func aStatusWithoutTheFieldMeansReady() throws {
         background(withSession: true)

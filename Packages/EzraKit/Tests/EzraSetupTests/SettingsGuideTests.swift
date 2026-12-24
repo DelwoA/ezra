@@ -20,6 +20,8 @@ import Testing
             ])
         #expect(words(.microphone, iOS: version) == ["Switch on Microphone", "Come back to App"])
         #expect(
+            words(.paste, iOS: version) == ["Tap Paste from Other Apps", "Tap Allow", "Come back to App"])
+        #expect(
             SettingsGuide.guide(to: .fullAccess, appName: "App", iOS: version).inShort
                 == "In Settings: Apps, App, Keyboards, then switch on Allow Full Access.")
     }
