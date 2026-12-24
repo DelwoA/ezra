@@ -149,7 +149,10 @@ import Testing
         let engine = FakeEngine { if $0 == "start" { Thread.sleep(forTimeInterval: 0.05) } }
         let report = try await makeTest(engine).run(setup: Self.setup, on: [.processor]) { _ in }
         let run = try #require(report.runs.first)
-        #expect(try #require(run.engineStartTime) >= .milliseconds(50))
+        let startTime = try #require(run.engineStartTime)
+        #expect(startTime >= .milliseconds(50))
+        // The fake engine loads at once, so a loading time that contains the start would be the longer one.
+        #expect(try #require(run.loadTime) < startTime)
         #expect(run.memoryBeforeLoading != nil)
     }
 

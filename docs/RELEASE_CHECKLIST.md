@@ -28,7 +28,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] The [language model test](#how-to-run-the-language-model-test) ran once beside the speech model that the phone uses, and the result is in `docs/device-runs/`. This informs a later feature and does not block a release.
 - [ ] Before anyone opens that page: the time of a cold launch right after installing, and the memory at app start, are no worse than in the build before. Compare the memory in Instruments or Xcode.
-- [ ] Leave Ezra during the test and come back after a minute. The page does not say that the app closed, and the result says "left the screen".
+- [ ] Leave Ezra during the test, after sentence 2 has started, and come back after a minute. The page does not say that the app closed, and the result says "left the screen". Before the first answer there is nothing to save, so the page then shows the earlier result or none.
 - [ ] Choose another installed speech model during the test. The test stops, the speech model loads, and a dictation works.
 
 **Real microphone**
