@@ -422,12 +422,6 @@ public final class HostSession {
         return String(fromWord.isEmpty ? end.dropFirst() : fromWord)
     }
 
-    /// For the waveform in the keyboard.
-    public func writeLevel(_ level: Float, for requestId: UUID) {
-        guard isRunning(requestId) else { return }
-        try? store.writeMeter(level)
-    }
-
     private var isRecording: Bool { status.phase == .preparing || status.phase == .recording }
 
     private func isRunning(_ requestId: UUID) -> Bool {

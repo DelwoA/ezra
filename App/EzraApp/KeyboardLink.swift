@@ -50,6 +50,7 @@ final class KeyboardLink {
             }
         }
         dictation.onReport = { [weak self] in self?.handle($1, for: $0) }
+        dictation.writeLevel = { [store] in try? store?.writeMeter($0) }
         refreshPresence()
         listen(for: .intentChanged, groupID: groupID) { $0.readIntent() }
         listen(for: .probe, groupID: groupID) { $0.answerProbe() }
@@ -135,7 +136,6 @@ final class KeyboardLink {
         switch report {
         case .recording(let saved): session.startedRecording(id, savesSound: saved.savesSound, now: .now)
         case .saved(let saved): session.publish(savesSound: saved.savesSound, for: id, now: .now)
-        case .level(let level): session.writeLevel(level, for: id)
         case .words(let words): session.publish(words: words, for: id, now: .now)
         case .transcribing(let wasCutOff):
             session.startedTranscribing(id, wasCutOff: wasCutOff, now: .now)
@@ -150,11 +150,11 @@ final class KeyboardLink {
             // The user went back while it was running, and the keyboard shows how it ended.
             if !isActive, handoff == id { handoff = nil }
             followSession()
-        case .recording, .saved, .level, .words, .transcribing: break
+        case .recording, .saved, .words, .transcribing: break
         }
     }
 
-    /// Call after everything that can change what is saved. Not with every loudness, because it reads files.
+    /// Call after everything that can change what is saved. Not with every new word, because it reads files.
     private func followSession() {
         guard let session else { return }
         if savedSound != session.savedSound { savedSound = session.savedSound }

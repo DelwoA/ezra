@@ -203,6 +203,13 @@ final class TwoProcesses {
         refresh()
     }
 
+    /// A piece of sound is saved, and its loudness is in the file.
+    func hear(_ level: Float = 0.5) {
+        try? hostStore.writeMeter(level)
+        try? FileManager.default.setAttributes(
+            [.modificationDate: now], ofItemAtPath: directory.appending(path: "ipc/meter.bin").path)
+    }
+
     /// The host heard something. The keyboard has not looked yet.
     func say(_ words: String?) {
         host?.publish(words: words, for: requestId!, now: now)

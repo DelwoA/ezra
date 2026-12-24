@@ -12,21 +12,14 @@ import Testing
         world.showKeyboard()
         #expect(world.client.level(after: .distantPast) == nil, "nothing was recorded yet")
         world.startRecording()
-        world.host?.writeLevel(0.25, for: world.requestId!)
+        world.hear(0.25)
         let first = try #require(world.client.level(after: .distantPast))
         #expect(first.level == 0.25)
         #expect(world.client.level(after: first.writtenAt) == nil, "a dead microphone must not look alive")
         // The same loudness again is still new audio.
-        world.host?.writeLevel(0.25, for: world.requestId!)
+        world.wait(0.1)
+        world.hear(0.25)
         #expect(world.client.level(after: first.writtenAt)?.level == 0.25)
-    }
-
-    @Test func anotherRequestCannotMoveTheMeter() {
-        world.launchHost()
-        world.showKeyboard()
-        world.startRecording()
-        world.host?.writeLevel(1, for: UUID())
-        #expect(world.client.level(after: .distantPast) == nil)
     }
 
     @Test(arguments: [(Float.nan, Float(0)), (-1, 0), (7, 1)])
