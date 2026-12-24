@@ -186,6 +186,17 @@ class KeyboardTestCase: XCTestCase {
         XCTAssertFalse(key("a").exists, "the keys are gone while the sheet is there")
     }
 
+    /// Everything that is not a key is large enough for a finger, however the phone is held.
+    func assertFingersFit(
+        _ names: String..., file: StaticString = #filePath, line: UInt = #line
+    ) {
+        for name in names {
+            let size = app.buttons[name].frame.size
+            XCTAssertGreaterThanOrEqual(size.width, 44, name, file: file, line: line)
+            XCTAssertGreaterThanOrEqual(size.height, 44, name, file: file, line: line)
+        }
+    }
+
     /// Records for a moment and stops.
     func dictate() {
         startListening()

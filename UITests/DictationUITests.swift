@@ -13,7 +13,9 @@ final class DictationUITests: KeyboardTestCase {
         let field = openSampleField()
         waitUntilReady()
         type("h", "i")
+        assertFingersFit("shortcuts", "mic-button")
         startListening()
+        assertFingersFit("cancel", "done")
         screenshot("listening")
         app.buttons["done"].tap()
         waitForValue("hi " + Self.cleanTranscript, of: field)
@@ -223,7 +225,6 @@ final class DictationUITests: KeyboardTestCase {
         let shortcuts = app.buttons["shortcuts"]
         // It appears a moment after the keys, once the keyboard knows that it may open the app.
         XCTAssertTrue(shortcuts.waitForExistence(timeout: 5))
-        XCTAssertGreaterThanOrEqual(shortcuts.frame.width, 44, "wide enough for a finger")
         shortcuts.tap()
         let glossary = app.buttons["shortcut-glossary"]
         XCTAssertTrue(glossary.waitForExistence(timeout: 5))
@@ -253,9 +254,7 @@ final class DictationUITests: KeyboardTestCase {
         waitUntilReady()
         app.buttons["shortcuts"].tap()
         XCTAssertTrue(app.buttons["shortcut-test"].waitForExistence(timeout: 5))
-        for name in ["shortcuts-close", "shortcut-customize", "shortcut-glossary", "shortcut-test"] {
-            XCTAssertGreaterThanOrEqual(app.buttons[name].frame.width, 44, name)
-        }
+        assertFingersFit("shortcuts-close", "shortcut-customize", "shortcut-glossary", "shortcut-test")
         XCTAssertLessThanOrEqual(
             app.buttons["shortcut-test"].frame.maxX, app.buttons["mic-button"].frame.minX)
         screenshot("shortcuts-with-test")
