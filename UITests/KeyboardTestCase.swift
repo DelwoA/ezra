@@ -221,8 +221,12 @@ class KeyboardTestCase: XCTestCase {
         for _ in 0..<4 where !mic.waitForExistence(timeout: 4) {
             throwAwayOldDictation(in: host)
             if mic.exists { break }
-            let tip = host.buttons["Continue"]
-            if tip.exists { tip.tap() }
+            // iOS takes its tip away by itself, perhaps between the question and the tap. That would end the test.
+            let tip = host.buttons["Continue"].firstMatch
+            if tip.exists, let place = try? tip.snapshot().frame {
+                host.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: place.midX, dy: place.midY)).tap()
+            }
             for name in ["Next keyboard", "Next Keyboard", "Emoji"] where host.buttons[name].exists {
                 host.buttons[name].firstMatch.press(forDuration: 1.5)
                 let choice = host.cells.containing(NSPredicate(format: "label BEGINSWITH %@", keyboardName))
