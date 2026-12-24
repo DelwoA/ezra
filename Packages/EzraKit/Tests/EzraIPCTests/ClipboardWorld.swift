@@ -13,8 +13,10 @@ final class ClipboardWorld {
     static let secretType = "org.nspasteboard.ConcealedType"
 
     let processes = TwoProcesses()
-    /// iOS's count.
+    /// What iOS's count says in a keyboard.
     private(set) var change = 57
+    /// What it says in the app, at the same moment. On an iPhone, iOS counts for the app and the keyboard on their own.
+    var changeInApp: Int { change + 6 }
     /// Nil while iOS's clipboard is empty.
     private(set) var copy: Copy?
     /// Whether iOS, or the user, says no when Ezra reads.
@@ -75,16 +77,16 @@ final class ClipboardWorld {
     /// The user taps Clear all in the app. Returns whether nothing is left to do.
     @discardableResult
     func clearInApp(_ disk: TestDisk = TestDisk(), dying crash: AppCrash? = nil) throws -> Bool {
-        try change(isOn: true, clearedCount: change, disk, dying: crash)
+        try change(isOn: true, isClearAll: true, disk, dying: crash)
     }
 
     /// The user switches the history on or off in the app. Returns whether nothing is left to do.
     @discardableResult
     func change(
-        isOn: Bool, clearedCount: Int? = nil, _ disk: TestDisk = TestDisk(), dying crash: AppCrash? = nil
+        isOn: Bool, isClearAll: Bool = false, _ disk: TestDisk = TestDisk(), dying crash: AppCrash? = nil
     ) throws -> Bool {
         try ClipboardHost(directory: directory, disk: disk.disk).change(
-            isOn: isOn, after: processes.options.clipboard, clearedCount: clearedCount, now: now,
+            isOn: isOn, after: processes.options.clipboard, isClearAll: isClearAll, now: now,
             save: { try save($0, crash) }, publish: { try publish(crash) })
     }
 
@@ -138,7 +140,7 @@ final class ClipboardWorld {
     /// The user copies something in the app, for example in its test field. iOS tells the app.
     func copyInApp(_ text: String?) {
         copy(text)
-        processes.host?.publish(ownCopy: change, now: now)
+        processes.host?.publish(ownCopy: changeInApp, now: now)
     }
 
     // MARK: Keyboards
@@ -184,7 +186,7 @@ final class ClipboardWorld {
     /// As the keyboard gets them from a status that it has just read.
     var surroundings: ClipboardSurroundings {
         ClipboardSurroundings(
-            ownCopy: ((try? processes.keyboardStore.readStatus()) ?? nil)?.ownCopy,
+            ownCopy: ((try? processes.keyboardStore.readStatus()) ?? nil).map { $0.ownCopy ?? 0 },
             isFieldPrivate: isFieldPrivate)
     }
 

@@ -163,16 +163,14 @@ final class AppServices {
         openURL(.appSettings)
     }
 
-    /// Erases what was kept until now, and the history stays on. iOS tells the count without asking the user.
-    func clearClipboard() {
-        changeClipboard(isOn: true, clearedCount: UIPasteboard.general.changeCount)
-    }
+    /// Erases what was kept until now, and the history stays on.
+    func clearClipboard() { changeClipboard(isOn: true, isClearAll: true) }
 
     /// Switches the clipboard history on or off. Erases what was kept until now.
-    func changeClipboard(isOn: Bool, clearedCount: Int? = nil) {
+    func changeClipboard(isOn: Bool, isClearAll: Bool = false) {
         guard let clipboard else { return }
         isClipboardUnfinished = !clipboard.change(
-            isOn: isOn, after: settings.clipboard, clearedCount: clearedCount, now: .now,
+            isOn: isOn, after: settings.clipboard, isClearAll: isClearAll, now: .now,
             save: { settings.save($0) }, publish: { publishStatus() })
     }
 
