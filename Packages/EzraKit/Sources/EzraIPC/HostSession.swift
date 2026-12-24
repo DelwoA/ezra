@@ -61,7 +61,15 @@ public final class HostSession {
     private func afterRelaunch(_ old: StatusRecord, as launchId: UUID, at now: Date) -> StatusRecord {
         let hasSound =
             (try? sounds.all())?.contains { $0.requestId == old.requestId } ?? (old.savesSound != nil)
-        return old.afterRelaunch(hostLaunchId: launchId, hasSound: hasSound, at: now)
+        var next = old.afterRelaunch(hostLaunchId: launchId, hasSound: hasSound, at: now)
+        // The app ended after the text was written and its recording was gone, and could not say so any more.
+        if next.phase == .failed, next.error == .hostRestarted, !hasSound, let id = next.requestId,
+            ((try? store.readResult(id)) ?? nil) != nil
+        {
+            next.phase = .ready
+            next.error = nil
+        }
+        return next
     }
 
     // MARK: Answering the keyboard

@@ -470,6 +470,27 @@ import Testing
         #expect(world.document == ["Hello"])
     }
 
+    // Row 7. Bug: the text is in the field, and the next keyboard says that the app was closed before it was ready. Or the
+    // home page does not say that it waits.
+    @Test(arguments: [true, false])
+    func theAppDiesAfterItsRecordingHasGone(isInserted: Bool) throws {
+        let id = try record()
+        world.host?.startedTranscribing(id, wasCutOff: true, now: world.now)
+        let status = try #require(try world.keyboardStore.readStatus())
+        world.host?.complete(id, text: "Hello", now: world.now)
+        try world.hostStore.writeStatus(status)
+        world.killHost()
+        if isInserted { world.refresh() } else { world.hideKeyboard() }
+        #expect(world.openApp() == nil)
+        #expect(world.host?.isTextWaiting(now: world.now) == !isInserted)
+        #expect(world.host?.status.savesSound == nil)
+        world.killHost()
+        world.launchHost()
+        world.restartKeyboard()
+        #expect(world.client.state == .ready)
+        #expect(world.document == ["Hello"])
+    }
+
     // Row 5 without a keyboard. Bug: the text expires after 10 minutes, and its recording is deleted because of it.
     @Test func aTextThatNobodyHasSeenLastsAsLongAsItsRecording() throws {
         let id = try record()
