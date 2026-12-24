@@ -209,6 +209,8 @@ final class DictationUITests: KeyboardTestCase {
         waitForTitle("Your last text is ready", of: card)
         screenshot("home-text-waits")
         settings.activate()
+        // On a slow machine iOS puts its own keyboard there.
+        showKeyboard(in: settings)
         let chip = settings.buttons["insert-last"]
         if chip.waitForExistence(timeout: 4) { chip.tap() }
         waitForValue(Self.cleanTranscript, of: search)
