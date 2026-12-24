@@ -427,7 +427,8 @@ final class DictationUITests: KeyboardTestCase {
             XCTAssertFalse(report.label.contains(words), report.label)
         }
         screenshot("page-live-words-test")
-        app.buttons["Copy result"].tap()
+        // An earlier test may have left the report from before this start, with a button of its own.
+        app.buttons["Copy result"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Copied"].waitForExistence(timeout: 5))
         app.swipeUp()
         screenshot("page-live-words-test-end")
