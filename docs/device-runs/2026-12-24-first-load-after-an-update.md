@@ -48,4 +48,6 @@ It does not help. The model stays in the app's own folder.
 
 ## What the old copies cost
 
-After a day of installs over each other, the app held 1.6 GB on this iPhone. 0.5 GB of that was the downloaded model, and 1.1 GB were copies that Core ML had prepared, in the app's `Library/Caches`: one of 387 MB and four of 177 MB. All were older than the installation. iOS had deleted others by itself, but the phone still ran out of storage. The app now deletes them at its first launch after an update. That has not been seen on an iPhone yet.
+After a day of installs over each other, the app held 1.6 GB on this iPhone. 0.5 GB of that was the downloaded model, and 1.1 GB were copies that Core ML had prepared, in the app's `Library/Caches`: one of 387 MB and four of 177 MB. All were older than the installation. iOS had deleted others by itself, but the phone still ran out of storage. The app now deletes them at its first launch after an update.
+
+Seen on the same iPhone on the same day, with a Debug build that has #20: before the update there were five folders with 81 MB, and the names of all five were gone after the first launch of the next build. Five new ones with 81 MB had taken their place, and the downloaded model was still there.
