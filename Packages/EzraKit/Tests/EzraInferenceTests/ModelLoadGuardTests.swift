@@ -38,7 +38,7 @@ import Testing
     }
 
     private func makeGuard(
-        available: Int64? = nil, iOS: String = "27.0", installation: String = "/first/Ezra.app"
+        available: Int64? = nil, iOS: String = "27.0", installation: String = "/first/Some.app"
     ) throws -> ModelLoadGuard {
         try ModelLoadGuard(
             directory: folder.url, appBuild: "1", osVersion: iOS, installation: installation,
@@ -154,7 +154,7 @@ import Testing
         let before = try makeGuard()
         try await before.load(model, with: LoadingEngine(marker: before.markerFile))
 
-        let after = try makeGuard(installation: "/second/Ezra.app")
+        let after = try makeGuard(installation: "/second/Some.app")
         #expect(after.needsLongPreparation(modelID: "test"))
         #expect(after.isFirstLoadAfterUpdate(modelID: "test"))
         try await after.load(model, with: LoadingEngine(marker: after.markerFile))
