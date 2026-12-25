@@ -378,7 +378,6 @@ balloons 🎈
 banana 🍌
 bananas 🍌
 bang 💥
-bangs 💥
 banjo 🪕
 bank 🏦
 banks 🏦
@@ -704,7 +703,6 @@ coin 🪙
 coins 🪙
 cold 🥶 ❄️
 cold_face 🥶
-colds 🥶 ❄️
 college 🎓
 colleges 🎓
 comet ☄️
@@ -1370,7 +1368,6 @@ ideas 💡
 identification_card 🪪
 idk 🤷+
 ily ❤️ 😘
-in_love ❤️ 😍
 inbox_tray 📥
 incoming_envelope 📨
 incorrect ❌
@@ -2361,7 +2358,6 @@ slot_machine 🎰
 sloth 🦥
 sloths 🦥
 slow 🐌
-slows 🐌
 small_airplane 🛩️
 small_blue_diamond 🔹
 small_orange_diamond 🔸
@@ -2394,9 +2390,6 @@ snowing ❄️ ☃️
 snowman ☃️
 snowman_without_snow ⛄
 snows ❄️ ☃️
-so_cold 🥶 ❄️
-so_hot 🥵 🔥
-so_sorry 🙏+ 😔
 soap 🧼
 soaps 🧼
 sob 😭 😢
@@ -2757,7 +2750,6 @@ water_pistol 🔫
 water_wave 🌊
 watermelon 🍉
 watermelons 🍉
-waters 💧
 waves 🌊
 waving_hand 👋+
 wavy_dash 〰️

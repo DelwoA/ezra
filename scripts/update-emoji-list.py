@@ -103,7 +103,7 @@ OWN_NAMES = {
 👋: hello, hi, hey, bye, goodbye, good bye, bye bye, welcome, see you, see ya
 🙏: thanks, thank you, thankful, grateful, gratitude, thx, pray, praying, prayer, amen, namaste, god bless
 🙏 🥺: please, pls, plz
-🙏 😔: sorry, so sorry, apologies, forgive me
+🙏 😔: sorry, apologies, forgive me
 🤷 🤔: maybe
 🤷: idk, dunno, shrug, whatever, no idea, not sure
 🤔: thinking, hmm, hmmm, wondering
@@ -112,7 +112,7 @@ OWN_NAMES = {
 🤯: mind blown, mind blowing
 💯: hundred percent, one hundred percent
 
-❤️ 😍: love, loved, in love
+❤️ 😍: love, loved
 ❤️ 😘: love you, love u, i love you, ily
 ❤️: heart, red heart
 🥺 ❤️: miss you, i miss you
@@ -176,8 +176,8 @@ OWN_NAMES = {
 🤧: sneeze, sneezing, bless you
 😷: mask, face mask
 😵‍💫 💫: dizzy
-🥵 🔥: hot, so hot
-🥶 ❄️: cold, freezing, so cold
+🥵 🔥: hot
+🥶 ❄️: cold, freezing
 🤡: clown
 💩: poop, poo
 👻 🎃: spooky
@@ -550,7 +550,7 @@ registered ring rose sake sari scroll seal seat splatter virgo watch wheel wing
 """,
 }
 # Made by the rule for the plural, but no more of the same.
-NO_PLURALS = {"en": "corrects his pleases springs stops times welcomes wrongs"}
+NO_PLURALS = {"en": "bangs colds corrects his pleases slows springs stops times waters welcomes wrongs"}
 # How many of the most common words get in only by `OWN_NAMES`.
 COMMON = 1500
 

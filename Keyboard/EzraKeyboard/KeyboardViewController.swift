@@ -824,7 +824,8 @@ final class KeyboardViewController: UIInputViewController {
     /// A suggested emoji. It takes the place of a whole word, so a text that is a letter late would leave a piece of it.
     private func type(_ emoji: SuggestedEmoji) {
         var cursor = cursor
-        cursor.before = shift.known(cursor.before, at: ProcessInfo.processInfo.systemUptime) ?? ""
+        let time = ProcessInfo.processInfo.systemUptime
+        cursor.before = shift.known(textDocumentProxy.documentContextBeforeInput, at: time) ?? ""
         guard let edit = emoji.edit(at: cursor) else { return updateWords() }
         emojiMemory.use(emoji.text, of: emoji.emoji)
         carryOut(edit, at: cursor)

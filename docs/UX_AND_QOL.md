@@ -338,7 +338,7 @@ A word or a name that stands for an emoji brings it along, at the right of the b
 - **It goes** with the next letter, a comma, or a second space. A word behind "@", "#", "/" or "-" has none, because it is a part of something else.
 - **The space** after it is that of a suggested word: a full stop, a comma or another emoji takes its place. One delete removes the space, and the next one the emoji.
 - **The user's own:** an emoji that the user types often comes first, in the skin tone they chose. A tap counts for the ones used most.
-- **A dictated word stays,** and the emoji comes after it.
+- **A dictated word stays,** and the emoji comes after it, until the next key. Shift and 123 count as keys, as for the suggested words.
 - **If the text has changed** since the emoji was found, so that its word is no longer there, a tap changes nothing. For 0.2 seconds after a key, the keyboard goes by what it has typed itself, because iOS may still show the text from before.
 - **None** where there are no suggested words. There is no switch.
 
