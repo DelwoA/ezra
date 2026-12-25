@@ -50,20 +50,20 @@ struct ClipboardStore: Sendable {
     static let maxPictureBytes = 100_000_000
 
     let directory: URL
-    let disk: ClipboardDisk
+    let disk: ProtectedDisk
 
-    private func folder(_ place: ClipboardPlace, in generation: ClipboardStamp) -> URL {
+    private func folder(_ place: ClipboardPlace, in generation: Stamp) -> URL {
         directory.appending(path: generation.name).appending(path: place.rawValue)
     }
 
     /// The only function that begins a generation. A second call finishes what a crash has cut off.
-    func make(_ generation: ClipboardStamp) throws {
+    func make(_ generation: Stamp) throws {
         try disk.makeFolder(directory.appending(path: generation.name))
         try disk.makeFolder(folder(.recent, in: generation))
     }
 
     /// False before `make`, and after the app has retired the generation.
-    func exists(_ generation: ClipboardStamp) -> Bool { isFolder(folder(.recent, in: generation)) }
+    func exists(_ generation: Stamp) -> Bool { isFolder(folder(.recent, in: generation)) }
 
     private func isFolder(_ url: URL) -> Bool {
         var isFolder: ObjCBool = false
@@ -80,7 +80,7 @@ struct ClipboardStore: Sendable {
     /// This also deletes the second file of a copy, and what is more than 50 or than the room for pictures. `save` does
     /// the same, but a keyboard can die in the middle of it. Of a copy that is also pinned, the pinned file stays.
     func load(
-        _ generation: ClipboardStamp, lifetime: ClipboardOptions.Lifetime, now: Date
+        _ generation: Stamp, lifetime: ClipboardOptions.Lifetime, now: Date
     ) throws -> [ClipboardItem] {
         var items: [ClipboardItem] = []
         var texts: Set<Data> = []
@@ -187,7 +187,7 @@ struct ClipboardStore: Sendable {
 
     /// The copies of the kinds that this build knows, if they are not over their time, the newest first.
     private func names(
-        in place: ClipboardPlace, of generation: ClipboardStamp, lifetime: ClipboardOptions.Lifetime,
+        in place: ClipboardPlace, of generation: Stamp, lifetime: ClipboardOptions.Lifetime,
         now: Date
     ) throws -> [ClipboardName] {
         try disk.names(in: folder(place, in: generation))
@@ -211,7 +211,7 @@ struct ClipboardStore: Sendable {
 
     /// The picture as it was copied. Its bytes stay in the file until somebody needs them. Nil for a text, and if it is
     /// gone or cannot be read.
-    func picture(_ id: UUID, in generation: ClipboardStamp) -> ClipboardPicture? {
+    func picture(_ id: UUID, in generation: Stamp) -> ClipboardPicture? {
         guard let folder = pictureFolder(id, in: generation),
             let name = try? disk.names(in: folder).first(where: { $0.hasPrefix(Self.originalPrefix) }),
             let format = format(ofOriginal: name),
@@ -221,18 +221,18 @@ struct ClipboardStore: Sendable {
     }
 
     /// What a card shows of a picture. Nil as above.
-    func smallPicture(_ id: UUID, in generation: ClipboardStamp) -> Data? {
+    func smallPicture(_ id: UUID, in generation: Stamp) -> Data? {
         pictureFolder(id, in: generation).flatMap { try? Data(contentsOf: $0.appending(path: Self.small)) }
     }
 
-    private func pictureFolder(_ id: UUID, in generation: ClipboardStamp) -> URL? {
+    private func pictureFolder(_ id: UUID, in generation: Stamp) -> URL? {
         guard let found = try? find(id, in: generation), found.name.kind == ClipboardName.picture else {
             return nil
         }
         return found.file
     }
 
-    private func pinnedPictures(in generation: ClipboardStamp) throws -> [(original: URL, bytes: Int)] {
+    private func pinnedPictures(in generation: Stamp) throws -> [(original: URL, bytes: Int)] {
         let folder = folder(.pinned, in: generation)
         return try disk.names(in: folder).compactMap { file in
             guard ClipboardName(fileName: file)?.kind == ClipboardName.picture,
@@ -250,7 +250,7 @@ struct ClipboardStore: Sendable {
     /// Fails if the generation has no folder, because then it was retired. It never makes one.
     @discardableResult
     func save(
-        _ text: String, as name: ClipboardName, in generation: ClipboardStamp,
+        _ text: String, as name: ClipboardName, in generation: Stamp,
         lifetime: ClipboardOptions.Lifetime, now: Date
     ) throws -> Bool {
         try add(name.with(kind: ClipboardName.text), to: generation, lifetime: lifetime, now: now) {
@@ -263,7 +263,7 @@ struct ClipboardStore: Sendable {
     /// - Parameter small: what the card shows, as a file with a picture.
     @discardableResult
     func save(
-        _ picture: ClipboardPicture, small: Data, as name: ClipboardName, in generation: ClipboardStamp,
+        _ picture: ClipboardPicture, small: Data, as name: ClipboardName, in generation: Stamp,
         lifetime: ClipboardOptions.Lifetime, now: Date
     ) throws -> Bool {
         let pinned = try pinnedPictures(in: generation)
@@ -287,7 +287,7 @@ struct ClipboardStore: Sendable {
 
     /// - Parameter write: puts the copy at the hidden name that it gets. Only a complete one gets its own name.
     private func add(
-        _ name: ClipboardName, to generation: ClipboardStamp, lifetime: ClipboardOptions.Lifetime, now: Date,
+        _ name: ClipboardName, to generation: Stamp, lifetime: ClipboardOptions.Lifetime, now: Date,
         write: (URL) throws -> Void
     ) throws -> Bool {
         let folder = folder(.recent, in: generation)
@@ -313,7 +313,7 @@ struct ClipboardStore: Sendable {
     ///
     /// This is one rename. So there is no moment in which it is in both places or in none. Throws if the copy is gone,
     /// for example because its time was over.
-    func move(_ id: UUID, to place: ClipboardPlace, in generation: ClipboardStamp, now: Date) throws {
+    func move(_ id: UUID, to place: ClipboardPlace, in generation: Stamp, now: Date) throws {
         guard let found = try find(id, in: generation) else { throw CocoaError(.fileNoSuchFile) }
         guard found.place != place else { return }
         let folder = folder(place, in: generation)
@@ -327,7 +327,7 @@ struct ClipboardStore: Sendable {
     }
 
     private func find(
-        _ id: UUID, in generation: ClipboardStamp, places: [ClipboardPlace] = ClipboardPlace.allCases
+        _ id: UUID, in generation: Stamp, places: [ClipboardPlace] = ClipboardPlace.allCases
     ) throws -> (name: ClipboardName, place: ClipboardPlace, file: URL)? {
         for place in places {
             let folder = folder(place, in: generation)
@@ -341,13 +341,13 @@ struct ClipboardStore: Sendable {
     // MARK: Erasing
 
     /// Deletes a copy wherever it is.
-    func delete(_ id: UUID, in generation: ClipboardStamp) throws {
+    func delete(_ id: UUID, in generation: Stamp) throws {
         if let found = try find(id, in: generation) { try disk.deleteCopy(found.file) }
     }
 
     /// Deletes a copy unless it is pinned. Once the user has pinned it, it is his. Not by its whole name, because
     /// unpinning changes the time in it.
-    func deleteRecent(_ id: UUID, in generation: ClipboardStamp) throws {
+    func deleteRecent(_ id: UUID, in generation: Stamp) throws {
         if let found = try find(id, in: generation, places: [.recent]) { try disk.deleteCopy(found.file) }
     }
 
@@ -355,7 +355,7 @@ struct ClipboardStore: Sendable {
     /// not know. The folder stays.
     ///
     /// Throws if something is left. The rest is deleted all the same.
-    func deleteAllRecent(in generation: ClipboardStamp) throws {
+    func deleteAllRecent(in generation: Stamp) throws {
         let folder = folder(.recent, in: generation)
         try disk.names(in: folder).attemptEach { try disk.deleteCopy(folder.appending(path: $0)) }
     }

@@ -127,6 +127,9 @@ public struct StatusRecord: IPCRecord {
     ///
     /// It is not iOS's count, because on an iPhone that is another one in the app than in the keyboard.
     public var ownCopy: Int?
+    /// Nil from a host without this field, and from one that could not read the user's choice yet. The keyboard then uses
+    /// nothing that was learned, and learns nothing.
+    public var memory: MemoryOptions?
 
     public init(
         hostLaunchId: UUID, updatedAt: Date, requestId: UUID? = nil, ackedSeq: Int? = nil,
@@ -224,12 +227,16 @@ public struct ReceiptRecord: IPCRecord {
     public let requestId: UUID
     public let claimedAt: Date
     public var deliveredAt: Date?
+    /// Whether the app may learn from this text: the field wanted suggested words and was not private. Nil means no, also
+    /// from a keyboard without this field, and while nothing is delivered.
+    public var mayLearn: Bool?
 
-    public init(requestId: UUID, claimedAt: Date, deliveredAt: Date? = nil) {
+    public init(requestId: UUID, claimedAt: Date, deliveredAt: Date? = nil, mayLearn: Bool? = nil) {
         v = IPCVersion.current
         self.requestId = requestId
         self.claimedAt = claimedAt
         self.deliveredAt = deliveredAt
+        self.mayLearn = mayLearn
     }
 }
 

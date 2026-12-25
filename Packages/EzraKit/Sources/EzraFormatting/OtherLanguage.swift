@@ -104,7 +104,7 @@ extension WordContext {
     }
 
     /// The words of a text without spaces: "well-known" has two, and so has "eka..mata".
-    private static func words(in piece: Substring) -> [String] {
+    static func words(in piece: Substring) -> [String] {
         // People put a star or a tilde around a word.
         guard !piece.contains(where: { $0.isNumber || marksInNames.contains($0) && !".*~".contains($0) })
         else { return [] }

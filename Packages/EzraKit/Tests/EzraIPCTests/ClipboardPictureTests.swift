@@ -10,14 +10,14 @@ import Testing
         .appending(path: "clipboard-\(UUID().uuidString)")
     private var now = Date(timeIntervalSinceReferenceDate: 800_000_000.123)
     private let day: TimeInterval = 24 * 60 * 60
-    private let generation = ClipboardStamp(Date(timeIntervalSinceReferenceDate: 800_000_000))
+    private let generation = Stamp(Date(timeIntervalSinceReferenceDate: 800_000_000))
     private let store: ClipboardStore
     private var eraser: ClipboardEraser { ClipboardEraser(directory: directory) }
     private var recent: URL { directory.appending(path: generation.name).appending(path: "recent") }
     private var pinned: URL { directory.appending(path: generation.name).appending(path: "pinned") }
 
     init() throws {
-        store = ClipboardStore(directory: directory, disk: ClipboardDisk())
+        store = ClipboardStore(directory: directory, disk: ProtectedDisk())
         try store.make(generation)
     }
 
@@ -289,8 +289,8 @@ import Testing
 
     /// Catches half a photo that takes the last room of a full iPhone. It is full from the start, or gets full with the
     /// original, so that there is no room for the small one.
-    @Test(arguments: [ClipboardDisk.Change.makeFolder, .leaveOutOfBackup, .write])
-    func aFullDiskLeavesNothing(change: ClipboardDisk.Change) throws {
+    @Test(arguments: [ProtectedDisk.Change.makeFolder, .leaveOutOfBackup, .write])
+    func aFullDiskLeavesNothing(change: ProtectedDisk.Change) throws {
         try save("aaa")
         let disk = TestDisk()
         if change == .makeFolder { disk.fill() } else { disk.before(change) { disk.fill() } }
@@ -303,8 +303,8 @@ import Testing
     }
 
     /// The app erases everything just before each change that a save makes. Catches a photo that is there after "off".
-    @Test(arguments: [ClipboardDisk.Change.makeFolder, .leaveOutOfBackup, .write, .move])
-    func theAppErasesWhileTheKeyboardSaves(change: ClipboardDisk.Change) throws {
+    @Test(arguments: [ProtectedDisk.Change.makeFolder, .leaveOutOfBackup, .write, .move])
+    func theAppErasesWhileTheKeyboardSaves(change: ProtectedDisk.Change) throws {
         let (eraser, off) = (eraser, ClipboardOptions(isOn: false, after: nil, now: now))
         let disk = TestDisk()
         disk.before(change) { try? eraser.erase(retiredBy: off) }
@@ -316,8 +316,8 @@ import Testing
     }
 
     /// Catches a sweep that takes the folder that is just being filled.
-    @Test(arguments: [ClipboardDisk.Change.leaveOutOfBackup, .write, .move, .delete])
-    func theAppSweepsWhileTheKeyboardSaves(change: ClipboardDisk.Change) throws {
+    @Test(arguments: [ProtectedDisk.Change.leaveOutOfBackup, .write, .move, .delete])
+    func theAppSweepsWhileTheKeyboardSaves(change: ProtectedDisk.Change) throws {
         try save("aaa")
         let (eraser, time) = (eraser, now + 1)
         let disk = TestDisk()
@@ -328,8 +328,8 @@ import Testing
     }
 
     /// Another keyboard saves the same picture at each moment. Catches two cards, or none.
-    @Test(arguments: [ClipboardDisk.Change.makeFolder, .write, .move])
-    func twoKeyboardsSaveTheSamePicture(change: ClipboardDisk.Change) throws {
+    @Test(arguments: [ProtectedDisk.Change.makeFolder, .write, .move])
+    func twoKeyboardsSaveTheSamePicture(change: ProtectedDisk.Change) throws {
         let (other, generation, time) = (store, generation, now + 1)
         let disk = TestDisk()
         disk.before(change) {
@@ -382,8 +382,8 @@ import Testing
 
     /// Another keyboard pins the picture while it is being deleted. Its files go one after the other, so catches a pin
     /// that keeps a part of them and says that it has worked.
-    @Test(arguments: Way.allCases, [ClipboardDisk.Change.move, .delete])
-    func aPinDuringADeleteKeepsAllOrNothing(way: Way, change: ClipboardDisk.Change) throws {
+    @Test(arguments: Way.allCases, [ProtectedDisk.Change.move, .delete])
+    func aPinDuringADeleteKeepsAllOrNothing(way: Way, change: ProtectedDisk.Change) throws {
         try save("aaa")
         let id = try id(#require(items().first))
         let (other, generation, time) = (store, generation, now)
@@ -507,7 +507,7 @@ import Testing
         let stuck = folder.appending(path: prefix + "stuck").path
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: stuck)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: stuck) }
-        let leftovers = ClipboardLeftovers(directory: folder, disk: ClipboardDisk())
+        let leftovers = ClipboardLeftovers(directory: folder, disk: ProtectedDisk())
         #expect(throws: (any Error).self) { try leftovers.deleteAll() }
         #expect(left == [prefix + "stuck"])
     }
@@ -527,7 +527,7 @@ import Testing
         }
         let folder = try #require(file).deletingLastPathComponent()
         #expect(folder.lastPathComponent.hasPrefix(ClipboardLeftovers.prefix))
-        let places = ClipboardLeftovers(directory: .temporaryDirectory, disk: ClipboardDisk()).places
+        let places = ClipboardLeftovers(directory: .temporaryDirectory, disk: ProtectedDisk()).places
         let parent = folder.deletingLastPathComponent().resolvingSymlinksInPath().path
         #expect(places.map { $0.resolvingSymlinksInPath().path }.contains(parent))
     }

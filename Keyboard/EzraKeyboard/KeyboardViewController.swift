@@ -78,6 +78,8 @@ final class KeyboardViewController: UIInputViewController {
     private var alarm: Task<Void, Never>?
     /// Nil without Full Access, like the client.
     private var clipboard: ClipboardKeeper?
+    /// Nil if there is no shared folder or no list of words. Without Full Access it only reads.
+    private var memory: MemoryKeeper?
     private var status = KeyboardStatus.noFullAccess
     private var isOpeningRefused = false
     /// While a finger on the microphone button keeps the recording going.
@@ -116,6 +118,7 @@ final class KeyboardViewController: UIInputViewController {
         topBar.onEmoji = { [weak self] in self?.type($0) }
         words.onWords = { [weak self] in
             guard let self else { return }
+            automaticChange.typing.offered($0)
             // As the keys would type them.
             topBar.show(punctuation.hasQuotes ? $0?.withCurlyApostrophes : $0)
         }
@@ -195,6 +198,7 @@ final class KeyboardViewController: UIInputViewController {
         sheet?.appear()
         stoppedSheet.appear()
         refresh()
+        followMemory()
         // After the status, because it may say that the history is off or was cleared.
         clipboard?.appear()
         // It was announced while the app came to the front, if at all.
@@ -208,8 +212,9 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillDisappear(animated)
         isOnScreen = false
         animatesChanges = false
+        endMessage()
+        memory?.disappear()
         words.stop()
-        automaticChange = AutomaticChange()
         lastInsertion.clear()
         // A running dictation keeps its sheet, and goes on without the finger.
         endHold()
@@ -235,6 +240,7 @@ final class KeyboardViewController: UIInputViewController {
     /// Full Access can change while the keyboard process lives, so this runs each time it appears.
     private func connect() {
         isOpeningRefused = false
+        connectMemory()
         guard hasFullAccess, let identity else {
             (client, clipboard) = (nil, nil)
             status = .noFullAccess
@@ -271,6 +277,36 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    // MARK: What was learned
+
+    private func connectMemory() {
+        guard memory == nil, let vocabulary = words.vocabulary, let groupID = identity?.appGroupID,
+            let directory = MemoryLocation.directory(appGroupID: groupID)
+        else { return }
+        let keeper = MemoryKeeper(store: KeyboardMemoryStore(directory: directory), vocabulary: vocabulary)
+        keeper.onMemory = { [weak self] in self?.words.use($0) }
+        keeper.onOpen = { [weak self] in self?.updateWords() }
+        memory = keeper
+    }
+
+    private func followMemory() {
+        guard let memory else { return }
+        if let client { return memory.follow(client.memoryOptions, mayWrite: true) }
+        // Without Full Access, what the app has said can still be read.
+        let status = identity.flatMap { IPCLocation.directory(appGroupID: $0.appGroupID) }
+            .flatMap { try? KeyboardStore(directory: $0).readStatus() }
+        memory.follow(status?.memory, mayWrite: false)
+    }
+
+    /// Whether the user has said nothing that is private here. A dictation follows the same rule.
+    private var mayLearn: Bool { field.wantsWords && !field.isPrivate }
+
+    /// The message was sent, or the user leaves it.
+    private func endMessage() {
+        memory?.learn(automaticChange.typing.endMessage())
+        automaticChange = AutomaticChange()
+    }
+
     // MARK: Dictation
 
     private func refresh() {
@@ -278,7 +314,7 @@ final class KeyboardViewController: UIInputViewController {
         if let client {
             let link = client.refresh(
                 // While the user is asked whether to throw it away, a text waits.
-                field: stoppedSheet.letsTextIn ? fieldID : nil, now: .now,
+                field: stoppedSheet.letsTextIn ? fieldID : nil, now: .now, mayLearn: mayLearn,
                 insert: {
                     // The client has read the settings by now. Without this, the first text after the keyboard
                     // starts would be felt although haptics are off.
@@ -288,6 +324,7 @@ final class KeyboardViewController: UIInputViewController {
             followHapticSettings(of: client)
             followKeys(of: client)
             clipboard?.follow(client.clipboard)
+            followMemory()
             if let link { open(link) }
         }
         updateStatus()
@@ -324,7 +361,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func insertWaitingResult() {
-        client?.insertWaitingResult(now: .now, insert: { insertResult($0, isNews: false) })
+        client?.insertWaitingResult(
+            now: .now, mayLearn: mayLearn, insert: { insertResult($0, isNews: false) })
     }
 
     /// Nothing can be recorded now. The message above the keys says why.
@@ -728,15 +766,17 @@ final class KeyboardViewController: UIInputViewController {
         _ text: String, deleting deleted: Int = 0, isExact: Bool = false, before: String?
     ) {
         let (text, hyphens) = isExact ? (text, 0) : punctuated(text, before: before)
-        if hyphens > 0 { automaticChange.deleted() }
-        let change = change(endedBy: text, before: before)
+        let change = change(endedBy: text, deleting: deleted, hyphens: hyphens, before: before)
         let deletions = deleted + hyphens + (change?.deletions ?? 0)
         deleteBackward(deletions)
         // Two steps, because an app that sends on Return waits for a line break of its own.
         if let change { field.insertText(change.text) }
         field.insertText(text)
         // Where Return sends or searches, only iOS knows what is there afterwards.
-        if text == "\n", returnActs { return textChanged(from: before) }
+        if text == "\n", returnActs {
+            endMessage()
+            return textChanged(from: before)
+        }
         textChanged(from: before, deleting: deletions, inserting: (change?.text ?? "") + text)
     }
 
@@ -754,18 +794,30 @@ final class KeyboardViewController: UIInputViewController {
             ? field.smartPunctuation : SmartPunctuation(hasQuotes: false, hasDashes: false)
     }
 
-    private func change(endedBy text: String, before: String?) -> AutomaticChange.Change? {
+    /// - Parameters:
+    ///   - deleted: how many characters the key deletes first.
+    ///   - hyphens: the same, for a hyphen that turns into a dash.
+    private func change(endedBy text: String, deleting deleted: Int, hyphens: Int, before: String?)
+        -> AutomaticChange.Change?
+    {
         let proxy = field
         // Nothing of a password stays in memory.
-        guard proxy.wantsWords, !proxy.isPrivate else {
-            automaticChange.forget()
-            return nil
+        automaticChange.typing.isPrivate = !mayLearn
+        // The app has sent the message. Shift knows which reports of iOS are only late. If there still is text, it may
+        // also be a moment in which iOS shows nothing, and then nobody knows which words are finished.
+        if shift.showsNothing, before?.isEmpty ?? true {
+            if proxy.hasText { automaticChange.forget() } else { endMessage() }
+            automaticChange.typing.isPrivate = !mayLearn
         }
-        // The app has sent the message. Shift knows which reports of iOS are only late.
-        if shift.showsNothing, before?.isEmpty ?? true { automaticChange.forget() }
+        automaticChange.deleted(hyphens)
         let found = automaticChange.change(
             endedBy: text, before: before, capitals: proxy.capitals, text: words.automaticText)
-        automaticChange.typed(text, before: before)
+        automaticChange.deleted(deleted)
+        let known = shift.known(before, at: ProcessInfo.processInfo.systemUptime)
+        automaticChange.typed(
+            text, before: known.map { String($0.dropLast(deleted + hyphens)) }, capitals: proxy.capitals)
+        // Also if nothing changes, the word before this one is finished now.
+        defer { memory?.learn(automaticChange.typing.finishedWords(before: before)) }
         guard let found else { return nil }
         let cursor = cursor
         guard AutomaticChange.isPossible(at: cursor) else { return nil }
@@ -810,7 +862,7 @@ final class KeyboardViewController: UIInputViewController {
         let before = field.documentContextBeforeInput
         let count = DeleteRepeat.count(tick: tick, before: before)
         guard count > 0 else { return }
-        automaticChange.forget()
+        automaticChange.deleted(count)
         // Once the field is empty, the finger feels that nothing happens any more.
         if field.hasText { haptics.press(.init(repeatOfDelete: tick)) }
         deleteBackward(count)
@@ -824,7 +876,7 @@ final class KeyboardViewController: UIInputViewController {
         haptics.play(.deleteWord)
         let count = DeleteRepeat.restOfWord(
             before: beforeDelete.before, hadSelection: beforeDelete.hasSelection)
-        automaticChange.forget()
+        automaticChange.deleted(count)
         deleteBackward(count)
         // iOS may have reported it by now, so what is there now does not count.
         textChanged(
@@ -841,7 +893,9 @@ final class KeyboardViewController: UIInputViewController {
         let cursor = cursor
         // The cursor has just moved somewhere else. The words follow it.
         guard let edit = word.edit(at: cursor) else { return updateWords() }
-        carryOut(edit, at: cursor)
+        var isKept = false
+        if case .typed = word.kind { isKept = true }
+        carryOut(edit, at: cursor, isKept: isKept)
     }
 
     /// A suggested emoji. It takes the place of a whole word, so a text that is a letter late would leave a piece of it.
@@ -851,12 +905,16 @@ final class KeyboardViewController: UIInputViewController {
         cursor.before = shift.known(field.documentContextBeforeInput, at: time) ?? ""
         guard let edit = emoji.edit(at: cursor) else { return updateWords() }
         emojiMemory.use(emoji.text, of: emoji.emoji)
+        if mayLearn { memory?.learn(TypedWords(emoji)) }
         carryOut(edit, at: cursor)
     }
 
-    private func carryOut(_ edit: SuggestedWord.Edit, at cursor: CursorContext) {
+    /// - Parameter isKept: it is the word as it was typed.
+    private func carryOut(_ edit: SuggestedWord.Edit, at cursor: CursorContext, isKept: Bool = false) {
         lastInsertion.clear()
-        automaticChange.forget()
+        automaticChange.typing.isPrivate = !mayLearn
+        automaticChange.tapped(edit, at: cursor, isKept: isKept, capitals: field.capitals)
+        memory?.learn(automaticChange.typing.finishedWords(before: cursor.before))
         dismissNotice()
         doubleSpace.reset()
         deleteBackward(edit.deletions)
@@ -925,6 +983,8 @@ final class KeyboardViewController: UIInputViewController {
         let cursor = cursor
         lastInsertion.contextChanged(to: cursor)
         followField(cursor)
+        automaticChange.typing.isPrivate = !mayLearn
+        automaticChange.typing.see(cursor)
         updateKeyLooks()
         // The user may have moved to the field that waits for a result.
         refresh()
@@ -939,7 +999,7 @@ final class KeyboardViewController: UIInputViewController {
             at: ProcessInfo.processInfo.systemUptime)
         if isNewField {
             words.fieldChanged()
-            automaticChange = AutomaticChange()
+            endMessage()
             if search != nil { closeEmoji() }
             startWithHome()
         }

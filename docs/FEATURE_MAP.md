@@ -103,6 +103,21 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Key clicks that follow the setting in iOS | M2 | `Keyboard/EzraKeyboard/Haptics.swift`, `Keyboard/EzraKeyboard/KeyboardViewController.swift` | None: no test can hear a click | | Built |
 | Memory under 30 MB steady, 45 MB peak | M2 | All keyboard code | None possible in the Simulator | [2026-12-24](device-runs/2026-12-24-keyboard-memory.md): 22 MB while typing, 45 MB at the highest, Release build. Many clipboard cards are not measured | Built |
 
+## Memory
+
+What the keyboard learns from the user. The contract is section 5.8 of [the architecture](../ARCHITECTURE_AND_PLAN.md).
+
+| Feature | Milestone | Code path | Automated test | Device proof | Status |
+|---|---|---|---|---|---|
+| The files with learned words, one writer each. The switches, an erase that no late save can undo, and a save that never replaces what another keyboard has written since | M4 | `EzraIPC/MemoryFiles.swift`, `EzraIPC/MemoryHost.swift`, `EzraIPC/KeyboardOptions.swift`, `EzraIPC/ProtectedDisk.swift` | `MemoryHostTests`, `KeyboardOptionsTests`, `scripts/check-boundaries.sh`; nothing here can show the encryption while the iPhone is locked | | Built, not in the app yet |
+| Which dictations may be learned from: delivered, not into a private field, once, and only after the text is deleted | M4 | `EzraIPC/HostSession.swift`, `EzraIPC/HostStore.swift`, `EzraIPC/DictationClient.swift`, `EzraFormatting/MemoryLearner.swift` | `LearnedDictationTests`, `NoDuplicateTests` | | Built, not in the app yet |
+| What is written down: no text, nothing that was used only once, no numbers or web addresses, no password that is typed twice to confirm, and too little to put a message together | M4 | `EzraFormatting/MemoryLearner.swift`, `EzraFormatting/MemoryCounts.swift`, `EzraFormatting/MemoryKey.swift`, `EzraFormatting/WordTable.swift`, `EzraFormatting/CodeTable.swift` | `MemoryPrivacyTests`, `MemoryLeakTests`, `MemoryCountsTests`, `MemoryTablesTests` | | Built, not in the app yet |
+| Learned words, pairs and phrases above the keys, also while the user writes another language. Emoji by what the user takes for a word | M4 | `EzraFormatting/LearnedWords.swift`, `EzraFormatting/WordSuggester.swift`, `EzraFormatting/EmojiNames.swift` | `LearnedWordsTests`, `LearnedPhrasesTests`, `LearnedEmojiTests` | | Built, not in the app yet |
+| Which typed words count: finished, still there, typed on the keys, not alone in the field, each once. One record for this and for what the keyboard writes by itself | M4 | `EzraFormatting/TypedText.swift`, `EzraFormatting/AutomaticChange.swift`, `Keyboard/EzraKeyboard/KeyboardViewController.swift`, `Keyboard/EzraKeyboard/PrivateField.swift` | `TypedTextTests`, `TextReplacementTests`, `CapitalITests`; no test sees what iOS reports after a message is sent, or that the keyboard asks whether a field is private | | Built, not in the app yet |
+| The keyboard learns at once, saves after 50 words and when it goes, and never writes over another keyboard or a file it cannot read | M4 | `EzraFormatting/TypedMemory.swift`, `Keyboard/EzraKeyboard/MemoryKeeper.swift` | `TypedMemoryTests`; no test shows that the save ends before iOS stops the keyboard | | Built, not in the app yet |
+| The list for the page, its search and its questions. Correct, keep, forget and add | M4 | `EzraFormatting/Memory.swift`, `EzraFormatting/YourWords.swift` | `MemoryItemTests`, `YourWordsTests`, `MemoryWalkTests` | | Built, not in the app yet |
+| A forgotten word leaves both files, whatever the switches say | M4 | `EzraFormatting/TypedMemory.swift`, `EzraFormatting/Memory.swift`, `EzraFormatting/YourWords.swift`, `EzraIPC/MemoryHost.swift`, `EzraIPC/MemoryFiles.swift`, `Keyboard/EzraKeyboard/MemoryKeeper.swift` | `TypedMemoryTests`, `YourWordsTests`, `MemoryWalkTests`, `MemoryHostTests`; no test sees that the keyboard does it when it appears | | Built, not in the app yet |
+
 ## Clipboard
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |

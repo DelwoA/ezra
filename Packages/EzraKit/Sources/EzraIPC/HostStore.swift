@@ -49,9 +49,13 @@ public struct HostStore: Sendable {
     ///
     /// A result that is kept for a day goes at once when nobody can insert it any more.
     ///
-    /// - Parameter saved: the requests whose recording is still there. Without its result, a recording would become the
-    ///   same text again.
-    public func deleteFinishedResults(now: Date, except saved: Set<UUID> = []) throws {
+    /// - Parameters:
+    ///   - saved: the requests whose recording is still there. Without its result, a recording would become the same text
+    ///     again.
+    ///   - learn: gets each text that `deleteDelivered` returns.
+    public func deleteFinishedResults(
+        now: Date, except saved: Set<UUID> = [], learn: (String) -> Void = { _ in }
+    ) throws {
         // Nil while iOS keeps the files closed. Then nobody knows what the user wants, and everything stays.
         let intent = (try? readIntent()) ?? nil
         for id in try files.requestIds(in: files.results) where !saved.contains(id) {
@@ -67,10 +71,23 @@ public struct HostStore: Sendable {
             let receipt = (try? readReceipt(id)) ?? nil
             let isWanted = intent.map { $0.requestId == id && $0.desired != .cancel } ?? true
             let isUseless = result?.keepUntil != nil && !isWanted
-            if receipt?.deliveredAt != nil || isUseless || result?.isExpired(at: now) ?? true {
+            if receipt?.deliveredAt != nil {
+                if let text = try deleteDelivered(id) { learn(text) }
+            } else if isUseless || result?.isExpired(at: now) ?? true {
                 try files.delete(files.result(id))
             }
         }
+    }
+
+    /// Deletes a result whose receipt shows delivery, and returns its text if its words may be counted.
+    ///
+    /// The file goes first, so counting can never delay that, and if this process dies in between, the words are not
+    /// counted and never counted twice. If the file stays, nobody gets the text, and the next call tries again.
+    func deleteDelivered(_ requestId: UUID) throws -> String? {
+        let result = (try? readResult(requestId)) ?? nil
+        let receipt = (try? readReceipt(requestId)) ?? nil
+        try files.delete(files.result(requestId))
+        return receipt?.deliveredAt != nil && receipt?.mayLearn == true ? result?.text : nil
     }
 
     /// Deletes what an earlier process was still writing when it ended. Such a file can hold dictated text.

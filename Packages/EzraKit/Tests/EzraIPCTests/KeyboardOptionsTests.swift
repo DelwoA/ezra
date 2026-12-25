@@ -44,6 +44,7 @@ import Testing
         status.hasGraphiteKeys = nil
         status.hasSmartPunctuation = nil
         status.ownCopy = nil
+        status.memory = nil
         try world.hostStore.writeStatus(status)
         world.showKeyboard()
         #expect(world.client.state != .needsSetup(nil), "the status was read")
@@ -54,6 +55,7 @@ import Testing
         #expect(world.client.hasSmartPunctuation == true, "nobody has switched it off")
         #expect(world.client.ownCopy == 0)
         #expect(world.client.clipboard == nil, "the app has not said anything, which is not the same as off")
+        #expect(world.client.memoryOptions == nil, "nothing may be learned until the app has spoken")
     }
 
     // MARK: How the keys look
@@ -280,7 +282,7 @@ import Testing
         struct EarlierStatus: Decodable {
             struct Choice: Decodable {
                 let isOn: Bool
-                let generation: ClipboardStamp
+                let generation: Stamp
             }
             let v: Int
             let clipboard: Choice?

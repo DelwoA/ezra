@@ -20,11 +20,13 @@ public struct KeyboardOptions: Equatable, Sendable {
     public var hasSmartPunctuation: Bool
     /// Nil until the user chooses, and while the app cannot read that choice.
     public var clipboard: ClipboardOptions?
+    /// Nil until the app has come to the screen once, and while it cannot read the choice.
+    public var memory: MemoryOptions?
 
     public init(
         hapticsEnabled: Bool = true, hapticStrength: HapticStrength = .standard,
         showsKeyboardTest: Bool = false, splitsKeys: Bool = true, hasGraphiteKeys: Bool = false,
-        hasSmartPunctuation: Bool = true, clipboard: ClipboardOptions? = nil
+        hasSmartPunctuation: Bool = true, clipboard: ClipboardOptions? = nil, memory: MemoryOptions? = nil
     ) {
         self.hapticsEnabled = hapticsEnabled
         self.hapticStrength = hapticStrength
@@ -33,6 +35,7 @@ public struct KeyboardOptions: Equatable, Sendable {
         self.hasGraphiteKeys = hasGraphiteKeys
         self.hasSmartPunctuation = hasSmartPunctuation
         self.clipboard = clipboard
+        self.memory = memory
     }
 }
 
@@ -66,11 +69,11 @@ public struct ClipboardOptions: Codable, Equatable, Sendable {
 
     public let isOn: Bool
     /// The history that counts. Everything from an older generation is to be erased.
-    public let generation: ClipboardStamp
+    public let generation: Stamp
     /// The generation that began with the last Clear all, so that nothing that was on iOS's clipboard then joins a later
     /// one by itself. The switch keeps it, because perhaps no keyboard has seen it yet. Nil if the user has never cleared
     /// the history, and from an app that does not send it.
-    let cleared: ClipboardStamp?
+    let cleared: Stamp?
     public private(set) var layout = Layout.cards
     public private(set) var lifetime = Lifetime.day
     /// Goes up when the user changes something else in the same generation. So the app can tell which of two choices
@@ -82,7 +85,7 @@ public struct ClipboardOptions: Codable, Equatable, Sendable {
     /// `ClipboardHost`, which also tells the keyboard and erases.
     init(isOn: Bool, after previous: ClipboardOptions?, isClearAll: Bool = false, now: Date) {
         self.isOn = isOn
-        generation = ClipboardStamp(after: previous?.generation, now: now)
+        generation = Stamp(after: previous?.generation, now: now)
         cleared = isClearAll ? generation : previous?.cleared
         guard let previous else { return }
         layout = previous.layout
@@ -94,8 +97,8 @@ public struct ClipboardOptions: Codable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         isOn = try values.decode(Bool.self, forKey: .isOn)
-        generation = try values.decode(ClipboardStamp.self, forKey: .generation)
-        cleared = try? values.decode(ClipboardStamp.self, forKey: .cleared)
+        generation = try values.decode(Stamp.self, forKey: .generation)
+        cleared = try? values.decode(Stamp.self, forKey: .cleared)
         layout = (try? values.decode(Layout.self, forKey: .layout)) ?? .cards
         lifetime = (try? values.decode(Lifetime.self, forKey: .lifetime)) ?? .day
         revision = (try? values.decode(Int.self, forKey: .revision)) ?? 0
@@ -112,6 +115,71 @@ public struct ClipboardOptions: Codable, Equatable, Sendable {
     }
 
     func isOlder(than other: ClipboardOptions) -> Bool {
+        (generation, revision) < (other.generation, other.revision)
+    }
+}
+
+/// What the app says about learning from what the user writes. Only `MemoryHost` makes another one.
+///
+/// Where this is nil, the app has not said anything: the keyboard uses nothing, learns nothing and deletes nothing.
+public struct MemoryOptions: Codable, Equatable, Sendable {
+    /// Off: nothing is used and nothing is added, and what is there stays.
+    public private(set) var isOn = true
+    /// Whether the keys may add something. What was learned from them is used all the same.
+    public private(set) var fromTyping = true
+    /// The same for dictations.
+    public private(set) var fromDictation = true
+    /// The folder that counts. Only the app makes it. Everything in another one is erased.
+    public private(set) var generation: Stamp
+    /// Goes up with every switch and every file that the app writes, so that the keyboard knows when to read again.
+    public private(set) var revision = 0
+
+    init(generation: Stamp) { self.generation = generation }
+
+    /// For the erase button. The switches stay as they are.
+    init(after previous: MemoryOptions, isOn: Bool, now: Date) {
+        self = previous
+        self.isOn = isOn
+        generation = Stamp(after: previous.generation, now: now)
+        revision = 0
+    }
+
+    /// Something that is missing, or that only a later build knows, must not cost the keyboard the whole status. It then
+    /// learns less, and not more.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        generation = try values.decode(Stamp.self, forKey: .generation)
+        isOn = (try? values.decode(Bool.self, forKey: .isOn)) ?? false
+        fromTyping = (try? values.decode(Bool.self, forKey: .fromTyping)) ?? false
+        fromDictation = (try? values.decode(Bool.self, forKey: .fromDictation)) ?? false
+        revision = (try? values.decode(Int.self, forKey: .revision)) ?? 0
+    }
+
+    public var learnsFromTyping: Bool { isOn && fromTyping }
+    public var learnsFromDictation: Bool { isOn && fromDictation }
+
+    func with(isOn: Bool? = nil, fromTyping: Bool? = nil, fromDictation: Bool? = nil) -> MemoryOptions {
+        var next = withNewFile
+        next.isOn = isOn ?? self.isOn
+        next.fromTyping = fromTyping ?? self.fromTyping
+        next.fromDictation = fromDictation ?? self.fromDictation
+        return next
+    }
+
+    func with(generation: Stamp) -> MemoryOptions {
+        var next = withNewFile
+        next.generation = generation
+        return next
+    }
+
+    /// One of the files that the app writes has changed.
+    var withNewFile: MemoryOptions {
+        var next = self
+        next.revision += 1
+        return next
+    }
+
+    func isOlder(than other: MemoryOptions) -> Bool {
         (generation, revision) < (other.generation, other.revision)
     }
 }

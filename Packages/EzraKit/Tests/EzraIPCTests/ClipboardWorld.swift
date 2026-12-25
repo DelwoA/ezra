@@ -47,7 +47,7 @@ final class ClipboardWorld {
     var temporaryDirectory: URL { processes.directory.appending(path: "tmp") }
     var stateFile: URL { privateDirectory.appending(path: "clipboard/state.json") }
     var eraser: ClipboardEraser { ClipboardEraser(directory: directory) }
-    var store: ClipboardStore { ClipboardStore(directory: directory, disk: ClipboardDisk()) }
+    var store: ClipboardStore { ClipboardStore(directory: directory, disk: ProtectedDisk()) }
 
     init() {
         keyboard = Self.makeKeyboard(processes, disk)
@@ -273,13 +273,12 @@ extension ClipboardEraser {
 }
 
 extension ClipboardStore {
-    func load(_ generation: ClipboardStamp, now: Date) throws -> [ClipboardItem] {
+    func load(_ generation: Stamp, now: Date) throws -> [ClipboardItem] {
         try load(generation, lifetime: .day, now: now)
     }
 
     @discardableResult
-    func save(_ text: String, as name: ClipboardName, in generation: ClipboardStamp, now: Date) throws -> Bool
-    {
+    func save(_ text: String, as name: ClipboardName, in generation: Stamp, now: Date) throws -> Bool {
         try save(text, as: name, in: generation, lifetime: .day, now: now)
     }
 }

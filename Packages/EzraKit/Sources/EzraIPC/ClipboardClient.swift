@@ -166,7 +166,7 @@ public actor ClipboardClient {
     /// Allows one read of one copy. Only `begin` makes one, so nothing is stored without its checks.
     public struct Permit: Sendable {
         let change: Int
-        let generation: ClipboardStamp
+        let generation: Stamp
         let name: ClipboardName
         /// `freedBy` before this read.
         let freedBy: Int?
@@ -203,10 +203,10 @@ public actor ClipboardClient {
     public init(directory: URL, privateDirectory: URL, temporaryDirectory: URL) {
         self.init(
             directory: directory, privateDirectory: privateDirectory, temporaryDirectory: temporaryDirectory,
-            disk: ClipboardDisk())
+            disk: ProtectedDisk())
     }
 
-    init(directory: URL, privateDirectory: URL, temporaryDirectory: URL, disk: ClipboardDisk) {
+    init(directory: URL, privateDirectory: URL, temporaryDirectory: URL, disk: ProtectedDisk) {
         store = ClipboardStore(directory: directory, disk: disk)
         eraser = ClipboardEraser(directory: directory, disk: disk)
         leftovers = ClipboardLeftovers(directory: temporaryDirectory, disk: disk)
@@ -591,7 +591,7 @@ private struct ClipboardMemory: Sendable {
 
     struct State: Codable, Equatable {
         /// The newest generation that a keyboard has followed. An older one is never used again.
-        var generation: ClipboardStamp?
+        var generation: Stamp?
         /// The last copy that was dealt with. Nil if there was none.
         var change: Int?
         /// Whether Ezra has finished with that copy: kept, left out or erased.
@@ -619,7 +619,7 @@ private struct ClipboardMemory: Sendable {
     }
 
     let folder: URL
-    let disk: ClipboardDisk
+    let disk: ProtectedDisk
     private var file: URL { folder.appending(path: "state.json") }
 
     /// Throws if the file is there and cannot be read now.

@@ -13,7 +13,7 @@ This document defines how Ezra behaves for the person using it. The [architectur
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
 | QWERTY | Three layers, a last row and a pad of digits that [follow the field](#keys-that-follow-the-field), curly quotes and dashes, shift, capitals that come by themselves, repeat delete, globe, two halves with the phone on its side, the user's text replacements, "I" for "i" | Autocorrect, swipe typing |
-| Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one. Quiet while the user writes another language. An emoji at the right for a word that has one | Learning from the user, words of other languages |
+| Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one. Quiet while the user writes another language. An emoji at the right for a word that has one. [Learns](#what-the-keyboard-learns) words, pairs and phrases from the user, in any language | Word lists of other languages |
 | Emoji | All that this iOS can draw, the ones used most, skin tones, search in English | Search in other languages, two people with two skin tones |
 | Clipboard | What was copied, kept for 24 hours, as cards or as a list. A tap types one, and holding one pins or deletes it. New copies join by themselves once iOS does not ask. A tap on a picture gets it ready for Paste. Off until the user turns it on | Search |
 | Session | 1 minute since last use, 60-minute cap, Live Activity | Action Button shortcut |
@@ -324,6 +324,7 @@ The middle of the bar has three places, always equally wide, with a thin line be
 - **A tap** replaces the word in front of the cursor, or adds the next word, and types a space. It never changes the text after the cursor. If a space is there already, the cursor moves past it instead.
 - **The space it typed** gives way: a full stop, comma or other mark closes up to the word, and a space bar tapped out of habit adds no second one. Two quick spaces still make a full stop.
 - **Nothing corrects itself**, apart from [two small things](#what-the-keyboard-writes-by-itself). A word that was typed stays as it is until the user taps another one.
+- **A phrase** that the user often writes has its rest at the right: after "please let" stands "me know if". A tap types all of it. If it does not fit, the dots are in the middle, because the beginning and the end say more.
 - **No words** while text is selected or the cursor is inside a word. The places stay empty then, and do not move.
 - **Fields that ask for no help** get none, and the bar is empty as before: autocorrection or spell checking off, web and e-mail addresses, numbers, user names, passwords and codes. Undo then stands alone in the middle.
 - **Priority:** a message covers all three places for its four seconds. Undo and a waiting dictation need only the first, with one word: "Undo", "Insert", or "Again?" if the text may already be there.
@@ -361,9 +362,11 @@ Many people write another language in English letters, such as Sinhala or Hindi,
 | Quiet bar | Left | Middle | Right |
 |---|---|---|---|
 | While typing | The best guess | The word as typed | The second guess |
-| After a space, or at the start | Empty | Empty | Empty |
+| After a space, or at the start | Second | The most likely word of the user's own | Third |
 
+- After a space, only what was [learned](#what-the-keyboard-learns) helps: first what this user writes after the last word, then the words they use most. Until something was learned, the places are empty.
 - No guess has the orange line, and "I", "the" and "and" do not fill empty places.
+- A learned word is still a stranger here, because the question is only whether this is English.
 - A text replacement stands in the middle here too, because the next space writes it.
 - A name that iOS does not know, or a slip that was not repaired, also makes an English message quiet for 20 words. The guesses are then one place further to the side.
 
@@ -381,13 +384,31 @@ No key waits for the spelling checker. If a word before the "i" has not been jud
 
 #### Where the words come from
 
-The keyboard has two lists, made by `scripts/update-words.py` from English sentences of Tatoeba: 22,704 words with how common each is, and which words usually follow one or two others. They decide the order, so a rare word never stands in front of a common one. iOS's spelling checker (`UITextChecker`) is asked only about letters that the list does not know. Its order is no help, because it returns completions by the alphabet. Names from the contacts and the user's text replacements come from iOS too (`UILexicon`), which gives them to every keyboard. Swear words are known, so they are not called wrong, but never offered.
+The keyboard has two lists, made by `scripts/update-words.py` from English sentences of Tatoeba: 22,704 words with how common each is, and which words usually follow one or two others. They decide the order, together with what was [learned](#what-the-keyboard-learns), so a rare word does not stand in front of a common one unless this user prefers it. iOS's spelling checker (`UITextChecker`) is asked only about letters that the list does not know. Its order is no help, because it returns completions by the alphabet. Names from the contacts and the user's text replacements come from iOS too (`UILexicon`), which gives them to every keyboard. Swear words are known, so they are not called wrong, but never offered.
 
 #### Typing never waits for the words
 
 A key types its letter first. The lookup starts 35 milliseconds later, away from the main thread, and never twice at once. If the text has changed meanwhile, the answer is dropped and the lookup starts again. iOS wants its checker on the main thread. After an answer that took more than 4 milliseconds, the keyboard leaves it alone for twenty times as long, and the words come from the list. Meanwhile, letters that the list does not know get no quotation marks and no correction, because they may be a name. The checker is asked again when its rest is over. Its first answer does not count, because iOS then loads the dictionary. `LookupTurn` and `CheckerPace` hold these rules.
 
-Nothing that is typed is stored, logged or learned. All of this works the same without Full Access. Terms of the [glossary](#personal-glossary) are not offered, because the keyboard never loads it.
+All of this works the same without Full Access, except that nothing new is learned. Terms of the [glossary](#personal-glossary) are not offered, because the keyboard never loads it.
+
+#### What the keyboard learns
+
+The keyboard counts which words the user writes, which follow each other, and which phrases come again and again. It keeps counts and no messages, on the iPhone only. [Section 5.8 of the architecture](../ARCHITECTURE_AND_PLAN.md#58-what-was-learned) says what is written down, and the [privacy page](PRIVACY.md) says it for the user.
+
+- **A word counts** when the next one is finished too, or when the message ends: it was sent, or the user goes to another field or closes the keyboard. It has to stand in the text then. So a word that was deleted, corrected, or changed by the app does not count, and each counts once.
+- **Only what the keys and the bar have typed** counts here. Not a pasted text or a text replacement, and not a word of which a part was there before. A dictation counts too, by its own rule, once its text was inserted.
+- **Never in a field** that is for a password, a code or a card, or that asks for no help with words. And never a word that is alone in its field, because it can be a password that the app shows.
+- **It helps from the second use,** with at least 30 other words between the two. Then the word completes, follows the words it usually follows, and is no longer in quotation marks. Until then there is only a mark in place of the word. Two words that follow each other leave no mark, so they have to come again within 500 words. A phrase takes a few uses more, because it grows word by word.
+- **A slip that came twice** can go again: one that is a letter away from a much more common word. Not if the user has taken it from the bar, also as it was typed in quotation marks.
+- **A corrected spelling** is a mistake from then on, also in the bar: the right one stands in the middle. If the word list or the contacts know the old one, it is still a word, and the right one stands at the side.
+- **A forgotten word** is out of use at once, and out of the files soon after, also while learning is off. So is what was forgotten in another spelling of a corrected word. What the user has added or corrected himself stays, whatever words are in it, until he forgets that. If the user takes that back, the word can be learned again. What it had counted on the keys may be gone by then.
+- **An emoji** that the user has taken twice for a word comes first for that word.
+- **Nothing learned is ever written by itself.** It only stands in the bar. A text replacement keeps the middle, because the next space writes it.
+- **One record.** `TypedText` holds the end of what the keys have typed. "I" for "i" and the text replacements look at the same record, so the two cannot disagree. It holds the last two or three words, at most eight, and nothing after the message.
+- **Typing waits for nothing.** `TypedMemory` counts away from the main thread, and `MemoryKeeper` saves after 50 words and when the keyboard goes. What was learned helps at once, before it is saved. If another keyboard has saved in between, the save starts over with its file.
+- **Without Full Access** the keyboard uses what was learned before and learns nothing. The same if it cannot read what the app has said, or the files.
+- **Left out:** if iOS shows an empty text for a moment although the field has some, the words that were not counted yet are dropped. The same after a dictation, a pasted text, or a cursor that was moved with the space bar.
 
 ### Listening sheet
 
@@ -788,8 +809,8 @@ The rest is the same in both. The keyboard has one grey surface. It lies over th
 - VoiceOver reads each emoji by the name that iOS has for it. The skin tones are actions on the emoji, the names of the groups are headings that only VoiceOver has, and it also says the name after its gesture for scrolling. The symbols are buttons with the name of their group, the one on screen is selected, and the escape gesture leads back to the keys.
 - The search field says what it is and what is in it. With Full Access, VoiceOver can also move its cursor and select in it, as in every text field. Once typing pauses for a second, VoiceOver says how many emoji were found. The escape gesture leads from the search to all emoji.
 - A picture among the cards says "Photo" and how old it is, and after a tap what is left to do. A card of the clipboard reads its text, how old it is or that it is pinned, whether it is a link, and its number after a tap. Pin, Unpin and Delete are actions on the card, and VoiceOver says when one is done or why it did not work. A copy that joins by itself is announced as "Added to the clipboard", without its text and without interrupting. The title says how many copies there are, and the escape gesture leads back to the keys. The keyboard never reads out a copy by itself.
-- Each suggested word is a button that says its word and what a tap does. An emoji beside them says its name, that it is a suggestion, and what a tap does. New words are not announced, because they change with every key.
-- Text follows the chosen text size. A suggested word grows to 19 points, then gets smaller to fit its place, and ends in "…" if it is still too long. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
+- Each suggested word is a button that says its word and what a tap does. A phrase is read in full, also if the bar shortens it. An emoji beside them says its name, that it is a suggestion, and what a tap does. New words are not announced, because they change with every key.
+- Text follows the chosen text size. A suggested word grows to 19 points, then gets smaller to fit its place, and ends in "…" if it is still too long. A phrase has the "…" in the middle. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
 - In the app, rows become columns and screens scroll at the largest sizes. In the introduction the buttons then scroll with the text.
 - Reduce Motion replaces the waveform with a level bar, holds the light behind it still, and stops the ring, the arc and the arrows on the handoff page, and everything that moves in the introduction. [Motion](#motion) lists the rest of the keyboard.
 - Every control in the keyboard's bar, the search field and its cross, and every control on the listening sheet and on the sheet of a stopped dictation reacts on at least 44 by 44 points, upright and on its side. An emoji has at least 53 by 52 points in the panel and 51 by 44 in a search. The symbols of the groups are narrower on an upright iPhone, as [Emoji](#emoji) says.
@@ -817,6 +838,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Surface | One gradient layer. Once the phone was on its side, one picture of about 90 KB, and a second one for graphite keys |
 | Top bar | Two buttons, plus the last inserted text |
 | Suggested words | Five labels and two lines, of which two labels are for emoji. The three lists, 570 KB together, are mapped from their files, so iOS loads only the pages that a search touches and can drop them again. At most 4,000 names and replacements from iOS. What iOS's spelling checker needs has not been measured on an iPhone |
+| What was learned | The counts in tables, and those of the last 50 words until they are saved. With every file full, 1.4 MB stay, or 1.5 MB in Sinhala letters, which take three bytes each. Reading them makes a new process grow by more: 2.7 MB, or 3.1 MB in Sinhala letters. That is 0.1 MB above the limit of 3 MB that the plan has for reading. It takes 6 to 15 ms with the look for forgotten words, of 20 ms (all of it measured on a Mac, none on an iPhone). After 10,000 words, the people in the simulation had about 800 of at most 3,000 words |
 | Listening sheet | A few labels, two buttons and one gradient layer for the light, in place of the keys |
 | Sheet of a stopped dictation | Seven labels, three buttons and 40 small layers for the bars, in place of the keys and the listening sheet. At most 400 characters of a text that waits. Gone with the sheet |
 | Waveform | One layer and 32 numbers |

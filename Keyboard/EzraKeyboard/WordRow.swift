@@ -196,6 +196,7 @@ private final class WordPlace: BarPlace {
         label.font = .label(.systemFont(ofSize: 16, weight: isBest ? .semibold : .regular), max: 19)
         label.textColor = isBest ? Theme.text : Theme.secondaryText
         guard isNew else { return }
+        let isPhrase = newWord.text.contains(" ")
         if newWord.kind == .correction {
             label.attributedText = NSAttributedString(
                 string: newWord.text,
@@ -204,6 +205,8 @@ private final class WordPlace: BarPlace {
                 ])
         } else {
             label.attributedText = nil
+            // Of a phrase, the beginning and the end say more than the middle.
+            label.lineBreakMode = isPhrase ? .byTruncatingMiddle : .byTruncatingTail
             label.text = newWord.kind == .typed(isKnown: false) ? "“\(newWord.text)”" : newWord.text
         }
         accessibilityLabel = newWord.text
@@ -212,6 +215,7 @@ private final class WordPlace: BarPlace {
             case .word: String(localized: "Finishes the word you are typing")
             case .correction: String(localized: "Corrects the word you are typing")
             case .typed: String(localized: "Keeps the word as you typed it")
+            case .next where isPhrase: String(localized: "Adds these words")
             case .next: String(localized: "Adds this word")
             }
         Motion.fadeIn(label)

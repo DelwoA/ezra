@@ -32,6 +32,10 @@ final class TwoProcesses {
     var savesSound = false
     /// What the user chose in the app.
     var options = KeyboardOptions()
+    /// Whether the active field is for a password, a code or a card.
+    var isPrivateField = false
+    /// What the app was given to learn from, in order.
+    private(set) var learned: [String] = []
     private(set) var commands: [HostSession.Command] = []
 
     var hostStore: HostStore { HostStore(directory: directory.appending(path: "ipc")) }
@@ -81,7 +85,20 @@ final class TwoProcesses {
 
     /// A new process of the app, which has not come to the screen yet.
     func startHost() {
-        host = HostSession(store: hostStore, sounds: sounds, now: now, post: { _ in })
+        host = HostSession(
+            store: hostStore, sounds: sounds, now: now,
+            learn: { [unowned self] text in
+                learned.append(text)
+                #expect(!isOnDisk(text), "learning has to wait until the text is deleted")
+            }, post: { _ in })
+    }
+
+    /// Whether the app still keeps a result with this text.
+    func isOnDisk(_ text: String) -> Bool {
+        let results = directory.appending(path: "ipc/results")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: results.path)) ?? []
+        return names.compactMap { UUID(uuidString: String($0.prefix(36))) }
+            .contains { (try? hostStore.readResult($0))??.text == text }
     }
 
     /// The user brings the app to the front, launched or not, and it does what is left to do. Returns what that is.
@@ -165,7 +182,7 @@ final class TwoProcesses {
 
     @discardableResult
     func refresh() -> DictationClient.State {
-        let link = client.refresh(field: field, now: now) {
+        let link = client.refresh(field: field, now: now, mayLearn: !isPrivateField) {
             whileTyping()
             document.append($0)
         }
@@ -186,7 +203,7 @@ final class TwoProcesses {
 
     func refresh(crashingAt point: CrashPoint) {
         do {
-            _ = try client.refresh(field: field, now: now) { text in
+            _ = try client.refresh(field: field, now: now, mayLearn: !isPrivateField) { text in
                 if point == .afterInserting { document.append(text) }
                 throw Crash()
             }
@@ -206,7 +223,7 @@ final class TwoProcesses {
 
     @discardableResult
     func tapChip() -> Bool {
-        client.insertWaitingResult(now: now) { document.append($0) }
+        client.insertWaitingResult(now: now, mayLearn: !isPrivateField) { document.append($0) }
     }
 
     var requestId: UUID? { (try? keyboardStore.readIntent())??.requestId }

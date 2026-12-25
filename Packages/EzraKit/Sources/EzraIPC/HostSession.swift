@@ -23,6 +23,7 @@ public final class HostSession {
     public private(set) var savedSound: SavedSound?
     private let store: HostStore
     private let sounds: any SavedSounds
+    private let learn: (String) -> Void
     private let post: (DarwinNotification.Kind) -> Void
     /// False until the status of the last process was read, or was found to be missing.
     private var knowsOldStatus = false
@@ -34,12 +35,17 @@ public final class HostSession {
     private var hadStoppedBefore = false
 
     /// Marks work that an earlier process left unfinished as failed, and deletes old recordings and results.
+    ///
+    /// - Parameter learn: gets the text of a dictation once a keyboard has inserted it into a field that is not private, and
+    ///   its file is gone. Never one that was thrown away, failed or expired, and none twice. It has to return at once,
+    ///   before the words are counted, and must not call this session. It can be called before `init` returns.
     public init(
         store: HostStore, sounds: any SavedSounds, launchId: UUID = UUID(), now: Date,
-        post: @escaping (DarwinNotification.Kind) -> Void
+        learn: @escaping (String) -> Void = { _ in }, post: @escaping (DarwinNotification.Kind) -> Void
     ) {
         self.store = store
         self.sounds = sounds
+        self.learn = learn
         self.post = post
         try? store.excludeFromBackup()
         status = StatusRecord(hostLaunchId: launchId, updatedAt: now, setup: .needsModel, canRecord: false)
@@ -95,6 +101,7 @@ public final class HostSession {
         status.hasSmartPunctuation = options.hasSmartPunctuation
         // Nil is no choice. iOS answers like that when the app starts before the first unlock.
         if let clipboard = options.clipboard { status.clipboard = clipboard }
+        if let memory = options.memory { status.memory = memory }
         return save(at: now)
     }
 
@@ -179,7 +186,7 @@ public final class HostSession {
         guard let sounds = try? sounds.all() else { return }
         savedSound = nil
         let kept = sounds.filter { !isSettled($0, now: now) }
-        try? store.deleteFinishedResults(now: now, except: Set(kept.map(\.requestId)))
+        try? store.deleteFinishedResults(now: now, except: Set(kept.map(\.requestId)), learn: learn)
     }
 
     /// Writes the text of the saved recording, if there is one. Call it when the app is on the screen and has a model.
@@ -255,7 +262,10 @@ public final class HostSession {
             if isLatest { settle(.ready, now: now) }
         case .delete(let reason, let withResult):
             guard (try? sounds.delete(id)) != nil else { return false }
-            if withResult { try? store.deleteResult(id) }
+            if withResult {
+                // For a result that nobody inserted, this returns no text.
+                if let text = (try? store.deleteDelivered(id)) ?? nil, reason == .delivered { learn(text) }
+            }
             guard isLatest else { break }
             switch reason {
             case .unwanted: settle(.cancelled, now: now)

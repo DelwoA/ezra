@@ -32,10 +32,13 @@ public struct KeyboardStore: Sendable {
     }
 
     /// Call this after inserting. Without an earlier claim, `now` is also used as the claim time.
-    public func markDelivered(_ requestId: UUID, at now: Date) throws {
+    ///
+    /// - Parameter mayLearn: whether the app may count the words of this text. See `ReceiptRecord`.
+    public func markDelivered(_ requestId: UUID, at now: Date, mayLearn: Bool = false) throws {
         let claimedAt = try readReceipt(requestId)?.claimedAt ?? now
         try files.write(
-            ReceiptRecord(requestId: requestId, claimedAt: claimedAt, deliveredAt: now),
+            ReceiptRecord(
+                requestId: requestId, claimedAt: claimedAt, deliveredAt: now, mayLearn: mayLearn ? true : nil),
             to: files.receipt(requestId))
     }
 
