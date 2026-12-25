@@ -7,6 +7,25 @@ public struct Emoji: Hashable, Sendable {
     /// Whether it also comes in the five skin tones.
     public let takesTone: Bool
 
+    init(text: String, takesTone: Bool) { (self.text, self.takesTone) = (text, takesTone) }
+
+    /// As the script writes it: `+` stands behind an emoji that takes a skin tone, and `?` behind one that an older iOS
+    /// may not draw. Nil if this iOS has no picture for it.
+    ///
+    /// - Parameter canDraw: whether iOS has a picture for this text. It is asked only about those with a `?`.
+    init?(token: Substring.UTF8View, canDraw: (String) -> Bool) {
+        var token = token
+        let isNew = token.last == UInt8(ascii: "?")
+        if isNew { token.removeLast() }
+        let takesTone = token.last == UInt8(ascii: "+")
+        if takesTone { token.removeLast() }
+        self.init(text: String(Substring(token)), takesTone: takesTone)
+        guard isNew else { return }
+        guard canDraw(text) else { return nil }
+        // Some got their tones years after the emoji itself.
+        self.init(text: text, takesTone: takesTone && variants.allSatisfy(canDraw))
+    }
+
     private static let tones = (0x1F3FB...0x1F3FF).compactMap(Unicode.Scalar.init)
     /// Asks for a picture where a character is also a letter or a sign. A tone does so too, and takes its place.
     private static let pictureMark: Unicode.Scalar = "\u{FE0F}"
@@ -44,17 +63,8 @@ public enum EmojiGroup: String, CaseIterable, Sendable {
     /// - Parameter canDraw: whether iOS has a picture for this text. It is asked only about what an older iOS may not
     ///   have.
     func emoji(canDraw: (String) -> Bool) -> [Emoji] {
-        data.utf8.split { $0 == UInt8(ascii: " ") || $0 == UInt8(ascii: "\n") }.compactMap { token in
-            var token = token
-            let isNew = token.last == UInt8(ascii: "?")
-            if isNew { token.removeLast() }
-            let takesTone = token.last == UInt8(ascii: "+")
-            if takesTone { token.removeLast() }
-            let emoji = Emoji(text: String(Substring(token)), takesTone: takesTone)
-            guard isNew else { return emoji }
-            guard canDraw(emoji.text) else { return nil }
-            // Some got their tones years after the emoji itself.
-            return Emoji(text: emoji.text, takesTone: takesTone && emoji.variants.allSatisfy(canDraw))
+        data.utf8.split { $0 == UInt8(ascii: " ") || $0 == UInt8(ascii: "\n") }.compactMap {
+            Emoji(token: $0, canDraw: canDraw)
         }
     }
 }

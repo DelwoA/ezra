@@ -263,6 +263,13 @@ public struct ShiftState: Equatable, Sendable {
     /// Nothing can be seen before the cursor. A report that is only late does not count.
     public var showsNothing: Bool { place?.before?.isEmpty ?? true }
 
+    /// What stands before the cursor. For a moment after a key, iOS may still show the text from before it.
+    ///
+    /// - Parameter shown: what iOS shows.
+    public func textBefore(_ shown: String, at time: TimeInterval) -> String {
+        isSettling(at: time) ? place?.before ?? shown : shown
+    }
+
     // MARK: The key
 
     /// A finger lands on shift. Until it lifts, every letter is a capital.

@@ -77,7 +77,9 @@ public struct EmojiMemory: Codable, Equatable, Sendable {
         return KeyMenu(plain: plain, others: emoji.variants.filter { $0 != plain })
     }
 
-    /// - Parameter text: one of the emoji's variants, which was typed.
+    /// An emoji was typed, on the panel or above the keys.
+    ///
+    /// - Parameter text: one of its variants.
     public mutating func use(_ text: String, of emoji: Emoji) {
         count(emoji.text)
         guard text != self.text(of: emoji) else { return }

@@ -39,8 +39,8 @@ public struct EmojiWords: Sendable {
         var plain = String.UnicodeScalarView()
         for scalar in text.lowercased().decomposedStringWithCanonicalMapping.unicodeScalars {
             switch scalar {
-            // Only the accents of Latin letters. In Sinhala, the signs above and below a letter are its vowels.
-            case "\u{300}"..."\u{36F}", "'", "’", "‘": continue
+            case _ where scalar.isLatinAccent: continue
+            case "'", "’", "‘": continue
             // Without its stops, "U.S." is a word and not two.
             case ".": continue
             default: plain.append(isPartOfWord(scalar) ? scalar : " ")
@@ -61,6 +61,11 @@ public struct EmojiWords: Sendable {
     private static func places(of texts: [String]) -> [String: Int] {
         Dictionary(texts.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
     }
+}
+
+extension Unicode.Scalar {
+    /// Only the accents of Latin letters. In Sinhala, the signs above and below a letter are its vowels.
+    var isLatinAccent: Bool { ("\u{300}"..."\u{36F}").contains(self) }
 }
 
 /// An emoji that fits what was typed.

@@ -121,6 +121,36 @@ final class SuggestedWordsUITests: KeyboardTestCase {
         waitForValue("So omw ", of: field)
     }
 
+    /// Catches an emoji that is added to the word instead of replacing it, one that removes a finished word, a missing
+    /// space, half an emoji after a delete, and one that takes the place of the best word. Somebody who uses the other of
+    /// the two emoji more often sees that one first.
+    func testAWordOffersItsEmoji() {
+        prepare(fullAccess: false)
+        let field = openSampleField()
+        let emoji = app.buttons["emoji-suggestion"]
+        type("t", "i", "c", "k")
+        XCTAssertTrue(emoji.waitForExistence(timeout: 10))
+        let tick = emoji.label
+        XCTAssertTrue(["✅", "☑️"].contains(tick), tick)
+        XCTAssertTrue(best.exists)
+        XCTAssertFalse(right.exists, "the emoji has its place")
+        XCTAssertGreaterThanOrEqual(emoji.frame.minX, best.frame.maxX - 1)
+        assertFingersFit("word-best", "emoji-suggestion")
+        screenshot("words-emoji")
+        emoji.tap()
+        waitForValue("\(tick) ", of: field)
+        XCTAssertTrue(emoji.waitForNonExistence(timeout: 5))
+        type("delete", "delete")
+        waitUntilEmpty(field)
+
+        type("t", "i", "c", "k", "space")
+        waitForValue("Tick ", of: field)
+        XCTAssertTrue(emoji.waitForExistence(timeout: 10))
+        screenshot("words-emoji-after-a-space")
+        emoji.tap()
+        waitForValue("Tick \(tick) ", of: field)
+    }
+
     /// Catches words that go into the middle of another word, or that change the text after the cursor.
     func testTheTextAfterTheCursorStays() {
         prepare(fullAccess: false)

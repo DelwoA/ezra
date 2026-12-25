@@ -21,8 +21,15 @@ final class WordLookup {
     private var suggester = Vocabulary.bundled.map(WordSuggester.init)
     private let checker = Speller()
     private var language = OtherLanguage()
+    /// Nil if the file is missing. The bar then has words only.
+    private let emojiNames = EmojiNames.bundled(language: "en")
+    private let emojiMemory: () -> EmojiMemory
 
-    init(read: @escaping () -> WordContext?) {
+    /// - Parameters:
+    ///   - emojiMemory: which emoji the user types often, and in which skin tone.
+    ///   - read: what stands at the cursor, or nil where no words are wanted.
+    init(emojiMemory: @escaping () -> EmojiMemory, read: @escaping () -> WordContext?) {
+        self.emojiMemory = emojiMemory
         self.read = read
     }
 
@@ -86,6 +93,9 @@ final class WordLookup {
         if let context {
             for word in language.follow(context) { await judge(word, with: suggester) }
             words = await suggester.suggestions(for: context, isQuiet: language.isQuiet, asking: checker)
+            words?.emoji =
+                emojiNames?.suggestions(
+                    for: context, memory: emojiMemory, canDraw: EmojiPainter.canDraw) ?? []
             // It costs no second question, and is known when the word is finished.
             if !context.typed.isEmpty { await judge(context.typed, with: suggester) }
         }
@@ -171,12 +181,24 @@ private final class Speller: SpellingChecker {
 extension Vocabulary {
     /// The lists stay in their files, and iOS loads the few pages that a search touches.
     fileprivate static var bundled: Vocabulary? {
-        func read(_ name: String) -> Data? {
-            Bundle.main.url(forResource: name, withExtension: "txt")
-                .flatMap { try? Data(contentsOf: $0, options: .alwaysMapped) }
+        guard let words = Data.mappedList("words"), let nextWords = Data.mappedList("next-words") else {
+            return nil
         }
-        guard let words = read("words"), let nextWords = read("next-words") else { return nil }
         return Vocabulary(words: words, nextWords: nextWords)
+    }
+}
+
+extension EmojiNames {
+    fileprivate static func bundled(language: String) -> EmojiNames? {
+        Data.mappedList(fileName(for: language)).map(EmojiNames.init)
+    }
+}
+
+extension Data {
+    /// One of the word lists of the keyboard. It stays in its file, and iOS can drop its pages again.
+    static func mappedList(_ name: String) -> Data? {
+        Bundle.main.url(forResource: name, withExtension: "txt")
+            .flatMap { try? Data(contentsOf: $0, options: .alwaysMapped) }
     }
 }
 

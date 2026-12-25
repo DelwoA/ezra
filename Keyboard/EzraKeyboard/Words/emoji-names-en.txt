@@ -1,0 +1,2938 @@
+# One or two emoji for a word or a name that was typed. ^ stands before one that needs a capital, + behind an
+# emoji that takes a skin tone, and ? behind one that an older iOS may not draw.
+# Made by scripts/update-emoji-list.py. Do not edit.
+# Unicode CLDR 49.0.0. Copyright © 1991-2026 Unicode, Inc. See THIRD_PARTY_NOTICES.md.
+# Sorted by its bytes, because the keyboard searches it by halves.
+^afghanistan 🇦🇫
+^aland_islands 🇦🇽
+^albania 🇦🇱
+^algeria 🇩🇿
+^america 🇺🇸
+^american_samoa 🇦🇸
+^andorra 🇦🇩
+^angola 🇦🇴
+^anguilla 🇦🇮
+^antarctica 🇦🇶
+^antigua_and_barbuda 🇦🇬
+^aotearoa_new_zealand 🇳🇿
+^argentina 🇦🇷
+^armenia 🇦🇲
+^aruba 🇦🇼
+^ascension_island 🇦🇨
+^australia 🇦🇺
+^austria 🇦🇹
+^azerbaijan 🇦🇿
+^bahamas 🇧🇸
+^bahrain 🇧🇭
+^bangladesh 🇧🇩
+^barbados 🇧🇧
+^belarus 🇧🇾
+^belgium 🇧🇪
+^belize 🇧🇿
+^benin 🇧🇯
+^bermuda 🇧🇲
+^bhutan 🇧🇹
+^bolivia 🇧🇴
+^bosnia 🇧🇦
+^bosnia_and_herzegovina 🇧🇦
+^botswana 🇧🇼
+^bouvet_island 🇧🇻
+^brazil 🇧🇷
+^britain 🇬🇧
+^british_virgin_islands 🇻🇬
+^brunei 🇧🇳
+^bulgaria 🇧🇬
+^burkina_faso 🇧🇫
+^burundi 🇧🇮
+^cabo_verde 🇨🇻
+^cambodia 🇰🇭
+^cameroon 🇨🇲
+^canada 🇨🇦
+^canary_islands 🇮🇨
+^cape_verde 🇨🇻
+^caribbean_netherlands 🇧🇶
+^cayman_islands 🇰🇾
+^central_african_republic 🇨🇫
+^ceuta_and_melilla 🇪🇦
+^chagos_archipelago 🇮🇴
+^chile 🇨🇱
+^china 🇨🇳
+^christmas_island 🇨🇽
+^clipperton_island 🇨🇵
+^cocos 🇨🇨
+^cocos_islands 🇨🇨
+^colombia 🇨🇴
+^comoros 🇰🇲
+^congo 🇨🇬
+^cook_islands 🇨🇰
+^costa_rica 🇨🇷
+^cote_d'ivoire 🇨🇮
+^croatia 🇭🇷
+^cuba 🇨🇺
+^curacao 🇨🇼
+^cyprus 🇨🇾
+^czech_republic 🇨🇿
+^czechia 🇨🇿
+^denmark 🇩🇰
+^diego_garcia 🇩🇬
+^djibouti 🇩🇯
+^dominica 🇩🇲
+^dominican_republic 🇩🇴
+^east_timor 🇹🇱
+^ecuador 🇪🇨
+^egypt 🇪🇬
+^el_salvador 🇸🇻
+^england 🏴󠁧󠁢󠁥󠁮󠁧󠁿
+^equatorial_guinea 🇬🇶
+^eritrea 🇪🇷
+^estonia 🇪🇪
+^eswatini 🇸🇿
+^ethiopia 🇪🇹
+^european_union 🇪🇺
+^falkland_islands 🇫🇰
+^faroe_islands 🇫🇴
+^fiji 🇫🇯
+^finland 🇫🇮
+^france 🇫🇷
+^french_guiana 🇬🇫
+^french_polynesia 🇵🇫
+^french_southern_territories 🇹🇫
+^gabon 🇬🇦
+^gambia 🇬🇲
+^germany 🇩🇪
+^ghana 🇬🇭
+^gibraltar 🇬🇮
+^great_britain 🇬🇧
+^greece 🇬🇷
+^greenland 🇬🇱
+^grenada 🇬🇩
+^guadeloupe 🇬🇵
+^guam 🇬🇺
+^guatemala 🇬🇹
+^guernsey 🇬🇬
+^guinea 🇬🇳
+^guyana 🇬🇾
+^haiti 🇭🇹
+^holland 🇳🇱
+^honduras 🇭🇳
+^hong_kong 🇭🇰
+^hungary 🇭🇺
+^iceland 🇮🇸
+^india 🇮🇳
+^indonesia 🇮🇩
+^iran 🇮🇷
+^iraq 🇮🇶
+^ireland 🇮🇪
+^isle_of_man 🇮🇲
+^israel 🇮🇱
+^italy 🇮🇹
+^ivory_coast 🇨🇮
+^jamaica 🇯🇲
+^japan 🇯🇵
+^kazakhstan 🇰🇿
+^kenya 🇰🇪
+^kiribati 🇰🇮
+^kosovo 🇽🇰
+^kuwait 🇰🇼
+^kyrgyzstan 🇰🇬
+^laos 🇱🇦
+^latvia 🇱🇻
+^lebanon 🇱🇧
+^lesotho 🇱🇸
+^liberia 🇱🇷
+^libya 🇱🇾
+^liechtenstein 🇱🇮
+^lithuania 🇱🇹
+^luxembourg 🇱🇺
+^macao 🇲🇴
+^macao_sar_china 🇲🇴
+^macau 🇲🇴
+^madagascar 🇲🇬
+^malawi 🇲🇼
+^malaysia 🇲🇾
+^maldives 🇲🇻
+^mali 🇲🇱
+^malta 🇲🇹
+^marshall_islands 🇲🇭
+^martinique 🇲🇶
+^mauritania 🇲🇷
+^mauritius 🇲🇺
+^mayotte 🇾🇹
+^mexico 🇲🇽
+^micronesia 🇫🇲
+^moldova 🇲🇩
+^monaco 🇲🇨
+^mongolia 🇲🇳
+^montenegro 🇲🇪
+^montserrat 🇲🇸
+^morocco 🇲🇦
+^mozambique 🇲🇿
+^myanmar 🇲🇲
+^namibia 🇳🇦
+^naoero 🇳🇷
+^nauru 🇳🇷
+^nepal 🇳🇵
+^netherlands 🇳🇱
+^new_caledonia 🇳🇨
+^new_zealand 🇳🇿
+^nicaragua 🇳🇮
+^niger 🇳🇪
+^nigeria 🇳🇬
+^niue 🇳🇺
+^norfolk_island 🇳🇫
+^north_korea 🇰🇵
+^north_macedonia 🇲🇰
+^northern_mariana_islands 🇲🇵
+^norway 🇳🇴
+^oman 🇴🇲
+^pakistan 🇵🇰
+^palau 🇵🇼
+^palestine 🇵🇸
+^palestinian_territories 🇵🇸
+^panama 🇵🇦
+^papua_new_guinea 🇵🇬
+^paraguay 🇵🇾
+^peru 🇵🇪
+^philippines 🇵🇭
+^pitcairn 🇵🇳
+^pitcairn_islands 🇵🇳
+^poland 🇵🇱
+^portugal 🇵🇹
+^puerto_rico 🇵🇷
+^qatar 🇶🇦
+^romania 🇷🇴
+^russia 🇷🇺
+^rwanda 🇷🇼
+^samoa 🇼🇸
+^san_marino 🇸🇲
+^sark 🇨🇶?
+^saudi_arabia 🇸🇦
+^scotland 🏴󠁧󠁢󠁳󠁣󠁴󠁿
+^senegal 🇸🇳
+^serbia 🇷🇸
+^seychelles 🇸🇨
+^sierra_leone 🇸🇱
+^singapore 🇸🇬
+^sint_maarten 🇸🇽
+^slovakia 🇸🇰
+^slovenia 🇸🇮
+^solomon_islands 🇸🇧
+^somalia 🇸🇴
+^south_africa 🇿🇦
+^south_korea 🇰🇷
+^south_sudan 🇸🇸
+^spain 🇪🇸
+^sri_lanka 🇱🇰
+^sudan 🇸🇩
+^suriname 🇸🇷
+^swaziland 🇸🇿
+^sweden 🇸🇪
+^switzerland 🇨🇭
+^syria 🇸🇾
+^taiwan 🇹🇼?
+^tajikistan 🇹🇯
+^tanzania 🇹🇿
+^thailand 🇹🇭
+^togo 🇹🇬
+^tokelau 🇹🇰
+^tonga 🇹🇴
+^trinidad_and_tobago 🇹🇹
+^tristan_da_cunha 🇹🇦
+^tunisia 🇹🇳
+^turkey 🇹🇷 🦃
+^turkiye 🇹🇷
+^turkmenistan 🇹🇲
+^tuvalu 🇹🇻
+^uae 🇦🇪
+^uganda 🇺🇬
+^uk 🇬🇧
+^ukraine 🇺🇦
+^united_arab_emirates 🇦🇪
+^united_kingdom 🇬🇧
+^united_nations 🇺🇳
+^united_states 🇺🇸
+^uruguay 🇺🇾
+^usa 🇺🇸
+^uzbekistan 🇺🇿
+^vanuatu 🇻🇺
+^vatican_city 🇻🇦
+^venezuela 🇻🇪
+^vietnam 🇻🇳
+^wales 🏴󠁧󠁢󠁷󠁬󠁳󠁿
+^wallis_and_futuna 🇼🇫
+^western_sahara 🇪🇭
+^yemen 🇾🇪
+^zambia 🇿🇲
+^zimbabwe 🇿🇼
+abacus 🧮
+accordion 🪗
+address 📍
+addresses 📍
+adhesive_bandage 🩹
+admission_tickets 🎟️
+adorable 🥰 😍
+aerial_tramway 🚡
+aeroplane ✈️
+aeroplanes ✈️
+afraid 😨 😱
+agree 👍+ 🤝+
+agreed 👍+ 🤝+
+agrees 👍+ 🤝+
+airplane ✈️
+airplane_arrival 🛬
+airplane_departure 🛫
+airplanes ✈️
+airport ✈️ 🛫
+airports ✈️ 🛫
+alarm ⏰
+alarm_clock ⏰
+alarms ⏰
+alembic ⚗️
+alert 🚨
+alien 👽
+alien_monster 👾
+aliens 👽 🛸
+all_done ✅
+amazing 🤩
+ambulance 🚑
+ambulances 🚑
+amen 🙏+
+american_football 🏈
+amphora 🏺
+anatomical_heart 🫀
+anchor ⚓
+anchors ⚓
+angel 😇 👼+
+angels 😇 👼+
+anger 😡 😠
+anger_symbol 💢
+angry 😡 😠
+angry_face 😠
+anguished_face 😧
+animals 🐾
+anniversary 🥂 🎉
+annoyed 😒 🙄
+annoying 😒 🙄
+ant 🐜
+antenna_bars 📶
+ants 🐜
+anxious 😬 😰
+apartment 🏢
+apartments 🏢
+apologies 🙏+ 😔
+applause 👏+
+apple 🍎 🍏
+apples 🍎 🍏
+approved ✅
+aquarius ♒
+aries ♈
+art 🎨
+art_gallery 🖼️
+articulated_lorry 🚛
+artist 🎨
+artist_palette 🎨
+artists 🎨
+arts 🎨
+asleep 😴 💤
+astonished 😮 😲
+astonished_face 😲
+astronaut 🧑‍🚀+
+astronauts 🧑‍🚀+
+atm_sign 🏧
+atom_symbol ⚛️
+auto_rickshaw 🛺
+automobile 🚗
+automobiles 🚗
+autumn 🍂 🍁
+avocado 🥑
+avocados 🥑
+awesome 🤩
+awkward 😬 😰
+axe 🪓
+axes 🪓
+babies 👶+ 🍼
+baby 👶+ 🍼
+baby_angel 👼+
+baby_bottle 🍼
+baby_chick 🐤
+baby_symbol 🚼
+back_arrow 🔙
+backpack 🎒
+backpacks 🎒
+bacon 🥓
+bacteria 🦠
+badger 🦡
+badgers 🦡
+badminton 🏸
+bag 👜 🛍️
+bagel 🥯
+bagels 🥯
+baggage_claim 🛄
+bags 👜 🛍️
+baguette_bread 🥖
+balance_scale ⚖️
+ballet_dancer 🧑‍🩰+?
+ballet_shoes 🩰
+balloon 🎈
+balloons 🎈
+banana 🍌
+bananas 🍌
+bang 💥
+bangs 💥
+banjo 🪕
+bank 🏦
+banks 🏦
+bar_chart 📊
+barbecue 🍖 🔥
+barber_pole 💈
+baseball ⚾
+basket 🧺
+basketball 🏀
+baskets 🧺
+bath 🛁
+bathroom 🛁 🚽
+bathrooms 🛁 🚽
+baths 🛁
+bathtub 🛁
+batteries 🔋
+battery 🔋
+bbq 🍖 🔥
+bday 🎂 🎉
+beach 🏖️ 🌊
+beach_with_umbrella 🏖️
+beaches 🏖️ 🌊
+beans 🫘
+bears 🐻
+beating_heart 💓
+beautiful 😍 🤩
+beaver 🦫
+beavers 🦫
+bed 🛏️
+beds 🛏️
+bee 🐝 🍯
+beer 🍺 🍻
+beer_mug 🍺
+beers 🍺 🍻
+bees 🐝 🍯
+beetle 🪲
+beetles 🪲
+bell 🔔
+bell_pepper 🫑
+bell_with_slash 🔕
+bellhop_bell 🛎️
+bells 🔔
+bento_box 🍱
+best_of_luck 🤞+ 🍀
+beverage_box 🧃
+biceps 💪+
+bicycle 🚲
+bicycles 🚲
+bike 🚲
+bikes 🚲
+bikini 👙
+billed_cap 🧢
+biohazard ☣️
+bird 🐦
+birds 🐦
+birthday 🎂 🎉
+birthday_cake 🎂
+birthday_party 🎂 🎉
+birthdays 🎂 🎉
+bison 🦬
+biting_lip 🫦
+black_bird 🐦‍⬛
+black_cat 🐈‍⬛
+black_circle ⚫
+black_flag 🏴
+black_heart 🖤
+black_large_square ⬛
+black_medium_square ◼️
+black_nib ✒️
+black_small_square ▪️
+black_square_button 🔲
+bless_you 🤧
+blessed 😇
+blood 🩸
+blossom 🌼
+blossoms 🌼
+blowfish 🐡
+blue_book 📘
+blue_circle 🔵
+blue_heart 💙
+blue_square 🟦
+blueberries 🫐
+blueberry 🫐
+boar 🐗
+boars 🐗
+boat ⛵ 🚤
+boats ⛵ 🚤
+boba 🧋
+bomb 💣
+bombs 💣
+bone 🦴
+bones 🦴
+book 📖 📚
+bookmark 🔖
+bookmark_tabs 📑
+bookmarks 🔖
+books 📚
+boom 💥
+boomerang 🪃
+boots 👢
+bored 🥱 😴
+boring 🥱 😴
+bouquet 💐
+bouquets 💐
+bow_and_arrow 🏹
+bowl_with_spoon 🥣
+bowling 🎳
+box 📦
+boxes 📦
+boxing 🥊
+boxing_glove 🥊
+brain 🧠
+brains 🧠
+bravo 👏+
+bread 🍞 🥖
+breakfast 🍳 🥐
+breakup 💔
+bride 👰+ 💍
+bridge 🌉
+bridge_at_night 🌉
+bridges 🌉
+briefcase 💼
+bright_button 🔆
+bro_fist 👊+
+broccoli 🥦
+broken_chain ⛓️‍💥
+broken_heart 💔
+broom 🧹
+brown_circle 🟤
+brown_heart 🤎
+brown_mushroom 🍄‍🟫
+brown_square 🟫
+bubble_tea 🧋
+bubbles 🫧
+bucket 🪣
+buckets 🪣
+buddha ☸️
+bug 🐛
+bugs 🐛
+building 🏢
+building_construction 🏗️
+buildings 🏢
+bullet_train 🚅
+bullseye 🎯
+bullseyes 🎯
+bunnies 🐰 🐇
+bunny 🐰 🐇
+burger 🍔 🍟
+burgers 🍔 🍟
+burrito 🌯
+burritos 🌯
+bus 🚌
+bus_stop 🚏
+buses 🚌
+bust_in_silhouette 👤
+busts_in_silhouette 👥
+butter 🧈
+butterflies 🦋
+butterfly 🦋
+bye 👋+
+bye_bye 👋+
+cab 🚕
+cactus 🌵
+cafe ☕
+cafes ☕
+cake 🍰 🎂
+cakes 🍰 🎂
+calendar 📅
+call_me 🤙+ 📞
+call_me_hand 🤙+
+camel 🐪
+camels 🐪
+camera 📷 📸
+camera_with_flash 📸
+cameras 📷 📸
+camping 🏕️ ⛺
+cancel ❌
+canceled ❌
+cancelled ❌
+cancels ❌
+candies 🍬 🍭
+candle 🕯️
+candles 🕯️
+candy 🍬 🍭
+canned_food 🥫
+canoe 🛶
+cappuccino ☕
+capricorn ♑
+car 🚗
+card_file_box 🗃️
+card_index 📇
+card_index_dividers 🗂️
+carousel_horse 🎠
+carp_streamer 🎏
+carpentry_saw 🪚
+carrot 🥕
+carrots 🥕
+cars 🚗
+cash 💵
+casino 🎰
+casinos 🎰
+castle 🏰
+castles 🏰
+cat 🐱 🐈
+cat_face 🐱
+cats 🐱 🐈
+caution ⚠️
+celebrate 🎉 🥳
+celebrates 🎉 🥳
+celebrating 🎉 🥳
+celebration 🎉 🥳
+celebrations 🎉 🥳
+chains ⛓️
+chair 🪑
+chairs 🪑
+champagne 🍾 🥂
+champion 🏆 🥇
+champions 🏆 🥇
+championship 🏆 🥇
+championships 🏆 🥇
+charger 🔌 🔋
+chart 📊 📈
+chart_decreasing 📉
+chart_increasing 📈
+charts 📊 📈
+chat 💬
+chats 💬
+check ✅ ☑️
+check_mark ✅ ☑️
+check_mark_button ✅
+checked ✅ ☑️
+checkmark ✅ ☑️
+checks ✅ ☑️
+cheers 🥂 🍻
+cheese 🧀
+cheese_wedge 🧀
+cheeses 🧀
+chef 🧑‍🍳+
+chefs 🧑‍🍳+
+chemistry 🧪
+chequered_flag 🏁
+cherries 🍒
+cherry 🍒
+cherry_blossom 🌸
+chess ♟️
+chess_pawn ♟️
+chestnut 🌰
+chestnuts 🌰
+chick 🐥 🐣
+chicken 🍗 🐔
+chickens 🍗 🐔
+chicks 🐥 🐣
+children_crossing 🚸
+chili 🌶️
+chill 😎
+chilli 🌶️
+chills 😎
+chipmunk 🐿️
+chocolate 🍫
+chocolate_bar 🍫
+chocolates 🍫
+chopsticks 🥢
+christmas 🎄 🎅+
+christmas_tree 🎄
+church ⛪
+churches ⛪
+cigarette 🚬
+cigarettes 🚬
+cinema 🎬 🍿
+cinemas 🎬 🍿
+circled_m Ⓜ️
+circus_tent 🎪
+cities 🏙️ 🌆
+city 🏙️ 🌆
+cityscape 🏙️
+cityscape_at_dusk 🌆
+cl_button 🆑
+clap 👏+
+clapper_board 🎬
+clapping 👏+
+clapping_hands 👏+
+classical_building 🏛️
+cleaning 🧹 🧼
+clever 🤓 🧠
+climate 🌍
+climates 🌍
+climbing 🧗+
+clinking_beer_mugs 🍻
+clinking_glasses 🥂
+clipboard 📋
+clockwise_vertical_arrows 🔃
+closed_book 📕
+closed_umbrella 🌂
+clothes 👕 👗
+cloud ☁️
+cloud_with_lightning 🌩️
+cloud_with_rain 🌧️
+cloud_with_snow 🌨️
+clouds ☁️
+cloudy ☁️
+clover 🍀
+clown 🤡
+clown_face 🤡
+clowns 🤡
+club_suit ♣️
+clutch_bag 👝
+coat 🧥
+coats 🧥
+cockroach 🪳
+cockroaches 🪳
+cocktail 🍸 🍹
+cocktail_glass 🍸
+cocktails 🍸 🍹
+coconut 🥥
+coconuts 🥥
+coder 🧑‍💻+
+coding 🧑‍💻+
+coffee ☕
+coffees ☕
+coffin ⚰️
+coffins ⚰️
+coin 🪙
+coins 🪙
+cold 🥶 ❄️
+cold_face 🥶
+colds 🥶 ❄️
+college 🎓
+colleges 🎓
+comet ☄️
+comets ☄️
+comment 💬
+comments 💬
+compass 🧭
+completed ✅
+computer 💻 🖥️
+computer_disk 💽
+computer_mouse 🖱️
+computers 💻 🖥️
+concert 🎤 🎶
+concerts 🎤 🎶
+confetti_ball 🎊
+confirmed ✅
+confounded_face 😖
+confused 😕
+confused_face 😕
+confusing 😕
+congrats 🎉 🥳
+congratulations 🎉 🥳
+construction 🚧
+construction_worker 👷+
+constructions 🚧
+control_knobs 🎛️
+convenience_store 🏪
+cooked_rice 🍚
+cookie 🍪
+cookies 🍪
+cooking 🍳 🧑‍🍳+
+cool_button 🆒
+cop 👮+ 🚓
+cops 👮+ 🚓
+copyright ©️
+coral 🪸
+corals 🪸
+corn 🌽
+correct ✅
+couch 🛋️
+couch_and_lamp 🛋️
+couches 🛋️
+counterclockwise_arrows_button 🔄
+couple_with_heart 💑+
+covid 🦠
+cow 🐮 🐄
+cow_face 🐮
+cowboy_hat_face 🤠
+cows 🐮 🐄
+crab 🦀
+crabs 🦀
+cracking_face 🫫?
+crayon 🖍️
+crayons 🖍️
+crazy 🤪
+credit_card 💳
+crescent_moon 🌙
+cricket 🏏 🦗
+cricket_game 🏏
+crickets 🏏 🦗
+cries 😢 😭
+crocodile 🐊
+crocodiles 🐊
+croissant 🥐
+croissants 🥐
+cross_mark ❌
+cross_mark_button ❎
+crossed_fingers 🤞+
+crossed_flags 🎌
+crossed_swords ⚔️
+crown 👑
+crowns 👑
+cruise 🚢
+crutch 🩼
+crutches 🩼
+cry 😢 😭
+crying 😭 😢
+crying_cat 😿
+crying_face 😢
+crystal_ball 🔮
+cucumber 🥒
+cucumbers 🥒
+cup_with_straw 🥤
+cupcake 🧁
+cupcakes 🧁
+curling_stone 🥌
+curly_loop ➰
+currency_exchange 💱
+curry 🍛
+curry_rice 🍛
+custard 🍮
+cut_of_meat 🥩
+cute 🥰 😍
+cycling 🚴+
+cyclone 🌀
+cyclones 🌀
+dagger 🗡️
+dance 💃+ 🕺+
+dances 💃+ 🕺+
+dancing 💃+ 🕺+
+danger ⚠️
+dangerous ⚠️
+dangers ⚠️
+dango 🍡
+dashing_away 💨
+deadline ⏰ ⏳
+deadlines ⏰ ⏳
+deaf_man 🧏‍♂️+
+deaf_person 🧏+
+deaf_woman 🧏‍♀️+
+deal 🤝+
+deals 🤝+
+deciduous_tree 🌳
+deer 🦌
+delete 🗑️
+delicious 😋
+deliveries 📦 🚚
+delivery 📦 🚚
+delivery_truck 🚚
+dentist 🦷
+dentists 🦷
+department_store 🏬
+depressed 😞 😔
+derelict_house 🏚️
+desert 🏜️
+desert_island 🏝️
+deserts 🏜️
+desktop_computer 🖥️
+detective 🕵️+
+detectives 🕵️+
+developer 🧑‍💻+
+developers 🧑‍💻+
+devil 😈
+devils 😈
+diamond 💎
+diamond_suit ♦️
+diamonds 💎
+dice 🎲
+dim_button 🔅
+dinner 🍽️ 😋
+dinners 🍽️ 😋
+dinosaur 🦕 🦖
+dinosaurs 🦕 🦖
+disappointed 😞 😔
+disappointed_face 😞
+disguised_face 🥸
+disgusting 🤢 🤮
+dishes 🍽️
+dislike 👎+
+dislikes 👎+
+distorted_face 🫪?
+diving_mask 🤿
+diwali 🪔
+diya_lamp 🪔
+dizzy 😵‍💫 💫
+dna 🧬
+doctor 🧑‍⚕️+ 🩺
+doctors 🧑‍⚕️+ 🩺
+document 📄
+documents 📄
+dodo 🦤
+dog 🐶 🐕
+dog_face 🐶
+doggy 🐶 🐕
+dogs 🐶 🐕
+dollar_banknote 💵
+dollars 💵
+dolphin 🐬
+dolphins 🐬
+done ✅
+donkey 🫏
+donkeys 🫏
+donut 🍩
+donuts 🍩
+door 🚪
+doors 🚪
+dotted_line_face 🫥
+double_curly_loop ➿
+double_exclamation_mark ‼️
+doughnut 🍩
+doughnuts 🍩
+dove 🕊️
+doves 🕊️
+down_arrow ⬇️
+downwards_button 🔽
+dragon 🐉 🐲
+dragon_face 🐲
+dragons 🐉 🐲
+drama 🎭
+dramas 🎭
+dress 👗
+dresses 👗
+drinks 🍹 🍻
+driving 🚗
+drooling_face 🤤
+drop_of_blood 🩸
+droplet 💧
+droplets 💧
+drum 🥁
+drums 🥁
+drunk 🥴
+drunks 🥴
+duck 🦆
+ducks 🦆
+dumpling 🥟
+dumplings 🥟
+dunno 🤷+
+eagle 🦅
+eagles 🦅
+ear 👂+
+ear_of_corn 🌽
+earphones 🎧
+ears 👂+
+earth 🌍
+easter 🐣 🐰
+eat 🍽️ 😋
+eating 🍽️ 😋
+eats 🍽️ 😋
+egg 🥚 🍳
+eggplant 🍆
+eggplants 🍆
+eggs 🥚 🍳
+eid 🌙 🕌
+eid_mubarak 🌙 🕌
+eight_o'clock 🕗
+eject_button ⏏️
+election 🗳️
+elections 🗳️
+electric_plug 🔌
+electricity ⚡
+elephant 🐘
+elephants 🐘
+elevator 🛗
+elevators 🛗
+eleven_o'clock 🕚
+elf 🧝+
+email 📧
+emails 📧
+embarrassed 😳 🙈
+embarrassing 😳 🙈
+emergencies 🚨 🆘
+emergency 🚨 🆘
+empty_nest 🪹
+end_arrow 🔚
+energies ⚡
+energy ⚡
+engaged 💍
+engagement 💍
+engagement_ring 💍
+enraged_face 😡
+envelope ✉️
+envelope_with_arrow 📩
+envelopes ✉️
+environment 🌍
+environments 🌍
+eraser 🪌?
+erasers 🪌?
+espresso ☕
+euro_banknote 💶
+evergreen_tree 🌲
+evil 😈
+evils 😈
+ew 🤢 🤮
+ewe 🐑
+ewes 🐑
+eww 🤢 🤮
+exam 📝
+exams 📝
+exclamation_question_mark ⁉️
+exhausted 😩 😫
+expensive 💸
+experiment 🧪
+experiments 🧪
+explode 💥
+explodes 💥
+exploding_head 🤯
+explosion 💥
+explosions 💥
+expressionless_face 😑
+eye 👁️
+eye_roll 🙄
+eyeroll 🙄
+eyes 👀
+face_exhaling 😮‍💨
+face_in_clouds 😶‍🌫️
+face_mask 😷
+face_savoring_food 😋
+face_vomiting 🤮
+face_with_monocle 🧐
+face_with_thermometer 🤒
+face_with_tongue 😛
+face_without_mouth 😶
+facepalm 🤦+
+factories 🏭
+factory 🏭
+factory_worker 🧑‍🏭+
+fairies 🧚+
+fairy 🧚+
+falafel 🧆
+fallen_leaf 🍂
+families 👪
+family 👪
+fantastic 🤩
+farmer 🧑‍🌾+
+farmers 🧑‍🌾+
+fast_down_button ⏬
+fast_reverse_button ⏪
+fast_up_button ⏫
+fax_machine 📠
+fear 😨 😱
+fearful_face 😨
+fears 😨 😱
+feather 🪶
+feathers 🪶
+feet 🦶+
+female_sign ♀️
+ferries ⛴️
+ferris_wheel 🎡
+ferry ⛴️
+fever 🤒 🤧
+field_hockey 🏑
+fight_cloud 🫯?
+file_cabinet 🗄️
+file_folder 📁
+film 🎬 🍿
+film_frames 🎞️
+film_projector 📽️
+films 🎬 🍿
+fingerprint 🫆?
+fingerprints 🫆?
+fingers_crossed 🤞+
+finished ✅
+fire 🔥
+fire_engine 🚒
+fire_extinguisher 🧯
+firecracker 🧨
+firecrackers 🧨
+firefighter 🧑‍🚒+
+firefighters 🧑‍🚒+
+fires 🔥
+fireworks 🎆
+first_quarter_moon 🌓
+fish 🐟 🐠
+fishes 🐟 🐠
+fishing 🎣
+fishing_pole 🎣
+fist_bump 👊+
+five_o'clock 🕔
+fix 🔧 🛠️
+fixes 🔧 🛠️
+flag_in_hole ⛳
+flame 🔥
+flames 🔥
+flamingo 🦩
+flamingos 🦩
+flashlight 🔦
+flashlights 🔦
+flat_shoe 🥿
+flatbread 🫓
+flexed_biceps 💪+
+flight ✈️
+flights ✈️
+flip_flops 🩴
+flirt 😏 😉
+flirting 😏 😉
+flirts 😏 😉
+flood 🌊
+floods 🌊
+floppy_disk 💾
+flower 🌸 🌷
+flower_playing_cards 🎴
+flowers 💐 🌸
+flu 🤒 🤧
+flushed_face 😳
+flute 🪈
+flutes 🪈
+flying ✈️
+flying_disc 🥏
+flying_saucer 🛸
+fog 🌫️
+foggy 🌁
+folded_hands 🙏+
+folder 📁
+folders 📁
+folding_hand_fan 🪭
+fondue 🫕
+food 🍽️ 😋
+foods 🍽️ 😋
+football ⚽ 🏈
+footprints 👣
+forbidden 🚫
+forest 🌳 🌲
+forests 🌳 🌲
+forgive_me 🙏+ 😔
+fork 🍴
+fork_and_knife 🍴
+forks 🍴
+fortune_cookie 🥠
+fountain ⛲
+fountain_pen 🖋️
+fountains ⛲
+four_leaf_clover 🍀
+four_o'clock 🕓
+fox 🦊
+foxes 🦊
+framed_picture 🖼️
+free_button 🆓
+freezing 🥶 ❄️
+french_fries 🍟
+fried_shrimp 🍤
+fries 🍟
+frightened 😨 😱
+frog 🐸
+frogs 🐸
+frowning_face ☹️
+fruit 🍎 🍇
+fruits 🍎 🍇
+fuel_pump ⛽
+full_moon 🌕
+full_moon_face 🌝
+funeral_urn ⚱️
+funny 😂 🤣
+furious 😡 😠
+game 🎮
+game_die 🎲
+gamer 🎮
+gamers 🎮
+games 🎮
+gaming 🎮
+garbage 🗑️
+garden 🌻
+gardens 🌻
+garlic 🧄
+gasoline ⛽
+geek 🤓
+gem_stone 💎
+gemini ♊
+genie 🧞
+genius 🤓 🧠
+geniuses 🤓 🧠
+ghost 👻
+ghosts 👻
+gift 🎁
+gifts 🎁
+ginger_root 🫚
+giraffe 🦒
+giraffes 🦒
+glad 😊 😃
+glass_of_milk 🥛
+glasses 👓
+glitter ✨
+glitters ✨
+globe_showing_americas 🌎
+globe_with_meridians 🌐
+glove 🧤
+gloves 🧤
+glowing_star 🌟
+goal 🎯
+goal_net 🥅
+goals 🎯
+goat 🐐
+goats 🐐
+goblin 👺
+goblins 👺
+god_bless 🙏+
+goggles 🥽
+good_bye 👋+
+good_job 👍+ 👏+
+good_luck 🤞+ 🍀
+good_morning ☀️ ☕
+good_night 🌙 😴
+good_work 👍+ 👏+
+goodbye 👋+
+goodbyes 👋+
+goodnight 🌙 😴
+goose 🪿
+gorgeous 😍 🤩
+gorilla 🦍
+gorillas 🦍
+graduate 🎓
+graduated 🎓
+graduates 🎓
+graduation 🎓
+graduation_cap 🎓
+grandfather 👴+
+grandfathers 👴+
+grandma 👵+
+grandmother 👵+
+grandmothers 👵+
+grandpa 👴+
+granny 👵+
+grape 🍇
+grapes 🍇
+graph 📊 📈
+grateful 🙏+
+gratitude 🙏+
+great_job 👍+ 👏+
+great_work 👍+ 👏+
+green_apple 🍏
+green_book 📗
+green_circle 🟢
+green_heart 💚
+green_salad 🥗
+green_square 🟩
+green_tea 🍵 🫖
+grey_heart 🩶
+grimacing_face 😬
+grinning_cat 😺
+grinning_face 😀
+grinning_squinting_face 😆
+groceries 🛒
+gross 🤢 🤮
+growing_heart 💗
+growth 📈
+grumpy 😒 🙄
+guide_dog 🦮
+guitar 🎸
+guitars 🎸
+gun 🔫
+guns 🔫
+gym 🏋️+ 💪+
+gyms 🏋️+ 💪+
+haha 😂 🤣
+hahaha 😂 🤣
+hair_pick 🪮
+haircut 💇+ ✂️
+haircuts 💇+ ✂️
+hairy_creature 🫈?
+hallelujah 🙌+
+halloween 🎃 👻
+hamburger 🍔 🍟
+hamburgers 🍔 🍟
+hammer 🔨
+hammer_and_pick ⚒️
+hammer_and_wrench 🛠️
+hammers 🔨
+hamsa 🪬
+hamster 🐹
+hamsters 🐹
+handbag 👜
+handshake 🤝+
+happiness 😊 😃
+happy 😊 😃
+happy_anniversary 🥂 🎉
+happy_bday 🎂 🎉
+happy_birthday 🎂 🎉
+happy_diwali 🪔
+happy_easter 🐣 🐰
+happy_halloween 🎃 👻
+happy_new_year 🎆 🥳
+harp 🪉?
+hat 🎩 🧢
+hatching_chick 🐣
+hats 🎩 🧢
+head_shaking_horizontally 🙂‍↔️
+head_shaking_vertically 🙂‍↕️
+headache 🤕
+headaches 🤕
+headphone 🎧
+headphones 🎧
+headstone 🪦
+health_worker 🧑‍⚕️+
+heart ❤️
+heart_decoration 💟
+heart_exclamation ❣️
+heart_hands 🫶+
+heart_on_fire ❤️‍🔥
+heart_suit ♥️
+heart_with_arrow 💘
+heart_with_ribbon 💝
+heartbreak 💔
+heartbroken 💔
+hearts ❤️
+heavy_dollar_sign 💲
+heavy_equals_sign 🟰
+hedgehog 🦔
+hedgehogs 🦔
+heels 👠
+hehe 😄 😁
+helicopter 🚁
+helicopters 🚁
+hello 👋+
+herb 🌿
+herbs 🌿
+hey 👋+
+hi 👋+
+hibiscus 🌺
+high_five 🙌+ ✋+
+high_voltage ⚡
+highway 🛣️
+highways 🛣️
+hike 🥾
+hikes 🥾
+hiking 🥾
+hiking_boot 🥾
+hilarious 😂 🤣
+hindu_temple 🛕
+hippo 🦛
+hippopotamus 🦛
+hippopotamuses 🦛
+hippos 🦛
+hmm 🤔
+hmmm 🤔
+holiday 🏖️ ✈️
+holidays 🏖️ ✈️
+hollow_red_circle ⭕
+home 🏠 🏡
+homes 🏠 🏡
+homework 📚
+honey 🍯 🐝
+honey_pot 🍯
+honeybee 🐝 🍯
+honeybees 🐝 🍯
+hooray 🙌+
+hopefully 🤞+
+horizontal_traffic_light 🚥
+horrified 😱
+horse 🐴 🐎
+horse_face 🐴
+horse_racing 🏇+
+horses 🐴 🐎
+hospital 🏥
+hospitals 🏥
+hot 🥵 🔥
+hot_beverage ☕
+hot_dog 🌭
+hot_face 🥵
+hot_pepper 🌶️
+hot_springs ♨️
+hotel 🏨
+hotels 🏨
+hourglass_done ⌛
+hourglass_not_done ⏳
+house 🏠 🏡
+house_with_garden 🏡
+houses 🏠 🏡
+hug 🤗 🫂
+hugging 🤗 🫂
+hugs 🤗 🫂
+hundred_percent 💯
+hundred_points 💯
+hungry 😋
+hurricane 🌀
+hurricanes 🌀
+hurry 🏃+ 💨
+hurry_up 🏃+ 💨
+hurt 🤕
+hurts 🤕
+hushed_face 😯
+hut 🛖
+huts 🛖
+hyacinth 🪻
+i_love_you ❤️ 😘
+i_miss_you 🥺 ❤️
+ice 🧊
+ice_cream 🍦 🍨
+ice_hockey 🏒
+ice_skate ⛸️
+icecream 🍦 🍨
+id_button 🆔
+idea 💡
+ideas 💡
+identification_card 🪪
+idk 🤷+
+ily ❤️ 😘
+in_love ❤️ 😍
+inbox_tray 📥
+incoming_envelope 📨
+incorrect ❌
+incredible 🤩
+index_pointing_up ☝️+
+infinity ♾️
+injection 💉
+injections 💉
+injured 🤕
+injuries 🤕
+injury 🤕
+innocent 😇
+input_latin_letters 🔤
+input_latin_lowercase 🔡
+input_latin_uppercase 🔠
+input_numbers 🔢
+input_symbols 🔣
+intelligent 🤓 🧠
+internet 🌐
+invoice 🧾
+iphone 📱
+island 🏝️
+islands 🏝️
+jacket 🧥
+jackets 🧥
+japanese_castle 🏯
+japanese_dolls 🎎
+japanese_post_office 🏣
+jar 🫙
+jars 🫙
+jealous 😒 🙄
+jeans 👖
+jellyfish 🪼
+jesus ✝️
+jewel 💎
+jewels 💎
+jk 😜 😂
+jogging 🏃+
+joke 😜 😂
+joker 🃏
+jokes 😜 😂
+joking 😜 😂
+joystick 🕹️
+juice 🧃 🥤
+juices 🧃 🥤
+just_kidding 😜 😂
+justice ⚖️
+kaaba 🕋
+kangaroo 🦘
+kangaroos 🦘
+karaoke 🎤
+keyboard ⌨️ 🎹
+keyboards ⌨️ 🎹
+keys 🔑 🗝️
+kick_scooter 🛴
+kidding 😜 😂
+kimono 👘
+king 👑
+kings 👑
+kiss 😘 💋
+kiss_mark 💋
+kisses 😘 💋
+kissing 😘 💋
+kissing_cat 😽
+kissing_face 😗
+kitchen_knife 🔪
+kite 🪁
+kites 🪁
+kitten 🐱 🐈
+kittens 🐱 🐈
+kitties 🐱 🐈
+kitty 🐱 🐈
+kiwi 🥝
+kiwi_fruit 🥝
+kiwis 🥝
+knife 🔪
+knot 🪢
+knots 🪢
+koala 🐨
+koalas 🐨
+lab_coat 🥼
+label 🏷️
+labels 🏷️
+lacrosse 🥍
+ladder 🪜
+ladders 🪜
+lady_beetle 🐞
+lake 🏞️
+lakes 🏞️
+lamp 💡 🔦
+lamps 💡 🔦
+landslide 🛘?
+landslides 🛘?
+laptop 💻
+laptops 💻
+large_blue_diamond 🔷
+large_orange_diamond 🔶
+last_quarter_moon 🌗
+last_track_button ⏮️
+latin_cross ✝️
+latte ☕
+laugh 😂 🤣
+laughing 😂 🤣
+laughs 😂 🤣
+launch 🚀
+laundry 🧺
+law ⚖️
+laws ⚖️
+lawyer 🧑‍⚖️+ ⚖️
+lawyers 🧑‍⚖️+ ⚖️
+leaf 🍃
+leafless_tree 🪾?
+leafy_green 🥬
+ledger 📒
+left_arrow ⬅️
+left_luggage 🛅
+left_speech_bubble 🗨️
+leftwards_hand 🫲+
+leftwards_pushing_hand 🫷+
+leftwards_thumb_sign 🫹+?
+leg 🦵+
+legs 🦵+
+lemon 🍋
+lemons 🍋
+leopard 🐆
+leopards 🐆
+letter ✉️ 💌
+letters ✉️ 💌
+level_slider 🎚️
+liar 🤥
+liars 🤥
+libraries 📚
+library 📚
+light_blue_heart 🩵
+light_bulb 💡
+light_rail 🚈
+lightbulb 💡
+lightbulbs 💡
+lighthouse 🛙?
+lighthouses 🛙?
+lightning ⚡
+lime 🍋‍🟩
+link 🔗
+linked_paperclips 🖇️
+links 🔗
+lion 🦁
+lions 🦁
+lips 👄
+lipstick 💄
+lit 🔥
+lizard 🦎
+lizards 🦎
+llama 🦙
+llamas 🦙
+lmao 🤣 😂
+lobster 🦞
+lobsters 🦞
+location 📍
+locations 📍
+lock 🔒
+locked 🔒
+locked_with_key 🔐
+locked_with_pen 🔏
+locks 🔒
+locomotive 🚂
+lol 😂 🤣
+lollipop 🍭
+lollipops 🍭
+lonely 😔 😢
+long_drum 🪘
+lotion_bottle 🧴
+lotus 🪷
+loud 🔊
+loudly_crying_face 😭
+loudspeaker 📢
+loudspeakers 📢
+love ❤️ 😍
+love_hotel 🏩
+love_letter 💌
+love_u ❤️ 😘
+love_you ❤️ 😘
+loved ❤️ 😍
+loves ❤️ 😍
+low_battery 🪫
+luck 🍀
+lucky 🍀
+luggage 🧳
+lunch 🍽️ 😋
+lunches 🍽️ 😋
+lungs 🫁
+lying 🤥
+lying_face 🤥
+mad 😡 😠
+magic ✨
+magic_wand 🪄
+magical ✨
+magnet 🧲
+magnets 🧲
+mahjong_red_dragon 🀄
+mail 📬
+mails 📬
+makeup 💄
+male_sign ♂️
+mammoth 🦣
+mammoths 🦣
+man's_shoe 👞
+man_artist 👨‍🎨+
+man_astronaut 👨‍🚀+
+man_biking 🚴‍♂️+
+man_bouncing_ball ⛹️‍♂️+
+man_bowing 🙇‍♂️+
+man_cartwheeling 🤸‍♂️+
+man_climbing 🧗‍♂️+
+man_construction_worker 👷‍♂️+
+man_cook 👨‍🍳+
+man_dancing 🕺+
+man_detective 🕵️‍♂️+
+man_elf 🧝‍♂️+
+man_facepalming 🤦‍♂️+
+man_factory_worker 👨‍🏭+
+man_fairy 🧚‍♂️+
+man_farmer 👨‍🌾+
+man_feeding_baby 👨‍🍼+
+man_firefighter 👨‍🚒+
+man_frowning 🙍‍♂️+
+man_genie 🧞‍♂️
+man_gesturing_no 🙅‍♂️+
+man_gesturing_ok 🙆‍♂️+
+man_getting_haircut 💇‍♂️+
+man_getting_massage 💆‍♂️+
+man_golfing 🏌️‍♂️+
+man_guard 💂‍♂️+
+man_health_worker 👨‍⚕️+
+man_in_tuxedo 🤵‍♂️+
+man_judge 👨‍⚖️+
+man_juggling 🤹‍♂️+
+man_kneeling 🧎‍♂️+
+man_lifting_weights 🏋️‍♂️+
+man_mage 🧙‍♂️+
+man_mechanic 👨‍🔧+
+man_mountain_biking 🚵‍♂️+
+man_office_worker 👨‍💼+
+man_pilot 👨‍✈️+
+man_playing_handball 🤾‍♂️+
+man_police_officer 👮‍♂️+
+man_pouting 🙎‍♂️+
+man_raising_hand 🙋‍♂️+
+man_rowing_boat 🚣‍♂️+
+man_running 🏃‍♂️+
+man_scientist 👨‍🔬+
+man_shrugging 🤷‍♂️+
+man_singer 👨‍🎤+
+man_standing 🧍‍♂️+
+man_student 👨‍🎓+
+man_superhero 🦸‍♂️+
+man_supervillain 🦹‍♂️+
+man_surfing 🏄‍♂️+
+man_swimming 🏊‍♂️+
+man_teacher 👨‍🏫+
+man_technologist 👨‍💻+
+man_tipping_hand 💁‍♂️+
+man_vampire 🧛‍♂️+
+man_walking 🚶‍♂️+
+man_wearing_turban 👳‍♂️+
+man_with_veil 👰‍♂️+
+man_zombie 🧟‍♂️
+mango 🥭
+manicure 💅+
+mantelpiece_clock 🕰️
+manual_wheelchair 🦽
+map 🗺️
+map_of_japan 🗾
+maple_leaf 🍁
+maps 🗺️
+maracas 🪇
+marathon 🏃+
+marathons 🏃+
+married 💍
+marry_me 💍
+martial_arts_uniform 🥋
+mask 😷
+masks 😷
+massage 💆+
+massages 💆+
+maybe 🤷+ 🤔
+meat 🥩 🍖
+meat_on_bone 🍖
+meats 🥩 🍖
+mechanical_arm 🦾
+mechanical_leg 🦿
+medical_symbol ⚕️
+medicine 💊
+medicines 💊
+meditate 🧘+
+meditation 🧘+
+megaphone 📣
+melodies 🎶
+melody 🎶
+melon 🍈
+melons 🍈
+melting_face 🫠
+men's_room 🚹
+men_holding_hands 👬+
+men_wrestling 🤼‍♂️+?
+mending_heart ❤️‍🩹
+menorah 🕎
+mermaid 🧜‍♀️+
+mermaids 🧜‍♀️+
+merman 🧜‍♂️+
+merperson 🧜+
+merry_christmas 🎄 🎅+
+message 💬
+messages 💬
+meteor 🪋?
+meteors 🪋?
+metro 🚇
+mic 🎤 🎙️
+microbe 🦠
+microbes 🦠
+microphone 🎤 🎙️
+microphones 🎤 🎙️
+microscope 🔬
+microscopes 🔬
+middle_finger 🖕+
+military_helmet 🪖
+military_medal 🎖️
+milk 🥛
+milky_way 🌌
+mind_blowing 🤯
+mind_blown 🤯
+minibus 🚐
+mirror 🪞
+mirror_ball 🪩
+mirrors 🪞
+miss_you 🥺 ❤️
+mistake 🤦+
+mistakes 🤦+
+moai 🗿
+mobile 📱
+mobile_phone 📱
+mobile_phone_off 📴
+monarch_butterfly 🫌?
+money 💰 💵
+money_bag 💰
+money_with_wings 💸
+monkey 🐵 🐒
+monkey_face 🐵
+monkeys 🐵 🐒
+monorail 🚝
+monster 👹
+monsters 👹
+moon 🌙 🌕
+moon_cake 🥮
+moon_viewing_ceremony 🎑
+moons 🌙 🌕
+moose 🫎
+mosque 🕌
+mosques 🕌
+mosquito 🦟
+mosquitos 🦟
+motor_boat 🛥️
+motor_scooter 🛵
+motorbike 🏍️
+motorbikes 🏍️
+motorcycle 🏍️
+motorcycles 🏍️
+motorized_wheelchair 🦼
+motorway 🛣️
+motorways 🛣️
+mount_fuji 🗻
+mountain ⛰️ 🏔️
+mountain_cableway 🚠
+mountain_railway 🚞
+mountains ⛰️ 🏔️
+mouse 🐭 🐁
+mouse_face 🐭
+mouse_trap 🪤
+mouth 👄
+mouths 👄
+movie 🎬 🍿
+movie_camera 🎥
+movies 🎬 🍿
+muscle 💪+
+muscles 💪+
+museum 🏛️
+museums 🏛️
+mushroom 🍄
+mushrooms 🍄
+music 🎵 🎶
+musical_keyboard 🎹
+musical_note 🎵
+musical_notes 🎶
+musical_score 🎼
+mute 🔇
+muted 🔇
+muted_speaker 🔇
+mx_claus 🧑‍🎄+
+nail_polish 💅+
+nails 💅+
+namaste 🙏+
+name_badge 📛
+nap 😴 💤
+naps 😴 💤
+national_park 🏞️
+nausea 🤢 🤮
+nauseated_face 🤢
+nazar_amulet 🧿
+necktie 👔
+nerd 🤓
+nerd_face 🤓
+nerds 🤓
+nervous 😬 😰
+nest_with_eggs 🪺
+nesting_dolls 🪆
+net_with_handle 🪍?
+neutral_face 😐
+new_button 🆕
+new_moon 🌑
+new_moon_face 🌚
+new_year 🎆 🥳
+new_year's 🎆 🥳
+new_years 🎆 🥳
+newborn 👶+ 🍼
+newborns 👶+ 🍼
+news 📰
+newspaper 📰
+newspapers 📰
+next_track_button ⏭️
+ng_button 🆖
+nice_work 👍+ 👏+
+night 🌙
+night_with_stars 🌃
+nights 🌙
+nine_o'clock 🕘
+ninja 🥷+
+ninjas 🥷+
+no 👎+ ❌
+no_bicycles 🚳
+no_entry ⛔
+no_idea 🤷+
+no_littering 🚯
+no_mobile_phones 📵
+no_pedestrians 🚷
+no_problem 👍+
+no_smoking 🚭
+noodles 🍜 🍝
+nope 👎+ ❌
+nose 👃+
+noses 👃+
+not_allowed 🚫
+not_sure 🤷+
+note 📝
+notebook 📓
+notebooks 📓
+notes 📝
+notification 🔔
+notifications 🔔
+nurse 🧑‍⚕️+ 🩺
+nurses 🧑‍⚕️+ 🩺
+nut_and_bolt 🔩
+ocean 🌊
+oceans 🌊
+octopus 🐙
+octopuses 🐙
+office 🏢
+office_building 🏢
+office_worker 🧑‍💼+
+offices 🏢
+ogre 👹
+oh_my_god 😱 😮
+oil_drum 🛢️
+ok 👌+ 👍+
+ok_button 🆗
+ok_hand 👌+
+okay 👌+ 👍+
+old_key 🗝️
+old_man 👴+
+old_woman 👵+
+older_person 🧓+
+olive 🫒
+olives 🫒
+omg 😱 😮
+on_fire 🔥
+oncoming_automobile 🚘
+oncoming_bus 🚍
+oncoming_fist 👊+
+oncoming_police_car 🚔
+oncoming_taxi 🚖
+one_hundred_percent 💯
+one_o'clock 🕐
+onion 🧅
+onions 🧅
+oops 😅 🙈
+open_book 📖
+open_file_folder 📂
+open_hands 👐+
+optical_disk 💿
+orange_book 📙
+orange_circle 🟠
+orange_heart 🧡
+orange_square 🟧
+oranges 🍊
+orangutan 🦧
+orangutans 🦧
+orca 🫍?
+orcas 🫍?
+orthodox_cross ☦️
+otter 🦦
+otters 🦦
+ouch 🤕
+outbox_tray 📤
+owl 🦉
+owls 🦉
+ox 🐂
+oyster 🦪
+oysters 🦪
+p_button 🅿️
+package 📦
+packages 📦
+page_facing_up 📄
+page_with_curl 📃
+pager 📟
+pain 😣 🤕
+painful 😣 🤕
+pains 😣 🤕
+paint 🎨
+paintbrush 🖌️
+paintbrushes 🖌️
+painting 🎨
+paintings 🎨
+paints 🎨
+palm_down_hand 🫳+
+palm_tree 🌴
+palm_up_hand 🫴+
+palms_up_together 🤲+
+pancake 🥞
+pancakes 🥞
+panda 🐼
+pandas 🐼
+paper 📄
+paperclip 📎
+papers 📄
+parachute 🪂
+parachutes 🪂
+parcel 📦 🚚
+parcels 📦 🚚
+parrot 🦜
+parrots 🦜
+part_alternation_mark 〽️
+parties 🎉 🥳
+partnership 🤝+
+partnerships 🤝+
+party 🎉 🥳
+party_popper 🎉
+partying_face 🥳
+passenger_ship 🛳️
+passport_control 🛂
+password 🔑 🔒
+passwords 🔑 🔒
+pasta 🍝
+pause_button ⏸️
+paw 🐾
+paw_prints 🐾
+paws 🐾
+pea_pod 🫛
+peace ✌️+ 🕊️
+peace_symbol ☮️
+peach 🍑
+peaches 🍑
+peacock 🦚
+peacocks 🦚
+peanut 🥜
+peanuts 🥜
+pear 🍐
+pears 🍐
+pencil ✏️
+pencils ✏️
+penguin 🐧
+penguins 🐧
+pensive_face 😔
+people_holding_hands 🧑‍🤝‍🧑+
+people_hugging 🫂
+people_wrestling 🤼+?
+perfect 👌+ 💯
+performing_arts 🎭
+persevering_face 😣
+person_biking 🚴+
+person_bouncing_ball ⛹️+
+person_bowing 🙇+
+person_cartwheeling 🤸+
+person_climbing 🧗+
+person_facepalming 🤦+
+person_feeding_baby 🧑‍🍼+
+person_fencing 🤺
+person_frowning 🙍+
+person_gesturing_no 🙅+
+person_gesturing_ok 🙆+
+person_getting_haircut 💇+
+person_getting_massage 💆+
+person_golfing 🏌️+
+person_in_bed 🛌+
+person_in_tuxedo 🤵+
+person_juggling 🤹+
+person_kneeling 🧎+
+person_lifting_weights 🏋️+
+person_mountain_biking 🚵+
+person_playing_handball 🤾+
+person_pouting 🙎+
+person_raising_hand 🙋+
+person_rowing_boat 🚣+
+person_running 🏃+
+person_shrugging 🤷+
+person_standing 🧍+
+person_surfing 🏄+
+person_swimming 🏊+
+person_taking_bath 🛀+
+person_tipping_hand 💁+
+person_walking 🚶+
+person_wearing_turban 👳+
+person_with_crown 🫅+
+person_with_skullcap 👲+
+person_with_veil 👰+
+petri_dish 🧫
+petrol ⛽
+phew 😮‍💨 😅
+phoenix 🐦‍🔥
+phone 📱
+phones 📱
+photo 📷 📸
+photos 📷 📸
+piano 🎹
+pianos 🎹
+pickle 🫝?
+pickles 🫝?
+pickup_truck 🛻
+picnic 🧺
+picnics 🧺
+picture 📸 🖼️
+pictures 📸 🖼️
+pie 🥧
+pies 🥧
+pig 🐷 🐖
+pig_face 🐷
+pig_nose 🐽
+pigs 🐷 🐖
+pile_of_poo 💩
+pill 💊
+pills 💊
+pilot 🧑‍✈️+
+pilots 🧑‍✈️+
+pinata 🪅
+pinched_fingers 🤌+
+pinching_hand 🤏+
+pine_decoration 🎍
+pineapple 🍍
+pineapples 🍍
+ping_pong 🏓
+pink_heart 🩷
+pirate_flag 🏴‍☠️
+pisces ♓
+pizza 🍕
+pizzas 🍕
+placard 🪧
+place_of_worship 🛐
+plane ✈️
+planes ✈️
+planet 🪐
+planets 🪐
+plant 🪴 🌱
+plants 🪴 🌱
+play_button ▶️
+playground_slide 🛝
+playlist 🎶
+pleading_face 🥺
+please 🙏+ 🥺
+pls 🙏+ 🥺
+plunger 🪠
+plz 🙏+ 🥺
+podcast 🎙️
+podcasts 🎙️
+polar_bear 🐻‍❄️
+police 👮+ 🚓
+police_car 🚓
+police_car_light 🚨
+police_officer 👮+
+poo 💩
+poodle 🐩
+poop 💩
+popcorn 🍿
+post_office 🏤
+postal_horn 📯
+postbox 📮
+pot_of_food 🍲
+potable_water 🚰
+potato 🥔
+potted_plant 🪴
+poultry_leg 🍗
+pound_banknote 💷
+pouring_liquid 🫗
+pouting_cat 😾
+poya 🌕
+praise 🙌+
+praises 🙌+
+pray 🙏+
+prayer 🙏+
+prayer_beads 📿
+prayers 🙏+
+praying 🙏+
+prays 🙏+
+pregnancies 🤰+
+pregnancy 🤰+
+pregnant 🤰+
+pregnant_man 🫃+
+pregnant_person 🫄+
+pregnant_woman 🤰+
+presentation 📊
+presentations 📊
+presents 🎁
+pretzel 🥨
+pretzels 🥨
+prince 🤴+
+princes 🤴+
+princess 👸+
+princesses 👸+
+printer 🖨️
+printers 🖨️
+privacy 🔒
+programmer 🧑‍💻+
+programmers 🧑‍💻+
+programming 🧑‍💻+
+puke 🤮
+punch 👊+ 🥊
+punches 👊+ 🥊
+puppies 🐶 🐕
+puppy 🐶 🐕
+purple_circle 🟣
+purple_heart 💜
+purple_square 🟪
+purse 👛
+pushpin 📌
+puzzle 🧩
+puzzle_piece 🧩
+puzzles 🧩
+queen 👑
+queens 👑
+question ❓
+questions ❓
+quiet 🤫
+rabbit 🐰 🐇
+rabbit_face 🐰
+rabbits 🐰 🐇
+raccoon 🦝
+raccoons 🦝
+racing_car 🏎️
+radio 📻
+radio_button 🔘
+radioactive ☢️
+radios 📻
+railway_car 🚃
+railway_track 🛤️
+rain 🌧️ ☔
+rainbow 🌈
+rainbow_flag 🏳️‍🌈
+rainbows 🌈
+raining 🌧️ ☔
+rains 🌧️ ☔
+rainy 🌧️ ☔
+raised_fist ✊+
+raised_hand ✋+
+raising_hands 🙌+
+ramadan 🌙 🕌
+ramen 🍜
+rat 🐀
+rats 🐀
+razor 🪒
+reading 📖 📚
+readings 📖 📚
+receipt 🧾
+receipts 🧾
+record_button ⏺️
+recycle ♻️
+recycling ♻️
+recycling_symbol ♻️
+red_apple 🍎
+red_circle 🔴
+red_envelope 🧧
+red_exclamation_mark ❗
+red_heart ❤️
+red_paper_lantern 🏮
+red_question_mark ❓
+red_rose 🌹
+red_square 🟥
+red_wine 🍷
+rejected ❌
+relief 😮‍💨 😅
+relieved 😮‍💨 😅
+relieved_face 😌
+reminder ⏰ 🔔
+reminder_ribbon 🎗️
+repair 🔧 🛠️
+repairs 🔧 🛠️
+repeat_button 🔁
+repeat_single_button 🔂
+rescue_worker's_helmet ⛑️
+respect 🫡
+respects 🫡
+rest_in_peace 🕊️
+restaurant 🍽️
+restaurants 🍽️
+restroom 🚻
+restrooms 🚻
+reverse_button ◀️
+revolving_hearts 💞
+rhino 🦏
+rhinoceros 🦏
+rhinos 🦏
+ribbon 🎀
+ribbons 🎀
+rice 🍚 🍛
+rice_ball 🍙
+rice_cracker 🍘
+rich 🤑 💰
+riches 🤑 💰
+right_anger_bubble 🗯️
+right_arrow ➡️
+rightwards_hand 🫱+
+rightwards_pushing_hand 🫸+
+rightwards_thumb_sign 🫺+?
+ring_buoy 🛟
+ringed_planet 🪐
+rip 🕊️
+river 🏞️
+rivers 🏞️
+road 🛣️
+roads 🛣️
+roasted_sweet_potato 🍠
+robot 🤖
+robots 🤖
+rock_on 🤘+
+rocket 🚀
+rockets 🚀
+rofl 🤣 😂
+roll_of_paper 🧻
+roller_coaster 🎢
+roller_skate 🛼
+rooster 🐓
+roosters 🐓
+root_vegetable 🫜?
+roses 🌹
+rosette 🏵️
+round_pushpin 📍
+royal 👑
+rubbish 🗑️
+rugby 🏉
+rugby_football 🏉
+running 🏃+
+running_shirt 🎽
+running_shoe 👟
+sad 😢 😭
+sadness 😢 😭
+safety_pin 🧷
+safety_vest 🦺
+sagittarius ♐
+sailboat ⛵
+salad 🥗
+salads 🥗
+salt 🧂
+salts 🧂
+salute 🫡
+saluting_face 🫡
+sandals 🩴
+sandwich 🥪
+sandwiches 🥪
+santa 🎅+
+santa_claus 🎅+
+saree 🥻
+sarees 🥻
+satellite 🛰️
+satellite_antenna 📡
+satellites 🛰️
+sauropod 🦕
+saxophone 🎷
+scared 😨 😱
+scarf 🧣
+scary 😨 😱
+school 🏫 🎒
+school_bag 🎒
+schools 🏫 🎒
+science 🔬 🧪
+sciences 🔬 🧪
+scientist 🔬 🧪
+scientists 🔬 🧪
+scissors ✂️
+scorpio ♏
+scorpion 🦂
+scorpions 🦂
+scream 😱
+screaming 😱
+screams 😱
+screwdriver 🪛
+sea 🌊
+search 🔍
+searches 🔍
+searching 🔍
+seas 🌊
+secret 🤫
+secrets 🤫
+security 🔒
+see_ya 👋+
+see_you 👋+
+seedling 🌱
+seedlings 🌱
+selfie 🤳+
+selfies 🤳+
+service_dog 🐕‍🦺
+settings ⚙️
+seven_o'clock 🕖
+sewing_needle 🪡
+shaking_face 🫨
+shamrock ☘️
+shark 🦈
+sharks 🦈
+shaved_ice 🍧
+sheaf_of_rice 🌾
+shh 🤫
+shield 🛡️
+shields 🛡️
+shinto_shrine ⛩️
+shiny ✨
+ship 🚢
+ships 🚢
+shirt 👕 👔
+shirts 👕 👔
+shocked 😱
+shoes 👟 👠
+shooting_star 🌠
+shop 🛍️ 🛒
+shopping 🛍️ 🛒
+shopping_bags 🛍️
+shopping_cart 🛒
+shops 🛍️ 🛒
+shortcake 🍰
+shorts 🩳
+shovel 🪏?
+shovels 🪏?
+shower 🚿
+showers 🚿
+shrimp 🦐
+shrimps 🦐
+shrug 🤷+
+shuffle_tracks_button 🔀
+shushing_face 🤫
+shut_up 🤐
+shy ☺️ 🙈
+sick 🤒 🤧
+signal 📶
+signals 📶
+silence 🤫
+silly 🤪
+sing 🎤
+singer 🎤
+singers 🎤
+singing 🎤
+sings 🎤
+six_o'clock 🕕
+skateboard 🛹
+skeleton 💀
+skeletons 💀
+skier ⛷️
+skiers ⛷️
+skiing ⛷️
+skis 🎿
+skull 💀
+skull_and_crossbones ☠️
+skulls 💀
+skunk 🦨
+skunks 🦨
+sled 🛷
+sleep 😴 💤
+sleeping 😴 💤
+sleeping_face 😴
+sleeps 😴 💤
+sleepy 🥱 😴
+sleepy_face 😪
+slightly_frowning_face 🙁
+slightly_smiling_face 🙂
+slot_machine 🎰
+sloth 🦥
+sloths 🦥
+slow 🐌
+slows 🐌
+small_airplane 🛩️
+small_blue_diamond 🔹
+small_orange_diamond 🔸
+smart 🤓 🧠
+smartphone 📱
+smartphones 📱
+smh 🤦+
+smile 😊 😁
+smiles 😊 😁
+smiling 😊 😁
+smiling_face ☺️
+smirking_face 😏
+smoking 🚬
+smoothie 🥤
+smoothies 🥤
+snail 🐌
+snails 🐌
+snake 🐍
+snakes 🐍
+sneakers 👟
+sneeze 🤧
+sneezes 🤧
+sneezing 🤧
+sneezing_face 🤧
+snow ❄️ ☃️
+snowboarder 🏂+
+snowflake ❄️
+snowflakes ❄️
+snowing ❄️ ☃️
+snowman ☃️
+snowman_without_snow ⛄
+snows ❄️ ☃️
+so_cold 🥶 ❄️
+so_hot 🥵 🔥
+so_sorry 🙏+ 😔
+soap 🧼
+soaps 🧼
+sob 😭 😢
+sobbing 😭 😢
+sobs 😭 😢
+soccer ⚽
+soccer_ball ⚽
+sock 🧦
+socks 🧦
+soda 🥤
+sofa 🛋️
+soft_ice_cream 🍦
+softball 🥎
+solved ✅
+song 🎵 🎶
+songs 🎵 🎶
+soon_arrow 🔜
+sorry 🙏+ 😔
+sos 🆘
+sos_button 🆘
+sounds_good 👍+
+soup 🍲 🥣
+soups 🍲 🥣
+spa 💆+
+spade_suit ♠️
+spaghetti 🍝
+sparkle ✨
+sparkler 🎇
+sparkles ✨
+sparkling_heart 💖
+speaker 🔊
+speaker_high_volume 🔊
+speaker_low_volume 🔈
+speaker_medium_volume 🔉
+speakers 🔊
+speaking_head 🗣️
+speech_balloon 💬
+speedboat 🚤
+spicy 🌶️ 🥵
+spider 🕷️
+spider_web 🕸️
+spiders 🕷️
+spies 🕵️+
+spiral_calendar 🗓️
+spiral_notepad 🗒️
+spiral_shell 🐚
+sponge 🧽
+sponges 🧽
+spooky 👻 🎃
+spoon 🥄
+spoons 🥄
+sport_utility_vehicle 🚙
+sports_medal 🏅
+spouting_whale 🐳
+spring 🌸 🌱
+spy 🕵️+
+squid 🦑
+stadium 🏟️
+stadiums 🏟️
+star ⭐ 🌟
+star_and_crescent ☪️
+star_of_david ✡️
+stars ⭐ 🌟
+station 🚉
+stations 🚉
+statistics 📊
+statue_of_liberty 🗽
+steak 🥩
+steaks 🥩
+steaming_bowl 🍜
+stethoscope 🩺
+stop 🛑 ✋+
+stop_button ⏹️
+stop_sign 🛑
+stopwatch ⏱️
+storm ⛈️ ⚡
+storms ⛈️ ⚡
+straight_ruler 📏
+strawberries 🍓
+strawberry 🍓
+strength 💪+
+strengths 💪+
+stress 😩 😫
+stressed 😩 😫
+stresses 😩 😫
+stressful 😩 😫
+strong 💪+
+student 🧑‍🎓+
+students 🧑‍🎓+
+studies 📚
+studio_microphone 🎙️
+study 📚
+studying 📚
+stuffed_flatbread 🥙
+stunning 😍 🤩
+suitcase 🧳
+suitcases 🧳
+summer ☀️ 🏖️
+summers ☀️ 🏖️
+sun ☀️
+sun_behind_cloud ⛅
+sun_with_face 🌞
+sunflower 🌻
+sunflowers 🌻
+sunglasses 😎
+sunny ☀️
+sunrise 🌅
+sunrise_over_mountains 🌄
+suns ☀️
+sunset 🌇 🌅
+sunsets 🌇 🌅
+sunshine ☀️
+superhero 🦸+
+supermarket 🛒
+supermarkets 🛒
+supervillain 🦹+
+supper 🍽️ 😋
+surfing 🏄+ 🌊
+surprised 😮 😲
+sushi 🍣
+suspension_railway 🚟
+swan 🦢
+swans 🦢
+swearing 🤬 😡
+sweat_droplets 💦
+sweet_dreams 🌙 😴
+sweets 🍬 🍭
+swim 🏊+
+swimming 🏊+
+swims 🏊+
+synagogue 🕍
+synagogues 🕍
+syringe 💉
+syringes 💉
+table_tennis 🏓
+taco 🌮
+tacos 🌮
+takeout_box 🥡
+tamale 🫔
+tanabata_tree 🎋
+tangerine 🍊
+tangerines 🍊
+target 🎯
+targets 🎯
+tasty 😋
+taurus ♉
+taxi 🚕
+taxis 🚕
+tea 🍵 🫖
+teacher 🧑‍🏫+
+teachers 🧑‍🏫+
+teacup_without_handle 🍵
+teamwork 🤝+
+teapot 🫖
+tears 😭 😢
+teas 🍵 🫖
+technologist 🧑‍💻+
+teddy 🧸
+teddy_bear 🧸
+teeth 🦷
+telephone 📞 ☎️
+telephone_receiver 📞
+telephones 📞 ☎️
+telescope 🔭
+telescopes 🔭
+television 📺
+televisions 📺
+temple 🛕
+temples 🛕
+ten_o'clock 🕙
+tennis 🎾
+terrified 😱
+test 📝
+test_tube 🧪
+tests 📝
+thank_you 🙏+
+thankful 🙏+
+thanks 🙏+
+theater 🎭
+theaters 🎭
+theatre 🎭
+theatres 🎭
+thermometer 🌡️
+thinking 🤔
+thinking_face 🤔
+thirsty 🥤
+thong_sandal 🩴
+thought_balloon 💭
+thread 🧵
+threads 🧵
+three_o'clock 🕒
+thumbs_down 👎+
+thumbs_up 👍+
+thunder ⛈️ ⚡
+thunders ⛈️ ⚡
+thunderstorm ⛈️ ⚡
+thunderstorms ⛈️ ⚡
+thx 🙏+
+tick ✅ ☑️
+tick_mark ✅ ☑️
+ticked ✅ ☑️
+ticks ✅ ☑️
+tiger 🐯 🐅
+tiger_face 🐯
+tigers 🐯 🐅
+time ⏰
+timer_clock ⏲️
+tipsy 🥴
+tired 🥱 😴
+tired_face 😫
+toast 🍞
+toilet 🚽
+toilet_paper 🧻
+toilets 🚽
+tokyo_tower 🗼
+tomato 🍅
+tongue 👅
+tongues 👅
+toolbox 🧰
+tools 🔧 🛠️
+tooth 🦷
+toothbrush 🪥
+toothbrushes 🪥
+top_arrow 🔝
+top_hat 🎩
+tornado 🌪️
+tortoise 🐢
+tortoises 🐢
+toy 🧸
+toys 🧸
+trackball 🖲️
+tractor 🚜
+tractors 🚜
+trade_mark ™️
+traffic 🚦 🚗
+traffic_jam 🚦 🚗
+train 🚆 🚂
+train_station 🚉
+trains 🚆 🚂
+tram 🚊
+tram_car 🚋
+trams 🚊
+transgender_flag 🏳️‍⚧️
+transgender_symbol ⚧️
+trash 🗑️
+travel ✈️ 🧳
+traveling ✈️ 🧳
+travelling ✈️ 🧳
+travels ✈️ 🧳
+treasure 💎
+treasure_chest 🪎?
+treasures 💎
+tree 🌳 🌲
+trees 🌳 🌲
+triangular_flag 🚩
+triangular_ruler 📐
+trident_emblem 🔱
+trip ✈️ 🧳
+trips ✈️ 🧳
+troll 🧌
+trolleybus 🚎
+trolls 🧌
+trombone 🪊?
+trophies 🏆
+trophy 🏆
+tropical_drink 🍹
+tropical_fish 🐠
+trousers 👖
+truck 🚚 🚛
+trucks 🚚 🚛
+trumpet 🎺
+trumpets 🎺
+tulip 🌷
+tulips 🌷
+tumbler_glass 🥃
+turkey 🦃
+turkeys 🦃
+turtle 🐢
+turtles 🐢
+tv 📺
+twelve_o'clock 🕛
+two_hearts 💕
+two_o'clock 🕑
+typhoon 🌀
+typhoons 🌀
+ufo 👽 🛸
+ugh 🙄
+umbrella ☂️ ☔
+umbrella_on_ground ⛱️
+umbrellas ☂️ ☔
+unamused_face 😒
+unicorn 🦄
+unicorns 🦄
+universities 🎓
+university 🎓
+unlock 🔓
+unlocked 🔓
+up_arrow ⬆️
+upwards_button 🔼
+vacation 🏖️ ✈️
+vacations 🏖️ ✈️
+vaccination 💉
+vaccinations 💉
+vaccine 💉
+vaccines 💉
+valentine 💝 ❤️
+valentine's_day 💝 ❤️
+valentines 💝 ❤️
+valentines_day 💝 ❤️
+vampire 🧛+
+vampires 🧛+
+vegan 🌱 🥗
+vegans 🌱 🥗
+vegetables 🥦 🥕
+vegetarian 🌱 🥗
+vegetarians 🌱 🥗
+veggies 🥦 🥕
+vertical_traffic_light 🚦
+vesak 🪷 🏮
+vibration_mode 📳
+victory_hand ✌️+
+video 📹 🎥
+video_camera 📹
+video_game 🎮
+video_games 🎮
+videocassette 📼
+videos 📹 🎥
+violin 🎻
+violins 🎻
+virus 🦠
+viruses 🦠
+volcano 🌋
+volleyball 🏐
+volume 🔊
+volumes 🔊
+vomit 🤮
+vomiting 🤮
+vote 🗳️
+votes 🗳️
+vs_button 🆚
+vulcan_salute 🖖+
+waffle 🧇
+waffles 🧇
+waiting ⏳
+wake_up ⏰
+walk 🚶+
+walking 🚶+
+walks 🚶+
+waning_crescent_moon 🌘
+waning_gibbous_moon 🌖
+warning ⚠️
+warnings ⚠️
+wastebasket 🗑️
+water 💧
+water_buffalo 🐃
+water_closet 🚾
+water_pistol 🔫
+water_wave 🌊
+watermelon 🍉
+watermelons 🍉
+waters 💧
+waves 🌊
+waving_hand 👋+
+wavy_dash 〰️
+waxing_crescent_moon 🌒
+waxing_gibbous_moon 🌔
+wealthy 🤑 💰
+weary_cat 🙀
+weary_face 😩
+weather ⛅ 🌤️
+website 🌐
+websites 🌐
+wedding 👰+ 💍
+wedding_ring 💍
+weddings 👰+ 💍
+welcome 👋+
+well_done 👏+ 🎉
+whale 🐋 🐳
+whales 🐋 🐳
+whatever 🤷+
+wheel_of_dharma ☸️
+wheelchair_symbol ♿
+whiskey 🥃
+whisky 🥃
+white_cane 🦯
+white_circle ⚪
+white_exclamation_mark ❕
+white_flag 🏳️
+white_flower 💮
+white_heart 🤍
+white_large_square ⬜
+white_medium_square ◻️
+white_question_mark ❔
+white_small_square ▫️
+white_square_button 🔳
+whoops 😅 🙈
+wicked 😈
+wifi 🛜 📶
+wilted_flower 🥀
+wind 💨 🌬️
+wind_chime 🎐
+wind_face 🌬️
+window 🪟
+windows 🪟
+winds 💨 🌬️
+windy 💨 🌬️
+wine 🍷
+wine_glass 🍷
+wines 🍷
+wink 😉
+winking 😉
+winking_face 😉
+winner 🏆 🥇
+winners 🏆 🥇
+winter ❄️ ☃️
+winters ❄️ ☃️
+wireless 🛜
+witch 🧙+
+witches 🧙+
+wizard 🧙+
+wizards 🧙+
+wolf 🐺
+woman's_boot 👢
+woman's_clothes 👚
+woman's_hat 👒
+woman's_sandal 👡
+woman_artist 👩‍🎨+
+woman_astronaut 👩‍🚀+
+woman_biking 🚴‍♀️+
+woman_bouncing_ball ⛹️‍♀️+
+woman_bowing 🙇‍♀️+
+woman_cartwheeling 🤸‍♀️+
+woman_climbing 🧗‍♀️+
+woman_construction_worker 👷‍♀️+
+woman_cook 👩‍🍳+
+woman_dancing 💃+
+woman_detective 🕵️‍♀️+
+woman_elf 🧝‍♀️+
+woman_facepalming 🤦‍♀️+
+woman_factory_worker 👩‍🏭+
+woman_fairy 🧚‍♀️+
+woman_farmer 👩‍🌾+
+woman_feeding_baby 👩‍🍼+
+woman_firefighter 👩‍🚒+
+woman_frowning 🙍‍♀️+
+woman_genie 🧞‍♀️
+woman_gesturing_no 🙅‍♀️+
+woman_gesturing_ok 🙆‍♀️+
+woman_getting_haircut 💇‍♀️+
+woman_getting_massage 💆‍♀️+
+woman_golfing 🏌️‍♀️+
+woman_guard 💂‍♀️+
+woman_health_worker 👩‍⚕️+
+woman_in_tuxedo 🤵‍♀️+
+woman_judge 👩‍⚖️+
+woman_juggling 🤹‍♀️+
+woman_kneeling 🧎‍♀️+
+woman_lifting_weights 🏋️‍♀️+
+woman_mage 🧙‍♀️+
+woman_mechanic 👩‍🔧+
+woman_mountain_biking 🚵‍♀️+
+woman_office_worker 👩‍💼+
+woman_pilot 👩‍✈️+
+woman_playing_handball 🤾‍♀️+
+woman_police_officer 👮‍♀️+
+woman_pouting 🙎‍♀️+
+woman_raising_hand 🙋‍♀️+
+woman_rowing_boat 🚣‍♀️+
+woman_running 🏃‍♀️+
+woman_scientist 👩‍🔬+
+woman_shrugging 🤷‍♀️+
+woman_singer 👩‍🎤+
+woman_standing 🧍‍♀️+
+woman_student 👩‍🎓+
+woman_superhero 🦸‍♀️+
+woman_supervillain 🦹‍♀️+
+woman_surfing 🏄‍♀️+
+woman_swimming 🏊‍♀️+
+woman_teacher 👩‍🏫+
+woman_technologist 👩‍💻+
+woman_tipping_hand 💁‍♀️+
+woman_vampire 🧛‍♀️+
+woman_walking 🚶‍♀️+
+woman_wearing_turban 👳‍♀️+
+woman_with_headscarf 🧕+
+woman_with_veil 👰‍♀️+
+woman_zombie 🧟‍♀️
+women's_room 🚺
+women_holding_hands 👭+
+women_wrestling 🤼‍♀️+?
+wondering 🤔
+woohoo 🎉 🥳
+woozy_face 🥴
+workout 🏋️+ 💪+
+workouts 🏋️+ 💪+
+world 🌍
+world_map 🗺️
+worlds 🌍
+worm 🪱
+worms 🪱
+worried 😟
+worried_face 😟
+worries 😟
+worry 😟
+wow 😮 🤩
+wrapped_gift 🎁
+wrench 🔧
+write ✍️+
+writes ✍️+
+writing ✍️+
+writing_hand ✍️+
+writings ✍️+
+wrong ❌
+xmas 🎄 🎅+
+xoxo 😘 ❤️
+yarn 🧶
+yawn 🥱 😴
+yawning_face 🥱
+yay 🎉 🥳
+yeah 👍+ ✅
+yellow_circle 🟡
+yellow_heart 💛
+yellow_square 🟨
+yen_banknote 💴
+yep 👍+ ✅
+yes 👍+ ✅
+yes_sir 🫡
+yin_yang ☯️
+yoga 🧘+
+yuck 🤢 🤮
+yum 😋
+yummy 😋
+yup 👍+ ✅
+zany_face 🤪
+zebra 🦓
+zebras 🦓
+zombie 🧟
+zombies 🧟
+zzz 💤
