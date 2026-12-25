@@ -43,6 +43,7 @@ final class KeyboardViewController: UIInputViewController {
     private var topBarAtTop: NSLayoutConstraint?
     /// In place of the one above while the emoji are open. See `updateHeight`.
     private var topBarAboveKeys: NSLayoutConstraint?
+    private var heightChanges = 0
 
     /// What the grid shows. Never the emoji, which are a view of their own.
     private var layer = KeyLayer.letters
@@ -1177,12 +1178,16 @@ final class KeyboardViewController: UIInputViewController {
             topBarAtTop?.isActive = false
             topBarAboveKeys?.isActive = true
         }
+        heightChanges += 1
         guard animated else { return letTopBarFollow() }
+        let change = heightChanges
         Motion.ease(0.26) {
             self.view.superview?.layoutIfNeeded()
             self.view.layoutIfNeeded()
         } completion: { [weak self] in
-            self?.letTopBarFollow()
+            // An earlier animation ends while a later one still runs.
+            guard let self, change == heightChanges else { return }
+            letTopBarFollow()
         }
     }
 

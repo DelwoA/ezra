@@ -118,7 +118,8 @@ final class EmojiUITests: KeyboardTestCase {
         }
         let symbols = group("smileys").frame
         for name in ["letters", "delete"] {
-            XCTAssertEqual(key(name).frame.midY, symbols.midY, accuracy: 3, name)
+            // The signs stand lower than the middle of what a finger hits, in the line of the symbols.
+            XCTAssertEqual(key(name).frame.midY, symbols.midY + 6.5, accuracy: 1, name)
             XCTAssertFalse(key(name).frame.intersects(group("frequent").frame), name)
             XCTAssertFalse(key(name).frame.intersects(group("flags").frame), name)
         }
