@@ -35,13 +35,15 @@ extension Memory {
     {
         var likelihoods: [String: Double] = [:]
         if !prefix.isEmpty {
-            let (worths, all) = worths(of: \.wordUses) { $0.hasPrefix(prefix) }
-            for (key, worth) in worths {
+            let all =
+                typed.words.values.reduce(0) { $0 + typed.worth($1.use) }
+                + spoken.words.values.reduce(0) { $0 + Self.spokenWeight * spoken.worth($1.use) }
+            for (key, worth) in worths(of: \.words, startingWith: prefix) {
                 likelihoods[key] = (1 - Self.pairShare) * worth / all
             }
         }
         if let previous {
-            for (key, share) in followers(of: previous) where key.hasPrefix(prefix) {
+            for (key, share) in followers(of: previous) where key.utf8.starts(with: prefix.utf8) {
                 likelihoods[key, default: 0] += Self.pairShare * share
             }
         }
@@ -51,7 +53,7 @@ extension Memory {
     /// In how many cases each word came after this one.
     private func followers(of first: String) -> [String: Double] {
         let start = first + " "
-        let followers = worths(of: \.pairs) { $0.hasPrefix(start) }.wanted.filter { !yours.hides($0.key) }
+        let followers = worths(of: \.pairs, startingWith: start).filter { !yours.hides($0.key) }
         // There were also words that came only once behind it.
         let alone = typed.words[first].map { typed.worth($0.use) } ?? 0
         let said = spoken.words[first].map { spoken.worth($0.use) } ?? 0
@@ -62,29 +64,22 @@ extension Memory {
 
     /// The words that the user writes most, for a place where nothing else is known.
     func favourites(_ count: Int, with vocabulary: Vocabulary) -> [String] {
-        worths(of: \.wordUses) { _ in true }.wanted
+        worths(of: \.words)
             .filter { isOffered($0.key, with: vocabulary) && !yours.hides($0.key) }
             .sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(count).map(\.key)
     }
 
-    /// Both sides together, under the spelling that the user wants.
-    ///
-    /// - Returns: what each wanted entry is worth, and what all of them are together, also the others.
-    private func worths(
-        of table: (MemoryCounts) -> some Sequence<(key: String, value: MemoryCounts.Use)>,
-        where isWanted: (String) -> Bool
-    ) -> (wanted: [String: Double], all: Double) {
+    /// What the entries that start like this are worth on both sides together, under the spelling that the user wants.
+    private func worths<Value: Counted>(
+        of table: (MemoryCounts) -> WordTable<Value>, startingWith start: String = ""
+    ) -> [String: Double] {
         var worths: [String: Double] = [:]
-        var all = 0.0
         for (counts, weight) in [(typed, 1), (spoken, Self.spokenWeight)] {
-            for (key, use) in table(counts) {
-                let worth = weight * counts.worth(use)
-                all += worth
-                let key = yours.corrected(key)
-                if isWanted(key) { worths[key, default: 0] += worth }
+            for (key, value) in entries(of: table(counts), startingWith: start) {
+                worths[key, default: 0] += weight * counts.worth(value.use)
             }
         }
-        return (worths, all)
+        return worths
     }
 
     // MARK: Phrases
@@ -104,9 +99,10 @@ extension Memory {
             }
             // Of what was counted, one word is no beginning.
             guard length > 1 else { return nil }
-            let cases = uses(of: length == 2 ? \.pairs : \.phrases) { $0 == start }[start] ?? Uses()
-            let longest = uses(of: \.phrases) { $0.hasPrefix(begun) && $0 != begun }.filter { key, uses in
-                uses.all >= MemoryItem.leastUses && 2 * uses.all >= cases.all && !yours.hides(key)
+            let cases = uses(of: length == 2 ? \.pairs : \.phrases, startingWith: start)[start] ?? Uses()
+            let longest = uses(of: \.phrases, startingWith: begun).filter { key, uses in
+                key != begun && uses.all >= MemoryItem.leastUses && 2 * uses.all >= cases.all
+                    && !yours.hides(key)
             }.max { ($0.key.count, $0.value.all, $0.key) < ($1.key.count, $1.value.all, $1.key) }
             let rest = longest.map { MemoryKey.words(of: $0.key).dropFirst(length) } ?? []
             if !rest.isEmpty, rest.allSatisfy({ isOffered($0, with: vocabulary) }) {

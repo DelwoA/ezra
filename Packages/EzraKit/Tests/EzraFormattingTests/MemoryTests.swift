@@ -261,7 +261,7 @@ struct MemoryWriter {
         #expect(counts.words["spaced"]?.capitals == "Spaced")
         #expect(Set(counts.pairs.keys) == ["oya good"])
         #expect(Set(counts.phrases.keys) == ["oya good now"])
-        #expect(counts.wordCodes == [0xa1b2_c3d4: 2])
+        #expect(counts.wordCodes.count == 1 && counts.wordCodes[0xa1b2_c3d4] == 2)
         #expect(counts.offered == [0])
     }
 

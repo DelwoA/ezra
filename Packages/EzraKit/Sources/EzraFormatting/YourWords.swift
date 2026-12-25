@@ -71,12 +71,13 @@ public struct YourWords: Equatable, Sendable {
     public init(_ data: Data?) throws(MemoryError) {
         guard let data else { return }
         let decoder = JSONDecoder()
-        guard let version = try? decoder.decode(Header.self, from: data).v else { throw .damaged }
-        guard version <= Self.version else { throw .newerVersion }
-        guard let file = try? decoder.decode(File.self, from: data), let salt = UInt64(file.salt, radix: 16)
-        else {
+        let file = try? decoder.decode(File.self, from: data)
+        // A later build may have other fields.
+        guard let version = file?.v ?? (try? decoder.decode(Header.self, from: data).v) else {
             throw .damaged
         }
+        guard version <= Self.version else { throw .newerVersion }
+        guard let file, let salt = UInt64(file.salt, radix: 16) else { throw .damaged }
         entries = file.words
         self.salt = salt
         forgotten = file.forgotten.compactMap { UInt64($0, radix: 16) }
@@ -200,6 +201,7 @@ public struct YourWords: Equatable, Sendable {
     private func code(_ name: some StringProtocol) -> UInt64 { MemoryKey.code(name, salt: salt) }
 
     var hasForgotten: Bool { !forgotten.isEmpty }
+    var hasCorrections: Bool { !spellings.isEmpty }
 
     /// - Parameter name: a word, a phrase, or an emoji with its word.
     func entry(_ name: String) -> Entry? { places[name].map { entries[$0] } }
@@ -225,7 +227,7 @@ public struct YourWords: Equatable, Sendable {
 
     /// The spelling that the user wants, for one word or several.
     func corrected(_ key: String) -> String {
-        guard !spellings.isEmpty else { return key }
+        guard hasCorrections else { return key }
         if let text = spellings[key] { return text }
         guard key.contains(" ") else { return key }
         let text = MemoryKey.words(of: key).map { spellings[$0] ?? $0 }.joined(separator: " ")

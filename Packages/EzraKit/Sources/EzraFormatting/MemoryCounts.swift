@@ -16,10 +16,12 @@ import Foundation
 /// "Last use" is not a date: it counts in thousands of finished words. The lines are sorted by what they hold, so their
 /// order says nothing about when something was written.
 struct MemoryCounts: Equatable, Sendable {
-    struct Use: Equatable, Sendable {
+    struct Use: Counted, Equatable, Sendable {
         var uses: Int
         /// The thousand in which it was used last.
         var last: Int
+
+        var use: Use { self }
 
         fileprivate mutating func count(at thousand: Int) {
             uses += 1
@@ -27,7 +29,7 @@ struct MemoryCounts: Equatable, Sendable {
         }
     }
 
-    struct Word: Equatable, Sendable {
+    struct Word: Counted, Equatable, Sendable {
         var use: Use
         /// How it is usually written where no sentence begins. Nil for small letters.
         var capitals: String?
@@ -75,14 +77,13 @@ struct MemoryCounts: Equatable, Sendable {
     private(set) var unknown = 0
     /// Of each thousand finished words, how many the bar had offered. The last one is still counting.
     private(set) var offered = [0]
-    private(set) var words: [String: Word] = [:]
+    private(set) var words = WordTable<Word>()
     /// Two words with a space between them, as in a phrase.
-    private(set) var pairs: [String: Use] = [:]
-    private(set) var phrases: [String: Use] = [:]
-    private(set) var emoji: [String: Use] = [:]
-    /// The thousand in which each was used.
-    private(set) var wordCodes: [UInt32: Int] = [:]
-    private(set) var phraseCodes: [UInt32: Int] = [:]
+    private(set) var pairs = WordTable<Use>()
+    private(set) var phrases = WordTable<Use>()
+    private(set) var emoji = WordTable<Use>()
+    private(set) var wordCodes = CodeTable()
+    private(set) var phraseCodes = CodeTable()
 
     init() {}
 
@@ -97,9 +98,6 @@ struct MemoryCounts: Equatable, Sendable {
     func canRead(_ words: some Sequence<String>) -> Bool {
         words.allSatisfy { self.words[$0] != nil || MemoryKey.isLetter($0) }
     }
-
-    /// The words in the shape of the other tables.
-    var wordUses: some Sequence<(key: String, value: Use)> { words.lazy.map { ($0, $1.use) } }
 
     /// How much the uses count by now.
     func worth(_ use: Use) -> Double {
@@ -120,35 +118,41 @@ struct MemoryCounts: Equatable, Sendable {
             if finished.isMultiple(of: 1000) { offered = offered.suffix(Self.mostThousands) + [0] }
         case .wordOnce(let key) where words[key] == nil: wordCodes[code(key)] = now
         // Another keyboard has counted it since.
-        case .wordOnce(let key): words[key]?.use.count(at: now)
+        case .wordOnce(let key): words.change(key, from: Word(use: once)) { $0.use.count(at: now) }
         case .word(let key, let written, let isChosen):
             wordCodes[code(key)] = nil
-            var word = words[key] ?? Word(use: once, votes: 0)
-            word.use.count(at: now)
-            if let written { word.vote(for: written == key ? nil : written, atMost: Self.mostVotes) }
-            if isChosen { word.isChosen = true }
-            words[key] = word
-        case .pair(let key): pairs[key, default: once].count(at: now)
+            words.change(key, from: Word(use: once, votes: 0)) {
+                $0.use.count(at: now)
+                if let written { $0.vote(for: written == key ? nil : written, atMost: Self.mostVotes) }
+                if isChosen { $0.isChosen = true }
+            }
+        case .pair(let key): pairs.change(key, from: once) { $0.count(at: now) }
         case .phraseOnce(let key) where phrases[key] == nil: phraseCodes[code(key)] = now
         case .phraseOnce(let key), .phrase(let key):
             phraseCodes[code(key)] = nil
-            phrases[key, default: once].count(at: now)
+            phrases.change(key, from: once) { $0.count(at: now) }
         case .emoji(let key):
             wordCodes[code(key)] = nil
-            emoji[key, default: once].count(at: now)
+            emoji.change(key, from: once) { $0.count(at: now) }
         }
     }
 
     // MARK: Less of it
 
-    /// Drops all that the user wants forgotten.
+    /// Whether something is there that the user wants forgotten.
     ///
     /// - Parameter isForgotten: gets each word, pair and phrase, and each emoji with its words.
+    func has(where isForgotten: (String) -> Bool) -> Bool {
+        words.keys.contains(where: isForgotten)
+            || [pairs, phrases, emoji].contains { $0.keys.contains(where: isForgotten) }
+    }
+
+    /// Drops all of that.
     mutating func drop(where isForgotten: (String) -> Bool) {
-        words = words.filter { !isForgotten($0.key) }
-        pairs = pairs.filter { !isForgotten($0.key) }
-        phrases = phrases.filter { !isForgotten($0.key) }
-        emoji = emoji.filter { !isForgotten($0.key) }
+        words.removeAll { isForgotten($0.key) }
+        pairs.removeAll { isForgotten($0.key) }
+        phrases.removeAll { isForgotten($0.key) }
+        emoji.removeAll { isForgotten($0.key) }
     }
 
     /// For each thousand of finished words. Drops what is old, slips, and the least useful of what is too much.
@@ -156,8 +160,8 @@ struct MemoryCounts: Equatable, Sendable {
     /// - Parameter isRight: whether a list or the user knows the word, so that it is no slip.
     mutating func tidy(isRight: (String) -> Bool) {
         let now = thousand
-        wordCodes = wordCodes.filter { now - $0.value <= Self.codeLifetime }
-        phraseCodes = phraseCodes.filter { now - $0.value <= Self.codeLifetime }
+        wordCodes.removeAll(before: now - Self.codeLifetime)
+        phraseCodes.removeAll(before: now - Self.codeLifetime)
         dropSlips(isRight: isRight)
         shrink(to: 1)
     }
@@ -165,15 +169,17 @@ struct MemoryCounts: Equatable, Sendable {
     /// - Parameter share: of what each kind may have at most.
     private mutating func shrink(to share: Double) {
         func most(_ count: Int) -> Int { Int(Double(count) * share) }
-        words = words.best(most(Self.mostWords)) { worth($0.use) }
+        let old = self
+        words.keepBest(most(Self.mostWords)) { old.worth($0.use) }
+        let new = self
         // Nothing says a word that has no line of its own.
-        pairs = pairs.filter { canRead(MemoryKey.words(of: $0.key)) }.best(most(Self.mostPairs), by: worth)
-        phrases = phrases.filter { canRead(MemoryKey.words(of: $0.key)) }
-            .best(most(Self.mostPhrases), by: worth)
-        emoji = emoji.best(most(Self.mostEmoji), by: worth)
-        // The youngest.
-        wordCodes = wordCodes.best(most(Self.mostWordCodes), by: Double.init)
-        phraseCodes = phraseCodes.best(most(Self.mostPhraseCodes), by: Double.init)
+        pairs.removeAll { !new.canRead(MemoryKey.words(of: $0.key)) }
+        phrases.removeAll { !new.canRead(MemoryKey.words(of: $0.key)) }
+        pairs.keepBest(most(Self.mostPairs), by: old.worth)
+        phrases.keepBest(most(Self.mostPhrases), by: old.worth)
+        emoji.keepBest(most(Self.mostEmoji), by: old.worth)
+        wordCodes.keepYoungest(most(Self.mostWordCodes))
+        phraseCodes.keepYoungest(most(Self.mostPhraseCodes))
     }
 
     /// A word that is one slip away from one that is used this much more often was no word.
@@ -185,18 +191,18 @@ struct MemoryCounts: Equatable, Sendable {
         let common = words.filter { $0.value.use.uses >= 2 * Self.slipRatio }
             .map { (letters: Array($0.key.utf8), uses: $0.value.use.uses) }
         guard !common.isEmpty else { return }
-        words = words.filter { key, word in
+        words.removeAll { key, word in
             // "Andy" is close to "and", but nobody writes a slip with a capital.
             guard !word.isChosen, word.capitals == nil, key.count >= Self.shortestSlip,
                 WordContext.hasOnlyEnglishLetters(key)
             else {
-                return true
+                return false
             }
             let typo = Typo(key)
             let isSlip = common.contains {
                 $0.uses >= Self.slipRatio * word.use.uses && typo.isOneSlip(from: $0.letters)
             }
-            return !isSlip || isRight(key)
+            return isSlip && !isRight(key)
         }
     }
 
@@ -208,83 +214,111 @@ struct MemoryCounts: Equatable, Sendable {
 
     /// A file without a first line that can be read counts as empty, and its writer replaces it. Throws for a file of a
     /// later build.
+    ///
+    /// Reads the letters where they lie, because a copy of each line would cost the keyboard more than all that it keeps.
     init(_ data: Data?) throws(MemoryError) {
         guard let data else { return }
-        var lines = String(decoding: data, as: UTF8.self).utf8.split(separator: UInt8(ascii: "\n"))
-            .makeIterator()
-        guard let first = lines.next()?.fields, first.count >= 2, first[0] == Self.name,
-            let version = Int(first[1])
-        else { return }
-        guard version <= Self.version else { throw .newerVersion }
-        guard first.count == 4, let salt = UInt64(first[2], radix: 16), let finished = Self.count(first[3])
-        else {
-            return
+        let isNewer = data.withUnsafeBytes { file in
+            var lines = Pieces(of: file, separator: UInt8(ascii: "\n"))
+            let first = lines.next().map { Pieces(of: $0).map(\.text) } ?? []
+            guard first.count >= 2, first[0] == Self.name, let version = Int(first[1]) else { return false }
+            guard version <= Self.version else { return true }
+            guard first.count == 4, let salt = UInt64(first[2], radix: 16),
+                let finished = Self.count(first[3])
+            else {
+                return false
+            }
+            (self.salt, self.finished) = (salt, finished)
+            reserve(for: lines)
+            var fields: [UnsafeRawBufferPointer] = []
+            while let line = lines.next() { read(line, into: &fields) }
+            wordCodes.sort()
+            phraseCodes.sort()
+            return false
         }
-        (self.salt, self.finished) = (salt, finished)
-        while let line = lines.next() { read(line.fields) }
+        if isNewer { throw .newerVersion }
+    }
+
+    private mutating func reserve(for lines: Pieces) {
+        var (words, pairs) = ((count: 0, letters: 0), (count: 0, letters: 0))
+        for line in lines {
+            switch line[0] {
+            case UInt8(ascii: "w"): words = (words.count + 1, words.letters + line.count)
+            case UInt8(ascii: "p"): pairs = (pairs.count + 1, pairs.letters + line.count)
+            default: break
+            }
+        }
+        // No file of ours has more, and a damaged one must not cost more.
+        self.words.reserve(min(words.count, Self.mostWords * 11 / 10), letters: words.letters)
+        self.pairs.reserve(min(pairs.count, Self.mostPairs * 11 / 10), letters: pairs.letters)
     }
 
     /// Skips what cannot be right.
-    private mutating func read(_ fields: [Substring]) {
-        guard let kind = fields.first, fields.count > 2 else { return }
-        switch kind {
-        case "n":
-            let numbers = fields.dropFirst().compactMap(Self.count)
-            guard numbers.count == fields.count - 1 else { return }
-            unknown = min(numbers[0], finished)
-            offered = numbers.dropFirst().suffix(Self.mostThousands + 1).map { min($0, 1000) }
-        case "w":
-            guard fields.count >= 4, MemoryKey.isWord(fields[1]), let use = use(fields[2...3]) else {
+    ///
+    /// - Parameter fields: its memory is used again for each line.
+    private mutating func read(_ line: UnsafeRawBufferPointer, into fields: inout [UnsafeRawBufferPointer]) {
+        var rest = Pieces(of: line)
+        guard let kind = rest.next(), kind.count == 1 else { return }
+        if kind[0] == UInt8(ascii: "f") || kind[0] == UInt8(ascii: "c") {
+            guard let last = rest.next().flatMap({ Self.count($0.text) }).map({ min($0, thousand) }) else {
                 return
             }
-            let rest = fields[4...]
-            let capitals = rest.first { $0 != Self.chosen }.map(String.init)
-            let key = String(fields[1])
-            guard capitals.map({ MemoryKey.key($0) == key }) != false else { return }
-            words[key] = Word(use: use, capitals: capitals, isChosen: rest.contains(Substring(Self.chosen)))
-        case "p", "g", "e":
-            let names = fields[1..<max(1, fields.count - 2)]
-            guard let use = use(fields.suffix(2)) else { return }
-            let words = kind == "e" ? names.dropFirst() : names
-            // Most of them have a line before this one, and looking there is far quicker.
-            guard
-                words.allSatisfy({
-                    self.words[String($0)] != nil || MemoryKey.isWord($0) || MemoryKey.isLetter($0)
-                })
-            else { return }
-            let key = names.joined(separator: " ")
-            switch (kind, words.count) {
-            case ("p", 2): pairs[key] = use
-            case ("g", MemoryKey.wordsInPhrase): phrases[key] = use
-            case ("e", Self.wordsForEmoji): emoji[key] = use
-            default: break
-            }
-        case "f", "c":
-            guard let last = Self.count(fields[1]) else { return }
-            for code in fields[2...].lazy.compactMap({ UInt32($0, radix: 16) }) {
-                if kind == "f" {
-                    wordCodes[code] = min(last, thousand)
+            while let code = rest.next() {
+                guard let code = UInt32(code.text, radix: 16) else { continue }
+                if kind[0] == UInt8(ascii: "f") {
+                    wordCodes.append(code, last: last)
                 } else {
-                    phraseCodes[code] = min(last, thousand)
+                    phraseCodes.append(code, last: last)
                 }
             }
-        default: break
+            return
+        }
+        fields.removeAll(keepingCapacity: true)
+        while let field = rest.next() { fields.append(field) }
+        switch kind[0] {
+        case UInt8(ascii: "n"):
+            let numbers = fields.compactMap { Self.count($0.text) }
+            guard numbers.count == fields.count, numbers.count > 1 else { return }
+            unknown = min(numbers[0], finished)
+            offered = numbers.dropFirst().suffix(Self.mostThousands + 1).map { min($0, 1000) }
+        case UInt8(ascii: "w"):
+            guard fields.count >= 3, MemoryKey.mayBeWord(fields[0]), let use = use(fields[1], last: fields[2])
+            else { return }
+            let marks = fields[3...].map(\.text)
+            let capitals = marks.first { $0 != Self.chosen }
+            guard capitals.map({ MemoryKey.key($0) == fields[0].text }) != false else { return }
+            words.set(
+                fields[0], to: Word(use: use, capitals: capitals, isChosen: marks.contains(Self.chosen)))
+        default:
+            guard fields.count > 2, let use = use(fields[fields.count - 2], last: fields[fields.count - 1])
+            else { return }
+            let names = fields.dropLast(2)
+            // The key is a part of the line, where that has one space between two words too.
+            let length = names.reduce(names.count - 1) { $0 + $1.count }
+            let words = kind[0] == UInt8(ascii: "e") ? names.dropFirst() : names
+            guard let start = names.first?.baseAddress, let last = names.last,
+                last.baseAddress == start + length - last.count,
+                words.allSatisfy({ MemoryKey.mayBeWord($0) || MemoryKey.isLetter($0.text) })
+            else { return }
+            let key = UnsafeRawBufferPointer(start: start, count: length)
+            switch (kind[0], words.count) {
+            case (UInt8(ascii: "p"), 2): pairs.set(key, to: use)
+            case (UInt8(ascii: "g"), MemoryKey.wordsInPhrase): phrases.set(key, to: use)
+            case (UInt8(ascii: "e"), Self.wordsForEmoji): emoji.set(key, to: use)
+            default: break
+            }
         }
     }
 
     /// Nobody writes more words than this. A damaged number must not become one that cannot be counted on.
     private static let mostUses = 1_000_000_000
 
-    private static func count(_ field: Substring) -> Int? {
+    private static func count(_ field: String) -> Int? {
         Int(field).flatMap { $0 >= 0 ? min($0, mostUses) : nil }
     }
 
-    private func use(_ fields: ArraySlice<Substring>) -> Use? {
-        guard let uses = fields.first.flatMap(Self.count), let last = fields.last.flatMap(Self.count),
-            uses > 0
-        else {
-            return nil
-        }
+    private func use(_ uses: UnsafeRawBufferPointer, last: UnsafeRawBufferPointer) -> Use? {
+        guard let uses = Self.count(uses.text), let last = Self.count(last.text), uses > 0 else { return nil }
         return Use(uses: uses, last: min(last, thousand))
     }
 
@@ -299,32 +333,38 @@ struct MemoryCounts: Equatable, Sendable {
         }
         var share = 1.0
         while true {
-            let data = Data(text.utf8)
+            let data = lines
             if data.count <= Self.longestFile { return data }
             share -= 0.1
             shrink(to: share)
         }
     }
 
-    private var text: String {
-        var lines = ["\(Self.name) \(Self.version) \(String(salt, radix: 16)) \(finished)"]
-        lines.append((["n", "\(unknown)"] + offered.map(String.init)).joined(separator: " "))
-        lines += words.sorted { $0.key < $1.key }.map { key, word in
-            "w \(key) \(word.use.uses) \(word.use.last)" + (word.capitals.map { " " + $0 } ?? "")
-                + (word.isChosen ? " " + Self.chosen : "")
+    private var lines: Data {
+        var file = Data()
+        func add(_ line: String) { file.append(contentsOf: (line + "\n").utf8) }
+        add("\(Self.name) \(Self.version) \(String(salt, radix: 16)) \(finished)")
+        add((["n", "\(unknown)"] + offered.map(String.init)).joined(separator: " "))
+        for (key, word) in words {
+            add(
+                "w \(key) \(word.use.uses) \(word.use.last)" + (word.capitals.map { " " + $0 } ?? "")
+                    + (word.isChosen ? " " + Self.chosen : ""))
         }
         for (kind, uses) in [("p", pairs), ("g", phrases), ("e", emoji)] {
-            lines += uses.sorted { $0.key < $1.key }.map { "\(kind) \($0) \($1.uses) \($1.last)" }
+            for (key, use) in uses { add("\(kind) \(key) \(use.uses) \(use.last)") }
         }
         for (kind, codes) in [("f", wordCodes), ("c", phraseCodes)] {
-            let ages = Dictionary(grouping: codes, by: \.value).sorted { $0.key < $1.key }
-            lines += ages.map { last, codes in
-                "\(kind) \(last) "
-                    + codes.map(\.key).sorted().map { String($0, radix: 16) }.joined(separator: " ")
+            for (last, codes) in codes.byThousand {
+                add("\(kind) \(last) " + codes.map { String($0, radix: 16) }.joined(separator: " "))
             }
         }
-        return lines.joined(separator: "\n") + "\n"
+        return file
     }
+}
+
+/// Something that was used so often.
+protocol Counted {
+    var use: MemoryCounts.Use { get }
 }
 
 extension MemoryCounts.Word {
@@ -341,16 +381,24 @@ extension MemoryCounts.Word {
     }
 }
 
-extension Substring.UTF8View {
-    fileprivate var fields: [Substring] { split(separator: UInt8(ascii: " ")).map { Substring($0) } }
+/// What lies between the separators, one after the other. `split` would first collect it all.
+private struct Pieces: Sequence, IteratorProtocol {
+    private let text: UnsafeRawBufferPointer
+    private let separator: UInt8
+    private var end = 0
+
+    init(of text: UnsafeRawBufferPointer, separator: UInt8 = UInt8(ascii: " ")) {
+        (self.text, self.separator) = (text, separator)
+    }
+
+    mutating func next() -> UnsafeRawBufferPointer? {
+        while end < text.count, text[end] == separator { end += 1 }
+        let start = end
+        while end < text.count, text[end] != separator { end += 1 }
+        return start < end ? UnsafeRawBufferPointer(rebasing: text[start..<end]) : nil
+    }
 }
 
-extension Dictionary where Key: Comparable {
-    fileprivate func best(_ count: Int, by worth: (Value) -> Double) -> [Key: Value] {
-        guard self.count > count else { return self }
-        let sorted = map { (worth: worth($0.value), entry: $0) }.sorted {
-            $0.worth != $1.worth ? $0.worth > $1.worth : $0.entry.key < $1.entry.key
-        }
-        return Dictionary(uniqueKeysWithValues: sorted.prefix(count).map { ($0.entry.key, $0.entry.value) })
-    }
+extension UnsafeRawBufferPointer {
+    fileprivate var text: String { String(decoding: self, as: UTF8.self) }
 }

@@ -32,7 +32,7 @@ public struct Memory: Sendable {
     /// Everything that was learned or added, most used first. Takes a while with full files, so call it away from the
     /// main thread.
     public func items(with vocabulary: Vocabulary) -> [MemoryItem] {
-        let words = uses(of: \.wordUses)
+        let words = uses(of: \.words)
         let pairs = uses(of: \.pairs)
         let phrases = uses(of: \.phrases)
         let emoji = uses(of: \.emoji)
@@ -97,18 +97,23 @@ public struct Memory: Sendable {
         var all: Int { typed + spoken }
     }
 
-    func uses(
-        of table: (MemoryCounts) -> some Sequence<(key: String, value: MemoryCounts.Use)>,
-        where isWanted: (String) -> Bool = { _ in true }
+    func uses<Value: Counted>(
+        of table: (MemoryCounts) -> WordTable<Value>, startingWith start: String = ""
     ) -> [String: Uses] {
         var uses: [String: Uses] = [:]
         for (counts, side) in [(typed, \Uses.typed), (spoken, \Uses.spoken)] {
-            for (key, use) in table(counts) {
-                let key = yours.corrected(key)
-                if isWanted(key) { uses[key, default: Uses()][keyPath: side] += use.uses }
+            for (key, value) in entries(of: table(counts), startingWith: start) {
+                uses[key, default: Uses()][keyPath: side] += value.use.uses
             }
         }
         return uses
+    }
+
+    /// The entries that start like this, under the spelling that the user wants. Two of them can have the same.
+    func entries<Value>(of table: WordTable<Value>, startingWith start: String) -> [WordTable<Value>.Element]
+    {
+        guard yours.hasCorrections else { return Array(table.entries(startingWith: start)) }
+        return table.map { (yours.corrected($0.key), $0.value) }.filter { $0.0.utf8.starts(with: start.utf8) }
     }
 
     /// For each run of words in a longer phrase, how often that phrase was used.

@@ -836,7 +836,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Surface | One gradient layer. Once the phone was on its side, one picture of about 90 KB, and a second one for graphite keys |
 | Top bar | Two buttons, plus the last inserted text |
 | Suggested words | Five labels and two lines, of which two labels are for emoji. The three lists, 570 KB together, are mapped from their files, so iOS loads only the pages that a search touches and can drop them again. At most 4,000 names and replacements from iOS. What iOS's spelling checker needs has not been measured on an iPhone |
-| What was learned | The counts in tables, and those of the last 50 words until they are saved. With every file full, 2.9 MB, and about 5 MB while the files are read (computed on a Mac, not measured on an iPhone). After 10,000 words, the people in the simulation had about 800 of at most 3,000 words |
+| What was learned | The counts in tables, and those of the last 50 words until they are saved. With every file full, 1.4 to 1.5 MB, and 2.6 to 3.0 MB with what reading leaves behind, in 6 to 9 ms (computed on a Mac, not measured on an iPhone). The limits are 3 MB and 20 ms. After 10,000 words, the people in the simulation had about 800 of at most 3,000 words |
 | Listening sheet | A few labels, two buttons and one gradient layer for the light, in place of the keys |
 | Sheet of a stopped dictation | Seven labels, three buttons and 40 small layers for the bars, in place of the keys and the listening sheet. At most 400 characters of a text that waits. Gone with the sheet |
 | Waveform | One layer and 32 numbers |

@@ -27,6 +27,15 @@ enum MemoryKey {
         return true
     }
 
+    /// The same for a file that was written by this app, where `isWord` was asked before. In other alphabets, that takes
+    /// longer than all the rest of reading, so here every letter that is not plain English counts as one.
+    static func mayBeWord(_ letters: UnsafeRawBufferPointer) -> Bool {
+        if let isWord = isEnglishWord(letters) { return isWord }
+        return letters.allSatisfy { $0 >= 0x80 || WordContext.isEnglish($0) }
+            // A damaged letter would become another one.
+            && String(decoding: letters, as: UTF8.self).utf8.elementsEqual(letters)
+    }
+
     /// Nil if there are other letters, or capitals.
     private static func isEnglishWord(_ letters: some Collection<UInt8>) -> Bool? {
         var run = 0
