@@ -112,12 +112,13 @@ final class SearchFieldView: UIControl {
         capsule.frame = CGRect(x: 0, y: (bounds.height - height) / 2, width: bounds.width, height: height)
         capsule.layer.cornerRadius = height / 2
         magnifier.frame = CGRect(x: 0, y: 0, width: Self.magnifierWidth, height: bounds.height)
-        cross.frame = CGRect(
-            x: bounds.width - Self.crossWidth, y: 0, width: Self.crossWidth, height: bounds.height)
+        // Not its frame: under a finger the cross is a little smaller at this moment, and would then stay too large.
+        cross.bounds.size = CGSize(width: Self.crossWidth, height: bounds.height)
+        cross.center = CGPoint(x: bounds.width - Self.crossWidth / 2, y: bounds.height / 2)
         cross.use(height: bounds.height)
 
         let left = magnifier.frame.maxX
-        let right = isOpen ? cross.frame.minX : bounds.width - Self.crossWidth / 2
+        let right = bounds.width - (isOpen ? Self.crossWidth : Self.crossWidth / 2)
         label.frame = CGRect(
             x: left, y: 0, width: max(0, right - left - Self.caretWidth), height: bounds.height)
         // A label ends before a space at its end, and the caret has to move with it.
@@ -127,6 +128,6 @@ final class SearchFieldView: UIControl {
             x: left + min(written, label.frame.width), y: (bounds.height - line) / 2, width: Self.caretWidth,
             height: line)
         element.accessibilityFrameInContainerSpace = CGRect(
-            x: 0, y: 0, width: isOpen ? cross.frame.minX : bounds.width, height: bounds.height)
+            x: 0, y: 0, width: bounds.width - (isOpen ? Self.crossWidth : 0), height: bounds.height)
     }
 }
