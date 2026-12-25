@@ -98,7 +98,7 @@ struct ClipboardStore: Sendable {
                 guard !ids.contains(name.stamp.id) else { continue }
                 let file = folder.appending(path: name.fileName)
                 guard room > 0 else {
-                    try? disk.delete(file)
+                    try? disk.deleteCopy(file)
                     continue
                 }
                 let content: ClipboardItem.Content
@@ -110,12 +110,12 @@ struct ClipboardStore: Sendable {
                     room -= 1
                     continue
                 case .rest:
-                    try? disk.delete(file)
+                    try? disk.deleteCopy(file)
                     continue
                 case .text(let text, let data):
                     ids.insert(name.stamp.id)
                     guard texts.insert(data).inserted else {
-                        try? disk.delete(file)
+                        try? disk.deleteCopy(file)
                         continue
                     }
                     content = .text(text)
@@ -128,7 +128,7 @@ struct ClipboardStore: Sendable {
                     // Once one does not fit, neither does an older one, also if it is smaller. Pinned ones always stay.
                     if place == .recent, !isKnown, bytes > pictureRoom { pictureRoom = 0 }
                     guard !isKnown, place == .pinned || bytes <= pictureRoom else {
-                        try? disk.delete(file)
+                        try? disk.deleteCopy(file)
                         continue
                     }
                     pictures[bytes, default: []].append(original)
@@ -149,7 +149,8 @@ struct ClipboardStore: Sendable {
     private enum Found {
         case nothing
         case unreadable
-        /// What a process has left of a picture that it was deleting. Only complete ones get their name.
+        /// A picture without one of its files. No process leaves that behind, because only complete ones have a name. If
+        /// it is there all the same, nobody can ever show it.
         case rest
         case text(String, Data)
         case picture(original: URL, bytes: Int)
@@ -231,14 +232,14 @@ struct ClipboardStore: Sendable {
         return found.file
     }
 
-    /// How many bytes the pinned pictures have.
-    private func pinnedBytes(in generation: ClipboardStamp) throws -> Int {
+    private func pinnedPictures(in generation: ClipboardStamp) throws -> [(original: URL, bytes: Int)] {
         let folder = folder(.pinned, in: generation)
-        return try disk.names(in: folder).reduce(0) { sum, file in
+        return try disk.names(in: folder).compactMap { file in
             guard ClipboardName(fileName: file)?.kind == ClipboardName.picture,
-                case .picture(_, let bytes) = read(folder.appending(path: file), kind: ClipboardName.picture)
-            else { return sum }
-            return sum + bytes
+                case .picture(let original, let bytes) = read(
+                    folder.appending(path: file), kind: ClipboardName.picture)
+            else { return nil }
+            return (original, bytes)
         }
     }
 
@@ -265,7 +266,14 @@ struct ClipboardStore: Sendable {
         _ picture: ClipboardPicture, small: Data, as name: ClipboardName, in generation: ClipboardStamp,
         lifetime: ClipboardOptions.Lifetime, now: Date
     ) throws -> Bool {
-        guard try pinnedBytes(in: generation) + picture.original.count <= Self.maxPictureBytes else {
+        let pinned = try pinnedPictures(in: generation)
+        // One that is pinned already needs no room. A text is only compared once it is written, but this may not fit.
+        let isPinned = pinned.contains {
+            $0.bytes == picture.original.count
+                && (try? Data(contentsOf: $0.original, options: .alwaysMapped)) == picture.original
+        }
+        guard !isPinned else { return false }
+        guard pinned.reduce(picture.original.count, { $0 + $1.bytes }) <= Self.maxPictureBytes else {
             throw NoRoom()
         }
         return try add(name.with(kind: ClipboardName.picture), to: generation, lifetime: lifetime, now: now) {
@@ -334,13 +342,13 @@ struct ClipboardStore: Sendable {
 
     /// Deletes a copy wherever it is.
     func delete(_ id: UUID, in generation: ClipboardStamp) throws {
-        if let found = try find(id, in: generation) { try disk.delete(found.file) }
+        if let found = try find(id, in: generation) { try disk.deleteCopy(found.file) }
     }
 
     /// Deletes a copy unless it is pinned. Once the user has pinned it, it is his. Not by its whole name, because
     /// unpinning changes the time in it.
     func deleteRecent(_ id: UUID, in generation: ClipboardStamp) throws {
-        if let found = try find(id, in: generation, places: [.recent]) { try disk.delete(found.file) }
+        if let found = try find(id, in: generation, places: [.recent]) { try disk.deleteCopy(found.file) }
     }
 
     /// Deletes everything but the pinned copies, also files that are still being written, and kinds that this build does
@@ -351,7 +359,7 @@ struct ClipboardStore: Sendable {
         let folder = folder(.recent, in: generation)
         var failure: (any Error)?
         for file in try disk.names(in: folder) {
-            do { try disk.delete(folder.appending(path: file)) } catch { failure = failure ?? error }
+            do { try disk.deleteCopy(folder.appending(path: file)) } catch { failure = failure ?? error }
         }
         if let failure { throw failure }
     }

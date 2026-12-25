@@ -11,6 +11,8 @@ private final class TestPasteboard: PasteboardSource {
     var asks = false
     /// Whether iOS takes its time also for what it gives away freely.
     var isSlow = false
+    /// The same, but what it says is from before.
+    var isLate = false
     /// How often the keyboard has looked at all.
     private(set) var glances = 0
     /// How often it wanted to know more than the count and the number of items.
@@ -31,6 +33,11 @@ private final class TestPasteboard: PasteboardSource {
         let facts = world.facts
         if let known, (known.change, known.itemCount) == (facts.change, facts.itemCount) { return nil }
         looks += 1
+        if isLate {
+            await withCheckedContinuation { waiting.append($0) }
+            isLate = false
+            return facts
+        }
         if isSlow { await withCheckedContinuation { waiting.append($0) } }
         defer {
             afterFacts?()
@@ -930,6 +937,25 @@ struct ClipboardKeeperTests {
         #expect(desk.world.change == change)
     }
 
+    /// The keyboard has asked iOS what is there, and the user taps before the answer. Catches a ring and a note that go
+    /// because of a copy from before the tap.
+    @Test func aLookFromBeforeTheTapChangesNothing() async throws {
+        let desk = await Desk.readingByItself("one")
+        desk.world.copyPicture("a photo")
+        await desk.open()
+        let picture = desk.items[0].id
+        desk.world.copy("two")
+        desk.pasteboard.isLate = true
+        await desk.pass()
+        #expect(desk.pasteboard.isWaiting)
+        #expect(await desk.keeper.makeReady(picture))
+        desk.pasteboard.answer()
+        await desk.settle()
+        #expect(desk.keeper.isReady(picture))
+        #expect(desk.keeper.note == .pictureReady)
+        #expect(desk.world.copy?.picture == "a photo")
+    }
+
     // MARK: Erasing
 
     /// Catches a promise that is kept only when the user opens the clipboard.
@@ -1021,6 +1047,8 @@ struct ClipboardKeeperTests {
         #expect(await !desk.keeper.eraseAll())
         desk.tap(0)
         #expect(desk.keeper.note == .notErased)
+        #expect(await !desk.keeper.makeReady(desk.items[1].id), "it is no picture")
+        #expect(desk.keeper.note == .notErased, "a tap that fails must not hide that")
         #expect(desk.cards == ["two", "one"])
         try lock(false)
         await desk.keeper.tapNote()

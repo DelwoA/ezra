@@ -289,6 +289,9 @@
     "Next keyboard" : {
 
     },
+    "No room left. Unpin a picture, then try again" : {
+
+    },
     "No speech heard" : {
 
     },
@@ -350,9 +353,6 @@
 
     },
     "Pinned" : {
-
-    },
-    "Pinned pictures take all the room. Unpin one first." : {
 
     },
     "Ready" : {

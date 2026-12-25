@@ -44,6 +44,7 @@ final class ClipboardWorld {
     }
     var directory: URL { processes.clipboardDirectory }
     var privateDirectory: URL { processes.directory.appending(path: "private") }
+    var temporaryDirectory: URL { processes.directory.appending(path: "tmp") }
     var stateFile: URL { privateDirectory.appending(path: "clipboard/state.json") }
     var eraser: ClipboardEraser { ClipboardEraser(directory: directory) }
     var store: ClipboardStore { ClipboardStore(directory: directory, disk: ClipboardDisk()) }
@@ -64,7 +65,8 @@ final class ClipboardWorld {
     private static func makeKeyboard(_ processes: TwoProcesses, _ disk: TestDisk) -> ClipboardClient {
         ClipboardClient(
             directory: processes.clipboardDirectory,
-            privateDirectory: processes.directory.appending(path: "private"), disk: disk.disk)
+            privateDirectory: processes.directory.appending(path: "private"),
+            temporaryDirectory: processes.directory.appending(path: "tmp"), disk: disk.disk)
     }
 
     // MARK: Processes

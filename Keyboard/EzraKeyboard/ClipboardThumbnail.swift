@@ -7,12 +7,18 @@ import ImageIO
 /// This is the only file in the keyboard with ImageIO. It says how large a picture is before it is decoded, and never
 /// hands out a decoded photo, for which the keyboard has no memory.
 nonisolated enum ClipboardThumbnail {
-    /// Nil if there is no file. Call this while iOS keeps the file. The original stays readable afterwards.
+    /// Deletes the file, which iOS would do later. The original stays readable. Nil if there is no file.
     static func read(_ file: URL, as format: ClipboardPicture.Format) -> PasteboardReading.Content? {
         guard let bytes = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return nil }
         guard bytes <= ClipboardPicture.maxBytes else { return .tooLargePicture }
+        // Not loaded: iOS reads the parts that somebody asks for, also after the file has lost its name. It loses it here,
+        // so that nothing is left on the iPhone if the keyboard dies while it decodes.
+        guard let original = try? Data(contentsOf: file, options: .alwaysMapped) else { return nil }
+        try? FileManager.default.removeItem(at: file)
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithURL(file as CFURL, options) else { return .damagedPicture }
+        guard let source = CGImageSourceCreateWithData(original as CFData, options) else {
+            return .damagedPicture
+        }
         // Of a picture that moves, the first one. Some files say that another one is the main one.
         let index = CGImageSourceGetPrimaryImageIndex(source)
         guard
@@ -20,17 +26,14 @@ nonisolated enum ClipboardThumbnail {
             let width = facts[kCGImagePropertyPixelWidth] as? Int,
             let height = facts[kCGImagePropertyPixelHeight] as? Int
         else { return .damagedPicture }
-        guard ClipboardPicture.canDecode(format, width: width, height: height) else {
-            return .tooLargePicture
-        }
+        let type = CGImageSourceGetType(source) as String?
+        guard ClipboardPicture.canDecode(type, width: width, height: height) else { return .tooLargePicture }
         // Only a picture that can let something through says so.
         let isOpaque = facts[kCGImagePropertyHasAlpha] as? Bool != true
         guard let small = autoreleasepool(invoking: { small(of: source, at: index, isOpaque: isOpaque) })
         else {
             return .damagedPicture
         }
-        // Not loaded: iOS reads the parts that somebody asks for, also after the file has lost its name.
-        guard let original = try? Data(contentsOf: file, options: .alwaysMapped) else { return nil }
         return .picture(ClipboardPicture(format: format, original: original), small: small)
     }
 
