@@ -77,7 +77,7 @@ public struct Fingers<Finger: Hashable> {
 
     public struct Trackpad {
         fileprivate let finger: Finger
-        /// The space bar that is held.
+        /// The key that is held.
         public let place: KeyLayout.Place
         fileprivate var cursor: SpaceCursor
     }
@@ -94,9 +94,17 @@ public struct Fingers<Finger: Hashable> {
     /// The finger that holds delete, and how often that has repeated.
     private var deleting: (finger: Finger, ticks: Int)?
 
+    /// The keys that a space or Return leads back to from the numbers and symbols.
+    public var home: KeyLayer
+
     private static var deleteWordDistance: CGFloat { 28 }
 
-    public init() {}
+    public init(home: KeyLayer = .letters) { self.home = home }
+
+    /// The keys that are there once this one has typed.
+    private func layer(after key: Key?, on layer: KeyLayer) -> KeyLayer {
+        key?.leadsToLetters == true && layer != .letters ? home : layer
+    }
 
     /// The finger that types its key when it lifts.
     public var typing: Press? { presses.last { !$0.hasActed } }
@@ -139,7 +147,7 @@ public struct Fingers<Finger: Hashable> {
             presses.removeAll { !$0.hasActed }
             var endings: [FingerStep] = []
             for (finger, key) in held {
-                if layer != nil, key?.leadsToLetters == true { layer = .letters }
+                layer = layer.map { self.layer(after: key, on: $0) }
                 endings += end(finger, typing: key)
             }
             for case .goBack(let back, _) in endings { layer = back }
@@ -313,7 +321,7 @@ public struct Fingers<Finger: Hashable> {
             layerHold = nil
         } else if hold.finger == finger || hold.hasLifted {
             layerHold = nil
-            steps.append(.goBack(to: key?.leadsToLetters == true ? .letters : hold.back, isDone: isDone))
+            steps.append(.goBack(to: layer(after: key, on: hold.back), isDone: isDone))
         } else if isDone {
             layerHold?.isUsed = true
         }
@@ -322,13 +330,13 @@ public struct Fingers<Finger: Hashable> {
 
     // MARK: What the view's timers report
 
-    /// The space bar was held long enough. Its finger types no space when it lifts.
+    /// The space bar was held long enough, or the key that stands in for it. Its finger types nothing when it lifts.
     ///
     /// - Parameters:
     ///   - x: where the finger is now.
     ///   - time: when iOS last reported it.
     public mutating func startTrackpad(at x: CGFloat, time: TimeInterval) {
-        guard let press = typing, press.key == .space else { return }
+        guard let press = typing else { return }
         trackpad = Trackpad(finger: press.finger, place: press.place, cursor: SpaceCursor(at: x, time: time))
         presses = []
     }

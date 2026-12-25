@@ -42,7 +42,11 @@ public struct PersonalWords: Sendable {
     /// The long text for a finished abbreviation. In capitals, it stays as it was typed, unless it is written that way.
     fileprivate func text(for word: AutomaticChange.Word) -> String? {
         guard let entry = replacements[WordContext.key(word.typed)] else { return nil }
-        if word.typed == entry.typed || word.typed == word.typed.lowercased() { return entry.text }
+        if word.typed.withStraightApostrophes == entry.typed.withStraightApostrophes
+            || word.typed == word.typed.lowercased()
+        {
+            return entry.text
+        }
         guard word.startsWithCapital, word.typed.dropFirst() == word.typed.dropFirst().lowercased() else {
             return nil
         }
@@ -111,18 +115,18 @@ public struct WordSuggester: Sendable {
         let isKnown: Bool?
         if let text = own?.text ?? personal.text(for: key) {
             // "monday" is not how it is written, and "MONDAY" is.
-            isKnown = [text, context.written(text), text.uppercased()].contains(context.typed)
+            isKnown = [text, context.written(text), text.uppercased()].contains(where: context.isTyped)
         } else if key.count == 1 {
             isKnown = false
         } else {
-            isKnown = await checker.isWord(context.typed)
+            isKnown = await checker.isWord(context.typed.withStraightApostrophes)
             candidates += await otherCandidates(
                 for: key, isKnown: isKnown, found: candidates, asking: checker)
         }
 
-        var seen: Set<String> = [context.typed]
+        var seen: Set<String> = [context.typed.withStraightApostrophes]
         candidates = candidates.sorted { $0.score > $1.score }.filter {
-            seen.insert(context.written($0.text)).inserted
+            seen.insert(context.written($0.text).withStraightApostrophes).inserted
         }
         // After a finished word, a rare longer one is less likely than whatever comes next.
         let level = own?.level ?? 0
@@ -154,7 +158,7 @@ public struct WordSuggester: Sendable {
     /// answer now. Runs away from the main thread, like the suggestions.
     @concurrent
     public func isStranger(_ word: String, asking checker: some SpellingChecker) async -> Bool? {
-        isKnown(word) ? false : await checker.isWord(word).map(!)
+        isKnown(word) ? false : await checker.isWord(word.withStraightApostrophes).map(!)
     }
 
     /// Whether a word is no stranger, as far as this can be said without the checker.
@@ -178,7 +182,7 @@ public struct WordSuggester: Sendable {
 
     /// "I" for "i", also in "i'm".
     private func capitalI(for word: AutomaticChange.Word, in language: OtherLanguage) -> String? {
-        guard ["i", "i'm", "i'll", "i've", "i'd"].contains(word.typed.replacing("’", with: "'")) else {
+        guard ["i", "i'm", "i'll", "i've", "i'd"].contains(word.typed.withStraightApostrophes) else {
             return nil
         }
         // "i.e." and the points of a list.
@@ -205,7 +209,7 @@ public struct WordSuggester: Sendable {
             candidates.append(Candidate(text: text, score: score))
         }
         // "monday" and "i".
-        if let own, own.level > 0, context.written(own.text) != context.typed, own.text != key {
+        if let own, own.level > 0, !context.isTyped(context.written(own.text)), own.text != key {
             candidates.append(
                 Candidate(text: own.text, kind: .correction, score: own.level + Self.sameLetters))
         }
@@ -219,7 +223,7 @@ public struct WordSuggester: Sendable {
         // A friend called Will does not change the word "will".
         func isOnlyAName(_ text: String) -> Bool { vocabulary.word(WordContext.key(text)) == nil }
         let isReplacement = personal.isReplacement(key)
-        if let text = personal.text(for: key), text != context.typed,
+        if let text = personal.text(for: key), !context.isTyped(text),
             own == nil || isReplacement || isOnlyAName(text)
         {
             candidates.append(

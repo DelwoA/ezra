@@ -9,7 +9,7 @@ import Testing
     @Test func theyReachTheKeyboard() {
         world.options = .init(
             hapticsEnabled: false, hapticStrength: .crisp, showsKeyboardTest: true, splitsKeys: false,
-            hasGraphiteKeys: true)
+            hasGraphiteKeys: true, hasSmartPunctuation: false)
         world.launchHost()
         world.showKeyboard()
         #expect(!world.client.hapticsEnabled)
@@ -17,6 +17,7 @@ import Testing
         #expect(world.client.showsKeyboardTest)
         #expect(world.client.splitsKeys == false)
         #expect(world.client.hasGraphiteKeys == true)
+        #expect(world.client.hasSmartPunctuation == false)
     }
 
     @Test func aChangeInTheAppReachesAKeyboardOnScreen() {
@@ -41,6 +42,7 @@ import Testing
         status.showsKeyboardTest = nil
         status.splitsKeys = nil
         status.hasGraphiteKeys = nil
+        status.hasSmartPunctuation = nil
         status.ownCopy = nil
         try world.hostStore.writeStatus(status)
         world.showKeyboard()
@@ -49,6 +51,7 @@ import Testing
         #expect(!world.client.showsKeyboardTest)
         #expect(world.client.splitsKeys == true, "nobody has switched it off")
         #expect(world.client.hasGraphiteKeys == false, "nobody has switched it on")
+        #expect(world.client.hasSmartPunctuation == true, "nobody has switched it off")
         #expect(world.client.ownCopy == 0)
         #expect(world.client.clipboard == nil, "the app has not said anything, which is not the same as off")
     }
@@ -65,10 +68,12 @@ import Testing
         world.losesSignals = true
         world.options.splitsKeys = false
         world.options.hasGraphiteKeys = true
+        world.options.hasSmartPunctuation = false
         #expect(world.publishOptions())
         world.killHost()
         world.restartKeyboard()
         #expect(world.client.splitsKeys == false, "the app's last word counts after a crash")
+        #expect(world.client.hasSmartPunctuation == false)
         #expect(world.client.hasGraphiteKeys == true)
         world.startHost()
         world.refresh()
@@ -77,8 +82,10 @@ import Testing
         #expect(world.client.hasGraphiteKeys == true)
         world.options.splitsKeys = true
         world.options.hasGraphiteKeys = false
+        world.options.hasSmartPunctuation = true
         #expect(world.publishOptions())
         world.refresh()
+        #expect(world.client.hasSmartPunctuation == true)
         #expect(world.client.splitsKeys == true)
         #expect(world.client.hasGraphiteKeys == false)
     }
@@ -105,6 +112,7 @@ import Testing
         default: try Data(status.replacing(#""v":1"#, with: #""v":2"#).utf8).write(to: file)
         }
         world.refresh()
+        #expect(world.client.hasSmartPunctuation == nil)
         #expect(world.client.splitsKeys == nil)
         #expect(world.client.hasGraphiteKeys == nil)
     }
@@ -176,7 +184,7 @@ import Testing
         world.showKeyboard()
         world.startRecording()
         let data = try Data(contentsOf: world.directory.appending(path: "ipc/status.json"))
-        for field in ["clipboard", "splitsKeys", "hasGraphiteKeys"] {
+        for field in ["clipboard", "splitsKeys", "hasGraphiteKeys", "hasSmartPunctuation"] {
             #expect(String(decoding: data, as: UTF8.self).contains(field))
         }
         let status = try JSONDecoder().decode(EarlierStatus.self, from: data)

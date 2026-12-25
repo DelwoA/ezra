@@ -94,10 +94,13 @@ public struct WordContext: Equatable, Sendable {
 
     /// As the word lists have it.
     static func key(_ word: some StringProtocol) -> String {
-        word.lowercased().replacing("’", with: "'")
+        word.lowercased().withStraightApostrophes
     }
 
     var typedKey: String { Self.key(typed) }
+
+    /// Whether this is what was typed. An apostrophe may be curly or straight.
+    func isTyped(_ word: String) -> Bool { word.withStraightApostrophes == typed.withStraightApostrophes }
 
     /// Writes a word as this place needs it. A word with a capital of its own, such as "iPhone", keeps it.
     func written(_ word: String) -> String {

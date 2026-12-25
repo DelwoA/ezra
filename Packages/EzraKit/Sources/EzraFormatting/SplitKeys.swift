@@ -60,20 +60,34 @@ struct SplitKeys {
         rows[2].left.insert(outer, at: 0)
         rows[2].right.append(.delete)
         let globe: [Key] = layout.keys.contains(.globe) ? [.globe] : []
-        rows.append((left: globe + [next, .layer(.emoji), .space], right: [.space, .enter]))
+        let emoji: [Key] = layout.field.hasEmoji ? [.layer(.emoji)] : []
+        rows.append(
+            (left: globe + [next] + emoji + [.space], right: besideReturn(in: layout) + [.enter]))
         return rows
     }
 
+    /// Between the gap and Return, where a thumb reaches them. The left half never changes. An address needs no second
+    /// space bar.
+    private static func besideReturn(in layout: KeyLayout) -> [Key] {
+        switch (layout.field, layout.layer) {
+        case (.address, .letters): [.character("."), .character("/"), .character(WebEndings.com)]
+        case (.mail, .letters): [.space, .character("@"), .character(".")]
+        case (.social, .letters): [.space, .character("@"), .character("#")]
+        case (.webSearch, _): [.space, .character(".")]
+        default: [.space]
+        }
+    }
+
     func slots(spacing: CGFloat, lineSpacing: CGFloat) -> [KeyLayout.Slot] {
-        rows.enumerated().flatMap { index, row in
+        var seen: Set<Key> = []
+        return rows.enumerated().flatMap { index, row in
             let left = cells(for: row.left, inRow: index)
             let right = cells(for: row.right.reversed(), inRow: index).reversed().map { cell in
                 (key: cell.key, drawn: mirrored(cell.drawn), touched: mirrored(cell.touched))
             }
-            let cells = left.map { ($0, false) } + right.map { ($0, row.left.contains($0.key)) }
-            return cells.map { cell, isSecond in
+            return (left + right).map { cell in
                 KeyLayout.Slot(
-                    place: .init(cell.key, isSecond: isSecond),
+                    place: .init(cell.key, isSecond: !seen.insert(cell.key).inserted),
                     frame: cell.drawn.insetBy(dx: spacing / 2, dy: lineSpacing / 2), touchFrame: cell.touched)
             }
         }
@@ -89,14 +103,19 @@ struct SplitKeys {
         let end = margin + Self.columns * unit + Self.slope * y
         // First the keys at the outer edge that are neither a character nor a space bar.
         let small = keys.prefix { !$0.typesText }.count
-        let others = keys.count - small
-        // The space bar takes the place of four letters, or of three beside three small keys. So it starts on a line
-        // that goes on from the rows above.
-        let units = keys.contains(.space) ? (small > 2 ? 3 : 4) : CGFloat(others)
+        let others = keys.dropFirst(small)
+        // The last row takes the place of four letters, or of three beside three small keys. So it starts on a line that
+        // goes on from the rows above.
+        let units = row == rows.count - 1 ? (small > 2 ? 3 : 4) : CGFloat(others.count)
         let from = end - units * unit
-        let edges =
-            (0..<small).map { margin + (from - margin) * CGFloat($0) / CGFloat(small) }
-            + (0...others).map { from + units * unit * CGFloat($0) / CGFloat(others) }
+        // There, each character is as wide as a letter, and the space bar or ".com" has the rest.
+        let characters = CGFloat(others.count { !$0.isWide })
+        var edges = (0..<small).map { margin + (from - margin) * CGFloat($0) / CGFloat(small) } + [from]
+        var x = from
+        for key in others {
+            x += (key.isWide ? units - characters : 1) * unit
+            edges.append(x)
+        }
         let lines = edges.map(Self.exact)
         return keys.enumerated().map { index, key in
             let (x, next) = (lines[index], lines[index + 1])
@@ -119,4 +138,7 @@ extension Key {
         case .shift, .delete, .enter, .layer, .globe: false
         }
     }
+
+    /// The one key of the last row that gets what the others leave.
+    fileprivate var isWide: Bool { self == .space || self == .character(WebEndings.com) }
 }

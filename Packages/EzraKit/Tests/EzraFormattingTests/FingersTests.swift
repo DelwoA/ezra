@@ -6,7 +6,8 @@ import Testing
 
 /// Named fingers on the real places of the keys. It keeps the steps, as the view would do them.
 private struct Hands {
-    var fingers = Fingers<String>()
+    var fingers: Fingers<String>
+    private let field: FieldKind
     private(set) var steps: [FingerStep] = []
     private var points: [String: CGPoint] = [:]
     /// The keys that are on the screen. They follow the steps.
@@ -15,13 +16,16 @@ private struct Hands {
     private var time: TimeInterval = 0
 
     /// - Parameter layer: nil for the row below the emoji.
-    init(isSplit: Bool = false, layer: KeyLayer? = .letters) {
+    /// - Parameter field: it decides about the last row, and which keys come back.
+    init(isSplit: Bool = false, layer: KeyLayer? = .letters, field: FieldKind = .text) {
+        fingers = Fingers(home: field.home)
+        self.field = field
         self.isSplit = isSplit
         self.layer = layer
     }
 
     private func slots(on layer: KeyLayer?) -> [KeyLayout.Slot] {
-        KeyLayout.qwerty(layer ?? .emoji, showsGlobe: false).slots(
+        KeyLayout.qwerty(layer ?? .emoji, showsGlobe: false, field: field).slots(
             in: isSplit ? CGSize(width: 692, height: 162) : CGSize(width: 390, height: 216), isSplit: isSplit)
     }
 
@@ -39,7 +43,7 @@ private struct Hands {
             switch step {
             case .type(.layer(.emoji)): break
             case .type(.layer(let next)): layer = next
-            case .type(let key) where key.leadsToLetters: layer = .letters
+            case .type(let key) where key.leadsToLetters && layer != .letters: layer = field.home
             case .goBack(let back, _): layer = back
             default: break
             }
@@ -123,6 +127,55 @@ private let (a, b, c, e) = (Key.character("a"), Key.character("b"), Key.characte
 private let (five, six, seven) = (Key.character("5"), Key.character("6"), Key.character("7"))
 private let (numbers, symbols, letters) = (Key.layer(.numbers), Key.layer(.symbols), Key.layer(.letters))
 private let apostrophe = Key.character("'")
+
+/// Fingers on the keys of a field that is not for text.
+@Suite struct FingersInOtherFieldsTests {
+    /// Catches a field for numbers that loses them with each space: in fast typing, the next digit was then a letter.
+    @Test func aSpaceKeepsTheNumbers() throws {
+        var hands = Hands(layer: .numbers, field: .numbers)
+        try hands.land("left", on: .space)
+        try hands.land("right", on: five, aimedAt: .numbers)
+        hands.lift("left")
+        hands.lift("right")
+        #expect(hands.typed == [.space, five])
+        #expect(hands.layer == .numbers)
+        // From #+=, 123 comes back.
+        try hands.land("left", on: symbols)
+        hands.lift("left")
+        try hands.land("left", on: .space)
+        hands.lift("left")
+        #expect(hands.layer == .numbers)
+    }
+
+    /// Catches letters that go away again after ABC, and a slide from ABC that stays on them.
+    @Test func theLettersAreThereAfterABC() throws {
+        var hands = Hands(layer: .numbers, field: .numbers)
+        try hands.land("left", on: letters)
+        hands.lift("left")
+        try hands.land("left", on: .space)
+        try hands.land("right", on: a)
+        hands.lift("right")
+        #expect(hands.typed.suffix(2) == [.space, a])
+        #expect(hands.layer == .letters)
+        try hands.land("left", on: numbers)
+        hands.lift("left")
+        try hands.land("left", on: letters)
+        try hands.slide("left", to: .space)
+        hands.lift("left")
+        #expect(hands.layer == .numbers)
+    }
+
+    /// Catches a held full stop that types itself after the cursor has moved.
+    @Test func inAnAddressTheFullStopIsATrackpad() throws {
+        var hands = Hands(field: .address)
+        try hands.land("left", on: .character("."))
+        try hands.holdSpace()
+        try hands.slide("left", by: 30)
+        hands.lift("left")
+        #expect(hands.steps.contains { if case .moveCursor = $0 { true } else { false } })
+        #expect(hands.typed.isEmpty)
+    }
+}
 
 @Suite struct FingersTests {
     /// Catches a letter of fast typing that is lost, typed twice, or typed after the next one.

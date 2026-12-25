@@ -16,19 +16,22 @@ public struct KeyboardOptions: Equatable, Sendable {
     public var splitsKeys: Bool
     /// Whether the keys are lit from above on a deeper grey. Otherwise they are flat.
     public var hasGraphiteKeys: Bool
+    /// Whether the keys type curly quotes, and a dash for two hyphens.
+    public var hasSmartPunctuation: Bool
     /// Nil until the user chooses, and while the app cannot read that choice.
     public var clipboard: ClipboardOptions?
 
     public init(
         hapticsEnabled: Bool = true, hapticStrength: HapticStrength = .standard,
         showsKeyboardTest: Bool = false, splitsKeys: Bool = true, hasGraphiteKeys: Bool = false,
-        clipboard: ClipboardOptions? = nil
+        hasSmartPunctuation: Bool = true, clipboard: ClipboardOptions? = nil
     ) {
         self.hapticsEnabled = hapticsEnabled
         self.hapticStrength = hapticStrength
         self.showsKeyboardTest = showsKeyboardTest
         self.splitsKeys = splitsKeys
         self.hasGraphiteKeys = hasGraphiteKeys
+        self.hasSmartPunctuation = hasSmartPunctuation
         self.clipboard = clipboard
     }
 }

@@ -9,6 +9,7 @@ private struct Typist {
     var automatic = AutomaticChange()
     var doubleSpace = DoubleSpace()
     var capitals = Capitals.sentences
+    var punctuation = SmartPunctuation(hasQuotes: false, hasDashes: false)
     var text = ""
     /// What stands behind the cursor.
     var after = ""
@@ -47,7 +48,10 @@ private struct Typist {
         }
     }
 
-    private mutating func write(_ mark: String, deleting deleted: Int = 0) {
+    private mutating func write(_ key: String, deleting deleted: Int = 0) {
+        let (mark, hyphens) = punctuation.typed(key, before: text)
+        if hyphens > 0 { automatic.deleted() }
+        let deleted = deleted + hyphens
         let change = automatic.change(endedBy: mark, before: text, capitals: capitals) {
             writer.suggester.automaticText(for: $0, in: writer.language)
         }
@@ -82,9 +86,10 @@ private struct Typist {
 /// What stands in the field after these keys.
 private func typed(
     _ keys: String, after start: String = "", behind: String = "", capitals: Capitals = .sentences,
-    isQuick: Bool = false
+    isQuick: Bool = false, isSmart: Bool = false
 ) async throws -> String {
     var typist = Typist()
+    typist.punctuation = SmartPunctuation(hasQuotes: isSmart, hasDashes: isSmart)
     typist.capitals = capitals
     typist.text = start
     typist.after = behind
@@ -228,6 +233,41 @@ struct TextReplacementTests {
         #expect(
             try await typist.writer.places("oya kohomada zaphiro")[1] == "zaphiro", "a name is only a guess")
         #expect(try await typed("oya kohomada omw ") == "oya kohomada On my way! ")
+    }
+}
+
+/// The changes of a word, with keys that type curly quotes and dashes.
+struct AutomaticChangeWithCurlyQuotesTests {
+    /// Catches an "i'm" that stays small because of its apostrophe, an abbreviation in quotes or behind a dash that is not
+    /// found, and one with an apostrophe of its own.
+    @Test(arguments: [
+        ("so i'm ", "so I’m "), ("so i'll.", "so I’ll."), ("so \"omw\"", "so “On my way!”"),
+        ("so 'omw ", "so ‘On my way! "), ("so--omw ", "so\u{2014}On my way! "), ("so i--", "so i\u{2014}"),
+        ("omw's ", "omw’s "), ("5--7 ", "5\u{2013}7 "),
+    ])
+    func wordsChangeAsEver(keys: String, text: String) async throws {
+        #expect(try await typed(keys, isSmart: true) == text)
+    }
+
+    /// Catches a replacement that ends with a quote and cannot be taken back, and one that is typed with an apostrophe.
+    @Test func quotesInTheReplacementItself() async throws {
+        var typist = Typist([(typed: "nn", text: "say \"no\""), (typed: "C'mb", text: "Colombo")])
+        typist.punctuation = SmartPunctuation(hasQuotes: true, hasDashes: true)
+        try await typist.types("so nn\"")
+        #expect(typist.text == "so say \"no\"”")
+        try await typist.types("⌫")
+        #expect(typist.text == "so nn")
+        try await typist.types(" to C'mb ")
+        #expect(typist.text == "so nn to Colombo ")
+    }
+
+    /// Catches a delete that takes a dash back to two hyphens, or that takes more than the one character.
+    @Test func deleteTakesOneCharacter() async throws {
+        #expect(try await typed("so --⌫", isSmart: true) == "so ")
+        #expect(try await typed("so \"⌫", isSmart: true) == "so ")
+        #expect(try await typed("so i'm ⌫", isSmart: true) == "so i’m")
+        #expect(try await typed("so omw\"⌫", isSmart: true) == "so omw")
+        #expect(try await typed("ok'  ", isQuick: true, isSmart: true) == "ok’. ")
     }
 }
 

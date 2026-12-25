@@ -6,6 +6,8 @@ import UIKit
 /// A key press draws only that key again. The rest of the picture stays.
 final class KeyGridView: UIView {
     var onKey: ((Key) -> Void)?
+    /// What stands above a held key by itself was chosen there. It is typed as it looks, so a straight quote stays straight.
+    var onExact: ((String) -> Void)?
     /// The finger that landed on shift has lifted. Not a tap if it slid to a letter, or if iOS took it away.
     var onShiftLift: ((_ isTap: Bool) -> Void)?
     /// The keys from before 123, #+= or ABC come back. `isDone` is false if nothing was meant to come of it.
@@ -25,10 +27,18 @@ final class KeyGridView: UIView {
     /// VoiceOver's gesture for going back. Returns false if there is nothing to go back from.
     var onEscape: (() -> Bool)?
 
+    /// Whether the keys for quotes type curly ones here. They look like it then.
+    var hasSmartQuotes = false { didSet { if hasSmartQuotes != oldValue { setNeedsDisplay() } } }
+
     /// False while the keys write into a field that has no cursor. A held space bar then types a space when it lifts.
     var hasTrackpad = true
 
-    var layout: KeyLayout { didSet { rebuild() } }
+    var layout: KeyLayout {
+        didSet {
+            fingers.home = layout.field.home
+            rebuild()
+        }
+    }
     var shift = ShiftState.Mode.off {
         didSet {
             guard shift != oldValue else { return }
@@ -63,7 +73,7 @@ final class KeyGridView: UIView {
     private var slots: [KeyLayout.Slot] = []
 
     /// What the touches mean. Everything about more than one finger is decided there.
-    private var fingers = Fingers<UITouch>()
+    private var fingers: Fingers<UITouch>
     /// How often all fingers were let go at once.
     private var releases = 0
     /// The keys that are drawn as pressed.
@@ -79,6 +89,7 @@ final class KeyGridView: UIView {
         self.layout = layout
         self.globeControl = globeControl
         self.holdRow = holdRow
+        fingers = Fingers(home: layout.field.home)
         super.init(frame: .zero)
         backgroundColor = .clear
         isMultipleTouchEnabled = true
@@ -146,7 +157,7 @@ final class KeyGridView: UIView {
     // MARK: Drawing
 
     /// Graphite. Signs without a shape look the same on both surfaces.
-    private var hasDepth: Bool { metrics.hasDepth && layout.hasShapes }
+    private func hasDepth(_ key: Key) -> Bool { metrics.hasDepth && layout.hasShape(key) }
 
     /// How far the shadow of a key goes.
     private static let shadowReach: CGFloat = 10
@@ -154,7 +165,8 @@ final class KeyGridView: UIView {
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
         let slots = slots.filter { reach(of: $0).intersects(rect) }
-        if hasDepth { drawShadows(of: slots, in: context) }
+        let raised = slots.filter { hasDepth($0.key) }
+        if !raised.isEmpty { drawShadows(of: raised, in: context) }
         for slot in slots { draw(slot, in: context) }
     }
 
@@ -202,6 +214,7 @@ final class KeyGridView: UIView {
 
     private func draw(_ slot: KeyLayout.Slot, in context: CGContext) {
         let isPressed = pressedPlaces.contains(slot.place)
+        let hasDepth = hasDepth(slot.key)
         let look =
             hasDepth
             ? look(of: slot.key, isPressed: isPressed) : flatLook(of: slot.key, isPressed: isPressed)
@@ -231,16 +244,36 @@ final class KeyGridView: UIView {
         case .globe: break
         case .layer(.emoji): drawFace(color: look.ink, in: slot.frame)
         case .shift, .delete:
+            let print =
+                layout.isPad
+                ? KeyPrints.padDelete : layout.hasShapes ? prints.symbol : KeyPrints.deleteBelowEmoji
             drawSymbol(
-                symbolName(for: slot.key, isPressed: isPressed),
-                layout.hasShapes ? prints.symbol : KeyPrints.deleteBelowEmoji, color: look.ink, in: slot.frame
-            )
+                symbolName(for: slot.key, isPressed: isPressed), print, color: look.ink, in: slot.frame)
         case .enter:
             let print = returnKey.hasArrowBack ? prints.returnArrow : prints.returnSymbol
             drawSymbol(returnKey.symbolName, print, color: look.ink, in: slot.frame)
         case .character, .layer:
-            let title = title(for: slot.key)
+            let title = drawnTitle(for: slot.key)
             drawText(title, keyPrint(for: title, on: slot.key), color: look.ink, in: slot.frame)
+            if layout.isPad, let letters = Self.letters[title] {
+                drawText(
+                    letters, KeyPrints.padLetters, weight: .medium, letterSpace: KeyPrints.padLetterSpace,
+                    color: look.ink, in: slot.frame)
+            }
+        }
+    }
+
+    /// Below the digits of the pad, as on every phone. They are only to be seen.
+    private static let letters = [
+        "2": "ABC", "3": "DEF", "4": "GHI", "5": "JKL", "6": "MNO", "7": "PQRS", "8": "TUV", "9": "WXYZ",
+    ]
+
+    /// A quote looks as slanted as what it types. VoiceOver says its name, which is that of the straight one.
+    private func drawnTitle(for key: Key) -> String {
+        switch key {
+        case .character("\"") where hasSmartQuotes: "”"
+        case .character("'") where hasSmartQuotes: "’"
+        default: title(for: key)
         }
     }
 
@@ -254,6 +287,8 @@ final class KeyGridView: UIView {
     private func keyPrint(for title: String, on key: Key) -> KeyPrint {
         let prints = metrics.prints
         guard case .layer(let target) = key else {
+            if layout.isPad { return layout.hasShape(key) ? KeyPrints.padDigit : KeyPrints.padSign }
+            if title.count > 1 { return prints.dotCom }
             return title.first?.isLowercase == true ? prints.smallLetter : prints.other(title)
         }
         guard layout.hasShapes else { return KeyPrints.abcBelowEmoji }
@@ -297,8 +332,9 @@ final class KeyGridView: UIView {
     /// Nearly every key has one colour, and shift differs only by its symbol.
     private func flatLook(of key: Key, isPressed: Bool) -> Look {
         // Like the buttons of the bar at the top, it has a ground only under a finger.
-        guard layout.hasShapes else {
-            return (.init(isPressed ? Theme.tool : .clear), .clear, Theme.flatSign)
+        guard layout.hasShape(key) else {
+            let ink = layout.isPad ? Theme.flatText : Theme.flatSign
+            return (.init(isPressed ? Theme.tool : .clear), .clear, ink)
         }
         let isResting = fingers.trackpad != nil
         if isAccented(key) {
@@ -314,8 +350,8 @@ final class KeyGridView: UIView {
         return (isPressed ? pressed : Theme.flatKey, .clear, Theme.flatText)
     }
 
-    private func font(_ print: KeyPrint) -> UIFont {
-        let font = UIFont.keyboard(print.size, max: print.max, for: traitCollection)
+    private func font(_ print: KeyPrint, weight: UIFont.Weight = .regular) -> UIFont {
+        let font = UIFont.keyboard(print.size, max: print.max, weight: weight, for: traitCollection)
         return print.hasCapitalForms ? font.withCapitalForms : font
     }
 
@@ -343,11 +379,14 @@ final class KeyGridView: UIView {
         ).fill()
     }
 
-    private func drawText(_ text: String, _ print: KeyPrint, color: UIColor, in frame: CGRect) {
+    private func drawText(
+        _ text: String, _ print: KeyPrint, weight: UIFont.Weight = .regular, letterSpace: CGFloat = 0,
+        color: UIColor, in frame: CGRect
+    ) {
         // The star of a text is small and high. On a key it is large, as on Apple's.
         let text = text == "*" ? "\u{2217}" : text
-        let font = font(print)
-        let width = text.size(withAttributes: [.font: font]).width
+        let font = font(print, weight: weight)
+        let width = text.size(withAttributes: [.font: font, .kern: letterSpace]).width
         // Keys keep their size, so what is too wide shrinks until it fits.
         let scale = min(1, (frame.width - 4) / width)
         let fitting = scale < 1 ? font.withSize(font.pointSize * scale) : font
@@ -355,7 +394,7 @@ final class KeyGridView: UIView {
         let line = frame.midY + print.drop * fitting.pointSize / print.size
         text.draw(
             at: CGPoint(x: frame.midX - width * scale / 2, y: line - fitting.ascender),
-            withAttributes: [.font: fitting, .foregroundColor: color])
+            withAttributes: [.font: fitting, .foregroundColor: color, .kern: letterSpace])
     }
 
     private func title(for key: Key) -> String {
@@ -469,7 +508,7 @@ final class KeyGridView: UIView {
     func releaseAll() {
         releases += 1
         if fingers.trackpad != nil { setNeedsDisplay() }
-        fingers = Fingers()
+        fingers = Fingers(home: layout.field.home)
         stopDeleting()
         holdRow.close()
         pressesChanged()
@@ -486,7 +525,7 @@ final class KeyGridView: UIView {
         for place in places.symmetricDifference(pressedPlaces) where place.key != .globe {
             setPressed(place, places.contains(place))
         }
-        guard let place = fingers.presses.last?.place, place.key.isCharacter, let slot = slot(at: place)
+        guard let place = fingers.presses.last?.place, layout.hasPopup(place.key), let slot = slot(at: place)
         else {
             popup?.isHidden = true
             return
@@ -497,7 +536,7 @@ final class KeyGridView: UIView {
             self.popup = popup
         }
         popup.show(
-            title(for: place.key),
+            drawnTitle(for: place.key),
             in: KeyLayout.popupFrame(above: slot.frame, width: bounds.width, room: metrics.topBar),
             font: .keyboard(37, max: 42, for: traitCollection), hasDepth: metrics.hasDepth, grows: hasLanded)
     }
@@ -515,7 +554,9 @@ final class KeyGridView: UIView {
 
     /// A key that was let go is a little brighter for a moment. One plain layer, gone right after. Not on flat keys.
     private func showRelease(at place: KeyLayout.Place) {
-        guard hasDepth, window != nil, !Motion.isReduced, let slot = slot(at: place) else { return }
+        guard hasDepth(place.key), window != nil, !Motion.isReduced, let slot = slot(at: place) else {
+            return
+        }
         let light = CALayer()
         light.frame = slot.frame
         light.cornerRadius = metrics.cornerRadius
@@ -534,13 +575,13 @@ final class KeyGridView: UIView {
 
     // MARK: Holding a key
 
-    /// The space bar becomes a trackpad, and some keys open a Row. The others wait for nothing.
+    /// The space bar becomes a trackpad, in an address the full stop, and some keys open a Row. The others wait for nothing.
     ///
     /// - Parameter hasLanded: false for a finger that slid here from another key.
     private func waitForHold(on key: Key, hasLanded: Bool) {
         stopWaiting()
         let delay: TimeInterval
-        if key == .space, hasLanded, hasTrackpad {
+        if layout.isTrackpad(key), hasLanded, hasTrackpad {
             delay = SpaceCursor.delay
         } else if layout.menu(for: key) != nil {
             delay = HoldMenu.delay
@@ -564,7 +605,7 @@ final class KeyGridView: UIView {
     private func holdReached() {
         stopWaiting()
         guard let press = fingers.holdable else { return }
-        if press.key == .space { return startTrackpad(with: press) }
+        if layout.isTrackpad(press.key) { return startTrackpad(with: press) }
         // 123 has a Row only among the letters. They come back behind it.
         guard press.hasActed || layout.menu(for: press.key) != nil else { return }
         perform(fingers.moveToRow())
@@ -588,10 +629,13 @@ final class KeyGridView: UIView {
     private func open(_ menu: KeyMenu, above frame: CGRect, under touch: UITouch) {
         holdRow.open(
             menu, above: frame, of: self, finger: touch.location(in: holdRow), metrics: metrics,
-            title: shift.apply(to:)
-        ) { [weak self] in
-            self?.onKey?(.character($0))
-        }
+            // The items of 123 type what their keys type.
+            title: { menu.plain == nil ? self.drawnTitle(for: .character($0)) : self.shift.apply(to: $0) },
+            pick: { [weak self] in self?.choose($0, in: menu) })
+    }
+
+    private func choose(_ item: String, in menu: KeyMenu) {
+        if item == menu.plain { onExact?(item) } else { onKey?(.character(item)) }
     }
 
     /// Closes a Row that is under a finger. Returns what the finger had chosen, which it would have typed.
@@ -678,11 +722,15 @@ final class KeyGridView: UIView {
             }
             return [lock]
         }
-        return (layout.menu(for: key)?.others ?? []).map { item in
+        guard let menu = layout.menu(for: key) else { return [] }
+        // A tap types the plain one, but not where it types a curly quote.
+        let isPlain = drawnTitle(for: key) == title(for: key)
+        let tapped: String? = if isPlain, case .character(let text) = key { text } else { nil }
+        return menu.items(besides: tapped).map { item in
             UIAccessibilityCustomAction(attributedName: .spokenCharacter(shift.apply(to: item))) {
                 [weak self] _ in
                 self?.onTouchDown?(.character(item))
-                self?.onKey?(.character(item))
+                self?.choose(item, in: menu)
                 return true
             }
         }

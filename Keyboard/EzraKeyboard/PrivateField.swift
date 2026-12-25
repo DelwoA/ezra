@@ -15,6 +15,31 @@ extension UITextDocumentProxy {
         }
     }
 
+    /// Which keys the field gets. For a phone number iOS shows its own, so that one is only here in case it changes.
+    var fieldKind: FieldKind {
+        switch keyboardType ?? .default {
+        case .URL: .address
+        case .webSearch: .webSearch
+        case .emailAddress: .mail
+        case .twitter: .social
+        case .numbersAndPunctuation: .numbers
+        case .numberPad, .asciiCapableNumberPad: .digits(sign: nil)
+        case .decimalPad: .digits(sign: Locale.current.decimalSeparator ?? ".")
+        case .phonePad: .digits(sign: "+")
+        case .default, .asciiCapable, .namePhonePad: .text
+        @unknown default: .text
+        }
+    }
+
+    /// Curly quotes and dashes where the app has not switched them off, and where they cannot break anything. Whether the
+    /// field wants its words corrected says nothing about them.
+    var smartPunctuation: SmartPunctuation {
+        guard fieldKind.isProse, !isPrivate, !holdsNoWords else {
+            return SmartPunctuation(hasQuotes: false, hasDashes: false)
+        }
+        return SmartPunctuation(hasQuotes: smartQuotesType != .no, hasDashes: smartDashesType != .no)
+    }
+
     /// Which letters the field wants as capitals. Addresses and passwords never do, whatever the app has left as it
     /// was.
     var capitals: Capitals {
