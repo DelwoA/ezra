@@ -65,7 +65,8 @@ final class KeyboardViewController: UIInputViewController {
     private var automaticChange = AutomaticChange()
     /// What was at the cursor when the finger landed on delete.
     private var beforeDelete: CursorContext?
-    /// The search among the emoji. While there is one, the keys write into it, and nothing of that reaches the app.
+    /// The search among the emoji. While there is one, the keys write into its field, and nothing of that reaches the
+    /// app.
     private var search: OwnField?
 
     private var client: DictationClient?
@@ -897,6 +898,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func moveCursor(by offset: Int) {
+        guard search == nil else { return moveCursorInSearch(by: offset) }
         field.adjustTextPosition(byCharacterOffset: offset)
     }
 
@@ -1231,7 +1233,7 @@ final class KeyboardViewController: UIInputViewController {
             globeControl: layout.layer != nil || layout.isPad ? makeGlobe(color: Theme.text) : nil,
             holdRow: holdRow)
         grid.metrics = metrics
-        grid.hasTrackpad = search == nil
+        grid.hasTrackpad = search == nil || emojiPanel?.searchText.hasCursor == true
         grid.onTouchDown = { [weak self] in self?.haptics.press(.init($0)) }
         grid.onKey = { [weak self] in self?.press($0) }
         grid.onExact = { [weak self] in self?.press(.character($0), isExact: true) }
@@ -1249,11 +1251,14 @@ final class KeyboardViewController: UIInputViewController {
         grid.onDeleteRepeat = { [weak self] in self?.repeatDelete(tick: $0) }
         grid.onDeleteWord = { [weak self] in self?.deleteRestOfWord() }
         grid.onCursorStart = { [weak self] in
-            self?.haptics.play(.trackpad)
-            self?.lastInsertion.clear()
-            self?.automaticSpace = AutomaticSpace()
-            self?.automaticChange.forget()
-            self?.updateStatus()
+            guard let self else { return }
+            haptics.play(.trackpad)
+            // The cursor of the app stays where it is.
+            guard search == nil else { return }
+            lastInsertion.clear()
+            automaticSpace = AutomaticSpace()
+            automaticChange.forget()
+            updateStatus()
         }
         grid.onCursorMove = { [weak self] in self?.moveCursor(by: $0) }
         return grid
@@ -1524,7 +1529,8 @@ extension KeyboardViewController {
         guard emojiPanel == nil, !isSheetOpen else { return }
         grid?.stopWaiting()
         let panel = EmojiPanelView(
-            memory: emojiMemory, keys: makeGrid(.emoji), holdRow: holdRow, place: emojiPlace)
+            memory: emojiMemory, keys: makeGrid(.emoji), holdRow: holdRow, place: emojiPlace,
+            canHaveFocus: hasFullAccess)
         panel.onTouchDown = { [weak self] in self?.haptics.press($0) }
         panel.onFeel = { [weak self] in self?.haptics.play($0) }
         panel.onEmoji = { [weak self, weak panel] in
@@ -1534,6 +1540,7 @@ extension KeyboardViewController {
         }
         panel.onSearch = { [weak self] in self?.openSearch() }
         panel.onCross = { [weak self] in self?.tapCross() }
+        panel.onSearchText = { [weak self] in self?.searchTextChanged() }
         panel.onClose = { [weak self] in
             if self?.search == nil { self?.show(.letters) } else { self?.closeSearch() }
         }
@@ -1560,6 +1567,8 @@ extension KeyboardViewController {
         if search != nil {
             grid?.releaseAll()
             search = nil
+            // The field fades out with its text, and must not keep the focus.
+            panel.endEditing(true)
             // The keys are there already, and write into the app again.
             layer = home
             shift.startOver()
@@ -1612,36 +1621,48 @@ extension KeyboardViewController {
         case .enter: return closeEmoji()
         case .globe: return
         case .character, .space, .delete, .shift:
-            search?.press(key, at: ProcessInfo.processInfo.systemUptime)
+            writeInSearch { search?.press(key, at: $0, time: $1) }
         }
         if key.leadsToLetters { leaveNumbers() }
-        searchChanged()
+        showShift()
     }
 
-    private func searchChanged() {
+    /// - Parameter edit: what a key changes, from the cursor and the time.
+    /// - Returns: false if it changes nothing.
+    @discardableResult
+    private func writeInSearch(_ edit: (CursorContext, TimeInterval) -> OwnField.Edit?) -> Bool {
+        guard let text = emojiPanel?.searchText,
+            let edit = edit(text.cursor, ProcessInfo.processInfo.systemUptime)
+        else { return false }
+        text.write(edit)
+        return true
+    }
+
+    /// Through a key, the cross or something that iOS offers, such as Paste.
+    private func searchTextChanged() {
+        search?.textChanged(at: ProcessInfo.processInfo.systemUptime)
         showShift()
-        emojiPanel?.search(for: search?.text ?? "")
     }
 
     private func repeatDeleteInSearch(tick: Int) {
-        guard search?.repeatDelete(tick: tick, at: ProcessInfo.processInfo.systemUptime) == true else {
-            return
+        if writeInSearch({ search?.repeatDelete(tick: tick, at: $0, time: $1) }) {
+            haptics.press(.init(repeatOfDelete: tick))
         }
-        haptics.press(.init(repeatOfDelete: tick))
-        searchChanged()
     }
 
     private func deleteRestOfWordInSearch() {
         haptics.play(.deleteWord)
-        search?.deleteRestOfWord(at: ProcessInfo.processInfo.systemUptime)
-        searchChanged()
+        writeInSearch { search?.deleteRestOfWord(at: $0, time: $1) }
+    }
+
+    private func moveCursorInSearch(by offset: Int) {
+        emojiPanel?.searchText.moveCursor(by: offset)
     }
 
     /// Empties the field, and closes the search if there is nothing to empty.
     private func tapCross() {
-        guard search?.text.isEmpty == false else { return closeSearch() }
-        search?.empty()
-        searchChanged()
+        guard let text = emojiPanel?.searchText, !text.written.isEmpty else { return closeSearch() }
+        text.empty()
     }
 }
 
