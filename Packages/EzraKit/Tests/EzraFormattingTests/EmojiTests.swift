@@ -91,6 +91,42 @@ private func emoji(_ text: String, in list: EmojiList = everything) throws -> Em
         #expect(EmojiLayout.columns(in: 0) == 1)
     }
 
+    /// Catches a row of results that looks complete although it goes on, and emoji too narrow for a finger there.
+    @Test(arguments: [306, 361, 376, 414, 426, 580] as [CGFloat])
+    func aRowThatGoesOnShowsHalfAnEmoji(width: CGFloat) {
+        let item = EmojiLayout.widthWithMore(in: width)
+        #expect(item >= 44)
+        let last = (width / item).truncatingRemainder(dividingBy: 1)
+        #expect((0.3...0.75).contains(last), "\(last)")
+    }
+
+    /// Catches a field or a cross that is too low for a finger, and a field that covers the emoji.
+    @Test(
+        arguments: [
+            (CGSize(width: 320, height: 94), 46), (CGSize(width: 428, height: 94), 46),
+            (CGSize(width: 568, height: 44), 0), (CGSize(width: 692, height: 44), 0),
+        ] as [(CGSize, CGFloat)])
+    func theFieldAndTheRowHaveRoom(size: CGSize, fieldHeight: CGFloat) {
+        let head = EmojiLayout.head(in: size, fieldHeight: fieldHeight, rowHeight: 41)
+        #expect(head.field.height >= 44)
+        // Enough for a few letters between the magnifier and the cross.
+        #expect(head.field.width >= 200)
+        #expect(!head.field.intersects(head.row))
+        #expect(head.row.height >= 37)
+        #expect(EmojiLayout.columns(in: head.row.width) >= 6)
+        #expect(CGRect(origin: .zero, size: size).contains(head.field.union(head.row)))
+        // As high above the keys as in the bar that is there otherwise, however the phone is held.
+        #expect(size.height - head.row.maxY == 4)
+    }
+
+    /// Catches a negative size, which ends the keyboard, before the panel has one.
+    @Test(arguments: [0, 46] as [CGFloat])
+    func aHeadWithoutASizeIsEmpty(fieldHeight: CGFloat) {
+        let head = EmojiLayout.head(in: .zero, fieldHeight: fieldHeight, rowHeight: 41)
+        #expect(head.row.size == .zero)
+        #expect(head.field.width == 0)
+    }
+
     /// Catches a symbol that lights up for the group above or below the one on screen, and the last one, which may
     /// never reach the top.
     @Test(arguments: [(-20, 0), (0, 0), (469, 0), (470, 1), (1000, 1), (1970, 2)] as [(CGFloat, Int)])

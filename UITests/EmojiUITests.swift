@@ -77,6 +77,154 @@ final class EmojiUITests: KeyboardTestCase {
         waitForValue("😀", of: field)
     }
 
+    /// The field at the top, and what the keys have written into it.
+    private var search: XCUIElement { element("emoji-search") }
+    private var cross: XCUIElement { app.buttons["emoji-search-cross"].firstMatch }
+
+    /// In the row below the field.
+    private func result(_ text: String) -> XCUIElement { element("result-\(text)") }
+
+    private func openSearch(file: StaticString = #filePath, line: UInt = #line) {
+        search.tap()
+        waitUntilHittable(key("a"), "no letters for the search", file: file, line: line)
+        XCTAssertTrue(
+            group("smileys").waitForNonExistence(timeout: 5), "only one view exists", file: file, line: line)
+    }
+
+    /// Catches letters that go into the app instead of the search, a result that goes nowhere, a search that closes
+    /// after the first one, keys that jump when the keyboard grows, and one that stays higher.
+    func testTheSearchTypesWhatItFinds() {
+        let field = openSampleField()
+        type("a")
+        let keys = key("a").frame
+        let bar = app.buttons["mic-button"].frame
+        openEmoji()
+        screenshot("emoji-with-search")
+        openSearch()
+        XCTAssertEqual(key("a").frame.minY, keys.minY, accuracy: 1, "the keys stay where they are")
+        XCTAssertEqual(key("a").frame.height, keys.height, accuracy: 1)
+        XCTAssertFalse(app.buttons["mic-button"].exists, "no dictation in a search")
+        screenshot("emoji-search-empty")
+
+        type("p", "i", "z")
+        waitForValue("piz", of: search)
+        waitUntilHittable(result("🍕"), "pizza is not found")
+        screenshot("emoji-search-pizza")
+        result("🍕").tap()
+        waitForValue("A🍕", of: field)
+        result("🍕").tap()
+        waitForValue("A🍕🍕", of: field)
+        waitForValue("piz", of: search)
+
+        // The other keys write here too.
+        type("delete", "space", "numbers")
+        key("1").tap()
+        type("space")
+        waitForValue("pi 1 ", of: search)
+        XCTAssertTrue(key("a").waitForExistence(timeout: 5), "the letters come back after a space")
+        key("delete").press(forDuration: 2)
+        waitUntilEmpty(search)
+        XCTAssertTrue(
+            recent("🍕").waitForExistence(timeout: 5), "without a word, the last ones used are there")
+
+        // Return leads back to the text.
+        type("return")
+        waitUntilHittable(app.buttons["mic-button"], "the bar above the keys is back")
+        XCTAssertEqual(key("a").frame.minY, keys.minY, accuracy: 1)
+        XCTAssertEqual(app.buttons["mic-button"].frame.minY, bar.minY, accuracy: 1, "as high as before")
+        type("b")
+        waitForValue("A🍕🍕b", of: field)
+    }
+
+    /// Catches an empty strip where nothing is found, a cross that does only one of its two jobs, and an emoji key that
+    /// does not lead back.
+    func testTheWaysOutOfTheSearch() {
+        let field = openSampleField()
+        openEmoji()
+        group("food").tap()
+        openSearch()
+        type("x", "q", "z")
+        XCTAssertTrue(app.staticTexts["emoji-nothing-found"].waitForExistence(timeout: 5))
+        screenshot("emoji-search-nothing")
+        assertFingersFit("emoji-search-cross")
+        cross.tap()
+        waitUntilEmpty(search)
+        XCTAssertFalse(app.staticTexts["emoji-nothing-found"].exists)
+        XCTAssertTrue(key("a").exists, "the first tap only empties it")
+        cross.tap()
+        XCTAssertTrue(emoji("🍇").waitForExistence(timeout: 5), "back to the group of before")
+        XCTAssertTrue(key("a").waitForNonExistence(timeout: 5))
+        XCTAssertFalse(cross.exists)
+
+        openSearch()
+        type("p")
+        type("emoji")
+        XCTAssertTrue(group("food").waitForExistence(timeout: 5))
+        XCTAssertTrue(key("a").waitForNonExistence(timeout: 5))
+        openSearch()
+        waitUntilEmpty(search)
+        type("emoji")
+        XCTAssertTrue(group("food").waitForExistence(timeout: 5))
+        closeEmoji()
+        type("a")
+        waitForValue("A", of: field)
+    }
+
+    /// Catches a result without its skin tones, and a held space bar that moves the cursor of the app.
+    func testHoldingInTheSearch() {
+        let field = openSampleField()
+        type("a")
+        openEmoji()
+        openSearch()
+        type("v", "u", "l", "c")
+        let hand = result("🖖")
+        waitUntilHittable(hand, "the hand is not found")
+        // At the left edge, what a tap types is the first item of the bar, and the others are behind it.
+        func pick(_ tone: String) {
+            let others = ["🖖", "🖖🏻", "🖖🏼", "🖖🏽", "🖖🏾", "🖖🏿"].filter { $0 != hand.label }
+            slide(hand, by: CGFloat((others.firstIndex(of: tone) ?? 0) + 1))
+        }
+        let before = hand.label
+        let other = before == "🖖🏽" ? "🖖🏾" : "🖖🏽"
+        pick(other)
+        waitForValue("A" + other, of: field)
+        XCTAssertEqual(hand.label, other, "a tap types the same tone from now on")
+        // The one that somebody had chosen.
+        pick(before)
+        let typed = "A" + other + before
+        waitForValue(typed, of: field)
+
+        hold("space", slide: -60)
+        waitForValue("vulc ", of: search)
+        type("b")
+        waitForValue("vulc b", of: search)
+        waitForValue(typed, of: field)
+    }
+
+    /// Catches a field that covers the results or the keys with the phone on its side, and a search that a turn ends.
+    func testTheSearchFollowsAPhoneThatTurns() {
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let field = openSampleField()
+        openEmoji()
+        openSearch()
+        type("p", "i", "z")
+        waitUntilHittable(result("🍕"), "pizza is not found")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        waitUntilHittable(result("🍕"), "the search is still there")
+        waitForValue("piz", of: search)
+        XCTAssertFalse(search.frame.intersects(result("🍕").frame))
+        XCTAssertLessThanOrEqual(result("🍕").frame.maxY, key("q").frame.minY)
+        screenshot("emoji-search-landscape")
+        type("z", "a")
+        waitForValue("pizza", of: search)
+        result("🍕").tap()
+        waitForValue("🍕", of: field)
+        XCUIDevice.shared.orientation = .portrait
+        waitUntilHittable(result("🍕"), "and after turning back")
+        type("return")
+        waitUntilHittable(app.buttons["mic-button"], "the bar above the keys is back")
+    }
+
     /// Catches a symbol that leads to another group, a finger that cannot slide along them, a symbol that does not
     /// follow the scrolling, and a finger that types while it scrolls.
     func testTheSymbolsLeadToTheirGroups() {

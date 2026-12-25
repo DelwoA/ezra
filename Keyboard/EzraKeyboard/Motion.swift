@@ -38,6 +38,17 @@ enum Motion {
         }
     }
 
+    /// What takes the place of something else comes from a little below.
+    @discardableResult
+    static func comeUp(_ view: UIView) -> UIViewPropertyAnimator {
+        view.alpha = 0
+        if !isReduced { view.transform = CGAffineTransform(translationX: 0, y: 12) }
+        return ease(0.26) {
+            view.alpha = 1
+            view.transform = .identity
+        }
+    }
+
     /// Slow at first, and faster towards the end: something that goes, and does not come back.
     static func leave(
         _ duration: TimeInterval, _ changes: @escaping () -> Void, completion: @escaping () -> Void

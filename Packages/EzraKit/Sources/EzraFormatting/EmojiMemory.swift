@@ -17,7 +17,7 @@ public struct EmojiMemory: Codable, Equatable, Sendable {
     }
 
     /// Without tones, the last one first.
-    private var recent: [String] = []
+    private(set) var recent: [String] = []
     /// The last choice first.
     private var tones: [Choice] = []
 

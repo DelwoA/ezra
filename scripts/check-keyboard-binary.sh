@@ -28,8 +28,8 @@ found=$(echo "$frameworks" | grep -E '@rpath|@executable_path|@loader_path' || t
 found=$(find "$keyboard" \( -name '*.dylib' -o -name '*.framework' -o -name '*.mlmodelc' \) -print)
 [ -z "$found" ] || report "the keyboard contains a library or model" "$found"
 
-# Without its lists the keyboard shows no words, and says nothing about it.
-for list in words.txt next-words.txt; do
+# Without its lists the keyboard shows no words and finds no emoji, and says nothing about it.
+for list in words.txt next-words.txt emoji-en.txt; do
     [ -s "$keyboard/$list" ] || report "the keyboard does not contain $list"
 done
 
