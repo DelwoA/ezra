@@ -164,10 +164,10 @@ public struct Memory: Sendable {
 
     /// As the user writes it, or as a list does.
     func written(_ key: String, with vocabulary: Vocabulary) -> String {
+        if let entry = yours.entry(key) { return entry.text }
         if key.contains(" ") {
             return MemoryKey.words(of: key).map { written($0, with: vocabulary) }.joined(separator: " ")
         }
-        if let entry = yours.entry(key) { return entry.text }
         // Speech recognition takes many words for names, so the keys decide where there are any.
         return (typed.words[key] ?? spoken.words[key])?.capitals ?? vocabulary.word(key)?.text ?? key
     }

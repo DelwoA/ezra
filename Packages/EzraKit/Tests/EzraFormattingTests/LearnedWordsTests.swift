@@ -117,6 +117,25 @@ private func places(_ text: String, with memory: Memory?, isQuiet: Bool = false)
         #expect(try await places("so tomorow", with: writer.memory)[1] == "Tomoro")
     }
 
+    /// Catches a word that was corrected into two, and that the bar writes without their capitals.
+    @Test mutating func aWordCanBecomeTwo() async throws {
+        try writer.type("so zanthemay came", times: 4)
+        try writer.yours.save(try #require(try writer.item("zanthemay")), as: "Zanthe May", isPinned: false)
+        #expect(try await suggestions("so zanthemay", with: writer.memory).words[0].text == "Zanthe May")
+        #expect(try writer.item("Zanthe May") != nil)
+    }
+
+    /// Some apps make two characters of an "é". Catches a word that is only known in one of the two forms, itself and in
+    /// front of another.
+    @Test mutating func anAccentHasTwoForms() async throws {
+        try writer.type("so zanthé kohomada", times: 4)
+        for name in ["zanth\u{E9}", "zanthe\u{301}"] {
+            let words = try await suggestions("so \(name)", with: writer.memory).words
+            #expect(words.contains { $0.kind == .typed(isKnown: true) }, "\(name.utf8.count)")
+            #expect(try await places("so \(name) ", with: writer.memory).contains("kohomada"))
+        }
+    }
+
     /// Speech recognition writes "garden" for a name. Catches an English word that is called a mistake because of it.
     @Test mutating func anEnglishWordIsNoMistake() async throws {
         try writer.say("call garden now", times: 4)

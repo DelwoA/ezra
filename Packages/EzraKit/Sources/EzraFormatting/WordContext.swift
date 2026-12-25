@@ -105,7 +105,7 @@ public struct WordContext: Equatable, Sendable {
         let (rest, last) = split(String(text))
         guard !last.isEmpty else { return [text.last == "-" ? anywhere : afterMark] }
         let (_, second) = split(String(rest.dropLast { $0 == " " }))
-        return (second.isEmpty || !rest.hasSuffix(" ") ? [last] : [second, last]).map(key)
+        return (second.isEmpty || !rest.hasSuffix(" ") ? [last] : [second, last]).map(MemoryKey.key)
     }
 
     /// As the word lists have it.
@@ -119,7 +119,8 @@ public struct WordContext: Equatable, Sendable {
         UInt8(ascii: "a")...UInt8(ascii: "z") ~= letter || letter == UInt8(ascii: "'")
     }
 
-    var typedKey: String { Self.key(typed) }
+    /// In the form that the learned words have, whatever the app has made of an "é".
+    var typedKey: String { MemoryKey.key(typed) }
 
     /// Whether this is what was typed. An apostrophe may be curly or straight.
     func isTyped(_ word: String) -> Bool { word.withStraightApostrophes == typed.withStraightApostrophes }
