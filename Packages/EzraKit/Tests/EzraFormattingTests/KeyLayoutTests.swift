@@ -234,6 +234,22 @@ import Testing
             capitals: capitals, at: now)
     }
 
+    /// Catches a letter that counts as gone because iOS reports the empty field from before it, and a sent message that
+    /// nobody notices.
+    @Test mutating func itKnowsWhenNothingIsThere() {
+        #expect(shift.showsNothing)
+        _ = report("", hasText: false)
+        #expect(shift.showsNothing)
+        _ = type("o")
+        #expect(!shift.showsNothing)
+        _ = report("", hasText: false, wait: 0.05)
+        #expect(!shift.showsNothing, "only late")
+        _ = report("o")
+        #expect(!shift.showsNothing)
+        _ = report("", hasText: false)
+        #expect(shift.showsNothing)
+    }
+
     /// Types with the key as it looks then. Returns the text.
     private mutating func type(
         _ keys: String, after before: String = "", capitals: Capitals = .sentences, wait: TimeInterval = 1
