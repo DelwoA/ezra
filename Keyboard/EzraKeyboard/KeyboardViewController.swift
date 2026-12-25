@@ -11,6 +11,7 @@ final class KeyboardViewController: UIInputViewController {
         static let emoji = "emoji"
         /// True if the keys stay in one piece with the phone on its side.
         static let keepsKeysTogether = "keepsKeysTogether"
+        static let hasGraphiteKeys = "hasGraphiteKeys"
         /// How the listening sheet opens the next time.
         static let hadNoWords = "lastDictationHadNoWords"
     }
@@ -1046,7 +1047,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func makeGrid(_ layout: KeyLayout) -> KeyGridView {
         let grid = KeyGridView(
-            layout: layout, spaceTitle: identity?.displayName ?? String(localized: "space"),
+            layout: layout,
             // There is no globe below a panel.
             globeControl: layout.keys.contains(.space) ? makeGlobe(color: Theme.text) : nil, holdRow: holdRow)
         grid.metrics = metrics
@@ -1113,15 +1114,27 @@ final class KeyboardViewController: UIInputViewController {
         set { UserDefaults.standard.set(!newValue, forKey: DefaultsKey.keepsKeysTogether) }
     }
 
+    /// Kept here for the same reason.
+    private var hasGraphiteKeys: Bool {
+        get { UserDefaults.standard.bool(forKey: DefaultsKey.hasGraphiteKeys) }
+        set { UserDefaults.standard.set(newValue, forKey: DefaultsKey.hasGraphiteKeys) }
+    }
+
     private func followKeys(of client: DictationClient) {
-        guard let splits = client.splitsKeys, splits != splitsKeys else { return }
-        splitsKeys = splits
+        if let splits = client.splitsKeys, splits != splitsKeys { splitsKeys = splits }
+        if let isGraphite = client.hasGraphiteKeys, isGraphite != hasGraphiteKeys {
+            hasGraphiteKeys = isGraphite
+        }
         updateMetrics()
     }
 
     private func updateMetrics() {
         let onItsSide: KeyboardMetrics = splitsKeys ? .split : .onItsSide
-        let metrics = traitCollection.verticalSizeClass == .compact ? onItsSide : .upright
+        let screen = UIScreen.main.bounds
+        var metrics =
+            traitCollection.verticalSizeClass == .compact
+            ? onItsSide : .upright(width: min(screen.width, screen.height))
+        metrics.hasDepth = hasGraphiteKeys
         // Everything starts upright.
         guard metrics != self.metrics else { return }
         self.metrics = metrics
@@ -1164,16 +1177,14 @@ final class KeyboardViewController: UIInputViewController {
     private func updateReturnKey() {
         // The one of the search does not depend on the app.
         if search != nil {
-            grid?.returnTitle = UIReturnKeyType.done.title
-            grid?.isReturnAccented = UIReturnKeyType.done.isAccented
+            grid?.returnKey = .done
             grid?.isReturnEnabled = true
             return
         }
         let type = textDocumentProxy.returnKeyType ?? .default
         let isEnabled = isReturnEnabled
         for keys in returnKeys {
-            keys.returnTitle = type.title
-            keys.isReturnAccented = type.isAccented
+            keys.returnKey = type
             keys.isReturnEnabled = isEnabled
         }
     }
@@ -1507,31 +1518,5 @@ extension KeyboardViewController {
         insert(fitted, before: context.before) { $0.recordCopy(fitted, insertedAt: context) }
         haptics.play(.clipInserted)
         updateStatus()
-    }
-}
-
-extension UIReturnKeyType {
-    /// The keys that finish something.
-    fileprivate var isAccented: Bool {
-        switch self {
-        case .send, .search, .google, .yahoo, .go, .done, .route: true
-        default: false
-        }
-    }
-
-    fileprivate var title: String {
-        switch self {
-        case .go: String(localized: "go", comment: "Return key")
-        case .google, .yahoo, .search: String(localized: "search", comment: "Return key")
-        case .join: String(localized: "join", comment: "Return key")
-        case .next: String(localized: "next", comment: "Return key")
-        case .route: String(localized: "route", comment: "Return key")
-        case .send: String(localized: "send", comment: "Return key")
-        case .done: String(localized: "done", comment: "Return key")
-        case .emergencyCall: String(localized: "call", comment: "Return key")
-        case .continue: String(localized: "continue", comment: "Return key")
-        case .default: String(localized: "return", comment: "Return key")
-        @unknown default: String(localized: "return", comment: "Return key")
-        }
     }
 }

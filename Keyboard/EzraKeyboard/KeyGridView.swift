@@ -37,9 +37,8 @@ final class KeyGridView: UIView {
             if !fingers.presses.isEmpty { pressesChanged() }
         }
     }
-    var returnTitle = "return" { didSet { if returnTitle != oldValue { rebuild() } } }
-    /// Return sends, searches or goes somewhere, so it stands out.
-    var isReturnAccented = false { didSet { if isReturnAccented != oldValue { setNeedsDisplay() } } }
+    /// What Return does in this field.
+    var returnKey = UIReturnKeyType.default { didSet { if returnKey != oldValue { rebuild() } } }
     /// False where the app wants no Return in an empty field. The key is then grey, and the finger feels nothing.
     var isReturnEnabled = true {
         didSet {
@@ -57,16 +56,11 @@ final class KeyGridView: UIView {
             setNeedsLayout()
         }
     }
-    /// Printed on the space bar, but not on two of them. VoiceOver still says "space".
-    private let spaceTitle: String
-
     /// A real control on top of its key, because iOS wants its touches. Hidden when iOS shows its own globe.
     private let globeControl: UIControl?
     /// Where a held key shows what else it types.
     private let holdRow: HoldRowView
     private var slots: [KeyLayout.Slot] = []
-    /// Whether the keys are in two halves now, so that there are two space bars.
-    private var isSplit = false
 
     /// What the touches mean. Everything about more than one finger is decided there.
     private var fingers = Fingers<UITouch>()
@@ -81,9 +75,8 @@ final class KeyGridView: UIView {
     private var popup: KeyPopup?
     private var laidOutSize = CGSize.zero
 
-    init(layout: KeyLayout, spaceTitle: String, globeControl: UIControl?, holdRow: HoldRowView) {
+    init(layout: KeyLayout, globeControl: UIControl?, holdRow: HoldRowView) {
         self.layout = layout
-        self.spaceTitle = spaceTitle
         self.globeControl = globeControl
         self.holdRow = holdRow
         super.init(frame: .zero)
@@ -131,7 +124,6 @@ final class KeyGridView: UIView {
         let hasFinger = closeRow()
         laidOutSize = bounds.size
         slots = slots(of: layout)
-        isSplit = slots.contains { $0.place.isSecond }
         let globeSlot = slots.first { $0.key == .globe }
         // A button draws its symbol even in an empty frame, so without a globe key it has to be hidden.
         globeControl?.isHidden = globeSlot == nil
@@ -149,7 +141,7 @@ final class KeyGridView: UIView {
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
         let slots = slots.filter { reach(of: $0).intersects(rect) }
-        drawShadows(of: slots, in: context)
+        if metrics.hasDepth { drawShadows(of: slots, in: context) }
         for slot in slots { draw(slot, in: context) }
     }
 
@@ -190,100 +182,156 @@ final class KeyGridView: UIView {
     }
 
     private func draw(_ slot: KeyLayout.Slot, in context: CGContext) {
-        let look = look(of: slot.key, isPressed: pressedPlaces.contains(slot.place))
-        context.saveGState()
-        path([slot.frame]).addClip()
-        let colors = look.fill.colors(for: traitCollection)
-        if let gradient = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: nil) {
-            context.drawLinearGradient(
-                gradient, start: slot.frame.origin, end: CGPoint(x: slot.frame.minX, y: slot.frame.maxY),
-                options: [])
+        let isPressed = pressedPlaces.contains(slot.place)
+        let look =
+            metrics.hasDepth
+            ? look(of: slot.key, isPressed: isPressed) : flatLook(of: slot.key, isPressed: isPressed)
+        if metrics.hasDepth {
+            context.saveGState()
+            path([slot.frame]).addClip()
+            let colors = look.fill.colors(for: traitCollection)
+            if let gradient = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: nil) {
+                context.drawLinearGradient(
+                    gradient, start: slot.frame.origin,
+                    end: CGPoint(x: slot.frame.minX, y: slot.frame.maxY), options: [])
+            }
+            context.restoreGState()
+            look.edge.setFill()
+            UIBezierPath.topEdge(of: slot.frame, cornerRadius: metrics.cornerRadius, thickness: 0.75).fill()
+        } else {
+            look.fill.top.setFill()
+            path([slot.frame]).fill()
         }
-        context.restoreGState()
-        look.edge.setFill()
-        UIBezierPath.topEdge(of: slot.frame, cornerRadius: metrics.cornerRadius, thickness: 0.75).fill()
 
-        // While the space bar is a trackpad, it says so, and the letters step back.
-        let isTrackpad = fingers.trackpad != nil
-        let ink = isTrackpad ? look.ink.withAlphaComponent(0.14) : look.ink
-        if let name = symbolName(for: slot.key) {
-            drawSymbol(name, color: ink, in: slot.frame)
-        } else if slot.key == .space {
-            guard let title = spaceText(at: slot.place) else { return }
-            drawText(
-                title, font: .keyboard(13, max: 19, weight: .medium, for: traitCollection),
-                color: isTrackpad ? Theme.accentText : Theme.secondaryText, in: slot.frame)
-        } else if slot.key != .globe {
-            let font: UIFont =
-                slot.key.isCharacter
-                ? .keyboard(23, max: 30, for: traitCollection)
-                : .keyboard(
-                    16, max: 22, weight: isAccented(slot.key) ? .semibold : .medium, for: traitCollection)
-            drawText(title(for: slot.key), font: font, color: ink, in: slot.frame)
+        let prints = metrics.prints
+        switch slot.key {
+        case .space:
+            guard isTrackpad(slot.place) else { return }
+            let print = KeyPrint(size: 13, max: 19, drop: 4.5)
+            drawText(String(localized: "Slide to move"), print, color: Theme.accentText, in: slot.frame)
+        case .globe: break
+        case .layer(.emoji): drawFace(color: look.ink, in: slot.frame)
+        case .shift, .delete:
+            drawSymbol(
+                symbolName(for: slot.key, isPressed: isPressed), prints.symbol, color: look.ink,
+                in: slot.frame)
+        case .enter:
+            let print = returnKey.hasArrowBack ? prints.returnArrow : prints.returnSymbol
+            drawSymbol(returnKey.symbolName, print, color: look.ink, in: slot.frame)
+        case .character, .layer:
+            let title = title(for: slot.key)
+            drawText(title, keyPrint(for: title, on: slot.key), color: look.ink, in: slot.frame)
         }
     }
 
-    /// Two space bars are empty, except for the one that is the trackpad.
-    private func spaceText(at place: KeyLayout.Place) -> String? {
-        guard let trackpad = fingers.trackpad else { return isSplit ? nil : spaceTitle }
+    /// Of two space bars, only the one with the finger says so.
+    private func isTrackpad(_ place: KeyLayout.Place) -> Bool {
+        guard let trackpad = fingers.trackpad else { return false }
         // If the phone has turned meanwhile, the only one that is left says it.
-        return isSplit && trackpad.place != place ? nil : String(localized: "Slide to move")
+        return trackpad.place == place || !slots.contains { $0.place == trackpad.place }
     }
 
-    private func isAccented(_ key: Key) -> Bool {
-        key == .enter && isReturnAccented && isReturnEnabled
+    private func keyPrint(for title: String, on key: Key) -> KeyPrint {
+        let prints = metrics.prints
+        guard case .layer(let target) = key else {
+            return title.first?.isLowercase == true ? prints.smallLetter : prints.other
+        }
+        // 123 stands in the third row where the letters are two steps away.
+        return target == .symbols || target == .numbers && layout.layer == .symbols
+            ? prints.thirdRow : prints.layer
     }
+
+    private func isAccented(_ key: Key) -> Bool { key == .enter && returnKey.isAccented && isReturnEnabled }
 
     private func isDisabled(_ key: Key) -> Bool { key == .enter && !isReturnEnabled }
 
-    private func look(of key: Key, isPressed: Bool) -> (fill: Theme.Fill, edge: UIColor, ink: UIColor) {
+    private typealias Look = (fill: Theme.Fill, edge: UIColor, ink: UIColor)
+
+    /// Graphite.
+    private func look(of key: Key, isPressed: Bool) -> Look {
+        // The letters step back while the space bar is a trackpad.
+        func ink(_ color: UIColor) -> UIColor {
+            fingers.trackpad == nil ? color : color.withAlphaComponent(0.14)
+        }
         if isAccented(key) {
             let color = isPressed ? Theme.accentPressed : Theme.accent
-            return (.init(color), Theme.functionKeyEdge, Theme.onAccent)
+            return (.init(color), Theme.functionKeyEdge, ink(Theme.onAccent))
         }
         if key.isCharacter || key == .space {
-            return (isPressed ? .init(Theme.keyPressed) : Theme.key, Theme.keyEdge, Theme.text)
+            return (isPressed ? .init(Theme.keyPressed) : Theme.key, Theme.keyEdge, ink(Theme.text))
         }
         if key == .shift, shift != .off, !isPressed {
-            return (.init(Theme.shiftOn), Theme.functionKeyEdge, Theme.onShift)
+            return (.init(Theme.shiftOn), Theme.functionKeyEdge, ink(Theme.onShift))
         }
         let fill = isPressed ? .init(Theme.functionKeyPressed) : Theme.functionKey
-        let ink = isDisabled(key) ? Theme.text.withAlphaComponent(0.3) : Theme.text
-        return (fill, Theme.functionKeyEdge, ink)
+        return (
+            fill, Theme.functionKeyEdge,
+            ink(isDisabled(key) ? Theme.text.withAlphaComponent(0.3) : Theme.text)
+        )
     }
 
-    private func drawSymbol(_ name: String, color: UIColor, in frame: CGRect) {
+    /// Nearly every key has one colour, and shift differs only by its symbol.
+    private func flatLook(of key: Key, isPressed: Bool) -> Look {
+        let isResting = fingers.trackpad != nil
+        if isAccented(key) {
+            let color = isPressed ? Theme.accentPressed : Theme.accent
+            let opacity = isResting ? 0.32 : 1
+            return (
+                .init(color.withAlphaComponent(opacity)), .clear, Theme.onAccent.withAlphaComponent(opacity)
+            )
+        }
+        if isResting { return (Theme.flatKeyResting, .clear, Theme.flatTextResting) }
+        if isDisabled(key) { return (Theme.flatKeyDisabled, .clear, Theme.flatTextDisabled) }
+        let pressed = key.isCharacter || key == .space ? Theme.flatKeyPressed : Theme.flatFunctionKeyPressed
+        return (isPressed ? pressed : Theme.flatKey, .clear, Theme.flatText)
+    }
+
+    private func font(_ print: KeyPrint) -> UIFont {
+        .keyboard(print.size, max: print.max, for: traitCollection)
+    }
+
+    private func drawSymbol(_ name: String, _ print: KeyPrint, color: UIColor, in frame: CGRect) {
         // The number and not the font, because a symbol made from the font grows with the text size a second time.
         let configuration = UIImage.SymbolConfiguration(
-            pointSize: UIFont.keyboard(18, max: 24, for: traitCollection).pointSize,
+            pointSize: font(print).pointSize,
             weight: traitCollection.legibilityWeight == .bold ? .semibold : .regular)
         guard
             let image = UIImage(systemName: name, withConfiguration: configuration)?
                 .withTintColor(color, renderingMode: .alwaysOriginal)
         else { return }
         image.draw(
-            at: CGPoint(x: frame.midX - image.size.width / 2, y: frame.midY - image.size.height / 2))
+            at: CGPoint(
+                x: frame.midX - image.size.width / 2, y: frame.midY - image.size.height / 2 + print.drop))
     }
 
-    private func drawText(_ text: String, font: UIFont, color: UIColor, in frame: CGRect) {
-        var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
-        var measured = text.size(withAttributes: attributes)
-        // Keys keep their size, so a long word such as "continue" shrinks until it fits.
-        let scale = (frame.width - 4) / measured.width
-        if scale < 1 {
-            attributes[.font] = font.withSize(font.pointSize * scale)
-            measured = text.size(withAttributes: attributes)
-        }
+    /// Solid on dark keys and a ring on white ones, as on Apple's keyboard.
+    private func drawFace(color: UIColor, in frame: CGRect) {
+        let print = metrics.prints.face
+        color.setFill()
+        UIBezierPath.face(
+            center: CGPoint(x: frame.midX, y: frame.midY + print.drop), diameter: font(print).pointSize,
+            isSolid: traitCollection.userInterfaceStyle == .dark
+        ).fill()
+    }
+
+    private func drawText(_ text: String, _ print: KeyPrint, color: UIColor, in frame: CGRect) {
+        let font = font(print)
+        let width = text.size(withAttributes: [.font: font]).width
+        // Keys keep their size, so what is too wide shrinks until it fits.
+        let scale = min(1, (frame.width - 4) / width)
+        let fitting = scale < 1 ? font.withSize(font.pointSize * scale) : font
+        // Larger text stands lower, so that it stays in the middle of its key.
+        let line = frame.midY + print.drop * fitting.pointSize / print.size
         text.draw(
-            at: CGPoint(x: frame.midX - measured.width / 2, y: frame.midY - measured.height / 2),
-            withAttributes: attributes)
+            at: CGPoint(x: frame.midX - width * scale / 2, y: line - fitting.ascender),
+            withAttributes: [.font: fitting, .foregroundColor: color])
     }
 
     private func title(for key: Key) -> String {
         switch key {
         case .character(let text): shift.apply(to: text)
         case .space: String(localized: "space")
-        case .enter: returnTitle
+        case .enter: returnKey.title
         case .layer(.letters): String(localized: "ABC")
         case .layer(.numbers): "123"
         case .layer(.symbols): "#+="
@@ -291,19 +339,13 @@ final class KeyGridView: UIView {
         }
     }
 
-    private func symbolName(for key: Key) -> String? {
-        switch key {
-        case .shift:
-            switch shift {
-            case .off: "shift"
-            case .nextLetter: "shift.fill"
-            case .locked: "capslock.fill"
-            }
-        case .delete: "delete.left"
-        case .layer(.emoji): "face.smiling"
-        // Only beside the space bar there is room for a word.
-        case .enter: layout.keys.contains(.space) ? nil : "return.left"
-        case .character, .space, .layer, .globe: nil
+    /// Of shift and delete.
+    private func symbolName(for key: Key, isPressed: Bool) -> String {
+        guard key == .shift else { return isPressed ? "delete.left.fill" : "delete.left" }
+        return switch shift {
+        case .off: "shift"
+        case .nextLetter: "shift.fill"
+        case .locked: "capslock.fill"
         }
     }
 
@@ -421,12 +463,10 @@ final class KeyGridView: UIView {
             addSubview(popup)
             self.popup = popup
         }
-        let frame = KeyLayout.popupFrame(
-            above: slot.frame, size: CGSize(width: KeyPopup.width, height: metrics.popupHeight),
-            width: bounds.width)
         popup.show(
-            title(for: place.key), in: frame, font: .keyboard(31, max: 36, for: traitCollection),
-            grows: hasLanded)
+            title(for: place.key),
+            in: KeyLayout.popupFrame(above: slot.frame, width: bounds.width, room: metrics.topBar),
+            font: .keyboard(37, max: 42, for: traitCollection), hasDepth: metrics.hasDepth, grows: hasLanded)
     }
 
     private func setPressed(_ place: KeyLayout.Place, _ isPressed: Bool) {
@@ -440,9 +480,9 @@ final class KeyGridView: UIView {
         setNeedsDisplay(place)
     }
 
-    /// A key that was let go is a little brighter for a moment. One plain layer, gone right after.
+    /// A key that was let go is a little brighter for a moment. One plain layer, gone right after. Not on flat keys.
     private func showRelease(at place: KeyLayout.Place) {
-        guard window != nil, !Motion.isReduced, let slot = slot(at: place) else { return }
+        guard metrics.hasDepth, window != nil, !Motion.isReduced, let slot = slot(at: place) else { return }
         let light = CALayer()
         light.frame = slot.frame
         light.cornerRadius = metrics.cornerRadius
@@ -657,9 +697,51 @@ final class KeyGridView: UIView {
     }
 }
 
+extension UIReturnKeyType {
+    /// It sends, searches or goes somewhere, so the key stands out.
+    fileprivate var isAccented: Bool {
+        switch self {
+        case .send, .search, .google, .yahoo, .go, .done, .route, .join, .emergencyCall: true
+        default: false
+        }
+    }
+
+    /// The same symbols as on Apple's keyboard.
+    fileprivate var symbolName: String {
+        switch self {
+        case .go, .join, .route: "arrow.right"
+        case .search, .google, .yahoo: "magnifyingglass"
+        case .send: "arrow.up"
+        case .done: "checkmark"
+        case .next, .continue: "chevron.right"
+        case .emergencyCall: "phone"
+        case .default: "return.left"
+        @unknown default: "return.left"
+        }
+    }
+
+    fileprivate var hasArrowBack: Bool { symbolName == "return.left" }
+
+    /// What VoiceOver says.
+    fileprivate var title: String {
+        switch self {
+        case .go: String(localized: "go", comment: "Return key")
+        case .google, .yahoo, .search: String(localized: "search", comment: "Return key")
+        case .join: String(localized: "join", comment: "Return key")
+        case .next: String(localized: "next", comment: "Return key")
+        case .route: String(localized: "route", comment: "Return key")
+        case .send: String(localized: "send", comment: "Return key")
+        case .done: String(localized: "done", comment: "Return key")
+        case .emergencyCall: String(localized: "call", comment: "Return key")
+        case .continue: String(localized: "continue", comment: "Return key")
+        case .default: String(localized: "return", comment: "Return key")
+        @unknown default: String(localized: "return", comment: "Return key")
+        }
+    }
+}
+
 /// The letter above the finger. One small view for all keys.
 private final class KeyPopup: UIView {
-    static let width: CGFloat = 50
     private static let cornerRadius: CGFloat = 12
 
     override class var layerClass: AnyClass { CAGradientLayer.self }
@@ -676,7 +758,6 @@ private final class KeyPopup: UIView {
         layer.shadowOffset = CGSize(width: 0, height: 6)
         layer.shadowRadius = 8
         layer.shadowOpacity = 1
-        label.textColor = Theme.text
         label.textAlignment = .center
         layer.addSublayer(edge)
         addSubview(label)
@@ -684,22 +765,24 @@ private final class KeyPopup: UIView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    func show(_ text: String, in place: CGRect, font: UIFont, grows: Bool) {
+    func show(_ text: String, in place: CGRect, font: UIFont, hasDepth: Bool, grows: Bool) {
         transform = .identity
         frame = place
         label.frame = self.bounds
         label.font = font
         label.text = text
+        label.textColor = hasDepth ? Theme.text : Theme.flatText
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        gradient.colors = Theme.popup.colors(for: traitCollection)
+        gradient.colors = (hasDepth ? Theme.popup : Theme.flatPopup).colors(for: traitCollection)
         layer.shadowColor = Theme.popupShadow.resolvedColor(with: traitCollection).cgColor
         // With a path, iOS does not have to look at the pixels to know the shape of the shadow.
         layer.shadowPath = UIBezierPath(roundedRect: self.bounds, cornerRadius: Self.cornerRadius).cgPath
         edge.path =
             UIBezierPath.topEdge(of: self.bounds, cornerRadius: Self.cornerRadius, thickness: 0.75).cgPath
         edge.fillColor = Theme.keyEdge.resolvedColor(with: traitCollection).cgColor
+        edge.isHidden = !hasDepth
         CATransaction.commit()
 
         isHidden = false

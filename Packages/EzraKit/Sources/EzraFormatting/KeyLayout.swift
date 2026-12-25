@@ -76,10 +76,9 @@ public struct KeyLayout: Sendable {
     /// The keys at both ends of the third row are drawn a little smaller than what reacts, which sets them
     /// apart from the letters.
     private static let edgeGap: CGFloat = 0.2
-    private static let enterWidth: CGFloat = 2.4
-    /// 123, the emoji key, and the globe where there is one: 44 points on a screen of 390, and as much between them as
-    /// between letters.
-    private static let bottomWidth: CGFloat = 50 / 39
+    private static let enterWidth: CGFloat = 2.5
+    /// 123, the emoji key, and the globe where there is one.
+    private static let bottomWidth: CGFloat = 1.25
     /// Beside the space bar, no key reacts on less, however narrow the phone is.
     private static let fingerWidth: CGFloat = 44
 
@@ -138,15 +137,18 @@ public struct KeyLayout: Sendable {
 
     public var keys: [Key] { rows.flatMap { $0.keys.map(\.key) } }
 
-    /// Where the letter above a pressed key is: over the middle of the key, but never beyond the left or right edge of
-    /// the keyboard, because iOS cuts off what is drawn there.
+    /// Where the letter above a pressed key is: a tile of its own, a little above the middle of the key. It is never
+    /// beyond an edge of the keyboard, because iOS cuts off what is drawn there. So above the first row it is lower than
+    /// Apple's, which goes on over the app.
     ///
-    /// - Parameter width: of the keyboard.
-    public static func popupFrame(above key: CGRect, size: CGSize, width: CGFloat) -> CGRect {
-        let sideMargin: CGFloat = 2
-        let x = min(max(key.midX - size.width / 2, sideMargin), width - size.width - sideMargin)
-        // It covers the top edge of the key, so that no line shows between the two.
-        return CGRect(origin: CGPoint(x: x, y: key.minY + 1 - size.height), size: size)
+    /// - Parameters:
+    ///   - width: of the keyboard.
+    ///   - room: what the keyboard has above its keys.
+    public static func popupFrame(above key: CGRect, width: CGFloat, room: CGFloat) -> CGRect {
+        let bottom = key.minY - 3
+        let size = CGSize(width: 60, height: min(65, bottom + room))
+        let x = min(max(key.midX - size.width / 2, 0), width - size.width)
+        return CGRect(origin: CGPoint(x: x, y: bottom - size.height), size: size)
     }
 
     /// Places the keys in a view of this size, in the order in which they are read.

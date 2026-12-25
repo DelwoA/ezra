@@ -88,6 +88,8 @@ public final class DictationClient {
     /// Whether the keys stand in two halves while the phone is on its side. Nil while there is no status to read, which
     /// is no choice: the keyboard then stays as it is.
     public private(set) var splitsKeys: Bool?
+    /// Whether the keys are lit from above. Nil in the same case.
+    public private(set) var hasGraphiteKeys: Bool?
     /// What the app last said about the clipboard history, for `ClipboardClient`. Nil if it has not said anything.
     public private(set) var clipboard: ClipboardOptions?
     /// Changes with each copy that the app itself has made, for `ClipboardSurroundings`. 0 if it has made none, and nil
@@ -170,6 +172,7 @@ public final class DictationClient {
         hapticStrength = status?.hapticStrength ?? .standard
         showsKeyboardTest = status?.showsKeyboardTest ?? false
         splitsKeys = status.map { $0.splitsKeys ?? true }
+        hasGraphiteKeys = status.map { $0.hasGraphiteKeys ?? false }
         clipboard = status?.clipboard
         ownCopy = status.map { $0.ownCopy ?? 0 }
         // The clock was set back.

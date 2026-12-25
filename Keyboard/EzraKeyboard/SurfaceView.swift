@@ -1,7 +1,8 @@
 import EzraFormatting
 import UIKit
 
-/// The one deep grey behind everything. In the middle it covers what iOS draws around a keyboard, because that is glass:
+/// The one grey behind everything. Behind graphite keys it is deeper in the middle, and behind flat ones it is iOS's own
+/// everywhere, as on Apple's keyboard. In the middle it covers what iOS draws around a keyboard, because that is glass:
 /// the page of the app in front would shine through between the keys and behind the words. At the edges it has iOS's own
 /// grey and ends at nothing, so there is no edge between the two. This works only in the colours that iOS draws in, light
 /// or dark, which are those of the app in front. So the keyboard has no choice of its own.
@@ -9,14 +10,16 @@ import UIKit
 /// Upright, the GPU draws a gradient, so this needs no memory for a picture. With the phone on its side it stretches two
 /// small ones.
 final class SurfaceView: UIView {
-    /// - `at`: points from the top.
+    /// - `at`: points from the top or from the bottom.
     /// - `depth`: from iOS's grey, 0, to the keyboard's own, 1.
     /// - `cover`: how much of what lies behind is gone.
     private typealias Stop = (at: Double, depth: Double, cover: Double)
 
-    private static let upright: [Stop] = [
-        (0, 0, 0), (6, 0.05, 0.5), (14, 0.15, 1), (26, 0.43, 1), (50, 0.83, 1), (153, 1, 1), (200, 0.58, 1),
-        (216, 0.33, 1), (232, 0.15, 1), (248, 0.07, 1), (264, 0, 0),
+    private static let fromTop: [Stop] = [
+        (0, 0, 0), (6, 0.05, 0.5), (14, 0.15, 1), (26, 0.43, 1), (50, 0.83, 1),
+    ]
+    private static let fromBottom: [Stop] = [
+        (111, 1, 1), (64, 0.58, 1), (48, 0.33, 1), (32, 0.15, 1), (16, 0.07, 1), (0, 0, 0),
     ]
     /// The upper corners of iOS's grey are round on an iPhone 12 Pro Max, by 26 points. Outside them is the app in front.
     private static let corner: CGFloat = 27
@@ -36,7 +39,6 @@ final class SurfaceView: UIView {
         layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         gradient.startPoint = CGPoint(x: 0.5, y: 0)
         gradient.endPoint = CGPoint(x: 0.5, y: 1)
-        gradient.locations = Self.upright.map { NSNumber(value: $0.at / KeyboardMetrics.upright.height) }
         for view in [evenPicture, picture] {
             view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             addSubview(view)
@@ -61,20 +63,26 @@ final class SurfaceView: UIView {
     func setEven(_ isEven: Bool) { picture.alpha = isEven ? 0 : 1 }
 
     private func update() {
-        let isUpright = metrics == .upright
+        let isUpright = metrics.isUpright
         let edge = Theme.strip.resolvedColor(with: traitCollection)
         let middle = Theme.graphite.resolvedColor(with: traitCollection)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        let height = Double(metrics.height)
+        let stops = Self.fromTop + Self.fromBottom.map { (height - $0.at, $0.depth, $0.cover) }
+        gradient.locations = stops.map { NSNumber(value: $0.at / height) }
         gradient.colors =
             isUpright
-            ? Self.upright.map {
-                edge.mixed(with: middle, share: $0.depth).withAlphaComponent($0.cover).cgColor
+            ? stops.map {
+                edge.mixed(with: middle, share: metrics.hasDepth ? $0.depth : 0)
+                    .withAlphaComponent($0.cover).cgColor
             } : nil
         evenPicture.isHidden = isUpright
-        picture.isHidden = isUpright
-        if !isUpright, picture.image == nil {
+        picture.isHidden = isUpright || !metrics.hasDepth
+        if !evenPicture.isHidden, evenPicture.image == nil {
             evenPicture.image = makePicture(edge: edge, middle: edge)
+        }
+        if !picture.isHidden, picture.image == nil {
             picture.image = makePicture(edge: edge, middle: middle)
         }
         CATransaction.commit()

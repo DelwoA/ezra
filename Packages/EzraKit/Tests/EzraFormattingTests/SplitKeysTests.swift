@@ -261,18 +261,21 @@ import Testing
     @Test(arguments: widths)
     func theLetterAboveAFingerStaysInTheKeyboard(width: CGFloat) {
         for slot in slots(width: width) where slot.key.isCharacter {
-            let popup = KeyLayout.popupFrame(
-                above: slot.frame, size: CGSize(width: 50, height: 46), width: width)
-            #expect(popup.minX >= 2 && popup.maxX <= width - 2, "\(slot.place)")
             // The bar above the keys is 44 points high, and the popup may cover it.
-            #expect(popup.minY >= -44, "\(slot.place)")
+            let popup = KeyLayout.popupFrame(above: slot.frame, width: width, room: 44)
+            #expect(popup.minX >= 0 && popup.maxX <= width, "\(slot.place)")
+            #expect(popup.minY >= -44 && popup.height >= 44, "\(slot.place)")
             #expect(popup.minX <= slot.frame.minX && popup.maxX >= slot.frame.maxX, "\(slot.place)")
-            #expect(popup.maxY == slot.frame.minY + 1, "\(slot.place)")
+            #expect(popup.maxY == slot.frame.minY - 3, "\(slot.place)")
         }
-        // Upright, the outer letters are so narrow that it has to move in.
-        let edges = [CGRect(x: 3, y: 6, width: 33, height: 42), CGRect(x: 354, y: 6, width: 33, height: 42)]
-            .map { KeyLayout.popupFrame(above: $0, size: CGSize(width: 50, height: 52), width: 390) }
-        #expect(edges.map(\.minX) == [2, 338])
+        // Upright, the outer letters are so narrow that it has to move in. Only above the first row it is lower.
+        let keys = [
+            CGRect(x: 7, y: 6, width: 36, height: 45), CGRect(x: 385, y: 6, width: 36, height: 45),
+            CGRect(x: 70, y: 118, width: 36, height: 45),
+        ]
+        let popups = keys.map { KeyLayout.popupFrame(above: $0, width: 428, room: 48) }
+        #expect(popups.map(\.minX) == [0, 368, 58])
+        #expect(popups.map(\.height) == [51, 51, 65])
     }
 
     /// Catches a bar that iOS cuts off, whose shadow ends at an edge, that covers its key, or in which the plain letter

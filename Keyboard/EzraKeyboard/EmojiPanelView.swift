@@ -240,7 +240,7 @@ final class EmojiPanelView: UIView {
 extension KeyboardMetrics {
     /// How much higher the keyboard is while the emoji are open, for the search field at the top. With the phone on its
     /// side the field stands beside the row of emoji, because the app needs what is left of the height.
-    var searchField: CGFloat { self == .upright ? 46 : 0 }
+    var searchField: CGFloat { isUpright ? 46 : 0 }
 }
 
 extension EmojiWords {
