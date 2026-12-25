@@ -33,7 +33,7 @@ Copy this section into "Notes" in App Store Connect.
 >
 > **Network.** The app uses the network for one thing: downloading the models that the user chooses, from Hugging Face. The keyboard makes no network requests. There is no account, no analytics and no advertising.
 >
-> **Full Access.** The keyboard asks for it to exchange files with the app and, if the user turns on Clipboard history, to read what was copied. Without it, the full QWERTY keyboard still works, and the microphone button and the clipboard explain what is missing. The keyboard does not send what is typed. It stores nothing of it, apart from up to 32 emoji that are used often and the chosen skin tones, which it offers again.
+> **Full Access.** The keyboard asks for it to exchange files with the app and, if the user turns on Clipboard history, to read what was copied. Without it, the full QWERTY keyboard still works, and the microphone button and the clipboard explain what is missing. The keyboard does not send what is typed, and keeps no message. On the device it counts which words and phrases are used, and up to 32 emoji and the chosen skin tones, to offer them again. The Memory tab shows what was learned, and turns it off and erases it.
 
 ## Test steps for the reviewer
 
@@ -65,6 +65,7 @@ Copy this section into "Notes" in App Store Connect.
 | 2.5.2 Self-contained apps | Does the app download code? | No. Models are data files with a fixed SHA-256, and the code that reads them is in the app. |
 | 5.1.1, 5.1.2 Privacy | What is collected? | Nothing |
 | 5.1.1, 5.1.2 Privacy | Is the voice stored? Does the user know? | On the iPhone only, until its text is ready, and for one day at most if there is no text yet. The permission text, the introduction and Customize say so. People who update read it once on the home page |
+| 4.4.1, 5.1.1 Learned words | Does the user know that the keyboard learns? Can this be taken back? | It is on from the start, and the home page says so once, with a button to the Memory tab. That tab shows each word, lets the user change, forget or erase it, and turns learning off. Fields that say they are for passwords, codes and cards teach nothing |
 | 5.1.1, 5.1.2 Privacy | Is the clipboard read without asking? Can the user take it back? | Off by default, and iOS asks as well. The reasons and the time are on the page with the switch. Switching off erases everything |
 
 **The risk in 4.4.1.** The guideline says that keyboards must not launch apps other than Settings. The handoff opens Ezra itself, and a reviewer may reject that. `EzraFeatureFlags.coldHandoffEnabled` turns it off without other changes: the ways to the app's pages go too, and the keyboard asks the user to open Ezra and start a session there. If the build is submitted with the flag off, replace steps 5 to 7 with: "Open Ezra, tap Customize, Setup and Start session, go back to Notes and tap the microphone."

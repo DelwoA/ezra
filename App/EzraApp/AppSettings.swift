@@ -32,6 +32,7 @@ final class AppSettings {
         static let hasSmartPunctuation = "hasSmartPunctuation"
         static let showsLiveWords = "showsLiveWords"
         static let clipboard = "clipboard"
+        static let memory = "memory"
         /// Written by earlier builds, and read by nobody now.
         static let unused = ["dictationMode", "languageModelReport"]
     }
@@ -93,12 +94,23 @@ final class AppSettings {
         defaults.set(data, forKey: Key.clipboard)
     }
 
+    /// What the user has chosen about learning. Nil until the app has come to the screen once, and while iOS cannot read
+    /// it yet. Only `save` changes it, as above.
+    private(set) var memory: MemoryOptions?
+
+    /// `MemoryHost` calls this. Do not call it alone, for the same reasons.
+    func save(_ memory: MemoryOptions) {
+        self.memory = memory
+        guard let data = try? JSONEncoder().encode(memory) else { return }
+        defaults.set(data, forKey: Key.memory)
+    }
+
     /// The choices that the keyboard follows too.
     var keyboardOptions: KeyboardOptions {
         KeyboardOptions(
             hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength,
             showsKeyboardTest: showsKeyboardTest, splitsKeys: splitsKeys, hasGraphiteKeys: hasGraphiteKeys,
-            hasSmartPunctuation: hasSmartPunctuation, clipboard: clipboard)
+            hasSmartPunctuation: hasSmartPunctuation, clipboard: clipboard, memory: memory)
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -115,7 +127,8 @@ final class AppSettings {
         hasGraphiteKeys = defaults.bool(forKey: Key.hasGraphiteKeys)
         hasSmartPunctuation = Self.isOn(Key.hasSmartPunctuation, in: defaults)
         showsLiveWords = Self.isOn(Key.showsLiveWords, in: defaults)
-        clipboard = Self.clipboard(in: defaults)
+        clipboard = Self.options(Key.clipboard, in: defaults)
+        memory = Self.options(Key.memory, in: defaults)
     }
 
     /// Reads the saved choices again. Needed if the app started before the first unlock after a restart: iOS
@@ -132,7 +145,8 @@ final class AppSettings {
         hasGraphiteKeys = defaults.bool(forKey: Key.hasGraphiteKeys)
         hasSmartPunctuation = Self.isOn(Key.hasSmartPunctuation, in: defaults)
         showsLiveWords = Self.isOn(Key.showsLiveWords, in: defaults)
-        clipboard = Self.clipboard(in: defaults)
+        clipboard = Self.options(Key.clipboard, in: defaults)
+        memory = Self.options(Key.memory, in: defaults)
     }
 
     private static func choice<Choice: RawRepresentable<String>>(
@@ -142,10 +156,8 @@ final class AppSettings {
     }
 
     /// Nil also for a choice that this build cannot read. Then the one that the keyboard was told counts.
-    private static func clipboard(in defaults: UserDefaults) -> ClipboardOptions? {
-        defaults.data(forKey: Key.clipboard).flatMap {
-            try? JSONDecoder().decode(ClipboardOptions.self, from: $0)
-        }
+    private static func options<Options: Decodable>(_ key: String, in defaults: UserDefaults) -> Options? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Options.self, from: $0) }
     }
 
     private static func sessionTimeout(in defaults: UserDefaults) -> SessionTimeout {

@@ -45,7 +45,8 @@ final class GlossaryLibrary {
         try save(entries.enumerated().filter { !offsets.contains($0.offset) }.map(\.element))
     }
 
-    private func save(_ next: [Glossary.Entry]) throws {
+    /// In place of the whole list. Throws and changes nothing if it would not work.
+    func save(_ next: [Glossary.Entry]) throws {
         glossary = try store.save(next)
         entries = next
     }

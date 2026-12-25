@@ -62,7 +62,7 @@ public struct Glossary: Sendable {
     }
 
     /// Case does not matter, and a space matches a hyphen.
-    private static func key(for spoken: String) -> String {
+    fileprivate static func key(for spoken: String) -> String {
         spoken.lowercased()
             .split(whereSeparator: { $0.isWhitespace || $0 == "-" })
             .joined(separator: " ")
@@ -84,5 +84,24 @@ public struct Glossary: Sendable {
         // Every key is escaped, so the pattern is always valid.
         return try! NSRegularExpression(
             pattern: "(?<!\(word))(?:\(alternatives))(?!\(word))", options: .caseInsensitive)
+    }
+}
+
+extension [Glossary.Entry] {
+    /// Makes dictations write a word in the user's way. What has become the old spelling until now becomes the new one
+    /// too, because a replacement is never replaced again.
+    public func correcting(_ old: String, to new: String) -> [Glossary.Entry] {
+        let key = Glossary.key(for: old)
+        var entries = map { entry in
+            Glossary.key(for: entry.replacement) == key
+                ? Glossary.Entry(spoken: entry.spoken, replacement: new) : entry
+        }
+        let correction = Glossary.Entry(spoken: old, replacement: new)
+        if let index = entries.firstIndex(where: { Glossary.key(for: $0.spoken) == key }) {
+            entries[index] = correction
+        } else {
+            entries.append(correction)
+        }
+        return entries
     }
 }

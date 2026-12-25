@@ -158,6 +158,14 @@ public struct MemoryOptions: Codable, Equatable, Sendable {
     public var learnsFromTyping: Bool { isOn && fromTyping }
     public var learnsFromDictation: Bool { isOn && fromDictation }
 
+    /// For demo mode: the keyboard uses and learns nothing, whatever the user has chosen. This is no newer than the choice,
+    /// so the next visit without demo mode goes back to that.
+    public var paused: MemoryOptions {
+        var next = self
+        next.isOn = false
+        return next
+    }
+
     func with(isOn: Bool? = nil, fromTyping: Bool? = nil, fromDictation: Bool? = nil) -> MemoryOptions {
         var next = withNewFile
         next.isOn = isOn ?? self.isOn

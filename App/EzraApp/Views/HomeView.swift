@@ -4,6 +4,7 @@ import SwiftUI
 /// Whether everything works, a field to try it, and nothing else. If something is missing, one row fixes it.
 struct HomeView: View {
     let services: AppServices
+    let showMemory: () -> Void
     let showModels: () -> Void
     @State private var text = ""
     @State private var isStalled = false
@@ -49,6 +50,7 @@ struct HomeView: View {
                 fix.padding(.bottom, 16)
                 SavedSoundCard(services: services).padding(.bottom, 16)
                 SavedSoundNotice(services: services).padding(.bottom, 16)
+                MemoryNotice(services: services, showMemory: showMemory).padding(.bottom, 16)
             }
             field.id("field")
             if !showsOnlyField {

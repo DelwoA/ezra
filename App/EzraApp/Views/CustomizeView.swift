@@ -117,6 +117,9 @@ struct CustomizeView: View {
                     fact(
                         "The recording stays on this iPhone and is deleted once its text is ready. If there is no text yet, it is kept for one day at most, and the app deletes it the next time it runs after that.",
                         "waveform")
+                    fact(
+                        "The words that the keyboard learns stay on this iPhone. You can see, change and erase them in Memory.",
+                        "bookmark.fill")
                     fact("The internet is used only to download models.", "arrow.down.circle")
                 }
                 .themedRows()

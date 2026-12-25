@@ -33,6 +33,13 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] On an iPhone where build 6 had downloaded the model of its old test page: after the update, Models shows about 530 MB less, and the speech model still loads and dictates.
 
+**Memory**
+
+- [ ] After an update from build 7, the home page says once that the keyboard learns, and the Memory page opens without an error or a warning.
+- [ ] Dictate a made-up name three times, with at least 30 other words between one time and the next, because a second use counts only then. Memory asks whether it is right. Correct it, dictate it once more, and the text has the new spelling. Forget it: the message names the glossary, and the next dictation no longer has the new spelling.
+- [ ] Erase everything while the keyboard is open in another app, and go on typing there. The page says "Erased", and none of the old words come back.
+- [ ] With VoiceOver, go through the sentences, open a word, forget it, and take that back with Undo.
+
 **A long dictation**
 
 - [ ] With live words on, speak for 5 minutes behind another app, and then once with the phone locked after the first words. Both give their text, and the live words test page shows less than 50 % of one core over 60 seconds. If Ezra was closed, the page says under "Before the app was opened" how far it came. Then look for the reason in the crash reports before anything else, with the `device-proof` skill.

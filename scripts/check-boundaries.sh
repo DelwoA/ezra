@@ -71,6 +71,8 @@ allow_imports Packages/EzraKit/Sources/EzraIPC 'Foundation|Dispatch|notify|os'
 allow_imports Packages/EzraKit/Sources/EzraFormatting 'CoreGraphics|Foundation'
 # What the introduction shows is decided here, so that it can be tested without a phone.
 allow_imports Packages/EzraKit/Sources/EzraSetup 'Foundation'
+# Joins the two packages of the keyboard for the app. The keyboard may not link it.
+allow_imports Packages/EzraKit/Sources/EzraMemory 'EzraFormatting|EzraIPC|Foundation|Observation'
 
 # 3. project.yml gives the keyboard no other package product, and the Live Activity none at all.
 linked() {
@@ -155,9 +157,10 @@ done
 found=$(matches "$logs|fatalError|precondition|assert(ionFailure)?\(" <<<"$private")
 [ -z "$found" ] || report "the clipboard and the memory must not log anything or explain a crash" "$found"
 # No test on a Mac can see that a file is encrypted while the iPhone is locked. The weaker options only have longer
-# names, such as completeFileProtectionUnlessOpen, so the name has to end here. The keyboard's store writes through the disk.
+# names, such as completeFileProtectionUnlessOpen, so the name has to end here. `disk` is ProtectedDisk. `store` is the
+# keyboard's KeyboardMemoryStore and `host` the app's MemoryHost, and both write with it.
 found=$(matches '\.write\(|createFile|FileHandle|OutputStream' <<<"$private" |
-    grep -vE 'disk\.write\(|store\.write\(typed:|\.write\(.*completeFileProtection([^A-Za-z]|$)' || true)
+    grep -vE 'disk\.write\(|store\.write\(typed:|host\.write\(|\.write\(.*completeFileProtection([^A-Za-z]|$)' || true)
 [ -z "$found" ] || report "the clipboard and the memory must write with complete file protection" "$found"
 
 # 12. iOS hands over names and text replacements on a thread of its own. A closure from the keyboard's code belongs to

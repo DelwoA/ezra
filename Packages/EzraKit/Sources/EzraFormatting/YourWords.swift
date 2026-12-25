@@ -34,6 +34,7 @@ public struct YourWords: Equatable, Sendable {
     }
 
     public enum Problem: Error, Equatable {
+        /// No letter, no digit and no emoji.
         case empty
         /// More than 60 characters or six words.
         case tooLong
@@ -154,11 +155,16 @@ public struct YourWords: Equatable, Sendable {
         index()
     }
 
-    /// One line, with single spaces.
+    /// One line, with single spaces. Nobody could find a text again in which there is nothing to see, and some letters are
+    /// invisible.
     private static func clean(_ text: String) throws(Problem) -> String {
         let words = text.split(whereSeparator: \.isWhitespace)
         let text = words.joined(separator: " ")
-        guard !text.isEmpty else { throw .empty }
+        let hasContent = text.contains { character in
+            (character.isLetter || character.isNumber || character.isPicture)
+                && character.unicodeScalars.first?.properties.isDefaultIgnorableCodePoint == false
+        }
+        guard hasContent else { throw .empty }
         guard text.count <= longestText, words.count <= mostWords else { throw .tooLong }
         return text
     }
@@ -400,10 +406,14 @@ public struct YourWords: Equatable, Sendable {
         let ofUser = words.indices.map { Array(texts(at: $0, in: words)) }
         // How the text can go on from each word.
         let ways = words.indices.map { first in
-            // A word of the user is one of its spellings already.
-            let hasWord = ofUser[first].last?.end == first + 1
-            return (hasWord ? [] : [(end: first + 1, spellings: [words[first]])])
-                + ofUser[first].map { (end: $0.end, spellings: spellings[$0.place]) }
+            // The word as it stands here comes first, so that the text itself is always one of the mixtures looked at.
+            [(end: first + 1, spellings: [words[first]])]
+                + ofUser[first].map { end, place in
+                    let names = spellings[place]
+                    return (
+                        end: end, spellings: end > first + 1 ? names : names.filter { $0 != words[first] }
+                    )
+                }
         }
         // Where the last one ends of all that the user has added and that has begun by then.
         var end = 0

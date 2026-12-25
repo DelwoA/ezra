@@ -562,7 +562,15 @@ struct MemoryWriter {
 
     /// Catches a list that grows until the keyboard cannot read it, and one that loses words when it is full.
     @Test mutating func itHasLimits() throws {
-        #expect(throws: YourWords.Problem.empty) { try writer.yours.add(" \n ") }
+        // Among them a space without width and a letter that nobody sees.
+        for nothing in [" \n ", "\u{200B}", "\u{3164}", "..."] {
+            #expect(throws: YourWords.Problem.empty) { try writer.yours.add(nothing) }
+        }
+        for something in ["4", "❤️", "👍🏽", "ආයුබෝවන්", "\"été\""] {
+            var yours = YourWords()
+            try yours.add(something)
+            #expect(yours.entries.map(\.text) == [something])
+        }
         #expect(throws: YourWords.Problem.tooLong) { try writer.yours.add(String(repeating: "a", count: 61)) }
         #expect(throws: YourWords.Problem.tooLong) {
             try writer.yours.add("one two three four five six seven")
@@ -842,6 +850,20 @@ struct MemoryWriter {
         #expect(some > 40 && more < 3 * some && more <= 80 * 7_000)
         let long = Array(repeating: "thundaa", count: 80).joined(separator: " ")
         #expect(!writer.yours.hides(long) && writer.yours.hides(long + " velvet"))
+    }
+
+    /// Five words with four spellings each have more mixtures than are looked at. Catches a forgotten phrase that shows
+    /// again, although the file still has it as it was then.
+    @Test(arguments: ["", "x", "y", "z"]) func aPhraseIsForgottenAsItStands(ending: String) throws {
+        let words = ["aba", "ebe", "ibi", "obo", "ubu"]
+        let entries = words.map { #"{"text":"\#($0)","was":["\#($0)x","\#($0)y","\#($0)z"]}"# }
+        let phrase = words.map { $0 + ending }.joined(separator: " ")
+        let mark = String(MemoryKey.code(phrase, salt: 0xa1), radix: 16)
+        let file =
+            #"{"v":1,"salt":"a1","words":[\#(entries.joined(separator: ","))],"forgotten":["\#(mark)"]}"#
+        let yours = try YourWords(Data(file.utf8))
+        #expect(yours.hides(phrase))
+        #expect(!yours.hides(words.dropLast().map { $0 + ending }.joined(separator: " ")))
     }
 
     /// Catches a damaged file that counts as "nothing was forgotten".

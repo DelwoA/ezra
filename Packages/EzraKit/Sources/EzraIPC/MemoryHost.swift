@@ -52,7 +52,7 @@ public struct MemoryHost: Sendable {
     /// - Parameters:
     ///   - saved: the choice in the app's settings. Nil if there is none.
     ///   - published: what the keyboard was told last. If the iPhone went off before iOS had written the settings, this
-    ///     is the newer one, so the newer one of the two counts.
+    ///     is the newer one, so the newer one of the two counts. If neither is newer, the settings count.
     public func visit(
         saved: MemoryOptions?, published: MemoryOptions?, now: Date, save: (MemoryOptions) throws -> Void,
         publish: () throws -> Bool

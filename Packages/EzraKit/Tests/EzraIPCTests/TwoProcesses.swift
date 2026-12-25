@@ -36,6 +36,8 @@ final class TwoProcesses {
     var isPrivateField = false
     /// What the app was given to learn from, in order.
     private(set) var learned: [String] = []
+    /// What the app does with such a text.
+    var learn: (String) -> Void = { _ in }
     private(set) var commands: [HostSession.Command] = []
 
     var hostStore: HostStore { HostStore(directory: directory.appending(path: "ipc")) }
@@ -90,6 +92,7 @@ final class TwoProcesses {
             learn: { [unowned self] text in
                 learned.append(text)
                 #expect(!isOnDisk(text), "learning has to wait until the text is deleted")
+                learn(text)
             }, post: { _ in })
     }
 

@@ -48,6 +48,13 @@ targets:
       # Shown in the app under Customize.
       - path: THIRD_PARTY_NOTICES.md
         buildPhase: resources
+      # The keyboard's lists, so that the Memory page offers the same words and knows which ones are English.
+      - path: Keyboard/EzraKeyboard/Words/words.txt
+        buildPhase: resources
+      - path: Keyboard/EzraKeyboard/Words/next-words.txt
+        buildPhase: resources
+      - path: Keyboard/EzraKeyboard/Words/emoji-names-en.txt
+        buildPhase: resources
     settings:
       groups: [iPhoneOnly]
       base:
@@ -68,6 +75,8 @@ targets:
         product: EzraInference
       - package: EzraKit
         product: EzraSetup
+      - package: EzraKit
+        product: EzraMemory
       - package: EzraWhisperKit
         product: EzraWhisperKit
 
