@@ -35,6 +35,7 @@ if ! xcodebuild build-for-testing -project Ezra.xcodeproj -scheme EzraApp -confi
 fi
 wait "$boot"
 xcrun simctl bootstatus "$simulator" >/dev/null
+case "$*" in *Dark*) xcrun simctl ui "$simulator" appearance dark ;; esac
 # iOS lists the keyboard in Settings only once the app is installed.
 xcrun simctl install "$simulator" "$output/derived/Build/Products/Debug-iphonesimulator/EzraApp.app"
 

@@ -124,30 +124,44 @@ final class AppleLookTests: KeyboardTestCase {
     }
 
     func testAppleLight() {
-        XCUIDevice.shared.appearance = .light
         appleTour("apple-light")
     }
 
     func testAppleDark() {
-        XCUIDevice.shared.appearance = .dark
         appleTour("apple-dark")
     }
 
-    func testAppleOnItsSide() {
-        XCUIDevice.shared.appearance = .dark
-        let host = openSearch()
+    /// In Safari, because Settings does not turn.
+    func testAppleOnItsSideDark() {
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        openAddress(of: safari)
         XCUIDevice.shared.orientation = .landscapeLeft
         pause(3)
         screenshot("apple-side-letters")
-        frames("apple-side-frames", in: host)
+        frames("apple-side-frames", in: safari)
         XCUIDevice.shared.orientation = .portrait
         pause(2)
-        host.terminate()
+        safari.terminate()
+    }
+
+    private func openAddress(of safari: XCUIApplication) {
+        safari.launch()
+        pause(3)
+        for name in ["TabBarItemTitle", "Address"] {
+            let bar = safari.descendants(matching: .any)[name].firstMatch
+            if bar.exists {
+                bar.tap()
+                break
+            }
+        }
+        pause(3)
+        let tip = safari.buttons["Continue"].firstMatch
+        if tip.exists { tip.tap() }
+        pause(1)
     }
 
     /// The fields that change the keys: a web address and an email address.
     func testAppleOtherFields() {
-        XCUIDevice.shared.appearance = .light
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         safari.launch()
         pause(3)
@@ -199,13 +213,11 @@ final class AppleLookTests: KeyboardTestCase {
 
     func testOursLight() {
         setFullAccess(false)
-        XCUIDevice.shared.appearance = .light
         ourTour("ours-light")
     }
 
-    func testOursLightThenDark() {
+    func testOursDark() {
         setFullAccess(false)
-        XCUIDevice.shared.appearance = .dark
         ourTour("ours-dark")
     }
 }
