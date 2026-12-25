@@ -26,7 +26,7 @@ The keyboard is the product. The app sets it up and holds the models, and has no
 |---|---|
 | Home (opens first) | One line that says whether dictation works. If something is missing, one row names the first thing and has a button for it. A dictation without a text has a [card](#when-ezra-is-closed-in-the-middle). Below, a field to try the keyboard, and four small ticks: Model, Mic, Keyboard, Full Access |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
-| Customize | Colours, live words, filler words, the glossary, the [clipboard history](#clipboard), a switch for [split keys](#split-keys), haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the introduction once more, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
+| Customize | Colours, live words, filler words, the glossary, the [clipboard history](#clipboard), switches for [graphite keys](#look) and [split keys](#split-keys), haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the introduction once more, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
 
 Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the home page shows only the field with two lines, because the title and the keyboard leave less than 100 points between them.
 
@@ -42,19 +42,19 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 |  q   w   e   r   t   y   u   i   o   p         |
 |    a   s   d   f   g   h   j   k   l           |
 | [shift]  z   x   c   v   b   n   m   [delete]  |
-| [ 123 ] [emoji]  [    Ezra    ]   [ return ]   |
+| [ 123 ] [emoji]  [            ]   [   <-   ]   |
 +------------------------------------------------+
 ```
 
 - Letters, numbers (`123`) and symbols (`#+=`), with shift, caps lock (double tap), space, return and repeat delete.
-- A pressed letter shows larger above the finger.
+- A pressed letter shows larger above the finger, on a tile of its own.
 - In the last row, 123 and the emoji key are on the left, Return is on the right, and the space bar between them is the widest key. On an iPhone with a home button, the globe is left of 123 and the space bar gets narrower. Return stays where it is. Each key of this row reacts on at least 44 points, however narrow the iPhone is.
 - The emoji key is beside 123 on every layer. See [Emoji](#emoji).
 - Holding delete removes one more character after half a second, then ten a second, and after 20 of them, about two and a half seconds, whole words. A quick swipe to the left that starts on delete removes one word. A space ends a word, and so do a hyphen, a slash, a dot and an underscore: "well-known" goes in two steps.
 - Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. A quick finger takes it further, up to almost four times as far, so that the start of a line is one slide away. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed. Until the cursor has moved, [another finger on a key](#water-on-the-screen) ends the trackpad.
 - Holding a letter that has accents, or 123, opens a bar above it. See [Holding a key](#holding-a-key).
 - Two quick spaces after a word type a full stop and a space.
-- Return is orange where it sends, searches, goes somewhere or is done. Where the app asks for it, Return is grey while the field is empty. It then does nothing, and the finger feels nothing.
+- Return shows what it does with a symbol, the same as on Apple's keyboard: an arrow back for a new line, a magnifier to search, an arrow up to send, an arrow to the right to go or join, a check mark for done, an angle for next, a phone for an emergency call. It is orange where it sends, searches, goes somewhere or is done. VoiceOver says the word. Where the app asks for it, Return is grey while the field is empty. It then does nothing, and the finger feels nothing.
 - Shift [turns itself on](#capitals-and-shift) where a sentence starts.
 - [123 changes the keys](#123-and-abc) when the finger lands, and one slide types a symbol.
 - The key for money has the sign of the region that is set on the iPhone, if there is one that people write: € in the euro area, £, ¥, ₩, ₽, ₹, ₺ and six more. Everywhere else it is $. The dollar is then on #+=.
@@ -62,7 +62,7 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - A green dot on the microphone means that a session is running, so a dictation starts at once and without opening the app.
 - iOS leaves out its own microphone key below the keyboard, because the keyboard says that it has one (`hasDictationKey`). It does so also without Full Access, when Ezra's microphone can only say what is missing.
 - The ways into the app and the keyboard test are not in the bar. They are behind the "…" at the top of the clipboard.
-- The space bar shows the keyboard's name, except where there are [two of them](#split-keys). VoiceOver says "space".
+- The space bar is empty, as on Apple's keyboard. VoiceOver says "space".
 - The keys must work without Full Access and without a model. App Review guideline 4.4.1 requires this.
 - The globe key appears when `needsInputModeSwitchKey` is true.
 - Keys never gain a hidden second job, such as holding Return to dictate. Guideline 4.4.1 forbids it. What a held letter or 123 offers is typing: characters, and nothing else.
@@ -102,14 +102,14 @@ Shift works as on Apple's keyboard. `ShiftState` in `EzraFormatting` decides whe
 |  q   w   e   r   t                              y   u   i   o   p  |
 |    a   s   d   f   g                          g   h   j   k   l    |
 | [shift]  z   x   c   v                    v   b   n   m   [delete] |
-| [123] [emoji] [           ]            [           ] [   return  ] |
+| [123] [emoji] [           ]            [           ] [     <-    ] |
 +--------------------------------------------------------------------+
 ```
 
 With the phone on its side, the letters, numbers and symbols stand in two halves, so that both thumbs reach them. `SplitKeys` in `EzraFormatting` decides where each key is.
 
 - Each row starts about 20 points further in than the row above it, and the right half is the mirror of the left one. So the gap is a staircase in the form of a V. On an iPhone 12 Pro Max, where iOS gives the keyboard 692 points, it is 166 points wide in the first row and 44 in the last.
-- G and V are on both sides, because either thumb may type them, and each half has a space bar. Both space bars do everything: they type, turn into the trackpad when held, and make a full stop with two quick taps, also with one tap on each. They show no name. The one that is held says "Slide to move".
+- G and V are on both sides, because either thumb may type them, and each half has a space bar. Both space bars do everything: they type, turn into the trackpad when held, and make a full stop with two quick taps, also with one tap on each. The one that is held says "Slide to move".
 - No touch between the keys is lost. In each row the gap belongs to the two keys beside it, half each. The space to the left of A belongs to A, and the one to the right of L to L.
 - Numbers and symbols have the same places as the letters. A few more symbols fill those of the second G and V.
 - The bar at the top, the suggested words, the emoji, the clipboard, the listening sheet and the messages stay in one piece. Upright, nothing changes.
@@ -194,7 +194,7 @@ A tap on the field brings the letters back in place of the groups. The field and
 - **A tap** on a result types it into the app at once, where the cursor is, and the search stays open for the next one. Holding one opens the skin tones, and the chosen tone is remembered as in the panel.
 - **Nothing found:** the row says "No emoji found".
 - **All keys write into the field** and never into the app: letters, accents, numbers, symbols, space, and delete, also held or with a swipe. The field has no cursor to move, so a held space bar types a space. Capitals do not matter, and shift does not turn itself on. There are no suggested words, no automatic full stop, no Undo and no microphone in that time.
-- **Ways out:** the cross empties the field, and closes the search if the field is empty. The emoji key closes it at once. Both lead back to all emoji, at the group of before. Return is orange, says "done" and leads to the letters, to go on writing. ABC only brings the letters back from the numbers.
+- **Ways out:** the cross empties the field, and closes the search if the field is empty. The emoji key closes it at once. Both lead back to all emoji, at the group of before. Return is orange, shows a check mark and leads to the letters, to go on writing. ABC only brings the letters back from the numbers.
 - Another field, another app, a dictation or a lost keyboard ends the search. Nothing that was searched for is kept or logged.
 
 **How it finds.** Each typed word has to begin a word of the emoji, in any order: "red hea" finds the red heart. Capitals, accents and signs do not matter. The words are Unicode's, in English, and a few that Unicode does not have, such as "usa". Flags are found by the name of the country. The order is:
@@ -217,7 +217,7 @@ A tap on the field brings the letters back in place of the groups. The field and
 |  | Just now   | | 4 min      | | 2 hr    [1]|  |
 |  +------------+ +------------+ +------------+  |
 |  more cards, which scroll up and down          |
-| [ABC]  Kept for 24 hours     [return] [delete] |
+| [ABC]  Kept for 24 hours         [<-] [delete] |
 +------------------------------------------------+
 ```
 
@@ -610,13 +610,20 @@ With VoiceOver, each page starts at its title, and a change is announced. With R
 
 ## Look
 
-The keyboard has one deep grey surface. It lies over the grey that iOS draws around every keyboard. That grey is glass, so the surface covers it wherever words, keys or emoji stand, and nothing of the app in front shines through there. At the edges it has iOS's own grey and ends at nothing, so no second tone shows between the two. The light set works the same way.
+**Sizes.** Every key has the place and the size that Apple's keyboard gives it, and so does what stands on it. They were measured on an iPhone 12 Pro Max with iOS 27.3. Upright, a letter is 36 by 45 points with corners of 8.5, and the rows are 56 points apart. Small letters have 25 points, and capitals, digits and signs 22. On iPhones narrower than 414 points the rows are 54 points apart. With the phone on its side, the [split keys](#split-keys) keep places of their own, and only the letters, symbols and corners follow Apple's.
 
-- **Keys** catch light on their top edge: a gradient, a thin bright line along the top, a hard line below and one soft shadow. Function keys are darker than letters. A pressed key is lighter, and a key that was let go stays a little brighter for a fifth of a second.
-- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the symbol of the emoji group on screen, the caret in the search field, a card that was tapped and its number, the line below the cards where a tap does something, the arrow of Undo, the main button of the sheet of a stopped dictation, the bars there while Ezra writes, the symbol of "Recording saved", the line under a correction, the button for a waiting text, "Transcribing…" with its spinner, for a moment a corrected word among the live words, and "Insert result" in the keyboard test. Shift and caps lock turn light instead, and differ by their symbol.
+**Two surfaces.** The user chooses with "Graphite keys" under Customize. It is off at first.
+
+- **Flat** is how Apple's keyboard looks. All keys have one colour, without light, line or shadow, and the ground is iOS's own grey. Shift differs only by its symbol. While the space bar is a trackpad, keys and letters nearly go.
+- **Graphite** has a deeper ground, and keys that catch light. The keyboard keeps the choice in its own storage too, so that the first keys already have it.
+
+The rest is the same in both. The keyboard has one grey surface. It lies over the grey that iOS draws around every keyboard. That grey is glass, so the surface covers it wherever words, keys or emoji stand, and nothing of the app in front shines through there. At the edges it has iOS's own grey and ends at nothing, so no second tone shows between the two. The light set works the same way.
+
+- **Graphite keys** catch light on their top edge: a gradient, a thin bright line along the top, a hard line below and one soft shadow. Function keys are darker than letters. A pressed key is lighter, and a key that was let go stays a little brighter for a fifth of a second.
+- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the symbol of the emoji group on screen, the caret in the search field, a card that was tapped and its number, the line below the cards where a tap does something, the arrow of Undo, the main button of the sheet of a stopped dictation, the bars there while Ezra writes, the symbol of "Recording saved", the line under a correction, the button for a waiting text, "Transcribing…" with its spinner, for a moment a corrected word among the live words, and "Insert result" in the keyboard test. Graphite keys for shift and caps lock turn light instead, and differ by their symbol.
 - **Buttons** and suggested words in the bar have no background until a finger lands on them. Messages and offers have one.
 - **The bar above a held key** is lighter than the keys, with the same bright line on its top edge. Everything behind it is at half strength.
-- **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too. From 14 points inside the edges it covers everything: both halves of the keys, the gap between them and the words. The grey behind the keys is even, and gets lighter only towards the edges: over 118 points on the left and the right, behind the words at the top, and over 54 points at the bottom. The bar above a held key stays 20 points away from the left and right edges, so that its shadow is not cut off. While the microphone listens there are no keys, and the deeper grey would be a cloud around the waveform. So iOS's grey is everywhere then, and it still covers the app.
+- **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too. From 14 points inside the edges it covers everything: both halves of the keys, the gap between them and the words. Behind graphite keys the grey is even, and gets lighter only towards the edges: over 118 points on the left and the right, behind the words at the top, and over 54 points at the bottom. The bar above a held key stays 20 points away from the left and right edges, so that its shadow is not cut off. While the microphone listens there are no keys, and the deeper grey would be a cloud around the waveform. So iOS's grey is everywhere then, and it still covers the app.
 - **Light and dark:** the keyboard has no choice of its own. iOS draws its grey light or dark, as the app in front wants it, and the keyboard always has the same set of colours. A dark keyboard on iOS's light grey was a black slab in a light frame, which is how build 5 looked in Messages on a phone in light mode.
 
 ### Motion
@@ -625,7 +632,7 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 |---|---|---|
 | Button under a finger | 92% of its size, and back with a small bounce in 0.22 seconds | Only the colour changes |
 | Letter above a finger | Grows out of the key in 0.13 seconds. Gone at once when the finger lifts | There at once |
-| Key let go | A light on it fades within 0.2 seconds | None |
+| Graphite key let go | A light on it fades within 0.2 seconds | None |
 | Trackpad starts | A ring leaves the finger | None |
 | A held key opens its bar | A ring leaves the key. The bar opens from the finger's side in 0.24 seconds, and everything behind it fades to half its strength | No ring. The whole bar fades in within 0.1 seconds |
 | The finger moves to another item | The highlight glides there with a small bounce | It is there at once |
@@ -703,7 +710,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 
 | Feature | Cost in the keyboard |
 |---|---|
-| Surface | One gradient layer, and two pictures of about 90 KB each once the phone was on its side |
+| Surface | One gradient layer. Once the phone was on its side, one picture of about 90 KB, and a second one for graphite keys |
 | Top bar | Two buttons, plus the last inserted text |
 | Suggested words | Three labels and two lines. The two lists, 520 KB together, are mapped from their files, so iOS loads only the pages that a search touches and can drop them again. At most 4,000 names and replacements from iOS. What iOS's spelling checker needs has not been measured on an iPhone |
 | Listening sheet | A few labels, two buttons and one gradient layer for the light, in place of the keys |
