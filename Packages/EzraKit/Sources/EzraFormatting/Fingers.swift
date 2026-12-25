@@ -196,7 +196,8 @@ public struct Fingers<Finger: Hashable> {
             return point.x < press.start.x && deleting.ticks == 0 ? [] : stopDeleting()
         }
         if press.hasActed {
-            guard canSlide(finger, to: place.key),
+            // Only one finger at a time has a letter to type.
+            guard typing == nil, rowFinger == nil, canSlide(finger, to: place.key),
                 // A finger that only rolls a little on a tap is still on its key.
                 hypot(point.x - press.start.x, point.y - press.start.y) >= HoldMenu.slideDistance
             else { return [] }
@@ -300,6 +301,9 @@ public struct Fingers<Finger: Hashable> {
         guard let hold = layerHold else { return steps }
         if case .layer = key {
             // It leads to other keys itself.
+            layerHold = nil
+        } else if hold.finger != finger, !hold.hasLifted, key?.leadsToLetters == true {
+            // The letters are back already. Lifting 123 or #+= changes nothing any more.
             layerHold = nil
         } else if hold.finger == finger || hold.hasLifted {
             layerHold = nil

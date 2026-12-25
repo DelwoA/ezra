@@ -498,6 +498,18 @@ private let apostrophe = Key.character("'")
         #expect(text(hands.steps) == "ABCe")
     }
 
+    /// Catches a letter too many, because the thumb on shift rolls onto it while the other one still has to type.
+    @Test func aThumbThatRollsOffShiftTypesNothingWhileAnotherFingerTypes() throws {
+        var hands = Hands()
+        try hands.land("left", on: .shift)
+        try hands.land("right", on: b)
+        try hands.slide("left", to: a)
+        hands.lift("right")
+        hands.lift("left")
+        #expect(text(hands.steps) == "B")
+        #expect(hands.shiftLifts == [true], "only its finger lifts, and shift has typed")
+    }
+
     /// Catches capitals without end: shift under a finger that slid to a letter, when the next finger types that letter,
     /// when its Row types the accent, or when iOS takes the finger away.
     @Test func shiftEndsWithItsFinger() throws {
@@ -655,6 +667,31 @@ private let apostrophe = Key.character("'")
             if ending == "row" { hands.lift("right 2") } else { hands.cancel("right 2") }
             #expect(hands.layer == .letters, "\(ending)")
         }
+    }
+
+    /// Catches a "5" that becomes a "t": the thumb on 123 rolls onto a symbol and lifts, and the letters come back under
+    /// the finger that still has to type.
+    @Test func aThumbThatRollsOff123LeavesTheKeysToTheOtherFinger() throws {
+        var hands = Hands()
+        try hands.land("left", on: numbers)
+        try hands.land("right", on: five)
+        try hands.slide("left", to: .character("."))
+        hands.lift("left")
+        #expect(hands.layer == .numbers)
+        try hands.slide("right", by: 2)
+        hands.lift("right")
+        #expect(hands.typed == [numbers, five])
+    }
+
+    /// Catches numbers that come back when #+= lifts, although a space has led to the letters meanwhile.
+    @Test func afterASpaceTheLettersStayWhenTheHeldKeyLifts() throws {
+        var hands = Hands(layer: .numbers)
+        try hands.land("left", on: symbols)
+        try hands.land("right", on: .space)
+        hands.lift("right")
+        #expect(hands.layer == .letters)
+        hands.lift("left")
+        #expect(hands.layer == .letters)
     }
 
     /// Catches ". 5" for ". t": the next letter lands before the last finger lifts, while the numbers are still on the

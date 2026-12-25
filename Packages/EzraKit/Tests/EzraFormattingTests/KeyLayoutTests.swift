@@ -296,6 +296,16 @@ import Testing
         #expect(shift.mode == .nextLetter)
     }
 
+    /// Catches a swipe on delete that counts what it took twice, because iOS reports it before the keyboard says so.
+    @Test mutating func aSwipeBackToTheStartOfASentenceBringsTheCapital() {
+        _ = report("Done. world")
+        shift.textChanged(from: "Done. world", deleting: 1, capitals: .sentences, at: now)
+        for early in ["Done. worl", "Done. w", "Done. "] { _ = report(early, wait: 0.02) }
+        shift.textChanged(from: "Done. worl", deleting: 4, capitals: .sentences, at: now)
+        _ = report("Done. ", wait: 0.02)
+        #expect(shift.mode == .nextLetter)
+    }
+
     /// Catches a capital that is lost because iOS still reports the text from before the space, or nothing at all, and one
     /// that is lost because the next key reads that too.
     @Test mutating func aLateReportChangesNothing() {

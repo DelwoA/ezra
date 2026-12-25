@@ -670,7 +670,10 @@ final class KeyboardViewController: UIInputViewController {
         let count = DeleteRepeat.restOfWord(
             before: beforeDelete.before, hadSelection: beforeDelete.hasSelection)
         deleteBackward(count)
-        textChanged(from: nil, deleting: count)
+        // iOS may have reported it by now, so what is there now does not count.
+        textChanged(
+            from: beforeDelete.hasSelection ? beforeDelete.before : String(beforeDelete.before.dropLast()),
+            deleting: count)
     }
 
     private func deleteBackward(_ count: Int) {

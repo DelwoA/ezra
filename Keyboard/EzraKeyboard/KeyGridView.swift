@@ -519,7 +519,8 @@ final class KeyGridView: UIView {
     private func closeRow() -> Bool {
         // It may also stand open without a finger.
         defer { holdRow.close() }
-        guard let touch = fingers.rowFinger else { return false }
+        // Not open yet: the letters come back behind the Row of 123 right before it opens, under the same finger.
+        guard holdRow.isOpen, let touch = fingers.rowFinger else { return false }
         let key = takeFromRow()
         fingers.leaveRow(for: key, at: touch.location(in: self))
         return key != nil

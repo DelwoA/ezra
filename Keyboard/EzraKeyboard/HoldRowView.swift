@@ -62,6 +62,8 @@ final class HoldRowView: UIView {
 
     // MARK: What the held view calls
 
+    var isOpen: Bool { menu != nil }
+
     /// For a key or an emoji.
     ///
     /// - Parameters:
