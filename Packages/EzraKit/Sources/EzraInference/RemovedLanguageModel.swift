@@ -8,13 +8,11 @@ public struct RemovedLanguageModel: Sendable {
     /// No speech model has this id. The two kinds shared the storage.
     static let id = "qwen3.5-0.8b-q4_k_m"
 
-    private let storage: ModelStorage
     private let downloader: ModelDownloader
     private let folders: [URL]
 
     /// - Parameter support: the folder that also held the file of its load guard.
     public init(storage: ModelStorage, support: URL, downloader: ModelDownloader) {
-        self.storage = storage
         self.downloader = downloader
         folders = [
             storage.stagingFolder(Self.id), storage.installedFolder(Self.id),
