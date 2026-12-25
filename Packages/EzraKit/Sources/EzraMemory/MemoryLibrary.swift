@@ -230,12 +230,14 @@ public final class MemoryLibrary {
             guard isPinned, !same.isPinned else { throw .isThereAlready(same.text) }
             return try save(same, as: same.text, isPinned: true)
         }
-        try change(.saved) { yours throws(YourWords.Problem) in try yours.add(text, isPinned: isPinned) }
+        try change(.saved) { memory throws(YourWords.Problem) in
+            try memory.yours.add(text, isPinned: isPinned)
+        }
     }
 
     /// "It is right."
     public func confirm(_ item: MemoryItem) throws(Problem) {
-        try change(.saved) { yours throws(YourWords.Problem) in try yours.confirm(item) }
+        try change(.saved) { memory throws(YourWords.Problem) in try memory.yours.confirm(item) }
     }
 
     /// - Parameter inDictations: also corrects it in the text of each dictation from now on, through the glossary.
@@ -243,8 +245,8 @@ public final class MemoryLibrary {
         _ item: MemoryItem, as text: String, isPinned: Bool, inDictations: Bool = false
     ) throws(Problem) {
         let glossary = inDictations ? connection?.glossary() : nil
-        try change(.saved, glossary: glossary) { yours throws(YourWords.Problem) in
-            try yours.save(item, as: text, isPinned: isPinned)
+        try change(.saved, glossary: glossary) { memory throws(YourWords.Problem) in
+            try memory.save(item, as: text, isPinned: isPinned)
         }
         guard inDictations else { return }
         // The keyboard knows the word by now, so a glossary that fails takes nothing back.
@@ -258,7 +260,7 @@ public final class MemoryLibrary {
     }
 
     public func forget(_ item: MemoryItem) throws(Problem) {
-        try change(.forgotten) { yours throws(YourWords.Problem) in yours.forget(item) }
+        try change(.forgotten) { memory throws(YourWords.Problem) in memory.yours.forget(item) }
         lastChange?.forgotten = item
         // A row that was swiped away has to be gone at once.
         items.removeAll { $0.id == item.id }
@@ -267,7 +269,7 @@ public final class MemoryLibrary {
     /// Takes back the last change, also in the glossary.
     public func undo() throws(Problem) {
         guard let last = lastChange else { return }
-        try write(isUndo: true) { yours throws(YourWords.Problem) in yours = last.yours }
+        try write(isUndo: true) { memory throws(YourWords.Problem) in memory.yours = last.yours }
         if let glossary = last.glossary { try? connection?.saveGlossary(glossary) }
         lastChange = nil
         guard let item = last.forgotten else { return }
@@ -278,7 +280,7 @@ public final class MemoryLibrary {
     /// counts back. Without this, the word would not be on the page either.
     private func keep(_ item: MemoryItem) {
         guard item.isShown, !items.contains(where: { $0.id == item.id && $0.isShown }) else { return }
-        _ = try? write { yours throws(YourWords.Problem) in try yours.confirm(item) }
+        _ = try? write { memory throws(YourWords.Problem) in try memory.yours.confirm(item) }
     }
 
     /// The change stays. Call it when the user can no longer see the button.
@@ -309,7 +311,7 @@ public final class MemoryLibrary {
 
     private func change(
         _ kind: Change.Kind, glossary: [Glossary.Entry]? = nil,
-        _ edit: (inout YourWords) throws(YourWords.Problem) -> Void
+        _ edit: (inout Memory) throws(YourWords.Problem) -> Void
     ) throws(Problem) {
         let before = try write(edit)
         lastChange = Change(kind: kind, yours: before, glossary: glossary)
@@ -320,14 +322,14 @@ public final class MemoryLibrary {
     /// - Returns: what the user had before.
     @discardableResult
     private func write(
-        isUndo: Bool = false, _ edit: (inout YourWords) throws(YourWords.Problem) -> Void
+        isUndo: Bool = false, _ edit: (inout Memory) throws(YourWords.Problem) -> Void
     ) throws(Problem) -> YourWords {
         // Words of a generation that was erased must not get into the next one.
         guard state == .open, var loaded, let host, let connection, options?.generation == loaded.generation
         else { throw .notSaved }
         let before = loaded.memory.yours
         do throws(YourWords.Problem) {
-            try edit(&loaded.memory.yours)
+            try edit(&loaded.memory)
         } catch {
             throw switch error {
             case .empty: .empty
