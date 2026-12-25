@@ -39,7 +39,8 @@ public struct OtherLanguage: Equatable, Sendable {
                 endMessage()
             } else if isBlank, !isContinued(in: context) {
                 endMessage()
-                alreadyThere = 0
+                // A few letters are the next message. Whole words are a text that was there before.
+                alreadyThere = context.words.isEmpty ? 0 : nil
             }
             isBlank = false
             words = context.words

@@ -241,6 +241,18 @@ struct BlankMomentTests {
         #expect(writer.language.isQuiet, "three strangers in two messages")
     }
 
+    /// Catches the strangers of an old text that count as typed here, because the cursor went into it over a moment
+    /// without text.
+    @Test func behindItCanBeAnOldText() async throws {
+        var writer = Writer()
+        try await writer.shows("")
+        try await writer.shows("hello ")
+        try await writer.shows("", hasText: true)
+        try await writer.shows("oya kohomada karanne hodin ")
+        writer.language.endMessage()
+        #expect(try await writer.isQuiet(after: "") == false)
+    }
+
     /// Catches a lookup that never comes to rest: a word that waits for the checker is still asked about.
     @Test func whatIsNotJudgedYetIsStillAskedFor() async throws {
         var writer = Writer()

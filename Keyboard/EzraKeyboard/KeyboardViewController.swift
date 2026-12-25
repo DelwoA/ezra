@@ -697,7 +697,7 @@ final class KeyboardViewController: UIInputViewController {
             return nil
         }
         // The app has sent the message. Shift knows which reports of iOS are only late.
-        if shift.showsNothing { automaticChange.forget() }
+        if shift.showsNothing, before?.isEmpty ?? true { automaticChange.forget() }
         let found = automaticChange.change(
             endedBy: text, before: before, capitals: proxy.capitals, text: words.automaticText)
         automaticChange.typed(text, before: before)
