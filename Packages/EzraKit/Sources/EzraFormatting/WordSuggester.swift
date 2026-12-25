@@ -130,6 +130,10 @@ public struct WordSuggester: Sendable {
         let isLearned = own == nil && memory?.isLearned(key, with: vocabulary) == true
         var candidates = learnedCandidates(for: key, own: own, in: context)
         candidates = mixed(ownCandidates(for: key, own: own, in: context), with: candidates)
+        if let corrected = correctedByUser(key, isListed: own != nil || personal.text(for: key) != nil) {
+            candidates.removeAll { $0.text == corrected.text }
+            candidates.append(corrected)
+        }
         let isKnown: Bool?
         if let text = own?.text ?? personal.text(for: key) {
             // "monday" is not how it is written, and "MONDAY" is.
@@ -148,9 +152,13 @@ public struct WordSuggester: Sendable {
         }
 
         var seen: Set<String> = [context.typed.withStraightApostrophes]
-        candidates = candidates.sorted { $0.score > $1.score }.filter {
+        // What the next space will write has to be seen, whatever else is likely.
+        candidates = candidates.sorted {
+            ($0.isAutomatic ? 1 : 0, $0.score) > ($1.isAutomatic ? 1 : 0, $1.score)
+        }
+        .filter {
             seen.insert(context.written($0.text).withStraightApostrophes).inserted
-                && memory?.hides($0.text) != true
+                && ($0.isAutomatic || memory?.hides($0.text) != true)
         }
         // After a finished word, a rare longer one is less likely than whatever comes next.
         let level = own?.level ?? 0
@@ -353,6 +361,16 @@ public struct WordSuggester: Sendable {
             candidates.append(Candidate(text: text, score: Self.name + Self.sameLetters))
         }
         return candidates
+    }
+
+    /// The spelling that the user wants in place of this one. If a list knows the word, it can still be what he means.
+    private func correctedByUser(_ key: String, isListed: Bool) -> Candidate? {
+        guard let memory else { return nil }
+        let wanted = memory.yours.corrected(key)
+        guard wanted != key else { return nil }
+        return Candidate(
+            text: memory.written(wanted, with: vocabulary), kind: isListed ? .word : .correction,
+            score: Self.replacement, isAside: isListed)
     }
 
     /// The words that have followed the last one before.

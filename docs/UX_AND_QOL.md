@@ -399,12 +399,14 @@ The keyboard counts which words the user writes, which follow each other, and wh
 - **A word counts** when the next one is finished too, or when the message ends: it was sent, or the user goes to another field or closes the keyboard. It has to stand in the text then. So a word that was deleted, corrected, or changed by the app does not count, and each counts once.
 - **Only what the keys and the bar have typed** counts here. Not a pasted text or a text replacement, and not a word of which a part was there before. A dictation counts too, by its own rule, once its text was inserted.
 - **Never in a field** that is for a password, a code or a card, or that asks for no help with words. And never a word that is alone in its field, because it can be a password that the app shows.
-- **It helps from the second use,** with at least 30 other words between the two. Then the word completes, follows the words it usually follows, and is no longer in quotation marks. Until then there is only a mark in place of the word. A phrase takes a few uses more, because it grows word by word.
+- **It helps from the second use,** with at least 30 other words between the two. Then the word completes, follows the words it usually follows, and is no longer in quotation marks. Until then there is only a mark in place of the word. Two words that follow each other leave no mark, so they have to come again within 500 words. A phrase takes a few uses more, because it grows word by word.
 - **A slip that came twice** can go again: one that is a letter away from a much more common word. Not if the user has taken it from the bar, also as it was typed in quotation marks.
+- **A corrected spelling** is a mistake from then on, also in the bar: the right one stands in the middle. If the word list or the contacts know the old one, it is still a word, and the right one stands at the side.
+- **A forgotten word** is out of use at once, and out of the files soon after, also while learning is off. If the user takes that back, the word can be learned again. What it had counted on the keys may be gone by then.
 - **An emoji** that the user has taken twice for a word comes first for that word.
-- **Nothing learned is ever written by itself.** It only stands in the bar.
+- **Nothing learned is ever written by itself.** It only stands in the bar. A text replacement keeps the middle, because the next space writes it.
 - **One record.** `TypedText` holds the end of what the keys have typed. "I" for "i" and the text replacements look at the same record, so the two cannot disagree. It holds the last two or three words, at most eight, and nothing after the message.
-- **Typing waits for nothing.** `TypedMemory` counts away from the main thread, and `MemoryKeeper` saves after 50 words and when the keyboard goes. What was learned helps at once, before it is saved.
+- **Typing waits for nothing.** `TypedMemory` counts away from the main thread, and `MemoryKeeper` saves after 50 words and when the keyboard goes. What was learned helps at once, before it is saved. If another keyboard has saved in between, the save starts over with its file.
 - **Without Full Access** the keyboard uses what was learned before and learns nothing. The same if it cannot read what the app has said, or the files.
 - **Left out:** if iOS shows an empty text for a moment although the field has some, the words that were not counted yet are dropped. The same after a dictation, a pasted text, or a cursor that was moved with the space bar.
 

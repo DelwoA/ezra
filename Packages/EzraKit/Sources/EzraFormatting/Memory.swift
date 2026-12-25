@@ -153,7 +153,8 @@ public struct Memory: Sendable {
 
     /// Whether the word is the user's own: he has used it more than once, or has added it.
     func isLearned(_ key: String, with vocabulary: Vocabulary) -> Bool {
-        guard !yours.hides(key) else { return false }
+        // A spelling that he has corrected is a mistake, however often he has used it.
+        guard !yours.hides(key), yours.corrected(key) == key else { return false }
         return yours.contains(key)
             || (typed.words[key] != nil || spoken.words[key] != nil) && isOffered(key, with: vocabulary)
     }

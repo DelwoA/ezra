@@ -124,6 +124,21 @@ struct MemoryWriter {
         }
     }
 
+    /// Catches two words of a passphrase that can be read because a page asked for them twice, although each of them could
+    /// be read before.
+    @Test mutating func twoWordsTypedTwiceToConfirmStayApart() throws {
+        try writer.type("velvet. thunder.", times: 2)
+        try writer.type("velvet thunder")
+        try writer.type("velvet thunder")
+        #expect(writer.lines(with: "velvet thunder", in: writer.typed).isEmpty)
+        try writer.wait(25)
+        try writer.type("velvet thunder")
+        #expect(writer.lines(with: "velvet thunder", in: writer.typed).isEmpty, "29 words later")
+        try writer.wait(1)
+        try writer.type("velvet thunder")
+        #expect(writer.lines(with: "velvet thunder", in: writer.typed).count == 1)
+    }
+
     /// Codes can be tried with a dictionary, and two words that were used once say much more than one. Catches a file that
     /// has a trace of them.
     @Test mutating func twoWordsThatCameOnceTogetherLeaveNoTrace() throws {

@@ -103,6 +103,29 @@ private func places(_ text: String, with memory: Memory?, isQuiet: Bool = false)
         #expect(places.contains("Zanthe") && !places.contains("zantha"))
     }
 
+    /// Catches the old spelling that counts as right because it was used so often, and one that iOS or the word list would
+    /// correct to something else.
+    @Test mutating func theOldSpellingIsAMistake() async throws {
+        try writer.type("so tomorow zantha came", times: 4)
+        #expect(
+            try await suggestions("so zantha", with: writer.memory).words[0].kind == .typed(isKnown: true))
+        try writer.yours.save(try #require(try writer.item("zantha")), as: "Zanthe", isPinned: false)
+        let words = try await suggestions("so zantha", with: writer.memory).words
+        #expect(words[0].text == "Zanthe" && words[0].kind == .correction)
+        #expect(words.contains { $0.kind == .typed(isKnown: false) })
+        try writer.yours.save(try #require(try writer.item("tomorow")), as: "Tomoro", isPinned: false)
+        #expect(try await places("so tomorow", with: writer.memory)[1] == "Tomoro")
+    }
+
+    /// Speech recognition writes "garden" for a name. Catches an English word that is called a mistake because of it.
+    @Test mutating func anEnglishWordIsNoMistake() async throws {
+        try writer.say("call garden now", times: 4)
+        try writer.yours.save(try #require(try writer.item("garden")), as: "Gaarden", isPinned: false)
+        let words = try await suggestions("the garden", with: writer.memory).words
+        #expect(words.contains { $0.kind == .typed(isKnown: true) })
+        #expect(words.contains { $0.text == "Gaarden" && $0.kind == .word } && words[0].text != "Gaarden")
+    }
+
     /// Catches a quiet bar that stays empty although the user's own words are known, and English that comes back in.
     @Test mutating func inAnotherLanguageItIsTheOnlyHelp() async throws {
         #expect(try await places("oya ", with: writer.memory, isQuiet: true) == ["", "", ""])
@@ -122,6 +145,21 @@ private func places(_ text: String, with memory: Memory?, isQuiet: Bool = false)
         let personal = PersonalWords([("omw", "On my way!")])
         let words = try await suggestions("omw", with: writer.memory, isQuiet: true, personal: personal).words
         #expect(words[0].text == "On my way!")
+    }
+
+    /// Catches the same if the user always wants another word first, or wants to see none of the words in it.
+    @Test mutating func nothingHidesWhatTheNextSpaceWrites() async throws {
+        let personal = PersonalWords([("omw", "On my way")])
+        try writer.yours.add("omwega", isPinned: true)
+        #expect(try await suggestions("so om", with: writer.memory).words[0].text == "omwega")
+        #expect(
+            try await suggestions("so omw", with: writer.memory, personal: personal).words[0].text
+                == "On my way")
+        try writer.yours.add("way")
+        writer.yours.forget(try #require(try writer.item("way")))
+        #expect(
+            try await suggestions("so omw", with: writer.memory, personal: personal).words[0].text
+                == "On my way")
     }
 }
 
@@ -171,6 +209,17 @@ private func places(_ text: String, with memory: Memory?, isQuiet: Bool = false)
         #expect(try await phrase(after: "velvet thunder ") == nil)
         try writer.type("velvet thunder over", times: 12)
         #expect(try await phrase(after: "velvet thunder ")?.text == "over")
+    }
+
+    /// The file still has it until the next save. Catches a forgotten phrase, or a phrase with a forgotten word, that is
+    /// offered until then.
+    @Test(arguments: ["thunder over mountains", "mountains"])
+    mutating func aForgottenPhraseIsNotOffered(text: String) async throws {
+        try writer.type("velvet thunder over mountains", times: 8)
+        #expect(try await phrase(after: "velvet thunder ")?.text == "over mountains")
+        writer.yours.forget(try #require(try writer.item(text)))
+        #expect(try await phrase(after: "velvet thunder ")?.text != "over mountains")
+        #expect(writer.lines(with: "velvet thunder over mountains", in: writer.typed).count == 1)
     }
 
     /// Catches a phrase of the user that is counted like any other, and one that he has forgotten.
