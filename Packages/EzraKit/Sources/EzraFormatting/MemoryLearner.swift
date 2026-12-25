@@ -11,8 +11,9 @@ struct MemoryLearner: Sendable {
     /// How often two words have to come before it is noted how they go on. With 2, somebody who has the file and tries
     /// every word could put half as many sentences more together.
     static let leastBeginning = 3
-    /// Of the pairs that came once. Each takes some 50 bytes.
-    private static let mostPairs = 8_000
+    /// After so many words, a pair that came once counts as never seen. Otherwise the pairs that can be read would grow for
+    /// as long as this process lives, and with them the sentences that somebody could put together.
+    static let pairLifetime = 500
 
     /// Only for the codes in here.
     private let salt = MemoryKey.newSalt()
@@ -20,7 +21,7 @@ struct MemoryLearner: Sendable {
     private var position = 0
     /// Where single words came first and phrases were counted last, as far as that is less than 30 words ago.
     private var lately: [UInt64: Int] = [:]
-    /// Where each pair came first.
+    /// Where each pair came first, as far as that still counts.
     private var pairs: [UInt64: Int] = [:]
     /// The last words of this sentence that belong together, at most four.
     private var before: [String] = []
@@ -106,11 +107,11 @@ struct MemoryLearner: Sendable {
     private mutating func use(ofPair key: String, in counts: MemoryCounts) -> MemoryCounts.Change? {
         if counts.pairs[key] != nil { return .pair(key) }
         let code = MemoryKey.code(key, salt: salt)
-        guard let first = pairs[code] else {
-            if pairs.count >= Self.mostPairs {
-                let position = position
-                // No word begins more than one pair, so at least half of them go.
-                pairs = pairs.filter { position - $0.value < Self.mostPairs / 2 }
+        let position = position
+        guard let first = pairs[code], position - first <= Self.pairLifetime else {
+            // No word begins more than one pair, so at least half of them go.
+            if pairs.count >= 2 * Self.pairLifetime {
+                pairs = pairs.filter { position - $0.value <= Self.pairLifetime }
             }
             pairs[code] = position
             return nil
