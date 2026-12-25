@@ -57,7 +57,7 @@ final class KeyGridView: UIView {
         }
     }
     /// A real control on top of its key, because iOS wants its touches. Hidden when iOS shows its own globe.
-    private let globeControl: UIControl?
+    private let globeControl: UIButton?
     /// Where a held key shows what else it types.
     private let holdRow: HoldRowView
     private var slots: [KeyLayout.Slot] = []
@@ -75,7 +75,7 @@ final class KeyGridView: UIView {
     private var popup: KeyPopup?
     private var laidOutSize = CGSize.zero
 
-    init(layout: KeyLayout, globeControl: UIControl?, holdRow: HoldRowView) {
+    init(layout: KeyLayout, globeControl: UIButton?, holdRow: HoldRowView) {
         self.layout = layout
         self.globeControl = globeControl
         self.holdRow = holdRow
@@ -124,13 +124,23 @@ final class KeyGridView: UIView {
         let hasFinger = closeRow()
         laidOutSize = bounds.size
         slots = slots(of: layout)
-        let globeSlot = slots.first { $0.key == .globe }
-        // A button draws its symbol even in an empty frame, so without a globe key it has to be hidden.
-        globeControl?.isHidden = globeSlot == nil
-        globeControl?.frame = globeSlot?.touchFrame ?? .zero
+        placeGlobe()
         accessibilityElements = makeAccessibilityElements()
         setNeedsDisplay()
         if hasFinger { pressesChanged() }
+    }
+
+    private func placeGlobe() {
+        let slot = slots.first { $0.key == .globe }
+        // A button draws its symbol even in an empty frame, so without a globe key it has to be hidden.
+        globeControl?.isHidden = slot == nil
+        globeControl?.frame = slot?.touchFrame ?? .zero
+        guard let slot else { return }
+        // The symbol belongs in the middle of the key, and the button is as large as what a finger can hit.
+        let right = 2 * (slot.frame.midX - slot.touchFrame.midX)
+        let down = 2 * (slot.frame.midY - slot.touchFrame.midY)
+        globeControl?.configuration?.contentInsets = .init(
+            top: max(0, down), leading: max(0, right), bottom: max(0, -down), trailing: max(0, -right))
     }
 
     // MARK: Drawing
