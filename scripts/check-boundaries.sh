@@ -164,5 +164,13 @@ found=$(swift_files App Keyboard Packages/EzraKit/Sources | grep -vxF "$recordin
     grep -vF 'SoundFolder(support.appending(path: "Recordings"))' || true)
 [ -z "$found" ] || report "recordings belong in the app's own folder" "$found"
 
+# 14. iOS replaces what it knows about the field on a thread of its own, and asking for it meanwhile ends the keyboard.
+# `field` and `needsGlobe` in the keyboard wait for the end of that, so everything else has to use them.
+for name in textDocumentProxy needsInputModeSwitchKey; do
+    found=$(swift_files Keyboard | matches "(^|[^A-Za-z_])$name([^A-Za-z_]|$)" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)
+    [ "$(grep -c "return $name$" <<<"$found")" = 1 ] && [ "$(wc -l <<<"$found")" -eq 1 ] ||
+        report "only one place in the keyboard may ask iOS for $name" "$found"
+done
+
 [ "$failed" = 0 ] || exit 1
 echo "Boundaries: ok"

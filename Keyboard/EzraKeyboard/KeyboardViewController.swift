@@ -90,6 +90,7 @@ final class KeyboardViewController: UIInputViewController {
     private var tickCount = 0
     private var lastLevelAt = Date.distantPast
     private var isOnScreen = false
+    private var fieldArrival = FieldArrival()
     /// False until the keyboard has caught up with what happened while it was away.
     private var animatesChanges = false
 
@@ -552,24 +553,41 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Text
 
+    /// The field of the app. Nothing else may ask iOS for it, because iOS can be replacing it just then.
+    private var field: any UITextDocumentProxy {
+        waitForField()
+        return textDocumentProxy
+    }
+
+    /// Whether the keyboard needs a globe of its own. iOS answers from what it knows about the field.
+    private var needsGlobe: Bool {
+        waitForField()
+        return needsInputModeSwitchKey
+    }
+
+    private func waitForField() {
+        let rest = fieldArrival.rest(at: ProcessInfo.processInfo.systemUptime)
+        if rest > 0 { Thread.sleep(forTimeInterval: rest) }
+    }
+
     /// The SDK says that `documentIdentifier` is never nil. It is, for a moment, while the text changes or the
     /// field goes away, and reading it as a Swift property then ends the keyboard. This asks the same public
     /// property in a way that allows nil.
     private var fieldID: UUID? {
         let selector = #selector(getter: UITextDocumentProxy.documentIdentifier)
-        guard textDocumentProxy.responds(to: selector) else { return nil }
-        return textDocumentProxy.perform(selector)?.takeUnretainedValue() as? UUID
+        guard field.responds(to: selector) else { return nil }
+        return field.perform(selector)?.takeUnretainedValue() as? UUID
     }
 
     private var cursor: CursorContext {
-        let proxy = textDocumentProxy
+        let proxy = field
         return CursorContext(
             before: proxy.documentContextBeforeInput, after: proxy.documentContextAfterInput,
             hasSelection: !(proxy.selectedText ?? "").isEmpty, field: fieldID)
     }
 
     /// Where Return sends or searches, a line break could do the same. Only the user may press Return.
-    private var returnActs: Bool { (textDocumentProxy.returnKeyType ?? .default) != .default }
+    private var returnActs: Bool { (field.returnKeyType ?? .default) != .default }
 
     /// The text of the latest dictation, by itself or on a tap.
     ///
@@ -593,7 +611,7 @@ final class KeyboardViewController: UIInputViewController {
         for keys in [grid, emojiPanel?.keys, clipboardView?.keys] { keys?.giveUpDelete() }
         let context = cursor
         var text = returnActs ? InsertionSpacing.onOneLine(text) : text
-        if textDocumentProxy.capitals != .none {
+        if field.capitals != .none {
             text = InsertionSpacing.capitalizingSentenceStart(text, before: context.before)
         }
         let fitted = InsertionSpacing.fit(text, before: context.before, after: context.after)
@@ -609,7 +627,7 @@ final class KeyboardViewController: UIInputViewController {
         // First, because iOS may report the change before `insertText` returns.
         record(&lastInsertion)
         automaticChange.forget()
-        textDocumentProxy.insertText(text)
+        field.insertText(text)
         textChanged(from: before, inserting: text)
         // Of several quick insertions, only the last one can be undone.
         undoCheck?.cancel()
@@ -641,7 +659,7 @@ final class KeyboardViewController: UIInputViewController {
     /// - Parameter before: the text before the cursor until now. Nil if nobody has read it.
     private func textChanged(from before: String?, deleting deleted: Int = 0, inserting text: String = "") {
         shift.textChanged(
-            from: before, deleting: deleted, inserting: text, capitals: textDocumentProxy.capitals,
+            from: before, deleting: deleted, inserting: text, capitals: field.capitals,
             at: ProcessInfo.processInfo.systemUptime)
         showShift()
         guard !text.isEmpty else { return checkReturnKeySoon() }
@@ -651,7 +669,7 @@ final class KeyboardViewController: UIInputViewController {
     /// On an iPhone, iOS reports that the last character is gone while `hasText` still says yes, and then says nothing
     /// more. Return would stay active in an empty field.
     private func checkReturnKeySoon() {
-        guard textDocumentProxy.enablesReturnKeyAutomatically == true else { return }
+        guard field.enablesReturnKeyAutomatically == true else { return }
         returnCheck?.cancel()
         returnCheck = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
@@ -662,7 +680,7 @@ final class KeyboardViewController: UIInputViewController {
 
     /// Some apps want no Return while the field is empty.
     private var isReturnEnabled: Bool {
-        textDocumentProxy.enablesReturnKeyAutomatically != true || textDocumentProxy.hasText
+        field.enablesReturnKeyAutomatically != true || field.hasText
     }
 
     /// Writes into the app, or into the search while there is one.
@@ -674,7 +692,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func pressInApp(_ key: Key, isExact: Bool = false) {
         // Read once, because the field is in another process.
-        let before = textDocumentProxy.documentContextBeforeInput
+        let before = field.documentContextBeforeInput
         // The key may still be grey although a text has just come, and the other way round.
         if key == .enter, before?.isEmpty ?? true, !isReturnEnabled { return }
         let space = automaticSpace.meets(key, before: before)
@@ -713,8 +731,8 @@ final class KeyboardViewController: UIInputViewController {
         let deletions = deleted + hyphens + (change?.deletions ?? 0)
         deleteBackward(deletions)
         // Two steps, because an app that sends on Return waits for a line break of its own.
-        if let change { textDocumentProxy.insertText(change.text) }
-        textDocumentProxy.insertText(text)
+        if let change { field.insertText(change.text) }
+        field.insertText(text)
         // Where Return sends or searches, only iOS knows what is there afterwards.
         if text == "\n", returnActs { return textChanged(from: before) }
         textChanged(from: before, deleting: deletions, inserting: (change?.text ?? "") + text)
@@ -731,11 +749,11 @@ final class KeyboardViewController: UIInputViewController {
 
     private var punctuation: SmartPunctuation {
         hasSmartPunctuation
-            ? textDocumentProxy.smartPunctuation : SmartPunctuation(hasQuotes: false, hasDashes: false)
+            ? field.smartPunctuation : SmartPunctuation(hasQuotes: false, hasDashes: false)
     }
 
     private func change(endedBy text: String, before: String?) -> AutomaticChange.Change? {
-        let proxy = textDocumentProxy
+        let proxy = field
         // Nothing of a password stays in memory.
         guard proxy.wantsWords, !proxy.isPrivate else {
             automaticChange.forget()
@@ -758,11 +776,11 @@ final class KeyboardViewController: UIInputViewController {
         beforeDelete = cursor
         guard let old = automaticChange.takeBack(at: cursor) else {
             if cursor.hasSelection { automaticChange.forget() } else { automaticChange.deleted() }
-            textDocumentProxy.deleteBackward()
+            field.deleteBackward()
             return textChanged(from: before, deleting: cursor.hasSelection ? 0 : 1)
         }
         deleteBackward(old.deletions)
-        textDocumentProxy.insertText(old.typed)
+        field.insertText(old.typed)
         // A swipe that starts here removes the word that has come back, as if only the space had gone.
         beforeDelete?.before = cursor.before.dropLast(old.deletions) + old.typed + " "
         textChanged(from: before, deleting: old.deletions, inserting: old.typed)
@@ -787,12 +805,12 @@ final class KeyboardViewController: UIInputViewController {
 
     private func repeatDelete(tick: Int) {
         guard search == nil else { return repeatDeleteInSearch(tick: tick) }
-        let before = textDocumentProxy.documentContextBeforeInput
+        let before = field.documentContextBeforeInput
         let count = DeleteRepeat.count(tick: tick, before: before)
         guard count > 0 else { return }
         automaticChange.forget()
         // Once the field is empty, the finger feels that nothing happens any more.
-        if textDocumentProxy.hasText { haptics.press(.init(repeatOfDelete: tick)) }
+        if field.hasText { haptics.press(.init(repeatOfDelete: tick)) }
         deleteBackward(count)
         textChanged(from: before, deleting: count)
     }
@@ -813,7 +831,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func deleteBackward(_ count: Int) {
-        for _ in 0..<count { textDocumentProxy.deleteBackward() }
+        for _ in 0..<count { field.deleteBackward() }
     }
 
     /// A suggested word. The finger felt its place when it landed.
@@ -828,7 +846,7 @@ final class KeyboardViewController: UIInputViewController {
     private func type(_ emoji: SuggestedEmoji) {
         var cursor = cursor
         let time = ProcessInfo.processInfo.systemUptime
-        cursor.before = shift.known(textDocumentProxy.documentContextBeforeInput, at: time) ?? ""
+        cursor.before = shift.known(field.documentContextBeforeInput, at: time) ?? ""
         guard let edit = emoji.edit(at: cursor) else { return updateWords() }
         emojiMemory.use(emoji.text, of: emoji.emoji)
         carryOut(edit, at: cursor)
@@ -840,8 +858,8 @@ final class KeyboardViewController: UIInputViewController {
         dismissNotice()
         doubleSpace.reset()
         deleteBackward(edit.deletions)
-        textDocumentProxy.insertText(edit.insertion)
-        if edit.steps > 0 { textDocumentProxy.adjustTextPosition(byCharacterOffset: edit.steps) }
+        field.insertText(edit.insertion)
+        if edit.steps > 0 { field.adjustTextPosition(byCharacterOffset: edit.steps) }
         automaticSpace = AutomaticSpace(after: edit, before: cursor.before)
         textChanged(
             from: cursor.before, deleting: edit.deletions,
@@ -857,17 +875,17 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private var wordContext: WordContext? {
-        guard isOnScreen, textDocumentProxy.wantsWords, !textDocumentProxy.isPrivate else { return nil }
+        guard isOnScreen, field.wantsWords, !field.isPrivate else { return nil }
         return WordContext(
             cursor, isFinished: !lastInsertion.isEmpty,
-            capitals: shift.isTakenBack ? .none : textDocumentProxy.capitals, shift: shift.mode,
-            hasText: textDocumentProxy.hasText)
+            capitals: shift.isTakenBack ? .none : field.capitals, shift: shift.mode,
+            hasText: field.hasText)
     }
 
     /// The words above the keys follow the text a moment later.
     private func updateWords() {
         guard isOnScreen else { return }
-        topBar.hasWords = textDocumentProxy.wantsWords
+        topBar.hasWords = field.wantsWords
         words.textChanged()
     }
 
@@ -879,10 +897,17 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func moveCursor(by offset: Int) {
-        textDocumentProxy.adjustTextPosition(byCharacterOffset: offset)
+        field.adjustTextPosition(byCharacterOffset: offset)
+    }
+
+    /// iOS replaces the field after this, on another thread, and then calls `textDidChange`.
+    override func textWillChange(_ textInput: (any UITextInput)?) {
+        super.textWillChange(textInput)
+        fieldArrival.begin(at: ProcessInfo.processInfo.systemUptime)
     }
 
     override func textDidChange(_ textInput: (any UITextInput)?) {
+        fieldArrival.end()
         super.textDidChange(textInput)
         contextChanged()
     }
@@ -907,7 +932,7 @@ final class KeyboardViewController: UIInputViewController {
         // iOS says nothing about the field for a moment while text changes, and the keys must not change then.
         if cursor.field != nil { followKind() }
         let isNewField = shift.follow(
-            cursor, hasText: { textDocumentProxy.hasText }, capitals: textDocumentProxy.capitals,
+            cursor, hasText: { field.hasText }, capitals: field.capitals,
             at: ProcessInfo.processInfo.systemUptime)
         if isNewField {
             words.fieldChanged()
@@ -920,7 +945,7 @@ final class KeyboardViewController: UIInputViewController {
 
     /// Other fields have other keys. A finger that is still down then types nothing, because its key may be gone.
     private func followKind() {
-        let kind = textDocumentProxy.fieldKind
+        let kind = field.fieldKind
         guard kind != fieldKind else { return }
         fieldKind = kind
         if !kind.hasEmoji { closeEmoji() }
@@ -1013,7 +1038,7 @@ final class KeyboardViewController: UIInputViewController {
     private func openStoppedSheet(_ page: StoppedSheet.Page) {
         guard stoppedView == nil else { return }
         let stoppedView = StoppedSheetView(
-            globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText) : nil,
+            globe: needsGlobe ? makeGlobe(color: Theme.secondaryText) : nil,
             appName: identity?.displayName ?? "")
         stoppedView.onLanding = { [weak self] in
             self?.stopAlarm()
@@ -1042,7 +1067,7 @@ final class KeyboardViewController: UIInputViewController {
     private func openSheet() {
         guard sheet == nil else { return }
         let sheet = ListeningSheetView(
-            globe: needsInputModeSwitchKey ? makeGlobe(color: Theme.secondaryText) : nil,
+            globe: needsGlobe ? makeGlobe(color: Theme.secondaryText) : nil,
             hasWords: !UserDefaults.standard.bool(forKey: DefaultsKey.hadNoWords))
         sheet.acceptsTouch = { [weak self] in self?.stoppedSheet.accepts(now: .now) ?? false }
         sheet.onTouchDown = { [weak self] in self?.haptics.press($0) }
@@ -1191,10 +1216,10 @@ final class KeyboardViewController: UIInputViewController {
         let kind = search == nil ? fieldKind : .text
         // On its side, a pad would have its middle column where no thumb reaches, so there it is 123.
         if case .digits(let sign) = kind, metrics.isUpright {
-            return .pad(sign: sign, showsGlobe: needsInputModeSwitchKey)
+            return .pad(sign: sign, showsGlobe: needsGlobe)
         }
         return .qwerty(
-            layer, showsGlobe: needsInputModeSwitchKey,
+            layer, showsGlobe: needsGlobe,
             money: MoneySign(currency: Locale.current.currency?.identifier), field: kind,
             endings: WebEndings(region: Locale.current.region?.identifier))
     }
@@ -1250,7 +1275,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateGlobe() {
-        guard let grid, grid.layout.keys.contains(.globe) != needsInputModeSwitchKey else { return }
+        guard let grid, grid.layout.keys.contains(.globe) != needsGlobe else { return }
         grid.layout = keys(of: layer)
     }
 
@@ -1360,7 +1385,7 @@ final class KeyboardViewController: UIInputViewController {
             grid?.isReturnEnabled = true
             return
         }
-        let type = textDocumentProxy.returnKeyType ?? .default
+        let type = field.returnKeyType ?? .default
         let isEnabled = isReturnEnabled
         for keys in returnKeys {
             keys.returnKey = type
@@ -1673,7 +1698,7 @@ extension KeyboardViewController {
 
     /// What decides whether a new copy may join by itself.
     private var surroundings: ClipboardSurroundings {
-        ClipboardSurroundings(ownCopy: client?.ownCopy, isFieldPrivate: textDocumentProxy.isPrivate)
+        ClipboardSurroundings(ownCopy: client?.ownCopy, isFieldPrivate: field.isPrivate)
     }
 
     /// A copy has joined the history by itself, and the user has to see that. In an open panel, the new card is the sign.
@@ -1693,7 +1718,7 @@ extension KeyboardViewController {
     private func insertCopy(_ text: String) {
         let context = cursor
         let fitted = InsertionSpacing.pasted(
-            text, before: context.before, after: context.after, isProse: textDocumentProxy.wantsWords,
+            text, before: context.before, after: context.after, isProse: field.wantsWords,
             returnActs: returnActs)
         doubleSpace.reset()
         insert(fitted, before: context.before) { $0.recordCopy(fitted, insertedAt: context) }
