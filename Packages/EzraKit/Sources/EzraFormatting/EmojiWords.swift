@@ -41,6 +41,8 @@ public struct EmojiWords: Sendable {
             switch scalar {
             // Only the accents of Latin letters. In Sinhala, the signs above and below a letter are its vowels.
             case "\u{300}"..."\u{36F}", "'", "’", "‘": continue
+            // Without its stops, "U.S." is a word and not two.
+            case ".": continue
             default: plain.append(isPartOfWord(scalar) ? scalar : " ")
             }
         }
@@ -125,6 +127,6 @@ extension EmojiWords {
         👉 👈 👆 💅 🧠 👶 💃 🕺 🎅 ☀️ 🌙 🌈 ☁️ 🌧️ ❄️ ⚡ 💧 🌊 🌍 🌸 🌹 🌻 🌴 🎄 🍀 🐶 🐱 🐵 🦁
         🐘 🦋 🐝 🐢 🐍 🐟 🍕 🍔 🍟 🍎 🍌 🍓 🍉 🍰 🍫 🍦 🍿 🍚 🍛 🍜 🍳 🍞 ☕ 🍵 🍺 🍷 🍻 🥂 🍾 ⚽
         🏏 🏀 🏆 🥇 🎮 🎵 🎶 🎸 🎤 🎬 🎨 🎁 🎈 🚗 ✈️ 🚀 🚲 🚌 🏠 🏖️ 📱 💻 📷 💡 💰 💸 📚 ✏️ 📍 📅
-        ⏰ 🔒 🔑 📞 ✉️ 🛒 💊 ⚠️ ❓ ❗ ♻️ 🎓 💍 👑 💤 💥
+        ⏰ 🔒 🔑 📞 ✉️ 🛒 💊 ⚠️ ❓ ❗ ♻️ 🎓 💍 👑 💤 💥 🇺🇸
         """
 }

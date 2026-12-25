@@ -70,6 +70,8 @@ final class KeyGridView: UIView {
 
     /// What the touches mean. Everything about more than one finger is decided there.
     private var fingers = Fingers<UITouch>()
+    /// How often all fingers were let go at once.
+    private var releases = 0
     /// The keys that are drawn as pressed.
     private var pressedPlaces: Set<KeyLayout.Place> = []
     private var deleteTimer: Timer?
@@ -363,7 +365,11 @@ final class KeyGridView: UIView {
     }
 
     private func perform(_ steps: [FingerStep]) {
+        let releases = releases
         for step in steps {
+            // One of them can change what the keys write into, such as Return in a search. The others were meant for
+            // what is gone, and must not go to the app.
+            guard releases == self.releases else { return }
             switch step {
             case .feel(let key): if !isDisabled(key) { onTouchDown?(key) }
             case .type(let key): onKey?(key)
@@ -386,6 +392,7 @@ final class KeyGridView: UIView {
     /// The fingers that are down mean nothing any more. The controller calls this when the keys are about to go, or to
     /// write somewhere else: a held delete must not go on in another text.
     func releaseAll() {
+        releases += 1
         if fingers.trackpad != nil { setNeedsDisplay() }
         fingers = Fingers()
         stopDeleting()

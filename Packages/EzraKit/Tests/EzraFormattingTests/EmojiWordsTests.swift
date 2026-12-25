@@ -39,6 +39,7 @@ private func made(_ lines: String...) -> Data { Data(("# A remark.\n" + lines.jo
             ("house", "🏠"), ("phone", "📱"), ("money", "💰"), ("check", "✅"), ("rocket", "🚀"), ("poop", "💩"),
             ("strong", "💪"), ("sleep", "😴"), ("broken", "💔"), ("shrug", "🤷"), ("wink", "😉"), ("star", "⭐"),
             ("cricket", "🏏"), ("elephant", "🐘"), ("congrats", "🎉"), ("moon", "🌙"), ("kiss", "😘"),
+            ("mum", "👩"), ("easter", "🐰"), ("new year", "🥳"), ("vesak", "🪷"), ("wrong", "❌"),
         ])
     func whatPeopleMeanIsFirst(typed: String, expected: String) {
         #expect(find(typed)?.first == expected, "\(find(typed)?.prefix(5) ?? [])")
@@ -48,7 +49,8 @@ private func made(_ lines: String...) -> Data { Data(("# A remark.\n" + lines.jo
     @Test(
         arguments: [
             ("cote d'ivoire", "🇨🇮"), ("Côte d’Ivoire", "🇨🇮"), ("ivory", "🇨🇮"), ("turkiye", "🇹🇷"),
-            ("usa", "🇺🇸"), ("uk", "🇬🇧"), ("england", "🏴󠁧󠁢󠁥󠁮󠁧󠁿"), ("sao tome", "🇸🇹"), ("czech", "🇨🇿"),
+            ("usa", "🇺🇸"), ("us", "🇺🇸"), ("U.S.", "🇺🇸"), ("uae", "🇦🇪"), ("swiss", "🇨🇭"),
+            ("uk", "🇬🇧"), ("england", "🏴󠁧󠁢󠁥󠁮󠁧󠁿"), ("sao tome", "🇸🇹"), ("czech", "🇨🇿"),
         ])
     func aFlagIsFoundByItsCountry(typed: String, flag: String) {
         #expect(find(typed)?.first == flag)

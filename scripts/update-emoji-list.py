@@ -31,11 +31,39 @@ WORDS_TARGET = ROOT / "Keyboard/EzraKeyboard/Words"
 # What people type and Unicode does not have.
 OWN_WORDS = {
     "en": {
-        "\U0001F1FA\U0001F1F8": "usa america",
-        "\U0001F1EC\U0001F1E7": "great britain",
-        "\U0001F1F3\U0001F1F1": "holland",
-        "\U0001F389": "congrats congratulations",
-        "\U0001F914": "think",
+        "\U0001F1FA\U0001F1F8": "usa america american",  # 🇺🇸
+        "\U0001F1EC\U0001F1E7": "great britain british english",  # 🇬🇧
+        "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F": "english",  # 🏴󠁧󠁢󠁥󠁮󠁧󠁿
+        "\U0001F1F3\U0001F1F1": "holland dutch",  # 🇳🇱
+        "\U0001F1E6\U0001F1EA": "uae",  # 🇦🇪
+        "\U0001F1E8\U0001F1ED": "swiss",  # 🇨🇭
+        "\U0001F1F1\U0001F1F0": "lankan",  # 🇱🇰
+        "\U0001F1EE\U0001F1F3": "indian",  # 🇮🇳
+        "\U0001F1F0\U0001F1F7": "korean",  # 🇰🇷
+        "\U0001F389": "congrats congratulations",  # 🎉
+        "\U0001F914": "think",  # 🤔
+        "\u274C": "wrong",  # ❌
+        "\U0001F3B5": "song",  # 🎵
+        "\U0001F485": "nails",  # 💅
+        "\U0001F97B": "saree",  # 🥻
+        "\U0001F469": "mum mom mother wife",  # 👩
+        "\U0001F468": "dad father husband",  # 👨
+        "\U0001F491": "boyfriend girlfriend",  # 💑
+        "\U0001F386": "new year",  # 🎆
+        "\U0001F973": "new year",  # 🥳
+        "\U0001F423": "easter",  # 🐣
+        "\U0001F430": "easter",  # 🐰
+        "\U0001FA94": "diwali",  # 🪔
+        "\U0001F319": "eid",  # 🌙
+        "\U0001F54C": "eid",  # 🕌
+        "\u2638\uFE0F": "buddha vesak",  # ☸️
+        "\U0001FAB7": "vesak",  # 🪷
+        "\u271D\uFE0F": "jesus",  # ✝️
+        "\U0001F64F": "amen",  # 🙏
+        "\U0001F4DD": "exam",  # 📝
+        "\U0001F489": "vaccine vaccination",  # 💉
+        "\U0001F3D6\uFE0F": "vacation",  # 🏖️
+        "\u2708\uFE0F": "airport vacation",  # ✈️
     }
 }
 
@@ -90,7 +118,8 @@ def words(*texts):
     what is typed."""
     text = unicodedata.normalize("NFD", " ".join(texts).lower())
     # Only the accents of Latin letters. In Sinhala, the signs above and below a letter are its vowels.
-    text = re.sub("[\u0300-\u036F'\u2019]", "", text)
+    # Without its stops, "U.S." is a word and not two.
+    text = re.sub("[\u0300-\u036F'\u2019.]", "", text)
     text = unicodedata.normalize("NFC", text)
     kept = "".join(sign if unicodedata.category(sign)[0] in "LNM" else " " for sign in text)
     return list(dict.fromkeys(kept.split()))

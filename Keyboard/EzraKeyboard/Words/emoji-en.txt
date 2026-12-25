@@ -74,7 +74,7 @@
 😵‍💫 face with spiral eyes | confused dizzy hypnotized omg smiley trouble whoa woah woozy
 🤯 exploding head | blown explode mind mindblown no shocked way
 🤠 cowboy hat face | cowgirl
-🥳 partying face | bday birthday celebrate celebration excited happy hat hooray horn party
+🥳 partying face | bday birthday celebrate celebration excited happy hat hooray horn party new year
 🥸 disguised face | disguise eyebrow glasses incognito moustache mustache nose person spy tache tash
 😎 smiling face with sunglasses | awesome beach bright bro chilling cool rad relaxed shades slay smile style swag win
 🤓 nerd face | brainy clever expert geek gifted glasses intelligent smart
@@ -215,9 +215,9 @@
 👐 open hands | hand hug jazz swerve
 🤲 palms up together | cupped dua hands pray prayer wish
 🤝 handshake | agreement deal hand meeting shake
-🙏 folded hands | appreciate ask beg blessed bow cmon five gesture hand high please pray thanks thx
+🙏 folded hands | appreciate ask beg blessed bow cmon five gesture hand high please pray thanks thx amen
 ✍️ writing hand | write
-💅 nail polish | bored care cosmetics done makeup manicure whatever
+💅 nail polish | bored care cosmetics done makeup manicure whatever nails
 🤳 selfie | camera phone
 💪 flexed biceps | arm beast bench bodybuilder bro curls flex gains gym jacked muscle press ripped strong weightlift
 🦾 mechanical arm | accessibility prosthetic
@@ -243,7 +243,7 @@
 👧 girl | bright eyed child daughter granddaughter kid virgo young younger zodiac
 🧑 person | adult
 👱 person blond hair | haired human
-👨 man | adult bro
+👨 man | adult bro dad father husband
 🧔 person beard | bearded whiskers
 🧔‍♂️ man beard | bearded whiskers
 🧔‍♀️ woman beard | bearded whiskers
@@ -251,7 +251,7 @@
 👨‍🦱 man curly hair | adult bro
 👨‍🦳 man white hair | adult bro
 👨‍🦲 man bald | adult bro
-👩 woman | adult lady
+👩 woman | adult lady mum mom mother wife
 👩‍🦰 woman red hair | adult lady
 🧑‍🦰 person red hair | adult
 👩‍🦱 woman curly hair | adult lady
@@ -524,7 +524,7 @@
 👩‍❤️‍💋‍👨 kiss woman man | anniversary babe bae couple date dating heart love mwah person romance together xoxo
 👨‍❤️‍💋‍👨 kiss man | anniversary babe bae couple date dating heart love mwah person romance together xoxo
 👩‍❤️‍💋‍👩 kiss woman | anniversary babe bae couple date dating heart love mwah person romance together xoxo
-💑 couple with heart | anniversary babe bae dating kiss love person relationship romance together you
+💑 couple with heart | anniversary babe bae dating kiss love person relationship romance together you boyfriend girlfriend
 👩‍❤️‍👨 couple with heart woman man | anniversary babe bae dating kiss love person relationship romance together you
 👨‍❤️‍👨 couple with heart man | anniversary babe bae dating kiss love person relationship romance together you
 👩‍❤️‍👩 couple with heart woman | anniversary babe bae dating kiss love person relationship romance together you
@@ -614,7 +614,7 @@
 🐁 mouse | animal animals
 🐀 rat | animal
 🐹 hamster | animal face pet
-🐰 rabbit face | animal bunny pet
+🐰 rabbit face | animal bunny pet easter
 🐇 rabbit | animal bunny pet
 🐿️ chipmunk | animal squirrel
 🦫 beaver | animal dam teeth
@@ -633,7 +633,7 @@
 🦃 turkey | bird gobble thanksgiving
 🐔 chicken | animal bird ornithology
 🐓 rooster | animal bird ornithology
-🐣 hatching chick | animal baby bird egg
+🐣 hatching chick | animal baby bird egg easter
 🐤 baby chick | animal bird ornithology
 🐥 front facing baby chick | animal bird newborn ornithology
 🐦 bird | animal ornithology
@@ -699,7 +699,7 @@
 💐 bouquet | anniversary birthday date flower love plant romance
 🌸 cherry blossom | flower plant spring springtime
 💮 white flower |
-🪷 lotus | beauty buddhism calm flower hinduism peace purity serenity
+🪷 lotus | beauty buddhism calm flower hinduism peace purity serenity vesak
 🏵️ rosette | plant
 🌹 rose | beauty elegant flower love plant red valentine
 🥀 wilted flower | dying
@@ -859,7 +859,7 @@
 🏺 amphora | aquarius cooking drink jug tool weapon zodiac
 🎃 jack o lantern | celebration halloween pumpkin
 🎄 christmas tree | celebration
-🎆 fireworks | boom celebration entertainment yolo
+🎆 fireworks | boom celebration entertainment yolo new year
 🎇 sparkler | boom celebration fireworks sparkle
 🧨 firecracker | dynamite explosive fire fireworks light pop popping spark
 ✨ sparkles | magic sparkle star
@@ -955,7 +955,7 @@
 🌋 volcano | eruption mountain nature
 🗻 mount fuji | mountain nature
 🏕️ camping |
-🏖️ beach with umbrella |
+🏖️ beach with umbrella | vacation
 🏜️ desert |
 🏝️ desert island |
 🏞️ national park |
@@ -987,7 +987,7 @@
 🗼 tokyo tower |
 🗽 statue of liberty | new ny nyc york
 ⛪ church | bless chapel christian cross religion
-🕌 mosque | islam masjid muslim religion
+🕌 mosque | islam masjid muslim religion eid
 🛕 hindu temple |
 🕍 synagogue | jew jewish judaism religion temple
 ⛩️ shinto shrine | religion
@@ -1069,7 +1069,7 @@
 ⛴️ ferry | boat passenger
 🛥️ motor boat | motorboat
 🚢 ship | boat passenger travel
-✈️ airplane | aeroplane fly flying jet plane travel
+✈️ airplane | aeroplane fly flying jet plane travel airport vacation
 🛩️ small airplane | aeroplane plane
 🛫 airplane departure | aeroplane check in departures plane
 🛬 airplane arrival | aeroplane arrivals arriving landing plane
@@ -1123,7 +1123,7 @@
 🌖 waning gibbous moon | space
 🌗 last quarter moon | space
 🌘 waning crescent moon | space
-🌙 crescent moon | ramadan space
+🌙 crescent moon | ramadan space eid
 🌚 new moon face | space
 🌛 first quarter moon face | space
 🌜 last quarter moon face | dreams
@@ -1177,7 +1177,7 @@
 🧦 socks | stocking
 👗 dress | clothes clothing dressed fancy shopping
 👘 kimono | clothing comfortable
-🥻 sari | clothing dress
+🥻 sari | clothing dress saree
 🩱 one piece swimsuit | bathing suit
 🩲 briefs | bathing one piece suit swimsuit underwear
 🩳 shorts | bathing pants suit swimsuit underwear
@@ -1220,7 +1220,7 @@
 🔔 bell | break church sound
 🔕 bell with slash | forbidden mute no not prohibited quiet silent sound
 🎼 musical score | music note
-🎵 musical note | music sound
+🎵 musical note | music sound song
 🎶 musical notes | music note sound
 🎙️ studio microphone | mic music
 🎚️ level slider | music
@@ -1276,7 +1276,7 @@
 💡 light bulb | comic electric idea
 🔦 flashlight | electric light tool torch
 🏮 red paper lantern | bar light restaurant
-🪔 diya lamp | light oil
+🪔 diya lamp | light oil diwali
 📔 notebook with decorative cover | book decorated education school writing
 📕 closed book | education
 📖 open book | education fantasy knowledge library novels reading
@@ -1324,7 +1324,7 @@
 🖊️ pen | ballpoint
 🖌️ paintbrush | painting
 🖍️ crayon |
-📝 memo | communication media notes pencil
+📝 memo | communication media notes pencil exam
 🪌 eraser | correction delete drawing erase error mistake remove rub undo writing
 💼 briefcase | office
 📁 file folder |
@@ -1390,7 +1390,7 @@
 🔬 microscope | experiment lab science tool
 🔭 telescope | contact extraterrestrial science tool
 📡 satellite antenna | aliens contact dish science
-💉 syringe | doctor flu medicine needle shot sick tool vaccination
+💉 syringe | doctor flu medicine needle shot sick tool vaccination vaccine
 🩸 drop of blood | bleed donation injury medicine menstruation
 💊 pill | doctor drugs medicated medicine pills sick vitamin
 🩹 adhesive bandage |
@@ -1482,9 +1482,9 @@
 ⚛️ atom symbol | atheist
 🕉️ om | hindu religion
 ✡️ star of david | jew jewish judaism religion
-☸️ wheel of dharma | buddhist religion
+☸️ wheel of dharma | buddhist religion buddha vesak
 ☯️ yin yang | difficult lives religion tao taoist total yinyang
-✝️ latin cross | christ christian religion
+✝️ latin cross | christ christian religion jesus
 ☦️ orthodox cross | christian religion
 ☪️ star and crescent | islam muslim ramadan religion
 ☮️ peace symbol | healing peaceful
@@ -1557,7 +1557,7 @@
 ✅ check mark button | checked checkmark complete completed done fixed tick
 ☑️ check box with | ballot checked done off tick
 ✔️ check mark | checked checkmark done heavy tick
-❌ cross mark | cancel multiplication multiply x
+❌ cross mark | cancel multiplication multiply x wrong
 ❎ cross mark button | multiplication multiply square x
 ➰ curly loop | curl
 ➿ double curly loop | curl
@@ -1665,7 +1665,7 @@
 🏴‍☠️ pirate flag | jolly plunder roger treasure
 🇦🇨 flag ascension island |
 🇦🇩 flag andorra |
-🇦🇪 flag united arab emirates |
+🇦🇪 flag united arab emirates | uae
 🇦🇫 flag afghanistan |
 🇦🇬 flag antigua barbuda |
 🇦🇮 flag anguilla |
@@ -1706,7 +1706,7 @@
 🇨🇩 flag congo kinshasa drc |
 🇨🇫 flag central african republic |
 🇨🇬 flag congo brazzaville republic |
-🇨🇭 flag switzerland |
+🇨🇭 flag switzerland | swiss
 🇨🇮 flag cote divoire ivory coast |
 🇨🇰 flag cook islands |
 🇨🇱 flag chile |
@@ -1745,7 +1745,7 @@
 🇫🇴 flag faroe islands |
 🇫🇷 flag france |
 🇬🇦 flag gabon |
-🇬🇧 flag united kingdom uk | great britain
+🇬🇧 flag united kingdom uk | great britain british english
 🇬🇩 flag grenada |
 🇬🇪 flag georgia |
 🇬🇫 flag french guiana |
@@ -1774,7 +1774,7 @@
 🇮🇪 flag ireland |
 🇮🇱 flag israel |
 🇮🇲 flag isle of man |
-🇮🇳 flag india |
+🇮🇳 flag india | indian
 🇮🇴 flag british indian ocean territory chagos archipelago |
 🇮🇶 flag iraq |
 🇮🇷 flag iran |
@@ -1791,7 +1791,7 @@
 🇰🇲 flag comoros |
 🇰🇳 flag st kitts nevis |
 🇰🇵 flag north korea |
-🇰🇷 flag south korea |
+🇰🇷 flag south korea | korean
 🇰🇼 flag kuwait |
 🇰🇾 flag cayman islands |
 🇰🇿 flag kazakhstan |
@@ -1799,7 +1799,7 @@
 🇱🇧 flag lebanon |
 🇱🇨 flag st lucia |
 🇱🇮 flag liechtenstein |
-🇱🇰 flag sri lanka |
+🇱🇰 flag sri lanka | lankan
 🇱🇷 flag liberia |
 🇱🇸 flag lesotho |
 🇱🇹 flag lithuania |
@@ -1835,7 +1835,7 @@
 🇳🇫 flag norfolk island |
 🇳🇬 flag nigeria |
 🇳🇮 flag nicaragua |
-🇳🇱 flag netherlands | holland
+🇳🇱 flag netherlands | holland dutch
 🇳🇴 flag norway |
 🇳🇵 flag nepal |
 🇳🇷 flag nauru naoero |
@@ -1902,16 +1902,16 @@
 🇹🇿 flag tanzania |
 🇺🇦 flag ukraine |
 🇺🇬 flag uganda |
-🇺🇲 flag u s outlying islands |
+🇺🇲 flag us outlying islands |
 🇺🇳 flag united nations un |
-🇺🇸 flag united states us | usa america
+🇺🇸 flag united states us | usa america american
 🇺🇾 flag uruguay |
 🇺🇿 flag uzbekistan |
 🇻🇦 flag vatican city |
 🇻🇨 flag st vincent grenadines |
 🇻🇪 flag venezuela |
 🇻🇬 flag british virgin islands |
-🇻🇮 flag u s virgin islands |
+🇻🇮 flag us virgin islands |
 🇻🇳 flag vietnam |
 🇻🇺 flag vanuatu |
 🇼🇫 flag wallis futuna |
@@ -1922,6 +1922,6 @@
 🇿🇦 flag south africa |
 🇿🇲 flag zambia |
 🇿🇼 flag zimbabwe |
-🏴󠁧󠁢󠁥󠁮󠁧󠁿 flag england |
+🏴󠁧󠁢󠁥󠁮󠁧󠁿 flag england | english
 🏴󠁧󠁢󠁳󠁣󠁴󠁿 flag scotland |
 🏴󠁧󠁢󠁷󠁬󠁳󠁿 flag wales |

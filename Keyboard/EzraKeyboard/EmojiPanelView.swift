@@ -73,7 +73,6 @@ final class EmojiPanelView: UIView {
         nothingFound.textAlignment = .center
         nothingFound.accessibilityIdentifier = "emoji-nothing-found"
         nothingFound.isHidden = true
-        row.clipsToBounds = false
         for view in [field, clock, row, nothingFound] { addSubview(view) }
 
         picker.onEmoji = { [weak self] in self?.onEmoji?($0) }
@@ -141,6 +140,8 @@ final class EmojiPanelView: UIView {
         let place = nothingFound.frame
         clock.isHidden = found != nil
         nothingFound.isHidden = found?.isEmpty != true
+        // Results scroll. With the phone on its side they would go on over the cross of the field, which is beside them.
+        row.clipsToBounds = found != nil && metrics.searchField == 0
         // Before the size, because the cells of the last search have other sizes.
         row.setContentOffset(.zero, animated: false)
         if let found {
