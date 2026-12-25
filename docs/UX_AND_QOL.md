@@ -632,7 +632,7 @@ The keyboard learns which words and phrases the user writes, from typing and fro
 
 **A change counts at once.** The app writes the file, tells the keyboard, and only then says "Saved". A message with Undo stands for 8 seconds after each change, and for 20 with VoiceOver, which also reads it out. Undo takes the glossary back too.
 
-**When there is nothing to show**, the page says why: nothing learned yet, the iPhone was locked, a newer version has written the files, or the user's own words are damaged. In the last two cases nothing is used, learned or written over, and the page says what helps: an update for the one, and for both to erase everything, which asks first. Without Full Access it says that typing teaches nothing.
+**When there is nothing to show**, the page says why: nothing learned yet, the iPhone was locked, a newer version has written the files, or the user's own words are damaged. In the last two cases nothing is used, learned or written over, and the page says what helps: an update for the one, and for both to erase everything, which asks first. Without Full Access it says that typing teaches nothing, and that a typed word that was forgotten stays in its file until everything is erased, because only the keyboard may write that file.
 
 **It is on from the start.** The home page says so once, to everybody, with a button that opens the page. Whoever also has to read that recordings are saved reads that first.
 

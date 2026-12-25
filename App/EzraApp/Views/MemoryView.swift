@@ -239,9 +239,9 @@ private struct MemorySwitches: View {
                         isOn: choice(options.fromTyping) { library.change(fromTyping: $0) }
                     )
                     .accessibilityIdentifier("memory-from-typing")
-                    if options.fromTyping, services.setup.keyboard.fullAccess == .off {
+                    if services.setup.keyboard.fullAccess == .off {
                         Note(
-                            "Without Full Access the keyboard learns nothing from what you type. It still offers what was learned.",
+                            "Without Full Access the keyboard learns nothing from what you type. It still offers what was learned. A typed word that you forget is no longer offered, but it stays in a file on this iPhone until you erase everything.",
                             "info.circle", .neutral)
                     }
                     Divider().overlay(EzraTheme.hairline)
