@@ -44,7 +44,7 @@ While you dictate, the recording is in a protected file on your iPhone, so that 
 
 ## Build and verify
 
-You need Xcode 27.2 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.1. Simulator builds need no Apple Developer account.
+You need Xcode 27.3 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.1. Simulator builds need no Apple Developer account.
 
 ```sh
 git clone https://github.com/DelwoA/ezra.git
