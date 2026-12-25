@@ -12,7 +12,7 @@ This document defines how Ezra behaves for the person using it. The [architectur
 | Undo | Last insertion | History |
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
-| QWERTY | Three layers, shift, capitals that come by themselves, repeat delete, globe, two halves with the phone on its side, the user's text replacements, "I" for "i" | Autocorrect, swipe typing |
+| QWERTY | Three layers, a last row and a pad of digits that [follow the field](#keys-that-follow-the-field), curly quotes and dashes, shift, capitals that come by themselves, repeat delete, globe, two halves with the phone on its side, the user's text replacements, "I" for "i" | Autocorrect, swipe typing |
 | Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one. Quiet while the user writes another language | Learning from the user, words of other languages |
 | Emoji | All that this iOS can draw, the ones used most, skin tones, search in English | Search in other languages, two people with two skin tones |
 | Clipboard | What was copied, kept for 24 hours, as cards or as a list. A tap types one, and holding one pins or deletes it. New copies join by themselves once iOS does not ask. Off until the user turns it on | Pictures, search |
@@ -26,7 +26,7 @@ The keyboard is the product. The app sets it up and holds the models, and has no
 |---|---|
 | Home (opens first) | One line that says whether dictation works. If something is missing, one row names the first thing and has a button for it. A dictation without a text has a [card](#when-ezra-is-closed-in-the-middle). Below, a field to try the keyboard, and four small ticks: Model, Mic, Keyboard, Full Access |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
-| Customize | Colours, live words, filler words, the glossary, the [clipboard history](#clipboard), switches for [graphite keys](#look) and [split keys](#split-keys), haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the introduction once more, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
+| Customize | Colours, live words, filler words, the glossary, the [clipboard history](#clipboard), switches for [graphite keys](#look), [split keys](#split-keys) and [curly quotes](#curly-quotes-and-dashes), haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the introduction once more, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
 
 Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the home page shows only the field with two lines, because the title and the keyboard leave less than 100 points between them.
 
@@ -49,13 +49,15 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - Letters, numbers (`123`) and symbols (`#+=`), with shift, caps lock (double tap), space, return and repeat delete.
 - A pressed letter shows larger above the finger, on a tile of its own.
 - In the last row, 123 and the emoji key are on the left, Return is on the right, and the space bar between them is the widest key. On an iPhone with a home button, the globe is left of 123 and the space bar gets narrower. Return stays where it is. Each key of this row reacts on at least 44 points, however narrow the iPhone is.
+- That is the last row in a field for text. Others have [keys of their own](#keys-that-follow-the-field).
 - The emoji key is beside 123 on every layer. See [Emoji](#emoji).
-- Holding delete removes one more character after half a second, then ten a second, and after 20 of them, about two and a half seconds, whole words. A quick swipe to the left that starts on delete removes one word. A space ends a word, and so do a hyphen, a slash, a dot and an underscore: "well-known" goes in two steps.
+- Holding delete removes one more character after half a second, then ten a second, and after 20 of them, about two and a half seconds, whole words. A quick swipe to the left that starts on delete removes one word. A space ends a word, and so do a hyphen, a dash, a slash, a dot and an underscore: "well-known" goes in two steps.
 - Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. A quick finger takes it further, up to almost four times as far, so that the start of a line is one slide away. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed. Until the cursor has moved, [another finger on a key](#water-on-the-screen) ends the trackpad.
 - Holding a letter that has accents, or 123, opens a bar above it. See [Holding a key](#holding-a-key).
 - Two quick spaces after a word type a full stop and a space.
 - A space, Return or a mark writes out the user's text replacements, and "I" for a single "i". See [What the keyboard writes by itself](#what-the-keyboard-writes-by-itself).
 - Return shows what it does with a symbol, the same as on Apple's keyboard: an arrow back for a new line, a magnifier to search, an arrow up to send, an arrow to the right to go or join, a check mark for done, an angle for next, a phone for an emergency call. It is orange where it sends, searches, goes somewhere or is done. VoiceOver says the word. Where the app asks for it, Return is grey while the field is empty. It then does nothing, and the finger feels nothing.
+- Quotes come out [curly](#curly-quotes-and-dashes), and two hyphens become a dash.
 - Shift [turns itself on](#capitals-and-shift) where a sentence starts.
 - [123 changes the keys](#123-and-abc) when the finger lands, and one slide types a symbol.
 - The key for money has the sign of the region that is set on the iPhone, if there is one that people write: € in the euro area, £, ¥, ₩, ₽, ₹, ₺ and six more. Everywhere else it is $. The dollar is then on #+=.
@@ -90,10 +92,57 @@ Shift works as on Apple's keyboard. `ShiftState` in `EzraFormatting` decides whe
 - **Slide** from 123 to a symbol and let go: it is typed, and the letters are back. Sliding back to 123 types nothing.
 - **Hold** 123 with one thumb and tap symbols with the other: when the first thumb lifts, the letters are back. The thumb on 123 has to do that within 0.35 seconds of landing, because a finger that rests there opens the [Row](#holding-a-key). The letters are then back behind it.
 - #+= and ABC work the same, and lead back to the keys that were there before. They have no Row, so there is no hurry.
-- **After** a space, Return or an apostrophe, and in another field, the letters come back by themselves.
+- **After** a space, Return or an apostrophe, and in another field, the letters come back by themselves. In a [field for numbers](#keys-that-follow-the-field), 123 comes back instead, also from #+=.
 - **Two quick thumbs:** if the next finger lands before the last one has lifted, it means the keys that come back, so "don't" does not become "don'5". The keys never change under a finger that still has to type.
 - A finger that moves less than 9 points on 123 or shift has only tapped.
 - Below the emoji and the clipboard, ABC waits until the finger lifts.
+
+### Keys that follow the field
+
+The app says what its field is for, and the keys follow, as on Apple's keyboard. `FieldKind` in `EzraFormatting` holds the kinds, and `KeyLayout` the rows. The places and widths were measured on an iPhone 12 Pro Max with iOS 27.3.
+
+| Field | Last row of the letters |
+|---|---|
+| Text | 123, emoji, space, Return |
+| Web address | 123, emoji, ".", "/", ".com", Return. No space bar |
+| Address or search in one | 123, emoji, space, ".", a narrower Return. The "." stays on 123 and #+= |
+| E-mail | 123, emoji, space, "@", ".", Return |
+| Names and tags, as on Twitter | 123, emoji, space, "@", "#". No Return, which is on 123 |
+| Numbers and signs | It opens on 123, with a wider ABC and no emoji key |
+| Only digits, or digits with a decimal sign | A pad, see below |
+
+- **123 and #+=** have the ordinary last row, except in a web search.
+- **".com"** is typed at once, always in small letters. Holding it opens the [Row](#holding-a-key) with other endings: that of the region set on the iPhone, .us, .edu, .org and .net, with .com above the finger. Holding "." in an e-mail field opens the same Row. Endings in other scripts are left out.
+- **Holding "."** in a web address makes the keys a trackpad, because that field has no space bar. "@" only shows its letter.
+- Nothing adds a space or a capital after ".", "/", "@" or ".com".
+- **With a globe,** the other keys of the row get narrower, Return first, but each still reacts on 44 points. No key has to go, even on a screen of 320 points. In a web search the "." is 2 points wider than Apple's for the same reason.
+- **On its side,** the [two halves](#split-keys) and the gap stay as they are. The extra keys are in the right half, between the gap and Return, each as wide as a letter. The space bar there gets shorter, and in a web address ".", "/" and ".com" take its place, while the left half keeps its own.
+- **Another kind of field** changes the keys while the keyboard stays. A finger that is down at that moment types nothing. The emoji close if the new field has none. The [search for emoji](#searching-emoji) always has plain letters.
+
+**The pad** has the digits 1 to 9 and 0 in three columns, with the letters of a phone below 2 to 9. It is as high as the other keys, so nothing moves. Delete is at the bottom right and has no shape of its own. The place at the bottom left is empty, or has the decimal sign of the region. The globe goes there too, and shares it with the sign. The bar above stays, with the microphone, and a dictation goes in as it always did.
+
+- On its side the pad would have its middle column in the gap, where no thumb reaches. So the keys there are 123 in two halves.
+- iOS shows its own pad for phone numbers. If it ever leaves that to other keyboards, ours has "+" at the bottom left, and "*" and "#" when that is held.
+
+### Curly quotes and dashes
+
+The keys type what Apple's keyboard types with Smart Punctuation on. `SmartPunctuation` in `EzraFormatting` holds the rules.
+
+| Before the cursor | `"` | `'` | `--` |
+|---|---|---|---|
+| Nothing, a space, a new line, an opening bracket, a hyphen or a dash | “ | ‘ | A long dash |
+| A letter or a mark | ” | ’ | A long dash |
+| A digit | ” | ’ | A short dash |
+| “ | ” | ‘ | A long dash |
+| ‘ | “ | ’ | A long dash |
+
+- The second hyphen turns both into the dash at once. One more stays a hyphen, and so does each in a line of hyphens that is there already.
+- **Delete** then takes one character: the dash, or the quote. It does not bring the hyphens back.
+- **Where:** in text, names and tags, and a web search, if the app has not switched it off for the field. Never in web and e-mail addresses, fields for numbers, passwords, codes and user names.
+- **The keys show it.** `"` and `'` are slanted where they type curly quotes, and straight where they type straight ones.
+- **Holding** `"` or `'` offers all kinds. The straight one is above the finger, and is typed as it is. Holding a hyphen offers the dashes.
+- An apostrophe leads back to the letters as before. "I’m", names and text replacements work with either kind, and suggested words have the kind that the keys type.
+- **The switch** is "Smart punctuation" under Customize, on by default. iOS does not tell a keyboard what the user chose in Settings. The keyboard remembers it, so without Full Access it does what the app said last. Dictated and pasted text is not touched.
 
 ### Split keys
 
@@ -126,6 +175,7 @@ The Row is one straight bar of items above the held key. `HoldMenu` in `EzraForm
 - More than one item past an end of the bar, or more than 96 points above or below its middle, nothing is highlighted. A finger that landed low on a card may go 24 points lower than where it landed. Letting go there chooses nothing, and coming back highlights again.
 - **Letters:** 18 of them have accents, the same as on Apple's keyboard and in its order: a, c, d, e, g, h, i, k, l, n, o, r, s, t, u, w, y and z. The longest bar, that of A, has 12 items. Each is 30 points wide on a phone of 375 points, and 26 on one of 320. The plain letter is above the finger and highlighted from the start, so holding a letter and letting go types it once. The accents keep one order, and near the left and right edge the plain letter moves instead. Capitals follow shift, which then ends as after any letter. ß stays ß, because its capital would be two letters, and ı stays ı, because its capital is the plain I beside it. Any other letter is typed when the finger lifts, however long that takes.
 - **123:** full stop, comma, question mark, exclamation mark, @, hyphen and apostrophe. Nothing is highlighted until the finger moves by 9 points. Sliding to a symbol and letting go types it, and the letters stay. Letting go without a slide leaves the bar open: a tap on a symbol types it, and a tap beside the bar closes it. A short tap on 123 still shows the numbers.
+- **Web addresses:** a held ".com", and the "." of an e-mail field, offer [other endings](#keys-that-follow-the-field) on places of 60 points.
 - **Numbers and symbols:** twelve of them offer more, such as ° on 0, longer dashes and • on the hyphen, … on the full stop, ¿ on the question mark, ≈ and ≠ on =, and curly quotation marks. The key for money has the other currencies. They work like a letter with accents, and the numbers stay, except after an apostrophe.
 - **Fast typing:** if a letter is held so long that its bar opens, the next finger on the keys first types what is highlighted, and then its own key.
 - If iOS takes the touch away, or the keyboard goes, the bar closes and types nothing. If the phone turns, the bar closes too, and the finger goes on as on any key: it types one character when it lifts.
@@ -716,6 +766,7 @@ The rest is the same in both. The keyboard has one grey surface. It lies over th
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
 - [Split keys](#split-keys) are read row by row, across the gap. The two G keys, V keys and space bars have the same name, because they do the same.
 - A grey Return is dimmed for VoiceOver.
+- The digits of the pad are spoken without the letters below them. The endings of web addresses are actions on ".com", and on the "." of an e-mail field. Where a quote is typed curly, the straight one is an action too.
 - Accents, the other signs of a number or symbol, and the symbols of 123 are actions on their keys, in VoiceOver and in Switch Control, so nobody has to hold a key. If someone does, each item under the finger is announced. A bar that stays open is a row of keys with a Close button, and the escape gesture closes it.
 - VoiceOver reads each emoji by the name that iOS has for it. The skin tones are actions on the emoji, the names of the groups are headings that only VoiceOver has, and it also says the name after its gesture for scrolling. The symbols are buttons with the name of their group, the one on screen is selected, and the escape gesture leads back to the keys.
 - The search field says what it is and what is in it. Once typing pauses for a second, VoiceOver says how many emoji were found. The escape gesture leads from the search to all emoji.

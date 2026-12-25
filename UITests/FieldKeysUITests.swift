@@ -74,16 +74,16 @@ final class FieldKeysUITests: KeyboardTestCase {
         waitForValue("A.1..", of: field)
     }
 
-    /// Catches a field for numbers that opens on the letters, or that a space leads to them.
+    /// Catches a field for numbers that opens on the letters, one where a space leads to them, and letters that go away
+    /// again although the user asked for them.
     func testAFieldForNumbersOpensOnNumbers() {
         let field = openSampleField("--field", "numbers")
         XCTAssertTrue(key("1").waitForExistence(timeout: 5))
         XCTAssertFalse(key("emoji").exists)
         screenshot("field-numbers")
-        type("1", "space", "2", "letters", "a", "space")
-        XCTAssertTrue(key("1").waitForExistence(timeout: 5), "back to where the field starts")
-        type("3")
-        waitForValue("1 2a 3", of: field)
+        type("1", "space", "2", "letters", "space", "b")
+        type("numbers", "3")
+        waitForValue("1 2 b3", of: field)
     }
 
     /// Catches a number field with letters, a digit that is typed twice, and a pad that is not there again after the phone
