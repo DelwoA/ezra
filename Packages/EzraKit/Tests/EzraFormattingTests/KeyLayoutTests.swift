@@ -144,13 +144,13 @@ import Testing
     }
 
     /// Catches symbols that are not where Apple's keyboard has them, as measured on an iPhone 12 Pro Max with iOS 27.3:
-    /// the clock 72.3 points from the left edge, the flag at 356, and the others evenly between them.
+    /// the clock 72.3 points from the left edge, the flag at 356, the others evenly between them, and delete at 402.9.
     @Test func theGroupsAreWhereApplesKeyboardHasThem() {
         let slots = KeyLayout.emoji.slots(in: CGSize(width: 428, height: 56), margin: 3.7)
         let left = slots[0].touchFrame.maxX
-        let step = (slots[1].touchFrame.minX - left) / 9
+        let step = (slots[1].touchFrame.minX - left - EmojiLayout.symbolRoom) / 9
         #expect(abs(left + step / 2 - 72.3) < 1 && abs(left + step * 8.5 - 356) < 1)
-        #expect(abs(slots[0].frame.midX - 28.3) < 1)
+        #expect(abs(slots[0].frame.midX - 28.3) < 1 && abs(slots[1].frame.midX - 402.9) < 1)
     }
 
     /// Catches a row below the copies without a way back, and a note that has no room for its words.

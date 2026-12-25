@@ -86,8 +86,6 @@ final class EmojiGroupsView: UIView {
             bar.frame = CGRect(
                 x: abc.maxX, y: keys.frame.minY, width: delete.minX - abc.maxX, height: bottomHeight)
         }
-        // In one line with what stands on the two keys.
-        bar.lift = metrics.lift
 
         // A list that changes its size scrolls by itself, and that is not where the user went.
         isLayingOut = true

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 24 December 2026. It covers the Ezra app, its keyboard and its Live Activity.
+Last updated: 25 December 2026. It covers the Ezra app, its keyboard and its Live Activity.
 
 **Ezra collects no data.** Your voice is turned into text on your iPhone. There is no account, no analytics, no advertising and no tracking, and we run no server that could receive your data.
 

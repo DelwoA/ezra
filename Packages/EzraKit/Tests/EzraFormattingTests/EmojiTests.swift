@@ -109,14 +109,12 @@ private func emoji(_ text: String, in list: EmojiList = everything) throws -> Em
     }
 
     /// Catches emoji that are too small for a finger, or that go on below the list, on a small iPhone and on its side.
-    @Test(arguments: [(4, 216), (4, 210), (3, 118)] as [(Int, CGFloat)])
+    @Test(arguments: [(4, 216), (4, 210), (3, 162)] as [(Int, CGFloat)])
     func everyEmojiFitsAFinger(rows: Int, height: CGFloat) {
         let grid = EmojiGrid.groups([rows], rows: rows, height: height)
         let first = grid.frame(of: Place(group: 0))
         let last = grid.frame(of: Place(group: 0, item: rows - 1))
-        #expect(first.width >= 44)
-        // On its side there is not enough height for three rows of 44.
-        #expect(first.height >= (rows == 4 ? 44 : 39))
+        #expect(min(first.width, first.height) >= 44)
         #expect(first.minY >= 0 && last.maxY <= height)
         #expect(grid.size.height == height, "or the list would also scroll up and down")
     }
@@ -199,45 +197,33 @@ private func emoji(_ text: String, in list: EmojiList = everything) throws -> Em
 }
 
 @Suite struct EmojiLayoutTests {
-    /// Catches parts that cover each other or leave a gap, symbols and a field that are too low for a finger, and rows
-    /// that are not as high as Apple's. The heights are those of the keyboard, and of a row of its keys.
-    @Test(
-        arguments: [
-            (CGSize(width: 428, height: 318), true, 56, 54),
-            (CGSize(width: 375, height: 310), true, 54, 52.5),
-            (CGSize(width: 692, height: 206), false, 40.5, 39),
-        ] as [(CGSize, Bool, CGFloat, CGFloat)])
-    func thePartsOfThePanelFillIt(size: CGSize, isUpright: Bool, keyRow: CGFloat, emoji: CGFloat) {
-        let parts = EmojiLayout.panel(in: size, isUpright: isUpright, keyRow: keyRow)
+    /// Catches parts that cover each other or leave a gap, symbols and a field that are too low for a finger, rows that
+    /// are not as high as Apple's, and a mark that the end of the keyboard cuts off.
+    @Test(arguments: [true, false])
+    func thePartsOfThePanelFillIt(isUpright: Bool) {
+        let size = CGSize(width: 375, height: EmojiLayout.height(isUpright: isUpright))
+        let parts = EmojiLayout.panel(in: size)
         #expect(parts.field.minY == 0 && parts.field.height >= 44)
         #expect(parts.list.minY == parts.field.maxY && parts.bottom.minY == parts.list.maxY)
         #expect(parts.bottom.maxY == size.height && parts.bottom.height >= 44)
-        #expect(parts.list.height / CGFloat(EmojiLayout.rows(isUpright: isUpright)) >= emoji)
+        #expect(parts.list.height / CGFloat(EmojiLayout.rows(isUpright: isUpright)) == 54)
+        #expect(parts.bottom.midY + EmojiLayout.signDrop + EmojiLayout.mark / 2 <= size.height)
     }
 
     /// Catches a negative size, which ends the keyboard, before the panel has one and while the phone turns.
-    @Test(arguments: [true, false])
-    func aPanelThatIsTooLowHasNoList(isUpright: Bool) {
-        let parts = EmojiLayout.panel(in: .zero, isUpright: isUpright, keyRow: 0)
-        #expect(parts.list.height == 0)
-        #expect(EmojiLayout.search(in: .zero, isUpright: isUpright).row.size == .zero)
+    @Test func aPanelThatIsTooLowHasNoList() {
+        #expect(EmojiLayout.panel(in: .zero).list.height == 0)
+        #expect(EmojiLayout.search(in: .zero).row.size == .zero)
     }
 
-    /// Catches a field that covers the results or is too small for a finger and a few letters. Upright, it must not
-    /// move when the search opens.
-    @Test(
-        arguments: [(320, 94, true), (428, 94, true), (578, 44, false), (692, 44, false)]
-            as [(CGFloat, CGFloat, Bool)])
-    func theFieldAndTheResultsHaveRoom(width: CGFloat, height: CGFloat, isUpright: Bool) {
+    /// Catches a field that covers the results or is too small for a finger.
+    @Test(arguments: [(320, 94), (428, 94), (692, 90)] as [(CGFloat, CGFloat)])
+    func theFieldAndTheResultsHaveRoom(width: CGFloat, height: CGFloat) {
         let size = CGSize(width: width, height: height)
-        let parts = EmojiLayout.search(in: size, isUpright: isUpright)
-        #expect(parts.field.height >= 44 && parts.field.width >= 200)
-        #expect(parts.row.height >= 44 && parts.row.width >= 300)
+        let parts = EmojiLayout.search(in: size)
+        #expect(parts.field.height >= 44 && parts.row.height >= 44)
         #expect(!parts.field.intersects(parts.row))
         #expect(CGRect(origin: .zero, size: size).contains(parts.field.union(parts.row)))
-        if isUpright {
-            #expect(parts.field == EmojiLayout.panel(in: size, isUpright: true, keyRow: 56).field)
-        }
     }
 }
 

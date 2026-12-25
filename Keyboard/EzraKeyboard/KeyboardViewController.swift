@@ -1155,21 +1155,23 @@ final class KeyboardViewController: UIInputViewController {
         // Everything starts upright.
         guard metrics != self.metrics else { return }
         self.metrics = metrics
+        // First, because it says how high the keyboard is.
+        emojiPanel?.use(metrics)
         updateHeight(animated: false)
         topBarHeight?.constant = metrics.topBar
         surface.use(metrics)
         topBar.use(metrics)
         grid?.metrics = metrics
-        emojiPanel?.use(metrics)
         clipboardView?.use(metrics)
         sheet?.use(metrics)
     }
 
-    /// The emoji make the keyboard higher, by the field of the search. The keys and the bar above them stay where they
+    /// The emoji make the keyboard higher. The keys and the bar above them stay where they
     /// are on the screen and keep their size, whenever iOS gives the keyboard its new height. So as long as the height
     /// may still change, the bar hangs on the bottom of the keyboard and not on its top.
     private func updateHeight(animated: Bool) {
-        heightConstraint?.constant = metrics.height + (emojiPanel == nil ? 0 : metrics.searchField)
+        emojiPanel?.updateHeight()
+        heightConstraint?.constant = emojiPanel?.neededHeight ?? metrics.height
         topBarAboveKeys?.constant = metrics.topBar - metrics.height
         if emojiPanel != nil {
             topBarAtTop?.isActive = false
@@ -1397,6 +1399,7 @@ extension KeyboardViewController {
         topBar.isHidden = true
         showKeys()
         view.layoutIfNeeded()
+        updateHeight(animated: animatesChanges)
         if let grid { Motion.comeUp(grid) }
         UIAccessibility.post(notification: .screenChanged, argument: panel.fieldElement)
     }
@@ -1414,6 +1417,7 @@ extension KeyboardViewController {
             Motion.stepBack(grid).addCompletion { _ in grid.removeFromSuperview() }
         }
         panel.endSearch(keys: makeGrid(.emoji))
+        updateHeight(animated: animatesChanges)
         UIAccessibility.post(notification: .screenChanged, argument: panel.fieldElement)
     }
 

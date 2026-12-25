@@ -40,6 +40,8 @@ enum Theme {
     static let flatKeyResting = Fill(UIColor(Palette.flatKeyResting))
     static let flatPopup = Fill(UIColor(Palette.flatPopup))
     static let flatText = UIColor(Palette.flatText)
+    /// ABC and delete below the emoji: quieter than the symbols between them, as on Apple's keyboard.
+    static let flatSign = UIColor(Palette.flatText, opacity: 0.83, inLight: 0.83)
     static let flatTextDisabled = UIColor(Palette.flatText, opacity: 0.09, inLight: 0.09)
     /// In light there is nothing on the keys then. As a colour like that of the key, it would leave its edges.
     static let flatTextResting = UIColor(Palette.flatTextResting, opacity: 1, inLight: 0)
@@ -140,8 +142,8 @@ struct KeyPrints: Equatable {
     let face: KeyPrint
 
     /// ABC and delete below the emoji, which are signs without a shape beside the symbols of the groups.
-    static let abcBelowEmoji = KeyPrint(size: 15.3, max: 19, drop: 5.4)
-    static let deleteBelowEmoji = KeyPrint(size: 20, max: 24, drop: 0)
+    static let abcBelowEmoji = KeyPrint(size: 15, max: 19, drop: 5.4)
+    static let deleteBelowEmoji = KeyPrint(size: 20.6, max: 24, drop: 0)
 
     static let upright = KeyPrints(
         smallLetter: .init(size: 25, max: 30, drop: 8.2), other: .init(size: 22, max: 27, drop: 8.2),

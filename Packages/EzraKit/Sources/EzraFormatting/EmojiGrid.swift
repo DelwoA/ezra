@@ -86,7 +86,9 @@ public struct EmojiGrid: Equatable, Sendable {
 
     /// The groups in this part of the list, and which of their emoji are in it.
     public func visible(from left: CGFloat, to right: CGFloat) -> [(group: Int, items: Range<Int>)] {
-        counts.indices.compactMap { group in
+        // iOS may ask for more than there is, and an endless width is no number of columns.
+        let (left, right) = (max(0, left), min(size.width, right))
+        return counts.indices.compactMap { group in
             let start = start(group)
             guard start < right, start + width(group) > left else { return nil }
             func column(at x: CGFloat) -> CGFloat { (x - start - margin) / cell.width }
@@ -127,44 +129,44 @@ public struct EmojiGrid: Equatable, Sendable {
 public enum EmojiLayout {
     /// What a finger hits. Drawn, the field is a little lower and narrower.
     static let fingerHeight: CGFloat = 44
-    /// How much higher the keyboard is with the phone upright, for the search field.
     public static let searchField: CGFloat = 46
+    private static let emojiRow: CGFloat = 54
+    /// The round ground behind the symbol of the group on screen.
+    public static let mark: CGFloat = 30
+    /// How far the signs of the last row are below its middle, as on Apple's keyboard. The mark then ends where the
+    /// keyboard does.
+    public static let signDrop: CGFloat = 6.5
+    /// Between the last symbol and delete. A finger there means the last one.
+    public static let symbolRoom: CGFloat = 6.5
+
+    /// Of the keyboard while all emoji are there. It is higher than with the keys, also with the phone on its side, and
+    /// all rows of emoji have their full size, as on Apple's keyboard.
+    public static func height(isUpright: Bool) -> CGFloat {
+        searchField + CGFloat(rows(isUpright: isUpright)) * emojiRow + fingerHeight
+    }
 
     /// How many emoji are in a column.
     public static func rows(isUpright: Bool) -> Int { isUpright ? 4 : 3 }
 
     /// All emoji, with the field above them and the symbols of the groups below.
-    ///
-    /// - Parameter keyRow: the height of a row of keys.
-    public static func panel(in size: CGSize, isUpright: Bool, keyRow: CGFloat) -> (
-        field: CGRect, list: CGRect, bottom: CGRect
-    ) {
-        let field = isUpright ? searchField : fingerHeight
-        let bottom = max(fingerHeight, keyRow)
+    public static func panel(in size: CGSize) -> (field: CGRect, list: CGRect, bottom: CGRect) {
+        let bottom = fingerHeight
         // While the phone turns, the keyboard is too low for a moment.
-        let list = max(0, size.height - field - bottom)
+        let list = max(0, size.height - searchField - bottom)
         return (
-            CGRect(x: 0, y: 0, width: size.width, height: field),
-            CGRect(x: 0, y: field, width: size.width, height: list),
-            CGRect(x: 0, y: field + list, width: size.width, height: bottom)
+            CGRect(x: 0, y: 0, width: size.width, height: searchField),
+            CGRect(x: 0, y: searchField, width: size.width, height: list),
+            CGRect(x: 0, y: searchField + list, width: size.width, height: bottom)
         )
     }
 
-    /// During a search: the field and the row of what was found, above the keys.
+    /// During a search: the field, which stays where it is, and the row of what was found, above the keys.
     ///
-    /// - Parameter size: of both together. With the phone on its side there is no height to spare, and the field stands
-    ///   to the left of the row.
-    public static func search(in size: CGSize, isUpright: Bool) -> (field: CGRect, row: CGRect) {
-        guard !isUpright else {
-            return (
-                CGRect(x: 0, y: 0, width: size.width, height: searchField),
-                CGRect(x: 0, y: searchField, width: size.width, height: max(0, size.height - searchField))
-            )
-        }
-        let width = (size.width * 0.38).rounded()
-        return (
-            CGRect(x: 0, y: 0, width: width, height: size.height),
-            CGRect(x: width, y: 0, width: size.width - width, height: size.height)
+    /// - Parameter size: of both together.
+    public static func search(in size: CGSize) -> (field: CGRect, row: CGRect) {
+        (
+            CGRect(x: 0, y: 0, width: size.width, height: searchField),
+            CGRect(x: 0, y: searchField, width: size.width, height: max(0, size.height - searchField))
         )
     }
 }

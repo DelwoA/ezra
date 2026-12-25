@@ -100,15 +100,9 @@ final class EmojiPicker: NSObject {
     let list = EmojiList { EmojiPainter.canDraw($0) }
     /// The emoji that are used most and the skin tones, with what was typed here.
     private(set) var memory: EmojiMemory
-    var metrics = KeyboardMetrics.upright {
-        didSet {
-            guard metrics.isUpright != oldValue.isUpright else { return }
-            painter = EmojiPainter(isUpright: metrics.isUpright)
-            for shelf in shelves.allObjects { shelf.reloadData() }
-        }
-    }
+    var metrics = KeyboardMetrics.upright
 
-    private var painter = EmojiPainter(isUpright: true)
+    private let painter = EmojiPainter()
     private let holdRow: HoldRowView
     private let shelves = NSHashTable<EmojiShelf>.weakObjects()
 

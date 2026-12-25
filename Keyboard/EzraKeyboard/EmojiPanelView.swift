@@ -5,7 +5,7 @@ import UIKit
 /// The emoji, in place of the keys: a search field at the top, and all emoji in their groups below it.
 ///
 /// While the search is open, there is one row with what was found below the field, and the letters stand below that. So
-/// the groups are gone then. Upright, the field stays where it is.
+/// the groups are gone then.
 final class EmojiPanelView: UIView {
     /// The text to type, with its skin tone.
     var onEmoji: ((String) -> Void)?
@@ -45,7 +45,7 @@ final class EmojiPanelView: UIView {
     private var announcement: Task<Void, Never>?
 
     private var metrics = KeyboardMetrics.upright
-    private var laidOutSize = CGSize.zero
+    private var laidOutWidth: CGFloat = 0
     private lazy var height = heightAnchor.constraint(equalToConstant: 0)
 
     /// Typing has paused.
@@ -90,49 +90,48 @@ final class EmojiPanelView: UIView {
         self.metrics = metrics
         picker.metrics = metrics
         groups?.use(metrics)
-        // Its own height and not that of the keyboard: iOS may need a moment until the keyboard is as high.
-        height.constant = metrics.height + metrics.searchField
-        height.isActive = true
-        laidOutSize = .zero
+        updateHeight()
+        laidOutWidth = 0
         setNeedsLayout()
+    }
+
+    /// How high the keyboard has to be. During a search a little higher than with all emoji, because the letters stay
+    /// where they always are.
+    var neededHeight: CGFloat {
+        groups == nil
+            ? metrics.height + EmojiLayout.searchField : EmojiLayout.height(isUpright: metrics.isUpright)
+    }
+
+    /// Its own height and not that of the keyboard: iOS may need a moment until the keyboard is as high. Call when a
+    /// search has started or ended, where the change is to be animated.
+    func updateHeight() {
+        height.constant = neededHeight
+        height.isActive = true
     }
 
     // MARK: Layout
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard bounds.width > 0, bounds.height > 0, laidOutSize != bounds.size else { return }
-        laidOutSize = bounds.size
+        guard bounds.width > 0, laidOutWidth != bounds.width else { return }
+        laidOutWidth = bounds.width
         picker.closeRow()
         placeViews()
     }
 
-    private func placeViews(movesField: Bool = false) {
+    /// From the top, for the height that the panel has or is about to get.
+    private func placeViews() {
         guard let groups else {
             let head = EmojiLayout.search(
-                in: CGSize(width: bounds.width, height: metrics.searchField + metrics.topBar),
-                isUpright: metrics.isUpright)
-            moveField(to: head.field, animated: movesField)
+                in: CGSize(width: bounds.width, height: EmojiLayout.searchField + metrics.topBar))
+            field.frame = head.field
             nothingFound.frame = head.row
             row?.frame = head.row
             return fillRow()
         }
-        let parts = EmojiLayout.panel(
-            in: bounds.size, isUpright: metrics.isUpright, keyRow: (metrics.height - metrics.topBar) / 4)
-        moveField(to: parts.field, animated: movesField)
+        let parts = EmojiLayout.panel(in: CGSize(width: bounds.width, height: neededHeight))
+        field.frame = parts.field
         groups.fill(parts.list.union(parts.bottom), bottomHeight: parts.bottom.height)
-    }
-
-    /// With the phone on its side, the field gets narrower for the search. Upright, it stays.
-    private func moveField(to frame: CGRect, animated: Bool) {
-        guard animated, !Motion.isReduced else {
-            field.frame = frame
-            return
-        }
-        Motion.ease(0.26) {
-            self.field.frame = frame
-            self.field.layoutIfNeeded()
-        }
     }
 
     /// The results, or the ones that are used most.
@@ -171,7 +170,7 @@ final class EmojiPanelView: UIView {
         let row = picker.makeShelf()
         self.row = row
         insertSubview(row, belowSubview: nothingFound)
-        placeViews(movesField: true)
+        placeViews()
         Motion.fadeIn(row)
     }
 
@@ -200,7 +199,7 @@ final class EmojiPanelView: UIView {
         row?.removeFromSuperview()
         row = nil
         addGroups(keys: keys)
-        placeViews(movesField: true)
+        placeViews()
         guard let groups else { return }
         groups.layoutIfNeeded()
         Motion.comeUp(groups)
@@ -231,12 +230,6 @@ final class EmojiPanelView: UIView {
         onClose?()
         return true
     }
-}
-
-extension KeyboardMetrics {
-    /// How much higher the keyboard is while the emoji are open, for the search field at the top. Not with the phone on
-    /// its side, because the app needs what is left of the height.
-    var searchField: CGFloat { isUpright ? EmojiLayout.searchField : 0 }
 }
 
 extension EmojiWords {

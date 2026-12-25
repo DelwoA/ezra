@@ -3,14 +3,11 @@ import UIKit
 
 /// Draws the emoji, and keeps none: each cell has its own picture, and drops it for the next one.
 final class EmojiPainter {
-    // A face is then 35 points wide, as on Apple's keyboard. With the phone on its side, the rows are lower.
-    private static let uprightSize: CGFloat = 38
-    private static let sizeOnItsSide: CGFloat = 32
-    private let font: UIFont
+    /// A face is then 35 points wide, as on Apple's keyboard.
+    private let font = UIFont.systemFont(ofSize: 38)
     private let renderer: UIGraphicsImageRenderer
 
-    init(isUpright: Bool) {
-        font = .systemFont(ofSize: isUpright ? Self.uprightSize : Self.sizeOnItsSide)
+    init() {
         let format = UIGraphicsImageRendererFormat()
         // At three pixels for each point, a picture needs more than twice the memory and takes longer to draw. The
         // difference is hard to see at this size.

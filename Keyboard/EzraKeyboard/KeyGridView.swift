@@ -169,6 +169,12 @@ final class KeyGridView: UIView {
         setNeedsDisplay(reach(of: slot))
     }
 
+    /// Behind a sign without a shape, while a finger is on it: as high as the mark of the group beside it.
+    private func ground(of slot: KeyLayout.Slot) -> CGRect {
+        guard !layout.hasShapes else { return slot.frame }
+        return slot.frame.insetBy(dx: 0, dy: max(0, (slot.frame.height - EmojiLayout.mark) / 2))
+    }
+
     private func path(_ frames: [CGRect]) -> UIBezierPath {
         let path = UIBezierPath()
         for frame in frames {
@@ -213,7 +219,7 @@ final class KeyGridView: UIView {
             UIBezierPath.topEdge(of: slot.frame, cornerRadius: metrics.cornerRadius, thickness: 0.75).fill()
         } else {
             look.fill.top.setFill()
-            path([slot.frame]).fill()
+            path([ground(of: slot)]).fill()
         }
 
         let prints = metrics.prints
@@ -292,7 +298,7 @@ final class KeyGridView: UIView {
     private func flatLook(of key: Key, isPressed: Bool) -> Look {
         // Like the buttons of the bar at the top, it has a ground only under a finger.
         guard layout.hasShapes else {
-            return (.init(isPressed ? Theme.tool : .clear), .clear, Theme.flatText)
+            return (.init(isPressed ? Theme.tool : .clear), .clear, Theme.flatSign)
         }
         let isResting = fingers.trackpad != nil
         if isAccented(key) {
@@ -393,7 +399,8 @@ final class KeyGridView: UIView {
 
     private func slots(of layout: KeyLayout) -> [KeyLayout.Slot] {
         layout.slots(
-            in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin, lift: metrics.lift,
+            in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin,
+            lift: layout.hasShapes ? metrics.lift : -EmojiLayout.signDrop,
             isSplit: metrics.isSplit)
     }
 

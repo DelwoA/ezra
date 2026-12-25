@@ -97,8 +97,8 @@ public struct KeyLayout: Sendable {
     ])
 
     /// The row below the emoji. Its two keys are signs without a shape, in one line with the symbols of the groups, and
-    /// about as far apart from them as those are from each other.
-    public static let emoji = belowPanel([(.layer(.letters), 1.2), (.delete, 1.2)], hasShapes: false)
+    /// where Apple's keyboard has them.
+    public static let emoji = belowPanel([(.layer(.letters), 1.2), (.delete, 1)], hasShapes: false)
 
     /// Below something that stands where the other keys were: the first key at the left, and the others at the right.
     private static func belowPanel(_ keys: [(Key, CGFloat)], hasShapes: Bool = true) -> KeyLayout {

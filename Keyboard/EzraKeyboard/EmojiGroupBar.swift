@@ -9,9 +9,6 @@ final class EmojiGroupBar: UIControl {
     var onFeel: ((KeyboardFeedback.Event) -> Void)?
     var onPage: ((Int) -> Void)?
 
-    /// How far the symbols are above the middle.
-    var lift: CGFloat = 0 { didSet { if lift != oldValue { setNeedsLayout() } } }
-
     /// The page on screen.
     private var current = 0
     /// The one under the finger, while there is one.
@@ -22,8 +19,7 @@ final class EmojiGroupBar: UIControl {
     private let icons: [UIImageView]
     private var elements: [KeyElement] = []
 
-    private static let markSize: CGFloat = 30
-    private static let symbolSize: CGFloat = 16.5
+    private static let symbolSize: CGFloat = 15.6
     /// With the largest text size. It still fits in the mark.
     private static let largestSymbol: CGFloat = 20
 
@@ -32,7 +28,7 @@ final class EmojiGroupBar: UIControl {
         icons = pages.map { _ in UIImageView() }
         super.init(frame: .zero)
         mark.backgroundColor = Theme.groupMark
-        mark.layer.cornerRadius = Self.markSize / 2
+        mark.layer.cornerRadius = EmojiLayout.mark / 2
         // The touches are for the whole bar.
         for view in [mark] + icons { view.isUserInteractionEnabled = false }
         for view in [mark] + icons { addSubview(view) }
@@ -61,15 +57,15 @@ final class EmojiGroupBar: UIControl {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     private func frame(of index: Int) -> CGRect {
-        let width = bounds.width / CGFloat(icons.count)
+        let width = (bounds.width - EmojiLayout.symbolRoom) / CGFloat(icons.count)
         return CGRect(x: CGFloat(index) * width, y: 0, width: width, height: bounds.height)
     }
 
     private var markFrame: CGRect {
         let place = frame(of: current)
         return CGRect(
-            x: place.midX - Self.markSize / 2, y: place.midY - lift - Self.markSize / 2, width: Self.markSize,
-            height: Self.markSize)
+            x: place.midX - EmojiLayout.mark / 2, y: place.midY + EmojiLayout.signDrop - EmojiLayout.mark / 2,
+            width: EmojiLayout.mark, height: EmojiLayout.mark)
     }
 
     private func drawSymbols() {
@@ -82,7 +78,7 @@ final class EmojiGroupBar: UIControl {
         super.layoutSubviews()
         for (index, icon) in icons.enumerated() {
             let place = frame(of: index)
-            icon.frame = place.offsetBy(dx: 0, dy: -lift)
+            icon.frame = place.offsetBy(dx: 0, dy: EmojiLayout.signDrop)
             elements[index].accessibilityFrameInContainerSpace = place
         }
         mark.frame = markFrame
@@ -109,7 +105,7 @@ final class EmojiGroupBar: UIControl {
     // MARK: Touches
 
     private func page(under touch: UITouch) -> Int {
-        let index = Int(touch.location(in: self).x / bounds.width * CGFloat(icons.count))
+        let index = Int(touch.location(in: self).x / frame(of: 0).width)
         return min(max(index, 0), icons.count - 1)
     }
 
@@ -153,20 +149,20 @@ extension EmojiPage {
         }
     }
 
-    /// Solid, in one colour.
+    /// The nearest that an app may use to those of Apple's keyboard.
     fileprivate func symbol(size: CGFloat, weight: UIImage.SymbolWeight) -> UIImage? {
         let name =
             switch self {
-            case .frequent: "clock.fill"
+            case .frequent: "clock"
             // iOS has no symbol for it that an app may use.
             case .group(.smileys): String?.none
             case .group(.nature): "dog.fill"
-            case .group(.food): "carrot.fill"
+            case .group(.food): "carrot"
             case .group(.activity): "soccerball"
-            case .group(.travel): "car.fill"
-            case .group(.objects): "lightbulb.fill"
-            case .group(.symbols): "heart.fill"
-            case .group(.flags): "flag.fill"
+            case .group(.travel): "car"
+            case .group(.objects): "lightbulb"
+            case .group(.symbols): "heart"
+            case .group(.flags): "flag"
             }
         return name.map { .symbol($0, size: size, weight: weight) } ?? .face(diameter: size)
     }
