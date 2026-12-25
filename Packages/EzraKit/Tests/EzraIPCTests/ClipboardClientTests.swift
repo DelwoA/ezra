@@ -1199,7 +1199,7 @@ private typealias Occasion = ClipboardClient.Occasion
     /// still runs after an update offer everything again.
     @Test func aKeyboardFromBeforeReadsTheNote() async throws {
         struct EarlierState: Decodable {
-            let generation: ClipboardStamp?
+            let generation: Stamp?
             let change: Int?
             let isDone: Bool
             let name: String?

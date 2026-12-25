@@ -10,13 +10,13 @@ import Testing
         .appending(path: "clipboard-\(UUID().uuidString)")
     private var now = Date(timeIntervalSinceReferenceDate: 800_000_000.123)
     private let day: TimeInterval = 24 * 60 * 60
-    private let generation = ClipboardStamp(Date(timeIntervalSinceReferenceDate: 800_000_000))
+    private let generation = Stamp(Date(timeIntervalSinceReferenceDate: 800_000_000))
     private let store: ClipboardStore
     private var recent: URL { directory.appending(path: generation.name).appending(path: "recent") }
     private var pinned: URL { directory.appending(path: generation.name).appending(path: "pinned") }
 
     init() throws {
-        store = ClipboardStore(directory: directory, disk: ClipboardDisk())
+        store = ClipboardStore(directory: directory, disk: ProtectedDisk())
         try store.make(generation)
     }
 
@@ -247,8 +247,8 @@ import Testing
 
     /// The time of a card runs out, or the app clears everything, while the user holds it. Catches a pin that makes the
     /// folder of a retired generation again.
-    @Test(arguments: [ClipboardDisk.Change.makeFolder, .move])
-    func pinningWhatIsGoneFails(change: ClipboardDisk.Change) throws {
+    @Test(arguments: [ProtectedDisk.Change.makeFolder, .move])
+    func pinningWhatIsGoneFails(change: ProtectedDisk.Change) throws {
         try save("one")
         let id = try id(of: "one")
         let eraser = ClipboardEraser(directory: directory)
@@ -303,7 +303,7 @@ import Testing
     }
 
     @Test func aMissingFolderIsAnEmptyHistory() throws {
-        let other = ClipboardStamp(now)
+        let other = Stamp(now)
         #expect(try store.load(other, now: now).isEmpty)
         #expect(!store.exists(other))
         try store.deleteAllRecent(in: other)
@@ -320,8 +320,8 @@ import Testing
 
     /// The app erases everything just before each change that a save makes. Catches a save that puts its text into
     /// a folder that is gone.
-    @Test(arguments: [ClipboardDisk.Change.write, .move])
-    func theAppErasesWhileTheKeyboardSaves(change: ClipboardDisk.Change) throws {
+    @Test(arguments: [ProtectedDisk.Change.write, .move])
+    func theAppErasesWhileTheKeyboardSaves(change: ProtectedDisk.Change) throws {
         let eraser = ClipboardEraser(directory: directory)
         let disk = TestDisk()
         let off = off
@@ -334,8 +334,8 @@ import Testing
     }
 
     /// The app sweeps at each moment of a save. Catches a sweep that takes the file that is just being written.
-    @Test(arguments: [ClipboardDisk.Change.write, .move, .delete])
-    func theAppSweepsWhileTheKeyboardSaves(change: ClipboardDisk.Change) throws {
+    @Test(arguments: [ProtectedDisk.Change.write, .move, .delete])
+    func theAppSweepsWhileTheKeyboardSaves(change: ProtectedDisk.Change) throws {
         try put("over", age: day)
         try save("one")
         let eraser = ClipboardEraser(directory: directory)
@@ -408,12 +408,12 @@ import Testing
 
     /// Catches copies that outlive everything in a backup. A crash can come between the folder and its mark.
     @Test func theHistoryStaysOutOfBackups() throws {
-        func isLeftOut(_ generation: ClipboardStamp) throws -> Bool? {
+        func isLeftOut(_ generation: Stamp) throws -> Bool? {
             try directory.appending(path: generation.name)
                 .resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
         }
         #expect(try isLeftOut(generation) == true)
-        let next = ClipboardStamp(after: generation, now: now)
+        let next = Stamp(after: generation, now: now)
         let disk = TestDisk()
         disk.crash(after: 1)
         #expect(throws: (any Error).self) {

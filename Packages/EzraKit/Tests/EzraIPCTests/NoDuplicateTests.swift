@@ -16,6 +16,7 @@ import Testing
         var showedAnything = false
         var insertedACutOne = false
         var sawOneStop = false
+        var learnedAnything = false
         for seed in (batch * 40)..<(batch * 40 + 40) {
             var random = SplitMix(state: seed)
             let world = TwoProcesses(isHandoffEnabled: seed % 2 == 0)
@@ -24,6 +25,7 @@ import Testing
             var requests: [String: UUID] = [:]
             var cutTexts: Set<String> = []
             var putAside: Set<UUID> = []
+            var privateTexts: Set<String> = []
             for _ in 0..<100 {
                 let step = Int.random(in: 0..<28, using: &random)
                 trace.append(step)
@@ -86,7 +88,10 @@ import Testing
                     world.client.putAside(now: world.now)
                 default:
                     world.wait([0.1, 0.5, 5, 700, 90_000].randomElement(using: &random)!)
-                    if Int.random(in: 0..<4, using: &random) == 0 { world.field = UUID() }
+                    if Int.random(in: 0..<4, using: &random) == 0 {
+                        world.field = UUID()
+                        world.isPrivateField.toggle()
+                    }
                 }
 
                 if let words = world.client.words, !words.isEmpty {
@@ -113,6 +118,7 @@ import Testing
                 }
                 if world.document.count > typed {
                     let id = world.requestId
+                    if world.isPrivateField { privateTexts.formUnion(world.document[typed...]) }
                     #expect(
                         id.map(putAside.contains) != true,
                         "seed \(seed), steps \(trace): a text that was put aside went in by itself")
@@ -126,14 +132,25 @@ import Testing
                 }
             }
             #expect(!world.document.contains { $0.hasPrefix("Draft") }, "seed \(seed), steps \(trace)")
+            expectLearningIsHarmless(in: world, privateTexts: privateTexts, "seed \(seed), steps \(trace)")
+            learnedAnything = learnedAnything || !world.learned.isEmpty
             insertedAnything = insertedAnything || !world.document.isEmpty
             #expect(
                 Set(world.document).count == world.document.count,
                 "seed \(seed), steps \(trace), typed \(world.document)")
         }
         #expect(
-            insertedAnything && showedAnything && insertedACutOne && sawOneStop,
+            insertedAnything && showedAnything && insertedACutOne && sawOneStop && learnedAnything,
             "a test that never does it proves nothing")
+    }
+
+    /// Only what a keyboard has inserted counts, once, and nothing from a private field.
+    private func expectLearningIsHarmless(
+        in world: TwoProcesses, privateTexts: Set<String>, _ comment: Comment
+    ) {
+        #expect(Set(world.learned).count == world.learned.count, comment)
+        #expect(Set(world.learned).isSubset(of: world.document), comment)
+        #expect(privateTexts.isDisjoint(with: world.learned), comment)
     }
 
     /// The same for recordings that outlive the app: it dies at every point, also between the text and its recording,
@@ -142,12 +159,14 @@ import Testing
     @Test(arguments: 0..<4 as Range<UInt64>)
     func noSequenceInsertsASavedRecordingTwice(batch: UInt64) throws {
         var recovered = 0
+        var learned = 0
         for seed in (batch * 25)..<(batch * 25 + 25) {
             var random = SplitMix(state: seed)
             let world = TwoProcesses(isHandoffEnabled: seed % 2 == 0)
             world.savesSound = true
             var trace: [Int] = []
             var thrownAway: Set<String> = []
+            var privateTexts: Set<String> = []
             /// The keyboard has said that these are saved.
             var offered: Set<UUID> = []
             var putAside: Set<UUID> = []
@@ -263,11 +282,15 @@ import Testing
                     world.client.putAside(now: world.now)
                 default:
                     world.wait([0.5, 5, 700, 90_000].randomElement(using: &random)!)
-                    if Int.random(in: 0..<4, using: &random) == 0 { world.field = UUID() }
+                    if Int.random(in: 0..<4, using: &random) == 0 {
+                        world.field = UUID()
+                        world.isPrivateField.toggle()
+                    }
                 }
                 let isGone = id.map { thrownAway.contains(text($0)) } ?? false
                 if world.refresh() == .soundWaiting, let id = world.requestId { offered.insert(id) }
                 guard world.document.count > typed else { continue }
+                if world.isPrivateField { privateTexts.formUnion(world.document[typed...]) }
                 #expect(!isGone, "seed \(seed), steps \(trace): what was thrown away came back")
                 #expect(
                     id.map(putAside.contains) != true,
@@ -276,8 +299,10 @@ import Testing
             #expect(
                 Set(world.document).count == world.document.count,
                 "seed \(seed), steps \(trace), typed \(world.document)")
+            expectLearningIsHarmless(in: world, privateTexts: privateTexts, "seed \(seed), steps \(trace)")
+            learned += world.learned.count
         }
-        #expect(recovered > 20, "a test that never does it proves nothing")
+        #expect(recovered > 20 && learned > 0, "a test that never does it proves nothing")
     }
 
     /// Several keyboards deliver and clean up the same results while the host deletes them. This runs on real

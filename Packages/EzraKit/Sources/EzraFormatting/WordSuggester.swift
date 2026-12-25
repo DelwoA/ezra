@@ -61,6 +61,8 @@ public struct PersonalWords: Sendable {
 public struct WordSuggester: Sendable {
     private let vocabulary: Vocabulary
     public var personal = PersonalWords()
+    /// What was learned. Nil if it is turned off or cannot be read.
+    public var memory: Memory?
 
     public init(vocabulary: Vocabulary) {
         self.vocabulary = vocabulary
@@ -165,16 +167,12 @@ public struct WordSuggester: Sendable {
         let key = WordContext.key(word)
         // Other alphabets are typed on other keyboards, and say nothing about these letters.
         guard key.count > 1, key.count <= WordContext.longestWord,
-            Self.hasOnlyEnglishLetters(key)
+            WordContext.hasOnlyEnglishLetters(key)
         else { return true }
         func isListed(_ key: String) -> Bool { vocabulary.word(key) != nil || personal.text(for: key) != nil }
         // "dont" only lacks its apostrophe, and "Nethmi's" is the car of somebody in the contacts.
         return isListed(key) || vocabulary.withApostrophe(key) != nil
             || key.hasSuffix("'s") && isListed(String(key.dropLast(2)))
-    }
-
-    private static func hasOnlyEnglishLetters(_ key: String) -> Bool {
-        key.utf8.allSatisfy { UInt8(ascii: "a")...UInt8(ascii: "z") ~= $0 || $0 == UInt8(ascii: "'") }
     }
 
     /// What the keyboard writes by itself in place of a word that has just been finished. Asks no checker, because a key
@@ -195,7 +193,7 @@ public struct WordSuggester: Sendable {
         // Where nothing says that this is English, as behind "@anna" or "så", it can be a word of another language.
         let before = WordContext.lastWords(of: word.front)
         guard word.capitals != .none, !word.startsWithCapital, !before.isEmpty,
-            before.allSatisfy({ Self.hasOnlyEnglishLetters(WordContext.key($0)) }),
+            before.allSatisfy({ WordContext.hasOnlyEnglishLetters(WordContext.key($0)) }),
             language.isSurelyEnglish(before, isKnown: isKnown)
         else { return nil }
         return "I" + word.typed.dropFirst()

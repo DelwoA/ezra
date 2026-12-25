@@ -11,12 +11,12 @@ final class TestDisk: Sendable {
         var changesUntilCrash: Int?
         var hasCrashed = false
         var isFull = false
-        var action: (change: ClipboardDisk.Change, run: @Sendable () -> Void)?
+        var action: (change: ProtectedDisk.Change, run: @Sendable () -> Void)?
     }
     private let plan = Mutex(Plan())
 
-    var disk: ClipboardDisk {
-        ClipboardDisk(willChange: { [self] change in try willChange(change) })
+    var disk: ProtectedDisk {
+        ProtectedDisk(willChange: { [self] change in try willChange(change) })
     }
 
     var hasCrashed: Bool { plan.withLock { $0.hasCrashed } }
@@ -32,11 +32,11 @@ final class TestDisk: Sendable {
     }
 
     /// Another process acts just before the next change of this kind.
-    func before(_ change: ClipboardDisk.Change, run: @escaping @Sendable () -> Void) {
+    func before(_ change: ProtectedDisk.Change, run: @escaping @Sendable () -> Void) {
         plan.withLock { $0.action = (change, run) }
     }
 
-    private func willChange(_ change: ClipboardDisk.Change) throws {
+    private func willChange(_ change: ProtectedDisk.Change) throws {
         let action = try plan.withLock { plan -> (@Sendable () -> Void)? in
             if plan.hasCrashed || plan.changesUntilCrash == 0 {
                 plan.hasCrashed = true

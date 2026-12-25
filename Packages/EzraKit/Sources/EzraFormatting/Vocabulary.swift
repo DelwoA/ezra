@@ -138,6 +138,11 @@ struct Typo {
         most = self.typed.count < 6 ? 95 : 140
     }
 
+    /// Whether one small mistake of a thumb lies between the two.
+    func isOneSlip(from word: some RandomAccessCollection<UInt8>) -> Bool {
+        cost(of: word).map { $0 <= Self.missingOrExtra } ?? false
+    }
+
     /// Nil if the word is too far away to be meant.
     func cost(of word: some RandomAccessCollection<UInt8>) -> Int? {
         // An apostrophe is no real mistake.

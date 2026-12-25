@@ -1,0 +1,93 @@
+import Foundation
+
+/// How a word or a phrase is written down when it is counted, and what may be counted at all.
+enum MemoryKey {
+    static let longestWord = WordContext.longestWord
+    static let wordsInPhrase = 3...5
+
+    /// In small letters, with straight apostrophes. The spelling is never changed: "kohomada" and "kohomda" are two words,
+    /// and nobody could say which one is right.
+    static func key(_ text: some StringProtocol) -> String {
+        WordContext.key(text).precomposedStringWithCanonicalMapping
+    }
+
+    /// Letters and apostrophes only, so no number and no address. "sooo" is none, because it has no spelling.
+    static func isWord(_ key: some StringProtocol) -> Bool {
+        guard 2...longestWord ~= key.count else { return false }
+        var run = 0
+        var last: Character?
+        for character in key {
+            guard WordContext.isInWord(character) else { return false }
+            run = character == last ? run + 1 : 1
+            guard run < 3 else { return false }
+            last = character
+        }
+        return true
+    }
+
+    static func words(of key: String) -> [String] { key.split(separator: " ").map(String.init) }
+
+    /// "I" and "a" say nothing alone, so they have no count. In a pair or a phrase they are as good as any word.
+    static func isLetter(_ key: some StringProtocol) -> Bool { key.count == 1 && key.first?.isLetter == true }
+
+    /// A mark in place of a word, so that a file can say "seen before" without saying what.
+    ///
+    /// The salt makes the marks of two iPhones differ. It protects nothing from somebody who has the file and tries every
+    /// word of a dictionary, and the privacy page says so.
+    static func code(_ key: some StringProtocol, salt: UInt64) -> UInt64 {
+        // FNV-1a, and a last step that spreads each letter over all bits.
+        var code: UInt64 = 0xcbf2_9ce4_8422_2325 ^ salt
+        for byte in key.utf8 { code = (code ^ UInt64(byte)) &* 0x100_0000_01b3 }
+        code = (code ^ (code >> 30)) &* 0xbf58_476d_1ce4_e5b9
+        code = (code ^ (code >> 27)) &* 0x94d0_49bb_1331_11eb
+        return code ^ (code >> 31)
+    }
+
+    static func newSalt() -> UInt64 { .random(in: 1 ... .max) }
+}
+
+/// One word that somebody has typed or said, with what counting has to know about it.
+struct FinishedWord: Equatable, Sendable {
+    /// As it was written.
+    let text: String
+    /// It comes right behind the word before it, with one space between them. Only then do the two say something together.
+    let isJoined: Bool
+    /// Its first letter would be a capital in any case, and says nothing about how the word is written.
+    let startsSentence: Bool
+    /// The bar had it before it was finished.
+    var wasOffered = false
+    /// It came from the bar, or the user has kept it there.
+    var isChosen = false
+
+    /// All words of a text. Numbers, addresses, tags and "b4" are none.
+    static func words(in text: some StringProtocol, startsSentence: Bool = true) -> [FinishedWord] {
+        var words: [FinishedWord] = []
+        var isAtStart = startsSentence
+        // Whether the next word can be joined to the last one.
+        var isOpen = false
+        var index = text.startIndex
+        while index < text.endIndex {
+            let start = index
+            while index < text.endIndex, !text[index].isWhitespace { index = text.index(after: index) }
+            let piece = text[start..<index]
+            let found = WordContext.words(in: Substring(piece))
+            for (place, word) in found.enumerated() {
+                let isFirst = place == 0
+                words.append(
+                    FinishedWord(
+                        text: word, isJoined: isFirst && isOpen && piece.hasPrefix(word),
+                        startsSentence: isFirst && isAtStart))
+            }
+            isOpen = found.last.map { piece.hasSuffix($0) } ?? false
+            if !piece.isEmpty { isAtStart = InsertionSpacing.startsSentence(after: String(piece) + " ") }
+            // Exactly one space joins.
+            let gap = index
+            while index < text.endIndex, text[index].isWhitespace {
+                if text[index].isNewline { isAtStart = true }
+                index = text.index(after: index)
+            }
+            if text[gap..<index] != " " { isOpen = false }
+        }
+        return words
+    }
+}

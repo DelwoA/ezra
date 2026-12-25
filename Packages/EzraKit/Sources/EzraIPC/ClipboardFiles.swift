@@ -19,46 +19,6 @@ public enum ClipboardLocation {
     }
 }
 
-/// A moment and a UUID. It names a generation of the history, and every copy.
-///
-/// Stamps have an order, and that is a safeguard: a process with old news may touch only what is older than its
-/// news, and never what another process has just made.
-public struct ClipboardStamp: Codable, Hashable, Comparable, Sendable {
-    /// Since 1970.
-    let milliseconds: Int64
-    let id: UUID
-
-    init(_ time: Date, id: UUID = UUID()) {
-        // Rounded down, so that nothing lives longer than promised.
-        milliseconds = Int64((time.timeIntervalSince1970 * 1000).rounded(.down))
-        self.id = id
-    }
-
-    /// Later than `previous`, also when the clock was set back in between.
-    init(after previous: ClipboardStamp?, now: Date) {
-        let stamp = ClipboardStamp(now)
-        milliseconds = max(stamp.milliseconds, previous.map { $0.milliseconds + 1 } ?? .min)
-        id = stamp.id
-    }
-
-    /// Nil for a name that this type did not write.
-    init?(name: some StringProtocol) {
-        guard let dash = name.firstIndex(of: "-"), let milliseconds = Int64(name[..<dash]),
-            let id = UUID(uuidString: String(name[name.index(after: dash)...]))
-        else { return nil }
-        self.milliseconds = milliseconds
-        self.id = id
-        guard self.name == name else { return nil }
-    }
-
-    var name: String { "\(milliseconds)-\(id.uuidString)" }
-    var time: Date { Date(timeIntervalSince1970: Double(milliseconds) / 1000) }
-
-    public static func < (left: ClipboardStamp, right: ClipboardStamp) -> Bool {
-        (left.milliseconds, left.id) < (right.milliseconds, right.id)
-    }
-}
-
 /// The two folders of a generation.
 enum ClipboardPlace: String, CaseIterable {
     /// Without a lifetime. In front, where the keyboard shows both.
@@ -79,11 +39,11 @@ struct ClipboardName: Hashable, Comparable, Sendable {
     static let clockTolerance: TimeInterval = 60
 
     /// When the copy was added, or when it was pinned or unpinned.
-    let stamp: ClipboardStamp
+    let stamp: Stamp
     let kind: String
 
     init(time: Date, kind: String = Self.text) {
-        stamp = ClipboardStamp(time)
+        stamp = Stamp(time)
         self.kind = kind
     }
 
@@ -93,13 +53,13 @@ struct ClipboardName: Hashable, Comparable, Sendable {
     /// The same copy, once it is known what it is.
     func with(kind: String) -> ClipboardName { ClipboardName(stamp: stamp, kind: kind) }
 
-    private init(stamp: ClipboardStamp, kind: String) {
+    private init(stamp: Stamp, kind: String) {
         self.stamp = stamp
         self.kind = kind
     }
 
     init?(fileName: some StringProtocol) {
-        guard let dot = fileName.firstIndex(of: "."), let stamp = ClipboardStamp(name: fileName[..<dot])
+        guard let dot = fileName.firstIndex(of: "."), let stamp = Stamp(name: fileName[..<dot])
         else { return nil }
         self.stamp = stamp
         kind = String(fileName[fileName.index(after: dot)...])
@@ -124,62 +84,7 @@ struct ClipboardName: Hashable, Comparable, Sendable {
     }
 }
 
-/// Every change that the clipboard history makes to the disk, one step at a time.
-struct ClipboardDisk: Sendable {
-    enum Change: Sendable { case makeFolder, leaveOutOfBackup, write, move, delete }
-
-    /// Called before each change. Tests stop a process here, fill the disk, or let another process act.
-    var willChange: @Sendable (Change) throws -> Void = { _ in }
-
-    /// No names if there is no such folder.
-    func names(in folder: URL) throws -> [String] {
-        do {
-            return try FileManager.default.contentsOfDirectory(atPath: folder.path)
-        } catch CocoaError.fileReadNoSuchFile {
-            return []
-        }
-    }
-
-    /// Also finishes a folder that a process has left halfway. A copy in a backup would outlive its time.
-    ///
-    /// - Parameter withParents: if false, it fails where the folder around it is gone.
-    func makeFolder(_ folder: URL, withParents: Bool = true) throws {
-        try willChange(.makeFolder)
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: withParents)
-        } catch CocoaError.fileWriteFileExists where !withParents {
-            // Another process was faster.
-        }
-        try willChange(.leaveOutOfBackup)
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        var folder = folder
-        try folder.setResourceValues(values)
-    }
-
-    /// Encrypted with the passcode while the iPhone is locked.
-    func write(_ data: Data, to url: URL, options: Data.WritingOptions = []) throws {
-        try willChange(.write)
-        try data.write(to: url, options: options.union(.completeFileProtection))
-    }
-
-    /// One step: whoever looks finds the old name or the new one.
-    func move(_ url: URL, to destination: URL) throws {
-        try willChange(.move)
-        guard rename(url.path, destination.path) != 0 else { return }
-        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-    }
-
-    /// Deleting what is already gone is not an error.
-    func delete(_ url: URL) throws {
-        try willChange(.delete)
-        do {
-            try FileManager.default.removeItem(at: url)
-        } catch CocoaError.fileNoSuchFile {
-            return
-        }
-    }
-
+extension ProtectedDisk {
     /// Deletes a copy, in such a way that nobody can keep a part of it.
     ///
     /// A picture is a folder, whose files go one after the other, and another keyboard could pin it in between. So it
@@ -192,35 +97,6 @@ struct ClipboardDisk: Sendable {
         let generation = url.deletingLastPathComponent().deletingLastPathComponent()
         try hideAndDelete(url, in: generation.appending(path: ClipboardPlace.recent.rawValue))
     }
-
-    /// Deletes a folder that somebody else could move, save into or show. It first gets a hidden name, which is one step.
-    ///
-    /// - Parameter place: where it gets that name, and where a sweep deletes it if this process dies.
-    func hideAndDelete(_ folder: URL, in place: URL) throws {
-        let hidden = place.appending(path: ".\(UUID().uuidString)")
-        do {
-            try move(folder, to: hidden)
-        } catch POSIXError.ENOENT {
-            // Another process was faster.
-            return
-        } catch POSIXError.ENOSPC {
-            // The iPhone is full to the last block, and not even a new name fits. Once the first file is gone there is room
-            // again, and another keyboard can still pin what is left. The next load deletes such a part.
-            return try delete(folder)
-        }
-        try delete(hidden)
-    }
-}
-
-extension Sequence {
-    /// Carries out the step for each one, also after one has failed. Throws the first failure.
-    func attemptEach(_ step: (Element) throws -> Void) throws {
-        var failure: (any Error)?
-        for element in self {
-            do { try step(element) } catch { failure = failure ?? error }
-        }
-        if let failure { throw failure }
-    }
 }
 
 /// What iOS leaves behind if the keyboard dies while it reads a copied picture: all of the picture, in the folder for
@@ -232,7 +108,7 @@ struct ClipboardLeftovers: Sendable {
 
     /// The keyboard's folder for temporary files.
     let directory: URL
-    let disk: ClipboardDisk
+    let disk: ProtectedDisk
 
     /// Where iOS makes that folder: at the top, or as macOS does, one below.
     var places: [URL] { [directory, directory.appending(path: "TemporaryItems")] }
@@ -269,9 +145,9 @@ struct ClipboardLeftovers: Sendable {
 /// `ClipboardHost`, which keeps the steps in order.
 struct ClipboardEraser: Sendable {
     private let directory: URL
-    private let disk: ClipboardDisk
+    private let disk: ProtectedDisk
 
-    init(directory: URL, disk: ClipboardDisk = ClipboardDisk()) {
+    init(directory: URL, disk: ProtectedDisk = ProtectedDisk()) {
         self.directory = directory
         self.disk = disk
     }
@@ -324,8 +200,8 @@ struct ClipboardEraser: Sendable {
 
     /// For the keyboard, which may have read the setting a while ago: iOS can pause it at any point. So it spares
     /// a generation that is newer than the one it knows, and a name that it does not understand.
-    func erase(before generation: ClipboardStamp) throws {
-        try retire { name in ClipboardStamp(name: name).map { $0 < generation } ?? false }
+    func erase(before generation: Stamp) throws {
+        try retire { name in Stamp(name: name).map { $0 < generation } ?? false }
     }
 
     /// A folder first gets a hidden name, which is one step. From then on nobody can save into it or show it, and

@@ -97,6 +97,8 @@ public final class DictationClient {
     /// Changes with each copy that the app itself has made, for `ClipboardSurroundings`. 0 if it has made none, and nil
     /// if there is no status. It can only be compared with itself.
     public private(set) var ownCopy: Int?
+    /// What the app last said about learning, for `KeyboardMemoryStore`. Nil if it has not said anything.
+    public private(set) var memoryOptions: MemoryOptions?
 
     private let store: KeyboardStore
     private let memory: RequestMemory
@@ -161,9 +163,13 @@ public final class DictationClient {
     ///
     /// `field` is nil while iOS does not say which field is active. A result then waits, or is offered.
     ///
+    /// `mayLearn` is asked only when a text goes in: whether the app may count its words. No for a private field.
+    ///
     /// Returns a link if the host did not answer and the app has to be opened.
     @discardableResult
-    public func refresh(field: UUID?, now: Date, insert: (String) throws -> Void) rethrows -> HandoffLink? {
+    public func refresh(
+        field: UUID?, now: Date, mayLearn: @autoclosure () -> Bool = false, insert: (String) throws -> Void
+    ) rethrows -> HandoffLink? {
         let followed = intent?.requestId
         // A file that cannot be read is treated like one that is not there.
         intent = (try? store.readIntent()) ?? nil
@@ -178,11 +184,12 @@ public final class DictationClient {
         hasSmartPunctuation = status.map { $0.hasSmartPunctuation ?? true }
         clipboard = status?.clipboard
         ownCopy = status.map { $0.ownCopy ?? 0 }
+        memoryOptions = status?.memory
         // The clock was set back.
         if max(watchingSince, lookedAt) > now.addingTimeInterval(LastSound.tolerance) { watchingSince = now }
         lookedAt = now
 
-        try insertIfSafe(field: field, now: now, insert: insert)
+        try insertIfSafe(field: field, now: now, mayLearn: mayLearn, insert: insert)
         let link = openAppIfUnanswered(now: now)
         let wasQuiet = isQuiet
         lastSound = readLastSound(now: now)
@@ -346,7 +353,9 @@ public final class DictationClient {
 
     /// The user tapped "Insert last dictation". Returns false if the result is gone or was inserted.
     @discardableResult
-    public func insertWaitingResult(now: Date, insert: (String) throws -> Void) rethrows -> Bool {
+    public func insertWaitingResult(
+        now: Date, mayLearn: @autoclosure () -> Bool = false, insert: (String) throws -> Void
+    ) rethrows -> Bool {
         guard case .resultWaiting = state, let intent else { return false }
         let requestId = intent.requestId
         defer { updateState(now: now) }
@@ -358,7 +367,7 @@ public final class DictationClient {
             // Without a receipt, another keyboard process could insert the text again.
             return false
         }
-        return try insertClaimed(requestId, now: now, insert: insert)
+        return try insertClaimed(requestId, now: now, mayLearn: mayLearn, insert: insert)
     }
 
     // MARK: Requests
@@ -434,7 +443,9 @@ public final class DictationClient {
 
     // MARK: Delivery
 
-    private func insertIfSafe(field: UUID?, now: Date, insert: (String) throws -> Void) rethrows {
+    private func insertIfSafe(
+        field: UUID?, now: Date, mayLearn: () -> Bool, insert: (String) throws -> Void
+    ) rethrows {
         guard let intent else { return }
         let requestId = intent.requestId
         // After "Later", the user has typed something else.
@@ -445,20 +456,22 @@ public final class DictationClient {
             // False means another keyboard process got there first. An error means nobody may insert.
             (try? store.claim(requestId, at: now)) == true
         else { return }
-        _ = try insertClaimed(requestId, now: now, insert: insert)
+        _ = try insertClaimed(requestId, now: now, mayLearn: mayLearn, insert: insert)
     }
 
     /// Reads the result again after the claim. If another keyboard delivered it in the meantime, the host has
     /// deleted it, and only then can the old receipt be gone.
     private func insertClaimed(
-        _ requestId: UUID, now: Date, insert: (String) throws -> Void
+        _ requestId: UUID, now: Date, mayLearn: () -> Bool, insert: (String) throws -> Void
     ) rethrows -> Bool {
         guard let result = (try? store.readResult(requestId)) ?? nil, !result.isExpired(at: now) else {
             return false
         }
+        // Before the text goes in, because an app can send it at once and show another field.
+        let mayLearn = mayLearn()
         try insert(result.text)
         insertedRequestId = requestId
-        try? store.markDelivered(requestId, at: now)
+        try? store.markDelivered(requestId, at: now, mayLearn: mayLearn)
         // The host deletes the result.
         post(.intentChanged)
         return true

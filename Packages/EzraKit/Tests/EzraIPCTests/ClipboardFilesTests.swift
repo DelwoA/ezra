@@ -18,7 +18,7 @@ import Testing
     /// Puts a file there as a process would have left it.
     @discardableResult
     private func put(
-        _ name: String, in generation: ClipboardStamp, folder: String = "recent"
+        _ name: String, in generation: Stamp, folder: String = "recent"
     ) throws -> String {
         let path = "\(generation.name)/\(folder)/\(name)"
         let url = directory.appending(path: path)
@@ -85,7 +85,7 @@ import Testing
     @Test(arguments: [(ClipboardOptions.Lifetime.hour, 3600), (.day, 86_400), (.week, 604_800)])
     func aCopyGoesWhenItsTimeIsOver(lifetime: ClipboardOptions.Lifetime, seconds: TimeInterval) throws {
         let copy = name(age: 0)
-        let path = try put(copy.fileName, in: ClipboardStamp(now))
+        let path = try put(copy.fileName, in: Stamp(now))
         let due = copy.stamp.time + seconds
         #expect(eraser.sweep(lifetime: lifetime, now: due - 1).next == due)
         #expect(exists(path))
@@ -104,7 +104,7 @@ import Testing
     /// Catches 24 hours that are really 48, because the time of the folder or of the newest copy counts for all.
     /// Only the app is opened here, and it has not said anything about the clipboard.
     @Test func eachCopyHasItsOwn24Hours() throws {
-        let generation = ClipboardStamp(now - 2 * day)
+        let generation = Stamp(now - 2 * day)
         let old = try put(name(age: day + 1).fileName, in: generation)
         let young = name(age: day - 60)
         let path = try put(young.fileName, in: generation)
@@ -116,7 +116,7 @@ import Testing
     /// Catches text that stays because it belongs to a generation that nobody follows any more, and a sweep that
     /// takes what does not expire.
     @Test func everyGenerationIsSwept() throws {
-        let generations = [ClipboardStamp(now - 3 * day), ClipboardStamp(now)]
+        let generations = [Stamp(now - 3 * day), Stamp(now)]
         let old = try generations.map { try put(name(age: day).fileName, in: $0) }
         let young = try generations.map { try put(name(age: 5).fileName, in: $0) }
         let pinned = try put(name(age: 9 * day).fileName, in: generations[1], folder: "pinned")
@@ -129,7 +129,7 @@ import Testing
     /// Catches a copy that stays for years because the clock was wrong when it was added or was set back since.
     /// iOS corrects the clock by a few seconds, and that must not cost a copy.
     @Test func aCopyFromTheFutureGoes() throws {
-        let generation = ClipboardStamp(now)
+        let generation = Stamp(now)
         let wrong = try put(name(age: -61).fileName, in: generation)
         let nearly = try put(name(age: -59).fileName, in: generation)
         eraser.sweep(now: now)
@@ -139,7 +139,7 @@ import Testing
 
     /// Catches half a text that nobody ever deletes, and a sweep of the app that cuts off a save of the keyboard.
     @Test func aHalfWrittenCopyGoesAfterTenMinutes() throws {
-        let generation = ClipboardStamp(now)
+        let generation = Stamp(now)
         let dead = try put(name(age: 600).unfinishedFileName, in: generation)
         let running = name(age: 599)
         let path = try put(running.unfinishedFileName, in: generation)
@@ -149,7 +149,7 @@ import Testing
     }
 
     @Test func aFileWithoutATimeGoes() throws {
-        let generation = ClipboardStamp(now)
+        let generation = Stamp(now)
         let paths = try ["notes.txt", ".hidden", ".half.tmp"].map { try put($0, in: generation) }
         eraser.sweep(now: now)
         #expect(!paths.contains(where: exists))
@@ -157,7 +157,7 @@ import Testing
 
     /// A later build keeps images as folders. Catches an older build that keeps them for ever.
     @Test func anUnknownKindStillExpires() throws {
-        let generation = ClipboardStamp(now)
+        let generation = Stamp(now)
         let stamps = [name(age: day), name(age: 60)].map(\.stamp.name)
         let paths = stamps.map { "\(generation.name)/recent/\($0).image" }
         for path in paths {
@@ -185,12 +185,12 @@ import Testing
         let current = options.generation
         let kept = try put(name(age: 5).fileName, in: current)
         for age in [1, 2] {
-            let old = ClipboardStamp(now - Double(age) * day)
+            let old = Stamp(now - Double(age) * day)
             try put(name(age: 5).fileName, in: old)
             try put(name(age: 5).unfinishedFileName, in: old)
             try put(name(age: 5).fileName, in: old, folder: "pinned")
         }
-        try put("x", in: ClipboardStamp(now + day))
+        try put("x", in: Stamp(now + day))
         try eraser.erase(retiredBy: options)
         #expect(generations == [current.name], "the app's own word is the newest, whatever the names say")
         #expect(exists(kept))
@@ -202,9 +202,9 @@ import Testing
     /// Catches a keyboard that iOS had paused, and that then follows an old status: it would erase the history that
     /// another keyboard has begun since. That one is made only once, so the history would stay off.
     @Test func aKeyboardWithOldNewsSparesWhatIsNewer() throws {
-        let known = ClipboardStamp(now)
-        let older = try put(name(age: 5).fileName, in: ClipboardStamp(now - 1))
-        let newer = try put(name(age: 5).fileName, in: ClipboardStamp(after: known, now: now))
+        let known = Stamp(now)
+        let older = try put(name(age: 5).fileName, in: Stamp(now - 1))
+        let newer = try put(name(age: 5).fileName, in: Stamp(after: known, now: now))
         let foreign = directory.appending(path: "from-a-later-build")
         try FileManager.default.createDirectory(at: foreign, withIntermediateDirectories: true)
         try eraser.erase(before: known)
@@ -218,7 +218,7 @@ import Testing
     @Test func aCrashWhileErasingLeavesNothingToRead() throws {
         var crashes = 0
         while true {
-            let old = ClipboardStamp(now - day)
+            let old = Stamp(now - day)
             let path = try put(name(age: 5).fileName, in: old)
             let disk = TestDisk()
             disk.crash(after: crashes)
@@ -241,9 +241,9 @@ import Testing
 
     /// The app and a keyboard erase the same folder at the same moment. Catches an app that says it could not
     /// finish, although nothing is left.
-    @Test(arguments: [ClipboardDisk.Change.move, .delete])
-    func anotherProcessThatErasesFasterIsNoFailure(change: ClipboardDisk.Change) throws {
-        try put(name(age: 5).fileName, in: ClipboardStamp(now - day))
+    @Test(arguments: [ProtectedDisk.Change.move, .delete])
+    func anotherProcessThatErasesFasterIsNoFailure(change: ProtectedDisk.Change) throws {
+        try put(name(age: 5).fileName, in: Stamp(now - day))
         let other = eraser
         let off = off
         let disk = TestDisk()
@@ -254,7 +254,7 @@ import Testing
 
     /// Catches Clear all and "off" that do nothing on an iPhone without any room.
     @Test func aFullDiskStillLosesTheHistory() throws {
-        try put(name(age: 5).fileName, in: ClipboardStamp(now - day))
+        try put(name(age: 5).fileName, in: Stamp(now - day))
         let disk = TestDisk()
         disk.fill()
         try ClipboardEraser(directory: directory, disk: disk.disk).erase(retiredBy: off)
@@ -263,10 +263,10 @@ import Testing
 
     /// Catches "erased" on the screen while something is left, and one failure that keeps all the rest.
     @Test func aFailureIsReportedAndDoesNotKeepTheOthers() throws {
-        let stuck = ClipboardStamp(now - day)
+        let stuck = Stamp(now - day)
         try put(name(age: 5).fileName, in: stuck)
-        try put(name(age: 5).fileName, in: ClipboardStamp(now - 2 * day))
-        try put(name(age: 5).fileName, in: ClipboardStamp(now))
+        try put(name(age: 5).fileName, in: Stamp(now - 2 * day))
+        try put(name(age: 5).fileName, in: Stamp(now))
         let folder = directory.appending(path: stuck.name).appending(path: "recent").path
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
         #expect(throws: (any Error).self) { try eraser.erase(retiredBy: off) }

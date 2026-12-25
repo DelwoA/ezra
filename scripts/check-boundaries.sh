@@ -124,7 +124,7 @@ found=$(swift_files Keyboard Design | matches 'overrideUserInterfaceStyle|traitO
 [ -z "$found" ] || report "the keyboard must follow the app in front in light and dark" "$found"
 
 # 11. The clipboard history holds what the user copied. Only the keyboard reads it. The app can erase it, by name.
-found=$(swift_files App Design Widgets | matches 'Clipboard(Store|Item|Client|Keeper|Card|Name|Disk)' || true)
+found=$(swift_files App Design Widgets | matches 'Clipboard(Store|Item|Client|Keeper|Card|Name)' || true)
 [ -z "$found" ] || report "only the keyboard may read the clipboard history" "$found"
 # Reading iOS's clipboard can make iOS ask the user, so one file does it, and only when `ClipboardClient` says so.
 found=$(swift_files Keyboard Design | grep -vxF Keyboard/EzraKeyboard/Pasteboard.swift | matches 'UIPasteboard' || true)
@@ -133,17 +133,26 @@ found=$(swift_files Keyboard Design | grep -vxF Keyboard/EzraKeyboard/Pasteboard
 found=$(swift_files App Widgets | matches 'UIPasteboard' |
     grep -vE 'UIPasteboard\.(changedNotification|general\.(changeCount|string = ))' || true)
 [ -z "$found" ] || report "the app may not read iOS's clipboard" "$found"
-# Nothing that was copied may reach a log or the message of a crash.
-clipboard=$(swift_files App Keyboard Packages/EzraKit/Sources | grep -E '/(Clipboard[^/]*|Pasteboard)\.swift$' || true)
-grep -qx Packages/EzraKit/Sources/EzraIPC/ClipboardFiles.swift <<<"$clipboard" ||
-    report "ClipboardFiles.swift is gone; update this check"
-found=$(matches "$logs|fatalError|precondition|assert(ionFailure)?\(" <<<"$clipboard")
-[ -z "$found" ] || report "the clipboard must not log anything or explain a crash" "$found"
+# The words that were learned have two sides, and each writes only its own files.
+found=$(swift_files App Design Widgets | matches 'KeyboardMemoryStore' || true)
+[ -z "$found" ] || report "only the keyboard may write what was typed" "$found"
+found=$(swift_files Keyboard Design | matches 'MemoryHost|DictationLearner' || true)
+[ -z "$found" ] || report "only the app may erase what was learned, or learn from dictations" "$found"
+# Nothing that was copied, typed or said may reach a log or the message of a crash.
+private=$(swift_files App Keyboard Packages/EzraKit/Sources |
+    grep -E '/(Clipboard[^/]*|Pasteboard|ProtectedDisk|Memory[^/]*|YourWords)\.swift$' || true)
+for file in EzraIPC/ClipboardFiles EzraIPC/ProtectedDisk EzraIPC/MemoryFiles EzraFormatting/MemoryCounts \
+    EzraFormatting/YourWords; do
+    grep -qx "Packages/EzraKit/Sources/$file.swift" <<<"$private" ||
+        report "$file.swift is gone; update this check"
+done
+found=$(matches "$logs|fatalError|precondition|assert(ionFailure)?\(" <<<"$private")
+[ -z "$found" ] || report "the clipboard and the memory must not log anything or explain a crash" "$found"
 # No test on a Mac can see that a file is encrypted while the iPhone is locked. The weaker options only have longer
 # names, such as completeFileProtectionUnlessOpen, so the name has to end here.
-found=$(matches '\.write\(|createFile|FileHandle|OutputStream' <<<"$clipboard" |
+found=$(matches '\.write\(|createFile|FileHandle|OutputStream' <<<"$private" |
     grep -vE 'disk\.write\(|\.write\(.*completeFileProtection([^A-Za-z]|$)' || true)
-[ -z "$found" ] || report "the clipboard must write with complete file protection" "$found"
+[ -z "$found" ] || report "the clipboard and the memory must write with complete file protection" "$found"
 
 # 12. iOS hands over names and text replacements on a thread of its own. A closure from the keyboard's code belongs to
 # the main thread, and Swift ends the process when it runs elsewhere. The compiler does not see this.

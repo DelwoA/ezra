@@ -89,7 +89,7 @@ final class ClipboardWalk {
     private var isUnread = false
     private var isOwnCopy = false
     /// How many copies there had been when the user last cleared the history in the app, for each history since.
-    private var textsAtClear: [ClipboardStamp: Int] = [:]
+    private var textsAtClear: [Stamp: Int] = [:]
     private var wasMetInPrivateField = false
     /// What the user has chosen in Settings: whether iOS asks before Ezra reads a foreign copy.
     private var asks = true
@@ -367,7 +367,7 @@ final class ClipboardWalk {
         await restart(index)
     }
 
-    private func dropReads(where isErased: (ClipboardStamp) -> Bool) {
+    private func dropReads(where isErased: (Stamp) -> Bool) {
         for index in openReads.indices where isErased(openReads[index].permit.generation) {
             openReads[index].mustBeDropped = true
         }

@@ -103,6 +103,17 @@ One row per feature: where the code is, which test covers it, and what a physica
 | Key clicks that follow the setting in iOS | M2 | `Keyboard/EzraKeyboard/Haptics.swift`, `Keyboard/EzraKeyboard/KeyboardViewController.swift` | None: no test can hear a click | | Built |
 | Memory under 30 MB steady, 45 MB peak | M2 | All keyboard code | None possible in the Simulator | [2026-12-24](device-runs/2026-12-24-keyboard-memory.md): 22 MB while typing, 45 MB at the highest, Release build. Many clipboard cards are not measured | Built |
 
+## Memory
+
+What the keyboard learns from the user. The contract is section 5.8 of [the architecture](../ARCHITECTURE_AND_PLAN.md).
+
+| Feature | Milestone | Code path | Automated test | Device proof | Status |
+|---|---|---|---|---|---|
+| The files with learned words, one writer each. The switches, and an erase that no late save can undo | M4 | `EzraIPC/MemoryFiles.swift`, `EzraIPC/MemoryHost.swift`, `EzraIPC/KeyboardOptions.swift`, `EzraIPC/ProtectedDisk.swift` | `MemoryHostTests`, `KeyboardOptionsTests`, `scripts/check-boundaries.sh`; nothing here can show the encryption while the iPhone is locked | | Built, not in the app yet |
+| Which dictations may be learned from: delivered, not into a private field, once, and only after the text is deleted | M4 | `EzraIPC/HostSession.swift`, `EzraIPC/HostStore.swift`, `EzraIPC/DictationClient.swift`, `EzraFormatting/MemoryLearner.swift` | `LearnedDictationTests`, `NoDuplicateTests` | | Built, not in the app yet |
+| What is written down: no text, nothing that was used only once, no numbers or addresses, no password that is typed twice to confirm | M4 | `EzraFormatting/MemoryLearner.swift`, `EzraFormatting/MemoryCounts.swift`, `EzraFormatting/MemoryKey.swift` | `MemoryPrivacyTests`, `MemoryCountsTests` | | Built, not in the app yet |
+| The list for the page, its search and its questions. Correct, keep, forget and add | M4 | `EzraFormatting/Memory.swift`, `EzraFormatting/YourWords.swift` | `MemoryItemTests`, `YourWordsTests` | | Built, not in the app yet |
+
 ## Clipboard
 
 | Feature | Milestone | Code path | Automated test | Device proof | Status |

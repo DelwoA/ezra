@@ -109,6 +109,10 @@ public struct WordContext: Equatable, Sendable {
         word.lowercased().withStraightApostrophes
     }
 
+    static func hasOnlyEnglishLetters(_ key: String) -> Bool {
+        key.utf8.allSatisfy { UInt8(ascii: "a")...UInt8(ascii: "z") ~= $0 || $0 == UInt8(ascii: "'") }
+    }
+
     var typedKey: String { Self.key(typed) }
 
     /// Whether this is what was typed. An apostrophe may be curly or straight.

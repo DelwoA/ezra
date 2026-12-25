@@ -1,0 +1,200 @@
+import Foundation
+
+/// All that was learned: from the keys, from dictations, and what the user has changed about it. Both sides make it from
+/// the three files, and add them up only here.
+public struct Memory: Sendable {
+    /// Of the keyboard. Only it counts here.
+    var typed: MemoryCounts
+    /// Of the app. Only it counts here.
+    var spoken: MemoryCounts
+    /// Change this, and the items change with it.
+    public var yours: YourWords
+
+    /// - Parameters: what is in the three files. Nil for one that does not exist yet.
+    public init(typed: Data? = nil, spoken: Data? = nil, yours: Data? = nil) throws(MemoryError) {
+        self.typed = try MemoryCounts(typed)
+        self.spoken = try MemoryCounts(spoken)
+        self.yours = try YourWords(yours)
+    }
+
+    // MARK: Numbers
+
+    public var typedWords: Int { typed.finished }
+    public var spokenWords: Int { spoken.finished }
+    /// How many of all of them no English list knows.
+    public var unknownWords: Int { typed.unknown + spoken.unknown }
+    /// For each thousand typed words, how many were in the bar before they were finished. Oldest first, at most 20, and
+    /// only full thousands.
+    public var offeredByThousand: [Int] { Array(typed.offered.dropLast()) }
+
+    // MARK: Items
+
+    /// Everything that was learned or added, most used first. Takes a while with full files, so call it away from the
+    /// main thread.
+    public func items(with vocabulary: Vocabulary) -> [MemoryItem] {
+        let words = uses(\.words.mapped)
+        let pairs = uses(\.pairs)
+        let phrases = uses(\.phrases)
+        let emoji = uses(\.emoji)
+        let longest = Self.longestUses(of: phrases)
+
+        var items: [MemoryItem] = []
+        func add(_ name: String, kind: MemoryItem.Kind, uses: Uses, isShown: Bool, isOffered: Bool) {
+            let entry = yours.entry(name)
+            guard entry != nil || !yours.hides(name) else { return }
+            let sign = kind == .emoji ? name.prefix { $0 != " " } : ""
+            let key = sign.isEmpty ? name : String(name.dropFirst(sign.count + 1))
+            items.append(
+                MemoryItem(
+                    kind: kind, text: entry?.text ?? written(key, with: vocabulary),
+                    emoji: sign.isEmpty ? nil : String(sign), was: entry?.was ?? [], typed: uses.typed,
+                    spoken: uses.spoken,
+                    isPinned: entry?.isPinned == true, isAddedByUser: entry?.isAddedByUser == true,
+                    isShown: entry != nil || isShown && isOffered, isOffered: entry != nil || isOffered,
+                    isQuestion: entry == nil && kind == .word && !isOffered
+                        && uses.spoken >= MemoryItem.leastUses))
+        }
+        for (key, uses) in words {
+            let word = vocabulary.word(key)
+            let isOrdinary = word.map { written(key, with: vocabulary) == $0.text } ?? false
+            add(
+                key, kind: .word, uses: uses, isShown: !isOrdinary && vocabulary.withApostrophe(key) == nil,
+                isOffered: isOffered(key, with: vocabulary))
+        }
+        for (key, uses) in pairs {
+            let words = MemoryKey.words(of: key)
+            add(
+                key, kind: yours.entry(key)?.isAddedByUser == true ? .phrase : .next, uses: uses,
+                // What is simply English is in the list that everybody has.
+                isShown: uses.all >= MemoryItem.leastUses
+                    && words.contains { !MemoryKey.isLetter($0) && vocabulary.word($0) == nil },
+                isOffered: words.allSatisfy { isOffered($0, with: vocabulary) })
+        }
+        for (key, uses) in phrases {
+            let isPart = Double(longest[key] ?? 0) >= MemoryItem.mostlyPart * Double(uses.all)
+            add(
+                key, kind: .phrase, uses: uses, isShown: uses.all >= MemoryItem.leastUses && !isPart,
+                isOffered: MemoryKey.words(of: key).allSatisfy { isOffered($0, with: vocabulary) })
+        }
+        for (key, uses) in emoji { add(key, kind: .emoji, uses: uses, isShown: true, isOffered: true) }
+        // What the user has added and nobody has used yet.
+        for entry in yours.entries {
+            let name = entry.name
+            guard words[name] == nil, pairs[name] == nil, phrases[name] == nil, emoji[name] == nil else {
+                continue
+            }
+            let kind: MemoryItem.Kind =
+                entry.emoji != nil ? .emoji : entry.key.contains(" ") ? .phrase : .word
+            add(name, kind: kind, uses: Uses(), isShown: true, isOffered: true)
+        }
+        return items.sorted { ($0.typed + $0.spoken, $1.text) > ($1.typed + $1.spoken, $0.text) }
+    }
+
+    /// How often something was used, whatever its spelling was then.
+    struct Uses: Equatable, Sendable {
+        var typed = 0
+        var spoken = 0
+        var all: Int { typed + spoken }
+    }
+
+    private func uses(_ table: (MemoryCounts) -> [String: MemoryCounts.Use]) -> [String: Uses] {
+        var uses: [String: Uses] = [:]
+        for (key, use) in table(typed) { uses[yours.corrected(key), default: Uses()].typed += use.uses }
+        for (key, use) in table(spoken) { uses[yours.corrected(key), default: Uses()].spoken += use.uses }
+        return uses
+    }
+
+    /// For each run of words in a longer phrase, how often that phrase was used.
+    private static func longestUses(of phrases: [String: Uses]) -> [String: Int] {
+        var longest: [String: Int] = [:]
+        for (key, uses) in phrases {
+            let words = MemoryKey.words(of: key)
+            for length in MemoryKey.wordsInPhrase where length < words.count {
+                for start in 0...(words.count - length) {
+                    let part = words[start..<(start + length)].joined(separator: " ")
+                    longest[part] = max(longest[part] ?? 0, uses.all)
+                }
+            }
+        }
+        return longest
+    }
+
+    // MARK: One word
+
+    /// Whether the bar may offer a word. Speech recognition invents spellings, so a word that was only heard has to be
+    /// typed once, or the user has to say that it is right.
+    func isOffered(_ key: String, with vocabulary: Vocabulary) -> Bool {
+        MemoryKey.isLetter(key) || vocabulary.word(key) != nil || yours.contains(key) || typed.hasSeen(key)
+    }
+
+    /// As the user writes it, or as a list does.
+    func written(_ key: String, with vocabulary: Vocabulary) -> String {
+        if key.contains(" ") {
+            return MemoryKey.words(of: key).map { written($0, with: vocabulary) }.joined(separator: " ")
+        }
+        if let entry = yours.entry(key) { return entry.text }
+        // Speech recognition takes many words for names, so the keys decide where there are any.
+        return (typed.words[key] ?? spoken.words[key])?.capitals ?? vocabulary.word(key)?.text ?? key
+    }
+}
+
+extension [String: MemoryCounts.Word] {
+    fileprivate var mapped: [String: MemoryCounts.Use] { mapValues(\.use) }
+}
+
+/// One thing that was learned, as the app shows it.
+public struct MemoryItem: Equatable, Identifiable, Sendable {
+    public enum Kind: Equatable, Sendable, CaseIterable {
+        case word
+        /// Three to five words that belong together, or several that the user has added.
+        case phrase
+        /// Two words of which the second often follows the first.
+        case next
+        /// An emoji that the user takes for a word.
+        case emoji
+    }
+
+    /// Fewer uses are not worth showing, and no reason to ask.
+    static let leastUses = 3
+    /// A phrase that is a part of a longer one this often is not shown beside it.
+    static let mostlyPart = 0.8
+
+    public let kind: Kind
+    /// As it is offered, for example "Nethmi" or "let me know". For an emoji, the word that it stands for.
+    public let text: String
+    public let emoji: String?
+    /// Other spellings that count for it since the user has corrected them, in small letters.
+    public let was: [String]
+    /// How often it was typed, and how often it was dictated.
+    public let typed: Int
+    public let spoken: Int
+    /// "Always offer it first."
+    public let isPinned: Bool
+    public let isAddedByUser: Bool
+    /// False for ordinary English, for what was rarely used, and for words that wait for an answer. A search finds them.
+    public let isShown: Bool
+    /// False for a word that was heard and never typed.
+    public let isOffered: Bool
+    /// Whether to ask the user if the word is right.
+    public let isQuestion: Bool
+
+    public var id: String { "\(kind) \(name)" }
+
+    /// For looking it up, in small letters.
+    var key: String { MemoryKey.key(text) }
+    var name: String { emoji.map { "\($0) \(key)" } ?? key }
+}
+
+extension [MemoryItem] {
+    /// What the app asks about, most used first. Answer with `confirm`, `save` or `forget` of `YourWords`.
+    public var questions: [MemoryItem] { Array(lazy.filter(\.isQuestion).prefix(20)) }
+
+    /// All items with a word that starts like this, also those that are not shown. The best ones first.
+    public func search(_ text: String) -> [MemoryItem] {
+        let query = MemoryKey.key(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !query.isEmpty else { return [] }
+        let starting = filter { $0.key.hasPrefix(query) }
+        return starting
+            + filter { !$0.key.hasPrefix(query) && ($0.key.contains(" " + query) || $0.emoji == query) }
+    }
+}

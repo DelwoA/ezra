@@ -11,10 +11,10 @@ public struct ClipboardHost: Sendable {
     private let eraser: ClipboardEraser
 
     public init(directory: URL) {
-        self.init(directory: directory, disk: ClipboardDisk())
+        self.init(directory: directory, disk: ProtectedDisk())
     }
 
-    init(directory: URL, disk: ClipboardDisk) {
+    init(directory: URL, disk: ProtectedDisk) {
         eraser = ClipboardEraser(directory: directory, disk: disk)
     }
 

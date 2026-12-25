@@ -125,7 +125,7 @@ ezra/
 ├── Packages/
 │   ├── EzraKit/                   no third-party dependencies
 │   │   ├── EzraIPC                contract, file store, both sides' decisions, identity reader, feature flags
-│   │   ├── EzraFormatting         formatter, commands, glossary, insertion and undo planning, key layouts
+│   │   ├── EzraFormatting         formatter, commands, glossary, insertion and undo planning, key layouts, suggested and learned words
 │   │   ├── EzraAudio              microphone, warm session and its limits, saved recordings, conversion, splitting at pauses
 │   │   ├── EzraInference          SpeechEngine, models (catalogue, download, storage), load guard, fake engine
 │   │   └── EzraSetup              pages of the first launch, what is still missing, the way through Settings
@@ -168,7 +168,7 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 
 ### 5.1 Rules
 
-1. Each file has one writer. Only the writer changes or deletes it. Copies in `clipboard/` are the exception for deleting: the keyboard writes each one once and never changes it. It can only move one to the pinned copies and back. A copied picture is a folder with two files, and it counts as one file here: it gets its name when it is complete, and moves and goes as a whole. Once the time of a copy that is not pinned is over, or once its generation is retired, it has no writer any more, and either process may delete it.
+1. Each file has one writer. Only the writer changes or deletes it. Copies in `clipboard/` are the exception for deleting: the keyboard writes each one once and never changes it. It can only move one to the pinned copies and back. A copied picture is a folder with two files, and it counts as one file here: it gets its name when it is complete, and moves and goes as a whole. Once the time of a copy that is not pinned is over, or once its generation is retired, it has no writer any more, and either process may delete it. What was learned is the other exception: the app makes and deletes the folder of a generation, with the keyboard's file in it.
 2. Files describe the wanted or current state, not events. Reading one twice does no harm.
 3. Writes are atomic: write a temporary file, then rename it. `meter.bin` is the exception.
 4. Every JSON file has a version, `v`. A reader ignores versions it does not know. The version stays the same when an optional field is added, or when a field is removed that no current reader needs, because decoding skips fields it does not know.
@@ -191,9 +191,9 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | File | Fields |
 |---|---|
 | `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `createdAt`, `expiresAt` |
-| `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional) |
+| `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional), `mayLearn` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `splitsKeys` (optional), `hasGraphiteKeys` (optional), `hasSmartPunctuation` (optional), `error`, `words` (optional), `wasCutOff` (optional), `savesSound` (optional), `savedUntil` (optional), `ownCopy` (optional), `clipboard` (optional): `isOn`, `generation`, `cleared`, `layout`, `hoursKept`, `revision` (the last four optional) |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `splitsKeys` (optional), `hasGraphiteKeys` (optional), `hasSmartPunctuation` (optional), `error`, `words` (optional), `wasCutOff` (optional), `savesSound` (optional), `savedUntil` (optional), `ownCopy` (optional), `clipboard` (optional): `isOn`, `generation`, `cleared`, `layout`, `hoursKept`, `revision` (the last four optional), `memory` (optional): `isOn`, `fromTyping`, `fromDictation`, `generation`, `revision` |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt`, `keepUntil` (optional) |
 | `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The file's modification time is the host's sign of life, see below. |
 
@@ -216,6 +216,10 @@ Two classes hold the decisions: `HostSession` for the host and `DictationClient`
 `hapticStrength`, `showsKeyboardTest`, `splitsKeys`, `hasGraphiteKeys` and `hasSmartPunctuation` are choices made in the app. They are optional, so an older file still counts, and an app that is older than the keyboard simply does not send them. A status without `splitsKeys` means on: with the phone on its side, the keys stand in two halves. One without `hasGraphiteKeys` means off: the keys are flat. One without `hasSmartPunctuation` means on: quotes are curly, and two hyphens become a dash. The keyboard also remembers these three in its own storage. It lays out its keys before it has read a file, and without Full Access it reads none, so it does as the app said last. No file is no choice, and changes nothing. `clipboard` is a choice too. Nil means that the app has not said anything, and that is not the same as off: see section 5.7. The host keeps the last value it knows when the app passes nil. In `clipboard`, `layout` is `cards` or `list`, and `hoursKept` is 1, 24 or 168. If one of them is missing, or holds something that only a later build knows, it counts as cards and 24 hours. `revision` goes up when the user changes one of them, because the generation stays the same then, and somebody has to tell which of two choices is the newer one. `cleared` is the generation that began with the last Clear all, and the switch keeps it. Nil means that the user has never cleared the history in the app, or that the app is older and does not send it.
 
 `ownCopy` is another number after each copy that the app itself has made: the time in milliseconds, or one more than the last number if that is higher. Nil means that it has made none. The keyboard needs it to know what a quick read proves: see section 5.7. It says nothing about the copy, and the keyboard only looks whether it has changed. **It is not iOS's count, and no count of the app may be compared with one of the keyboard.** On an iPhone, the same copy had another count in the app than in the keyboard. In the Simulator the two are equal, so only an iPhone shows a mistake here ([measured](docs/device-runs/2026-12-24-clipboard-counts.md)).
+
+`memory` is what the app says about learning, see section 5.8. Nil means that it has not said anything: the keyboard then uses nothing, learns nothing and deletes nothing. The host keeps the last value it knows when the app passes nil. A switch that is missing, or that holds something only a later build knows, counts as off.
+
+`mayLearn` in a receipt says whether the app may count the words of this text. The keyboard asks its field right before the text goes in, because an app can send it at once and show another field. Only `true` is a yes: nil comes from a private field, from one that wants no suggested words, and from a keyboard of an older build.
 
 `words` is the text of a dictation while it is being recorded, for the listening sheet only. Nobody ever inserts it, and no other file keeps it.
 
@@ -268,6 +272,18 @@ The host marks the folder `ipc/` as left out of backups, where a copy of a text 
 | `state.json` | `generation`: the newest one that a keyboard has followed. `change`: the count of the last copy that was dealt with. `isDone`: whether Ezra has finished with it. `name`: the file that was meant for it. `freedBy`: the count of the copy whose read has shown that iOS does not ask. Nil if iOS may ask, and in a file from an older build. `ownCopy`: what the app had said about its own copies when that copy was dealt with. `wasClearedInApp`: whether Clear all in the app has come after that copy |
 
 The folder of a generation and the folder of `state.json` are left out of backups. The copies and `state.json` are written with complete file protection.
+
+**What was learned** has a folder of its own too, for the same reason:
+
+```
+<App Group>/memory/<generation>/typed.txt     keyboard, counts of what was typed on its keys
+<App Group>/memory/<generation>/spoken.txt    host, counts of what was dictated
+<App Group>/memory/<generation>/yours.json    host, what the user has changed, added and wants forgotten
+<App Group>/memory/<generation>/.<file>.<UUID>.tmp    a file that is being written
+<App Group>/memory/.<UUID>/                   a retired generation that is being deleted
+```
+
+Both folders are left out of backups, and the files have complete file protection. What is in them is in section 5.8.
 
 **The saved recording** is in the host's own container, where the keyboard cannot look. It exists so that a dictation outlives the host.
 
@@ -440,7 +456,7 @@ The tests are `CrashTests`, `CutOffDeliveryTests` for a recording that was cut o
 
 What stays open: an app that never runs again deletes nothing, so its last recording stays on the iPhone, protected, until the app is deleted. And a hidden keyboard cannot tell anybody that a dictation has stopped.
 
-**The clipboard history.** `ClipboardDisk` is the only way to the disk, so the tests stop a process before each single change (`ClipboardClientTests`, `ClipboardHostTests`, `ClipboardStoreTests`, `ClipboardFilesTests`), and a random walk mixes all of it with two keyboards.
+**The clipboard history.** `ProtectedDisk` is the only way to the disk, so the tests stop a process before each single change (`ClipboardClientTests`, `ClipboardHostTests`, `ClipboardStoreTests`, `ClipboardFilesTests`), and a random walk mixes all of it with two keyboards.
 
 | What happens | What the next reader sees | Result |
 |---|---|---|
@@ -513,6 +529,27 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | An older build that knows texts only is installed over this one, or still runs | Folders that end with `.image` | It shows none, counts them among the pinned ones, and erases them on time, with Clear all and with their generation. It keeps no pictures itself |
 | An older build without a clipboard is installed over this one | It knows nothing of the folder | The copies stay on the disk until a build with a clipboard runs again. Only deleting the app erases them before that |
 
+**What was learned.** `MemoryHostTests` stops the app and the keyboard before each single change to the disk, `LearnedDictationTests` holds what a dictation teaches, and `NoDuplicateTests` mixes that with everything else.
+
+| What happens | What the next reader sees | Result |
+|---|---|---|
+| The keyboard dies before it saves | The old `typed.txt` | At most 50 words are missing |
+| A process dies before the rename | The old file, and an unfinished one | The writer of that file deletes the unfinished one at its next save |
+| The host dies after it has deleted a delivered result, before it has counted it | No result | The words of this dictation are not learned. Nothing on the disk can make them count later, or twice |
+| A delivered result cannot be deleted | The result, and its receipt | Nothing is learned yet. The next clean-up tries again |
+| The keyboard dies between the insertion and `deliveredAt` | An open receipt | Nobody knows whether the text went in, so nothing is learned |
+| The host dies after it has written `yours.json` or `spoken.txt`, before `status.json` | The old `revision` | The keyboard reads the files whenever it appears, so it has them then |
+| The host dies after it has published a new generation, before its folder is there | A generation without a folder | The keyboard uses nothing and learns nothing. The next visit of the app makes the folder |
+| The host dies before the old folders are gone | Folders that nobody reads | The next visit deletes them. Until then the page does not say "erased" |
+| A keyboard saves into a generation that was erased | No folder | The write fails, and nothing comes back. It never makes a folder |
+| Two keyboards save at the same time | One of the two files | Each reads the file again before it adds its words, so at most 50 words of one are missing |
+| A line is damaged | The others | It is skipped |
+| The first line of `typed.txt` or `spoken.txt` is damaged | Nothing that can be used | The file counts as empty, and its writer replaces it |
+| `yours.json` is damaged | An error | Nothing is used or learned, because nobody knows what was to be forgotten. It is never written over. Only erasing everything helps |
+| A file is from a later build | An error | The same, and it is left alone |
+| The iPhone is locked, or the disk is full | Files that cannot be read or written | Nothing is learned, and nothing is said. A file that cannot be read is never taken for a missing one |
+| The app's settings are lost | A folder that is later than every choice | The app goes on with it |
+
 ### 5.6 How long data is kept
 
 | Data | Deleted |
@@ -530,6 +567,10 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | Receipt | By the keyboard, once its result is gone |
 | Copied text, links and pictures | 24 hours after they were added, or the 1 hour or 7 days that the user has chosen, each on its own. At most 50, and at most 100 MB of pictures: the oldest one that is not pinned goes first. All of them at once by Clear all, and by switching the history off |
 | Pinned copies | When the user unpins them (then their time starts again) or deletes them. All of them by Clear all in the app, and by switching the history off. Clear all in the keyboard leaves them. At most 20 |
+| Words, pairs and phrases that were learned, with their counts | When the user forgets one or erases all of them in the app. The least useful ones go when there are too many. Never the text they come from |
+| Marks of words and phrases that were used once | After 10,000 more words, or when they are used again |
+| Words that were typed since the last save, in the keyboard's memory | At the next save: after 50 words, or when the keyboard goes away |
+| What the user has added or corrected (`yours.json`) | When the user forgets it or erases everything |
 | Half a copy, after a crash | After 10 minutes |
 | A picture that iOS was handing to the keyboard when that died | After 10 minutes, or by Clear all in the keyboard. Only the keyboard can do that. iOS empties the folder too, when it likes |
 | Which copy was seen last (`state.json`) | Kept until the keyboard is deleted. It is a generation, three numbers, two values that are yes or no, and a file name, and never what was copied |
@@ -595,6 +636,50 @@ The keyboard reads iOS's clipboard and writes the history. The app can only swit
 **Form and time.** `layout` and `lifetime` in `ClipboardOptions` belong to the user and not to a generation, so Clear all and the switch keep them. Another time counts for the copies that are there, because their names hold when they came. The app erases what is over it at once, and asks before it makes the time shorter. The keyboard does it at its next sweep.
 
 **On, off and Clear all.** Each makes a new generation (`ClipboardOptions`). Clear all also notes its generation in `cleared`, so that what is on the clipboard then does not join the new history by itself, also if no keyboard has seen it. The switch does not, because the page says that the last copy joins after it. It passes on the one of the last Clear all, which perhaps no keyboard has seen yet. The app saves the choice, publishes it, and erases, in this order (`ClipboardHost.change`). A step that fails does not stop the next one. Each time the app comes to the screen, it publishes the choice again, deletes what is over its time, and erases (`ClipboardHost.visit`). Two visits in a row change nothing. The keyboard makes the folder of a generation once and notes it in `state.json`. If the folder is gone later, the generation is retired, and the history is off until the app names a new one. A save never makes a folder.
+
+### 5.8 What was learned
+
+The keyboard learns which words the user writes and which follow each other, from the keys and from dictations. It is a count and no language model. `Memory` in `EzraFormatting` understands the files, and never sees one. `KeyboardMemoryStore` and `MemoryHost` in `EzraIPC` move them, and never look inside.
+
+**Who reads and writes.** Both sides read all three files and add them up in memory (`Memory`). Each file has one writer, and no file holds a sum of two, so nothing can be counted twice. Without Full Access a keyboard can still read, so it uses what was learned and learns nothing.
+
+**`typed.txt` and `spoken.txt`** are plain lines. Each stands alone, so a damaged one costs no more than itself. They are sorted by what they hold, so their order does not say when something was written.
+
+| Line | Holds | At most |
+|---|---|---|
+| `memory 1 <salt> <words>` | The first one: version, salt of the marks, how many words were finished | 1 |
+| `n <unknown> <offered>…` | How many of them no English list knows, and for each thousand how many the bar had before they were finished. The last thousand still counts | 20 thousands |
+| `w <word> <uses> <last> [<Capitals>] [!]` | A word in small letters, how often, its usual capitals, and `!` if the user has taken it from the bar | 3,000 |
+| `p <word> <word> <uses> <last>` | Two words of which the second came right after the first | 6,000 |
+| `g <words> <uses> <last>` | A phrase of three to five words | 400 |
+| `e <emoji> <words> <uses> <last>` | An emoji that the user has taken for a word. Only in `typed.txt` | 200 |
+| `f <last> <mark>…` | Marks of words that were used once, 32 bits each, with a salt | 8,000 |
+| `c <last> <mark>…` | The same for phrases | 2,000 |
+
+- **There is no date.** `<last>` counts in thousands of finished words.
+- **Size.** A writer never writes more than 512,000 bytes: the least useful lines go first. A reader refuses more than 2,000,000, so it can always read what was written.
+- **Marks are no secret.** Somebody who has the file can try a dictionary and learn which ordinary words were used once. They have no order and do not say which belong together. The privacy page says so.
+
+**What may be written down openly.** Nobody should be able to put a message together from these files (`MemoryLearner`):
+
+- A word at its second use, if at least 30 finished words lie between the two. So what is typed twice to confirm it stays a mark. A new process cannot know how long ago the first use was, so it waits for 30 words of its own, unless the thousands show it.
+- A pair at its second use, 30 words later, and only while the same process lives. The first use of a pair is never on the disk, also not as a mark.
+- A phrase one word at a time: its beginning has to be there already, and each use counts only 30 words after the last.
+- Only letters and apostrophes, 2 to 24, and not three equal ones in a row. Single letters only inside a pair or a phrase, and never two in a row. Nothing with a digit, no address, and none of the words that the keyboard never offers. A pair or a phrase never crosses the end of a sentence.
+
+**`yours.json`** has a version of its own, `v`, like the glossary: `salt`, `words` and `forgotten`. An entry of `words` has `text`, and optionally `was` (spellings whose counts now count for it), `emoji` (if the text stands for one), `pinned` and `addedByUser`. One with none of them means that the user has said that a word is right. `forgotten` holds salted marks of 64 bits and not the words, because nobody wants to find here what he wanted forgotten. Both together have at most 1,000 entries, of at most 60 characters and six words. When it is full, the oldest marks make room, and a new word is refused.
+
+- A word that was forgotten is not learned, offered or shown, and neither is a pair or a phrase with it. Its lines go at the next save of each file. Adding it by hand takes it off the list.
+- Undo saves the value from before (`YourWords`).
+
+**Learning from a dictation.** `HostSession` gives a text to the app (`learn`) once its receipt shows delivery, `mayLearn` is true and **the file is deleted**. So learning never delays a deletion and never needs a mark of what was counted last: a text that is still on the disk was not counted, and one that was counted is gone. Then the app reads the files, counts (`DictationLearner`), writes `spoken.txt`, raises `revision` and posts the signal (`MemoryHost.write(spoken:)`). What was thrown away, has failed or has expired is never counted. Speech recognition invents spellings, so a word that is in no list, was never typed and was not confirmed is not offered. After three uses the page asks about it.
+
+**On, off and erase.** `MemoryHost` decides for the app.
+
+- **A generation is a folder, and only the app makes it.** The app publishes the new generation, makes its folder, and then deletes the others, in this order. A keyboard that saves late finds no folder and gives up.
+- **A switch keeps the generation.** Off means that nothing is used and nothing is added. The app asks whether to erase as well.
+- **`revision`** goes up with each switch and each file that the app writes. The keyboard reads again when it changes, and whenever it appears.
+- **Each visit of the app** carries out the last choice again: it publishes, makes the folder, marks it as left out of backups and deletes what is retired. Two visits in a row change nothing. If nobody has chosen, it is on.
 
 ## 6. Flows
 
