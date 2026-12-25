@@ -52,6 +52,34 @@ import Testing
         #expect(!cut(words, silence: 0.1, sureness: -2).pieces.isEmpty)
     }
 
+    // MARK: Windows
+
+    /// The windows of a sound, when each moves on by the given step or by its whole size.
+    private func windows(of count: Int, steps: [Int] = []) -> [[Int]] {
+        var windows: [[Int]] = []
+        var steps = steps[...]
+        _ = Cut.pieces(of: count) { start, size in
+            windows.append([start, size])
+            var cut = Cut(Written(tokens: [], sureness: 0, silence: 0), start: start, size: size)
+            cut.step = steps.popFirst() ?? size
+            return cut
+        }
+        return windows
+    }
+
+    /// "Yes." is shorter than a second, and so is the end of a dictation.
+    @Test func everySampleIsHeard() {
+        #expect(windows(of: 0) == [])
+        #expect(windows(of: 8_000) == [[0, 8_000]])
+        #expect(windows(of: 480_000) == [[0, 480_000]])
+        #expect(windows(of: 488_000) == [[0, 480_000], [480_000, 8_000]])
+    }
+
+    @Test func aLastSecondIsNotHeardAgain() {
+        #expect(windows(of: 480_000, steps: [470_000]) == [[0, 480_000]])
+        #expect(windows(of: 480_000, steps: [460_000]) == [[0, 480_000], [460_000, 20_000]])
+    }
+
     /// A step of nothing would hear the same window forever.
     @Test func everyWindowMovesOn() {
         #expect(cut([Token.time(0), Token.time(0), 10]).step > 0)

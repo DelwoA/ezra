@@ -26,6 +26,10 @@ Sentences from Tatoeba, export of 19 December 2026: the keyboard's word lists we
 
 Creative Commons Attribution 2.0 France. https://creativecommons.org/licenses/by/2.0/fr/ Written by the contributors of Tatoeba. Changed: the app contains only how often words occur and which words follow each other, and no sentences
 
+The words that Whisper can write, from the tokenizer of whisper-small.en by OpenAI. https://huggingface.co/openai/whisper-small.en
+
+Apache License 2.0. Changed: only the words, in another file format
+
 ## Downloaded only if you ask for it
 
 Whisper speech models by OpenAI, converted by Argmax, with their tokenizers. https://huggingface.co/argmaxinc/whisperkit-coreml

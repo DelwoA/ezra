@@ -88,11 +88,13 @@ struct Writer {
             let choice = try choose(warmth: warmth)
             next = choice.token
 
-            guard index >= begin - 1 else { continue }
+            guard index >= begin - 1 else {
+                glance.add(model.attention, isWord: false)
+                continue
+            }
             let isOver = next == Token.end || tokens.count >= last
-            glance.add(
-                model.attention, isWord: index >= begin && Token.isWord(tokens[index]), isLast: isOver)
             if !isOver || next == Token.end {
+                glance.add(model.attention, isWord: Token.isWord(next))
                 tokens.append(next)
                 shares.append(choice.share)
             }
@@ -184,19 +186,21 @@ struct Writer {
     }
 }
 
-/// Notices words that Whisper made up in silence: each of them looks at the same moment as the token before them.
+/// Notices words that Whisper made up in silence: each was chosen while it looked at the same moment as for the token
+/// before them.
 private struct Glance {
     private var before: [Float16] = []
     private var least = Float.infinity
 
-    mutating func add(_ attention: [Float16], isWord: Bool, isLast: Bool) {
+    /// - Parameters:
+    ///   - attention: where Whisper looked when it chose a token.
+    ///   - isWord: whether that token is a word.
+    mutating func add(_ attention: [Float16], isWord: Bool) {
         guard isWord else {
             if least == .infinity { before = attention }
             return
         }
-        // A text that ends without a time says nothing about its last word.
-        let shared = zip(before, attention).reduce(0) { $0 + Float(min($1.0, $1.1)) }
-        least = isLast ? 0 : min(least, shared)
+        least = min(least, zip(before, attention).reduce(0) { $0 + Float(min($1.0, $1.1)) })
     }
 
     /// - Parameter sureness: of the first word.

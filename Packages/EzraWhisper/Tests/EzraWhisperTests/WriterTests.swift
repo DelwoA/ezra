@@ -46,6 +46,17 @@ private func saying(_ words: [Int], score: Float = 30) -> (Int, [Int]) -> [Int: 
     }
 }
 
+/// Three words, the first of them with a share of about 10 %.
+private func unsureFirst(_ attempt: Int, _ text: [Int]) -> [Int: Float] {
+    switch text.count {
+    case 1: [Token.zeroSeconds: 30]
+    case 2: [10: 8.6]
+    case 3, 4: [text.count + 8: 30]
+    case 5: [Token.time(1): 30]
+    default: [Token.end: 30]
+    }
+}
+
 @Suite struct WriterTests {
     private let never = { false }
 
@@ -162,21 +173,30 @@ private func saying(_ words: [Int], score: Float = 30) -> (Int, [Int]) -> [Int: 
 
     /// Words that Whisper is unsure of and that all look at the same moment were never said.
     @Test func wordsThatNeverMoveInTheSoundGo() throws {
-        let words = { (_: Int, text: [Int]) -> [Int: Float] in
-            switch text.count {
-            case 1: [Token.zeroSeconds: 30]
-            // A share of about 10 %, and then sure.
-            case 2: [10: 8.6]
-            case 3, 4: [text.count + 8: 30]
-            case 5: [Token.time(1): 30]
-            default: [Token.end: 30]
-            }
-        }
         #expect(
-            try full(Script(look: { _ in [1, 0] }, answer: words)).tokens == [
+            try full(Script(look: { _ in [1, 0] }, answer: unsureFirst)).tokens == [
                 Token.start, Token.zeroSeconds, Token.end,
             ])
-        #expect(try full(Script(answer: words)).tokens.filter(Token.isWord) == [10, 11, 12])
+        #expect(try full(Script(answer: unsureFirst)).tokens.filter(Token.isWord) == [10, 11, 12])
+    }
+
+    /// A draft has no times, so nothing follows its last word.
+    @Test func aDraftMadeUpInSilenceGoes() throws {
+        // A share of about 10 %.
+        let words = { (_: Int, text: [Int]) -> [Int: Float] in text.count == 2 ? [10: 8.6] : [Token.end: 30] }
+        let made = Script(look: { _ in [1, 0] }, answer: words)
+        #expect(
+            try Writer(model: made).write(.draft, seconds: 5, isCancelled: never).tokens == [
+                Token.start, Token.noTimes, Token.end,
+            ])
+        let said = try Writer(model: Script(answer: words)).write(.draft, seconds: 5, isCancelled: never)
+        #expect(said.tokens.filter(Token.isWord) == [10])
+    }
+
+    /// What counts is where Whisper looked before the first word, and not while it read that word.
+    @Test func wordsThatStayWhereTheFirstOneWasSaidAreKept() throws {
+        let script = Script(look: { $0 == 0 ? [0, 1] : [1, 0] }, answer: unsureFirst)
+        #expect(try full(script).tokens.filter(Token.isWord) == [10, 11, 12])
     }
 
     // MARK: Ends

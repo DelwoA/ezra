@@ -12,6 +12,26 @@ struct Cut: Equatable {
     /// In samples.
     var step: Int
 
+    /// Goes through a sound window by window.
+    ///
+    /// - Parameters:
+    ///   - count: how long the sound is, in samples.
+    ///   - cut: writes down the window at `start`, of which `size` samples are sound.
+    static func pieces(of count: Int, cut: (_ start: Int, _ size: Int) throws -> Cut) rethrows -> [Piece] {
+        var pieces: [Piece] = []
+        var start = 0
+        var covered = 0
+        // Whisper makes up words for the last bit of a sound, so a last second is not heard a second time.
+        while start < count, covered < count || start < count - Whisper.rate {
+            let size = min(SoundFeatures.window, count - start)
+            covered = max(covered, start + size)
+            let cut = try cut(start, size)
+            pieces += cut.pieces
+            start += cut.step
+        }
+        return pieces
+    }
+
     /// Cuts the text of a window at its pairs of times. What comes after the last pair was cut off by the end of the
     /// window, so the next one starts there.
     ///

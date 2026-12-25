@@ -42,6 +42,8 @@ struct WordTable {
         for token in tokens where (0..<count).contains(token) {
             let start = Int(Self.number(in: data, at: Self.header + token * 4))
             let end = Int(Self.number(in: data, at: Self.header + (token + 1) * 4))
+            // In a damaged file, this word is missing.
+            guard start <= end, first + end <= data.count else { continue }
             bytes.append(data[(first + start)..<(first + end)])
         }
         return Self.tidied(String(decoding: bytes, as: UTF8.self))

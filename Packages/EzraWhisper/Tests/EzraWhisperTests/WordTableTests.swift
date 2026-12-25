@@ -37,5 +37,11 @@ import Testing
         ] {
             #expect(throws: WordTable.TableError.self) { try WordTable(data: Data(damaged)) }
         }
+        // The word between two offsets of which one is wrong is missing. The others are there.
+        for wrong in [Data([255, 255, 255, 255]), Data([0, 0, 0, 0])] {
+            var file = file
+            file.replaceSubrange((12 + 996 * 4)..<(12 + 997 * 4), with: wrong)
+            #expect(try WordTable(data: file).text(of: [15_496, 995, 0]) == "Hello!")
+        }
     }
 }

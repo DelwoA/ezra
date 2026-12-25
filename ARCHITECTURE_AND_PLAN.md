@@ -765,12 +765,12 @@ whisper.cpp comes last because its Metal path [cannot run in the background](htt
 
 `EzraWhisper` runs the same model files as WhisperKit in a fraction of the memory. It is there so that the keyboard can write a dictation itself. **Nothing uses it yet:** the keyboard links it in a later change, which also changes the rules above.
 
-iOS ends a keyboard that uses more than 77 MB on an iPhone 12 to 15. The weights do not count, because they belong to the Neural Engine. What counts with WhisperKit is the rest: a word table of 10 MB, a third model for the sound with 11 MB, and memory that grows with every token, because Core ML's answers are read outside a release pool. On an iPhone 12 Pro Max, iOS ended the keyboard at the second sentence. `EzraWhisper` stayed at [44 to 52 MB](docs/device-runs/2026-12-25-whisper-in-the-keyboard.md).
+iOS ends a keyboard that uses more than 77 MB on an iPhone 12 to 15. The weights do not count, because they belong to the Neural Engine. What counts with WhisperKit is the rest: a word table of 10 MB, a third model for the sound with 11 MB, and memory that grows with every token, because Core ML's answers are read outside a release pool. On an iPhone 12 Pro Max, iOS ended the keyboard at the second sentence. `EzraWhisper` stayed at [44 to 52 MB](docs/device-runs/2026-12-25-whisper-in-the-keyboard.md), and reached 66 MB for a moment after the emoji page had been open.
 
 - **Sound:** `SoundFeatures` computes what the third model would, with Accelerate and in small blocks. The tests hold it to OpenAI's formula.
 - **Words:** `english.words` is read from the disk, a few bytes at a time. `scripts/update-whisper-words.py` makes it from the tokenizer.
 - **Decoder:** all of its memory is made once, and each token has a release pool of its own.
-- **Rules:** those of WhisperKit for times, silence, repeated text and the next window, in `Writer` and `Cut`. There is one difference: a part never ends before it began. The tests put a script in the place of the model.
+- **Rules:** those of WhisperKit for times, silence, repeated text and the next window, in `Writer` and `Cut`. There are two differences: a part never ends before it began, and scores that are not numbers are an error instead of a text. The tests put a script in the place of the model.
 - **English only.** Another model is refused when it is loaded.
 - **One thread at a time.** Whoever owns it has to see to that.
 

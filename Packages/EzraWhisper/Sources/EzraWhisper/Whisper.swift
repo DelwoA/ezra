@@ -66,7 +66,10 @@ public final class Whisper {
         writer = Writer(model: try Decoder(model: decoder, heard: heard))
         encoder = try Self.model(Self.encoderName, in: folder, units: units)
         let bands: [NSNumber] = [1, SoundFeatures.bands as NSNumber, 1, SoundFeatures.frames as NSNumber]
-        guard encoder.shape(ofInput: "melspectrogram_features") == bands else {
+        guard encoder.shape(ofInput: "melspectrogram_features") == bands,
+            // The two files belong to one model.
+            encoder.shape(ofOutput: "encoder_output_embeds") == shape
+        else {
             throw WhisperError.unknownModel
         }
         loudness = try .shared(bands)
@@ -84,19 +87,11 @@ public final class Whisper {
 
     /// Writes down what is said. Throws `CancellationError` soon after `isCancelled` says so.
     public func text(of sound: some Sound, care: Care, isCancelled: () -> Bool = { false }) throws -> Text {
-        var pieces: [Piece] = []
-        var start = 0
-        var covered = 0
         let seconds = Double(sound.count) / Double(Self.rate)
-        // Whisper makes up words for the last bit of a sound, so less than a second at the end is no window of its own.
-        while start < sound.count, covered < sound.count || start < sound.count - Self.rate {
-            let size = min(SoundFeatures.window, sound.count - start)
-            covered = max(covered, start + size)
+        let pieces = try Cut.pieces(of: sound.count) { start, size in
             try listen(to: sound, from: start)
             let written = try writer.write(care, seconds: seconds, isCancelled: isCancelled)
-            let cut = Cut(written, start: start, size: size)
-            pieces += cut.pieces
-            start += cut.step
+            return Cut(written, start: start, size: size)
         }
         return Text(
             text: words.text(of: pieces.flatMap(\.words)).trimmingCharacters(in: .whitespaces),

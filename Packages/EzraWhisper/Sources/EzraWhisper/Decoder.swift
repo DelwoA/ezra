@@ -21,7 +21,8 @@ final class Decoder: NextToken {
 
     /// - Parameter heard: what the encoder has made of the sound. It may change between two texts.
     init(model: MLModel, heard: MLMultiArray) throws {
-        guard let memory = model.shape(ofInput: "key_cache"), let context = memory.last?.intValue,
+        guard let memory = model.shape(ofInput: "key_cache"), memory.count == 4,
+            let context = memory.last?.intValue,
             model.shape(ofOutput: "logits")?.last?.intValue == Token.count,
             let moments = model.shape(ofOutput: "alignment_heads_weights")?.last?.intValue
         else { throw WhisperError.unknownModel }
@@ -125,7 +126,7 @@ extension MLMultiArray {
     }
 
     /// Sets the column of an array of [1, n, 1, columns] from one of [1, n, 1, 1].
-    fileprivate func setColumn(_ column: Int, to other: MLMultiArray) throws {
+    func setColumn(_ column: Int, to other: MLMultiArray) throws {
         guard other.shape.count == 4, other.shape[1] == shape[1] else { throw WhisperError.unknownModel }
         let step = other.strides[1].intValue
         other.withUnsafeBytes { source in
