@@ -500,7 +500,7 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | A sweep, an erase or a status comes twice | Nothing left to do | No effect |
 | The phone restarts | A lower count, and the same copy | The copy is offered and not read |
 | The clock is set back | A copy dated in the future | More than a minute: erased, because nobody knows how old it is |
-| Full disk | `state.json` or the copy cannot be saved | No read without a saved `state.json`. What was there stays. Erasing needs no space. Half a picture is deleted at once |
+| Full disk | `state.json` or the copy cannot be saved | No read without a saved `state.json`. What was there stays. Erasing needs no space: if not even the hidden name fits, a picture or a retired folder is deleted directly. Half a picture is deleted at once |
 | Two keyboards pin pictures while a third one saves one, so that all pictures have more than 100 MB | More than 100 MB | The next load deletes the oldest ones that are not pinned |
 | `state.json` is damaged | Nobody knows the last copy | Every copy is offered and not read, until one look has saved it again. The generation counts as a new one, so it gets a folder if it has none |
 | The phone is locked | Names, and files that cannot be read | "Cannot be read now". Nothing is written, so nothing is lost |

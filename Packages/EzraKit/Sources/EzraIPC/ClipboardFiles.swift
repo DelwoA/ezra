@@ -190,10 +190,35 @@ struct ClipboardDisk: Sendable {
             return try delete(url)
         }
         let generation = url.deletingLastPathComponent().deletingLastPathComponent()
-        let hidden = generation.appending(path: ClipboardPlace.recent.rawValue)
-            .appending(path: ".\(UUID().uuidString)")
-        do { try move(url, to: hidden) } catch POSIXError.ENOENT { return }
+        try hideAndDelete(url, in: generation.appending(path: ClipboardPlace.recent.rawValue))
+    }
+
+    /// Deletes a folder that somebody else could move, save into or show. It first gets a hidden name, which is one step.
+    ///
+    /// - Parameter place: where it gets that name, and where a sweep deletes it if this process dies.
+    func hideAndDelete(_ folder: URL, in place: URL) throws {
+        let hidden = place.appending(path: ".\(UUID().uuidString)")
+        do {
+            try move(folder, to: hidden)
+        } catch POSIXError.ENOENT {
+            // Another process was faster.
+            return
+        } catch POSIXError.ENOSPC {
+            // The iPhone is full to the last block, and not even a new name fits. So nobody else can move the folder either.
+            return try delete(folder)
+        }
         try delete(hidden)
+    }
+}
+
+extension Sequence {
+    /// Carries out the step for each one, also after one has failed. Throws the first failure.
+    func attemptEach(_ step: (Element) throws -> Void) throws {
+        var failure: (any Error)?
+        for element in self {
+            do { try step(element) } catch { failure = failure ?? error }
+        }
+        if let failure { throw failure }
     }
 }
 
@@ -215,7 +240,7 @@ struct ClipboardLeftovers: Sendable {
     @discardableResult
     func sweep(now: Date) -> Date? {
         var next: Date?
-        for folder in (try? folders()) ?? [] {
+        for folder in places.flatMap({ (try? folders(in: $0)) ?? [] }) {
             let made = try? folder.resourceValues(forKeys: [.contentModificationDateKey])
                 .contentModificationDate
             if let made, made <= now + ClipboardName.clockTolerance, made + ClipboardName.writingLimit > now {
@@ -228,14 +253,14 @@ struct ClipboardLeftovers: Sendable {
     }
 
     /// Also those that another keyboard is reading. Its read then fails.
+    ///
+    /// Throws if something is left. The rest is deleted all the same.
     func deleteAll() throws {
-        for folder in try folders() { try disk.delete(folder) }
+        try places.attemptEach { try folders(in: $0).attemptEach(disk.delete) }
     }
 
-    private func folders() throws -> [URL] {
-        try places.flatMap { place in
-            try disk.names(in: place).filter { $0.hasPrefix(Self.prefix) }.map { place.appending(path: $0) }
-        }
+    private func folders(in place: URL) throws -> [URL] {
+        try disk.names(in: place).filter { $0.hasPrefix(Self.prefix) }.map { place.appending(path: $0) }
     }
 }
 
@@ -305,19 +330,13 @@ struct ClipboardEraser: Sendable {
     /// A folder first gets a hidden name, which is one step. From then on nobody can save into it or show it, and
     /// if this process dies, the next sweep deletes it.
     private func retire(where isRetired: (String) -> Bool) throws {
-        var failure: (any Error)?
-        for name in try disk.names(in: directory) where isRetired(name) {
-            let hidden = directory.appending(path: name.hasPrefix(".") ? name : ".\(UUID().uuidString)")
-            do {
-                if !name.hasPrefix(".") { try disk.move(directory.appending(path: name), to: hidden) }
-                try disk.delete(hidden)
-            } catch POSIXError.ENOENT {
-                // Another process was faster.
-                continue
-            } catch {
-                failure = failure ?? error
+        try disk.names(in: directory).filter(isRetired).attemptEach { name in
+            let folder = directory.appending(path: name)
+            if name.hasPrefix(".") {
+                try disk.delete(folder)
+            } else {
+                try disk.hideAndDelete(folder, in: directory)
             }
         }
-        if let failure { throw failure }
     }
 }
