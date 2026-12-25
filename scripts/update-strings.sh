@@ -8,9 +8,9 @@ cd "$(dirname "$0")/.."
 
 check=${1:-}
 objects=build/release/Build/Intermediates.noindex/Ezra.build/Release-iphonesimulator
-# The way through Settings is written in a package, and its texts are looked up in the app.
-setup_objects=build/release/Build/Intermediates.noindex/EzraKit.build/Release-iphonesimulator/EzraSetup-t.build
-setup_sources=Packages/EzraKit/Sources/EzraSetup
+# These packages have texts too, and they are looked up in the app.
+packages=(EzraSetup EzraMemory)
+package_objects=build/release/Build/Intermediates.noindex/EzraKit.build/Release-iphonesimulator
 temporary=$(mktemp -d)
 trap 'rm -rf "$temporary"' EXIT
 failed=0
@@ -21,8 +21,10 @@ for folder in App/EzraApp Keyboard/EzraKeyboard Widgets/EzraLiveActivity; do
     built=("$objects/$target.build")
     sources=("$folder" Widgets/Shared)
     if [ "$target" = EzraApp ]; then
-        built+=("$setup_objects")
-        sources+=("$setup_sources")
+        for package in "${packages[@]}"; do
+            built+=("$package_objects/$package-t.build")
+            sources+=("Packages/EzraKit/Sources/$package")
+        done
     fi
     found=()
     while IFS= read -r file; do
