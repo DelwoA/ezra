@@ -26,7 +26,7 @@ final class TestDisk: Sendable {
         plan.withLock { $0.changesUntilCrash = changes }
     }
 
-    /// There is room to delete and to rename, but not to write.
+    /// Down to the last block: there is room to delete, but not to write, and not even for another name.
     func fill(_ isFull: Bool = true) {
         plan.withLock { $0.isFull = isFull }
     }
@@ -43,7 +43,7 @@ final class TestDisk: Sendable {
                 throw Crash()
             }
             plan.changesUntilCrash = plan.changesUntilCrash.map { $0 - 1 }
-            if plan.isFull, change == .write || change == .makeFolder { throw POSIXError(.ENOSPC) }
+            if plan.isFull, [.write, .makeFolder, .move].contains(change) { throw POSIXError(.ENOSPC) }
             guard let action = plan.action, action.change == change else { return nil }
             plan.action = nil
             return action.run

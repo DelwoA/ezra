@@ -261,7 +261,7 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
     }
 
-    /// Catches a copy that is lost because there is no room to pin it, and one that cannot be unpinned.
+    /// Catches a copy that is lost because there is no room to pin or unpin it, and one that is said to have moved.
     @Test func pinningOnAFullDisk() throws {
         try save("one")
         let disk = TestDisk()
@@ -270,8 +270,7 @@ import Testing
         #expect(throws: (any Error).self) { try move("one", to: .pinned, with: full) }
         #expect(try store.load(generation, now: now).map(\.isPinned) == [false])
         try move("one", to: .pinned)
-        try move("one", to: .recent, with: full)
-        try move("one", to: .pinned, with: full)
+        #expect(throws: (any Error).self) { try move("one", to: .recent, with: full) }
         #expect(try store.load(generation, now: now).map(\.isPinned) == [true])
     }
 

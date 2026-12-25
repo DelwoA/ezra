@@ -357,10 +357,6 @@ struct ClipboardStore: Sendable {
     /// Throws if something is left. The rest is deleted all the same.
     func deleteAllRecent(in generation: ClipboardStamp) throws {
         let folder = folder(.recent, in: generation)
-        var failure: (any Error)?
-        for file in try disk.names(in: folder) {
-            do { try disk.deleteCopy(folder.appending(path: file)) } catch { failure = failure ?? error }
-        }
-        if let failure { throw failure }
+        try disk.names(in: folder).attemptEach { try disk.deleteCopy(folder.appending(path: $0)) }
     }
 }

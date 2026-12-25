@@ -419,6 +419,18 @@ import Testing
         #expect(!names(in: recent).contains { $0.hasPrefix(".") })
     }
 
+    /// Catches an iPhone without any room that can free none, and a photo that outlives its time there.
+    @Test(arguments: Way.allCases)
+    func aFullDiskStillLosesPictures(way: Way) throws {
+        try save("aaa")
+        let id = try id(#require(items().first))
+        let disk = TestDisk()
+        disk.fill()
+        try delete(id, by: way, with: disk)
+        #expect(store.picture(id, in: generation) == nil)
+        #expect(!names(in: recent).contains { $0.contains(id.uuidString) || $0.hasPrefix(".") })
+    }
+
     /// Another keyboard unpins a picture between the two folders of a load. Catches a load that takes it for a second one
     /// and deletes the only one.
     @Test func anUnpinDuringALoadLosesNothing() throws {
@@ -484,6 +496,20 @@ import Testing
         try FileManager.default.createDirectory(at: new, withIntermediateDirectories: true)
         #expect(await world.keyboard.eraseAll())
         #expect(!FileManager.default.fileExists(atPath: new.path))
+    }
+
+    /// Catches one photo that cannot be deleted and keeps all the others, and "deleted" while something is left.
+    @Test func oneFailureDoesNotKeepTheOthers() throws {
+        let prefix = ClipboardLeftovers.prefix
+        for name in ["stuck", "one", "TemporaryItems/\(prefix)two"] {
+            try leave(name.hasPrefix("T") ? name : prefix + name, age: 0)
+        }
+        let stuck = folder.appending(path: prefix + "stuck").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: stuck)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: stuck) }
+        let leftovers = ClipboardLeftovers(directory: folder, disk: ClipboardDisk())
+        #expect(throws: (any Error).self) { try leftovers.deleteAll() }
+        #expect(left == [prefix + "stuck"])
     }
 
     /// The name is Apple's, and no document has it. Catches a new one, with which every photo would stay. An iPhone can
