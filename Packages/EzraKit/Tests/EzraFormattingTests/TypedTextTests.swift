@@ -527,6 +527,19 @@ private final class Folder: Sendable {
         #expect(folder.writes == 1)
     }
 
+    /// Catches a forgotten word that stays readable in a line that nobody understands, although the file is written anew.
+    @Test func cleaningAlsoDropsDamagedLines() async throws {
+        var writer = MemoryWriter()
+        try writer.type("oya kohomada", times: 3)
+        writer.yours.forget(try #require(try writer.item("kohomada")))
+        let damaged =
+            String(decoding: try #require(writer.typed), as: UTF8.self) + "w kohomada x 2\nwkohomada"
+        folder.files = (Data(damaged.utf8), nil, try writer.yours.data)
+        await open()
+        await saveIfDue()
+        #expect(!folder.typed.contains("kohomada") && folder.typed.contains("w oya 3 0"))
+    }
+
     /// The keyboard is ended before it could save, or the iPhone is locked. Catches a word that is only looked for once.
     @Test func aForgottenWordGoesAtTheNextAppearance() async throws {
         var writer = MemoryWriter()

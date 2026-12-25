@@ -112,7 +112,8 @@ public struct MemoryHost: Sendable {
     /// Here and below, `saved` is saved again with a higher `revision`. So read it right before the call and never before
     /// an `await`: an old value would turn learning on again after the user has turned it off.
     ///
-    /// Throws if the file could not be written, and then nothing has changed. Returns false if only the keyboard could not
+    /// Throws if the file could not be written, and then nothing has changed. Also throws what `save` and `publish` throw,
+    /// and then the file is there. Returns false if only the keyboard could not
     /// be told: it then reads the file when it next appears.
     public func write(
         yours: Data, after saved: MemoryOptions, save: (MemoryOptions) throws -> Void,
@@ -134,15 +135,20 @@ public struct MemoryHost: Sendable {
     /// Call it once a Forget can no longer be taken back, and at each launch and each visit, because the app can end before
     /// that. Twice changes nothing, and where nothing has to go, nothing is written and the keyboard hears nothing.
     ///
-    /// Throws if the files cannot be read or written now. Then nothing has changed, so call it again later.
+    /// If it throws, call it again later. Either the files cannot be read or written now, and then nothing has changed. Or
+    /// only `save` or `publish` has failed, and then the file is clean, and the keyboard reads it when it next appears.
+    ///
+    /// Also deletes what the app has left if iOS ended it in the middle of a save.
     ///
     /// - Parameter clean: gets both files as they are on the disk. Returns what `spoken.txt` has to hold instead, or nil if
     ///   nothing in it has to go. This is `Memory.spokenWithoutForgotten`, which this package cannot see.
     /// - Returns: false if only the keyboard could not be told.
     public func removeForgotten(
-        after saved: MemoryOptions, save: (MemoryOptions) throws -> Void, publish: () throws -> Bool,
+        after saved: MemoryOptions, now: Date = .now, save: (MemoryOptions) throws -> Void,
+        publish: () throws -> Bool,
         clean: (_ spoken: Data?, _ yours: Data?) throws -> Data?
     ) throws -> Bool {
+        folder.deleteUnfinished([.spoken, .yours], in: saved.generation, now: now)
         guard let files = try read(saved.generation), let spoken = try clean(files.spoken, files.yours) else {
             return true
         }

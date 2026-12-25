@@ -309,6 +309,40 @@ private final class MemoryWorld {
         #expect(results == ["old", "new"])
     }
 
+    /// Nobody saves any more, and a forgotten word can be in what a dead process has left. Catches a leftover that stays,
+    /// one that is taken from a living writer, and a process that deletes the file of the other one.
+    @Test func whatADeadProcessHasLeftGoes() throws {
+        world.visit()
+        try world.type("one")
+        let generation = try #require(world.published).generation
+        let folder = world.directory.appending(path: generation.name)
+        let now = Date.now
+        func leave(_ file: String, secondsAgo: TimeInterval) throws {
+            let url = folder.appending(path: ".\(file).\(UUID().uuidString).tmp")
+            try Data("secret".utf8).write(to: url)
+            try FileManager.default.setAttributes(
+                [.modificationDate: now - secondsAgo], ofItemAtPath: url.path)
+        }
+        /// The files that are left, without their random names.
+        var left: [String] {
+            world.names(in: generation).filter { $0.hasSuffix(".tmp") }
+                .map { String($0.dropFirst().prefix { $0 != "." }) }
+        }
+        for file in ["typed.txt", "spoken.txt", "yours.json"] {
+            try leave(file, secondsAgo: MemoryFolder.writingLimit + 1)
+            try leave(file, secondsAgo: MemoryFolder.writingLimit - 1)
+        }
+        world.keyboard.deleteUnfinished(in: generation, now: now)
+        #expect(left == ["spoken", "spoken", "typed", "yours", "yours"])
+        let before = world.published
+        #expect(
+            try world.host.removeForgotten(
+                after: #require(world.saved), now: now, save: world.save, publish: world.publish
+            ) { _, _ in nil })
+        #expect(left == ["spoken", "typed", "yours"])
+        #expect(world.published == before && world.typed == "one")
+    }
+
     /// Catches a "saved" that is none, and a keyboard that is told to read a file that was never written.
     @Test func aFileThatCannotBeWrittenChangesNothing() throws {
         world.visit()

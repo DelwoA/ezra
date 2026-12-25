@@ -34,8 +34,12 @@ final class MemoryKeeper {
         guard let newOptions, newOptions != options else { return }
         options = newOptions
         let folder = newOptions.generation
-        let (read, write) = (reading(folder), writing(folder))
-        inTurn({ await $0.open(folder.name, isUsed: newOptions.isOn, read: read) }, then: onOpen)
+        let (store, read, write) = (store, reading(folder), writing(folder))
+        let readClean = { @Sendable in
+            if mayWrite { store.deleteUnfinished(in: folder, now: .now) }
+            return try read()
+        }
+        inTurn({ await $0.open(folder.name, isUsed: newOptions.isOn, read: readClean) }, then: onOpen)
         // Whatever the switches say, a word that the user wants forgotten goes. The bar does not wait for it.
         guard mayWrite else { return }
         inTurn { await $0.saveIfDue(read: read, write: write) }

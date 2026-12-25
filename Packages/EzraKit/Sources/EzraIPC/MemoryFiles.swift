@@ -42,6 +42,9 @@ struct MemoryFolder: Sendable {
         case yours = "yours.json"
     }
 
+    /// A save takes a moment. A file that is still unfinished after this time belongs to a process that has died.
+    static let writingLimit = ClipboardName.writingLimit
+
     /// Four times as much as a writer writes at most.
     static let longestFile = 2_000_000
 
@@ -107,6 +110,22 @@ struct MemoryFolder: Sendable {
         }
     }
 
+    /// Deletes what dead processes have left of their saves, because words that the user wants forgotten can be in it.
+    ///
+    /// iOS can pause a keyboard for longer than the limit. If that one goes on, its rename fails, and its words wait in its
+    /// memory for the next save.
+    func deleteUnfinished(_ files: [File], in generation: Stamp, now: Date) {
+        let folder = folder(generation)
+        for name in (try? disk.names(in: folder)) ?? []
+        where files.contains(where: { Self.isUnfinished(name, of: $0) }) {
+            let url = folder.appending(path: name)
+            let written = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate
+            guard let written, written + Self.writingLimit < now else { continue }
+            try? disk.delete(url)
+        }
+    }
+
     private static func isUnfinished(_ name: String, of file: File) -> Bool {
         name.hasPrefix(".\(file.rawValue).") && name.hasSuffix(".tmp")
     }
@@ -122,6 +141,11 @@ public struct KeyboardMemoryStore: Sendable {
 
     /// Nil if the generation has no folder. The keyboard then uses nothing and learns nothing. Works without Full Access.
     public func read(_ generation: Stamp) throws -> MemoryFiles? { try folder.read(generation) }
+
+    /// Deletes what a keyboard has left that iOS ended in the middle of a save. Never what another one is writing now.
+    public func deleteUnfinished(in generation: Stamp, now: Date) {
+        folder.deleteUnfinished([.typed], in: generation, now: now)
+    }
 
     /// Fails if the app has erased the generation in the meantime, and without Full Access.
     ///
