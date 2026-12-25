@@ -53,7 +53,7 @@ extension Memory {
     /// In how many cases each word came after this one.
     private func followers(of first: String) -> [String: Double] {
         let start = first + " "
-        let followers = worths(of: \.pairs, startingWith: start).filter { !yours.hides($0.key) }
+        let followers = worths(of: \.pairs, startingWith: start)
         // There were also words that came only once behind it.
         let alone = typed.words[first].map { typed.worth($0.use) } ?? 0
         let said = spoken.words[first].map { spoken.worth($0.use) } ?? 0
@@ -65,7 +65,7 @@ extension Memory {
     /// The words that the user writes most, for a place where nothing else is known.
     func favourites(_ count: Int, with vocabulary: Vocabulary) -> [String] {
         worths(of: \.words)
-            .filter { isOffered($0.key, with: vocabulary) && !yours.hides($0.key) }
+            .filter { isOffered($0.key, with: vocabulary) }
             .sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(count).map(\.key)
     }
 
@@ -102,11 +102,10 @@ extension Memory {
             let cases = uses(of: length == 2 ? \.pairs : \.phrases, startingWith: start)[start] ?? Uses()
             let longest = uses(of: \.phrases, startingWith: begun).filter { key, uses in
                 key != begun && uses.all >= MemoryItem.leastUses && 2 * uses.all >= cases.all
-                    && !yours.hides(key)
             }.max { ($0.key.count, $0.value.all, $0.key) < ($1.key.count, $1.value.all, $1.key) }
-            let rest = longest.map { MemoryKey.words(of: $0.key).dropFirst(length) } ?? []
-            if !rest.isEmpty, rest.allSatisfy({ isOffered($0, with: vocabulary) }) {
-                return rest.map { written($0, with: vocabulary) }.joined(separator: " ")
+            if let key = longest?.key, isOffered(key, with: vocabulary) {
+                return written(key, with: vocabulary).split(separator: " ").dropFirst(length)
+                    .joined(separator: " ")
             }
         }
         return nil

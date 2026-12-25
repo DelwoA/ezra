@@ -17,7 +17,17 @@ public struct Memory: Sendable {
         self.yours = try YourWords(yours)
     }
 
-    // MARK: Forgetting
+    // MARK: Correcting and forgetting
+
+    /// Changes how something is written, and whether it comes first. What was counted for the old spelling counts for the
+    /// new one from now on, and nothing disappears that could be seen until then.
+    public mutating func save(_ item: MemoryItem, as text: String, isPinned: Bool) throws(YourWords.Problem) {
+        var new = yours
+        try new.save(item, as: text, isPinned: isPinned)
+        // Something with the old spelling can be forgotten, and the same with the new one is not.
+        for key in typed.keys + spoken.keys where new.hides(key) && !yours.hides(key) { new.show(key) }
+        yours = new
+    }
 
     /// What `spoken.txt` has to hold once the words that the user wants forgotten are gone from it. Nil if none of them is
     /// in it. For `MemoryHost.removeForgotten`.
@@ -44,16 +54,19 @@ public struct Memory: Sendable {
     /// Everything that was learned or added, most used first. Takes a while with full files, so call it away from the
     /// main thread.
     public func items(with vocabulary: Vocabulary) -> [MemoryItem] {
-        let words = uses(of: \.words)
-        let pairs = uses(of: \.pairs)
-        let phrases = uses(of: \.phrases)
+        var words = uses(of: \.words)
+        var pairs = uses(of: \.pairs)
+        var phrases = uses(of: \.phrases)
         let emoji = uses(of: \.emoji)
+        // A word that was corrected into two is the same as the two, if they were written too.
+        words.merge(from: &pairs, isInItself: yours.isInItself)
+        words.merge(from: &phrases, isInItself: yours.isInItself)
+        pairs.merge(from: &phrases, isInItself: yours.isInItself)
         let longest = Self.longestUses(of: phrases)
 
         var items: [MemoryItem] = []
         func add(_ name: String, kind: MemoryItem.Kind, uses: Uses, isShown: Bool, isOffered: Bool) {
             let entry = yours.entry(name)
-            guard entry != nil || !yours.hides(name) else { return }
             let sign = kind == .emoji ? name.prefix { $0 != " " } : ""
             let key = sign.isEmpty ? name : String(name.dropFirst(sign.count + 1))
             items.append(
@@ -74,19 +87,20 @@ public struct Memory: Sendable {
                 isOffered: isOffered(key, with: vocabulary))
         }
         for (key, uses) in pairs {
-            let words = MemoryKey.words(of: key)
             add(
                 key, kind: yours.entry(key)?.isAddedByUser == true ? .phrase : .next, uses: uses,
                 // What is simply English is in the list that everybody has.
                 isShown: uses.all >= MemoryItem.leastUses
-                    && words.contains { !MemoryKey.isLetter($0) && vocabulary.word($0) == nil },
-                isOffered: words.allSatisfy { isOffered($0, with: vocabulary) })
+                    && MemoryKey.words(of: key).contains {
+                        !MemoryKey.isLetter($0) && vocabulary.word($0) == nil
+                    },
+                isOffered: isOffered(key, with: vocabulary))
         }
         for (key, uses) in phrases {
             let isPart = Double(longest[key] ?? 0) >= MemoryItem.mostlyPart * Double(uses.all)
             add(
                 key, kind: .phrase, uses: uses, isShown: uses.all >= MemoryItem.leastUses && !isPart,
-                isOffered: MemoryKey.words(of: key).allSatisfy { isOffered($0, with: vocabulary) })
+                isOffered: isOffered(key, with: vocabulary))
         }
         for (key, uses) in emoji { add(key, kind: .emoji, uses: uses, isShown: true, isOffered: true) }
         // What the user has added and nobody has used yet.
@@ -121,11 +135,17 @@ public struct Memory: Sendable {
         return uses
     }
 
-    /// The entries that start like this, under the spelling that the user wants. Two of them can have the same.
+    /// The entries that start like this, under the spelling that the user wants, without the forgotten ones. Two of them
+    /// can have the same.
     func entries<Value>(of table: WordTable<Value>, startingWith start: String) -> [WordTable<Value>.Element]
     {
-        guard yours.hasCorrections else { return Array(table.entries(startingWith: start)) }
-        return table.map { (yours.corrected($0.key), $0.value) }.filter { $0.0.utf8.starts(with: start.utf8) }
+        guard yours.hasCorrections else {
+            return table.entries(startingWith: start).filter { !yours.hides($0.key) }
+        }
+        return table.compactMap { key, value in
+            let name = yours.corrected(key)
+            return name.utf8.starts(with: start.utf8) && !yours.hides(key) ? (name, value) : nil
+        }
     }
 
     /// For each run of words in a longer phrase, how often that phrase was used.
@@ -145,10 +165,13 @@ public struct Memory: Sendable {
 
     // MARK: One word
 
-    /// Whether the bar may offer a word. Speech recognition invents spellings, so a word that was only heard has to be
-    /// typed once, or the user has to say that it is right.
+    /// Whether the bar may offer all words of a text. Speech recognition invents spellings, so a word that was only heard
+    /// has to be typed once, or the user has to say that it is right.
     func isOffered(_ key: String, with vocabulary: Vocabulary) -> Bool {
-        MemoryKey.isLetter(key) || vocabulary.word(key) != nil || yours.contains(key) || typed.hasSeen(key)
+        yours.pieces(of: key).allSatisfy {
+            $0.isOfUser || MemoryKey.isLetter($0.name) || vocabulary.word($0.name) != nil
+                || typed.hasSeen($0.name)
+        }
     }
 
     /// Whether the word is the user's own: he has used it more than once, or has added it.
@@ -164,12 +187,26 @@ public struct Memory: Sendable {
 
     /// As the user writes it, or as a list does.
     func written(_ key: String, with vocabulary: Vocabulary) -> String {
-        if let entry = yours.entry(key) { return entry.text }
-        if key.contains(" ") {
-            return MemoryKey.words(of: key).map { written($0, with: vocabulary) }.joined(separator: " ")
+        yours.pieces(of: key).map { piece in
+            let word = piece.name
+            // Speech recognition takes many words for names, so the keys decide where there are any.
+            return yours.entry(word)?.text ?? (typed.words[word] ?? spoken.words[word])?.capitals
+                ?? vocabulary.word(word)?.text ?? word
         }
-        // Speech recognition takes many words for names, so the keys decide where there are any.
-        return (typed.words[key] ?? spoken.words[key])?.capitals ?? vocabulary.word(key)?.text ?? key
+        .joined(separator: " ")
+    }
+}
+
+extension [String: Memory.Uses] {
+    /// Takes what is here too out of the list with the longer texts, and adds it.
+    ///
+    /// - Parameter isInItself: if each use of the longer text was counted for the shorter one too.
+    fileprivate mutating func merge(from other: inout Self, isInItself: (String) -> Bool) {
+        for name in keys {
+            guard let more = other.removeValue(forKey: name), !isInItself(name) else { continue }
+            self[name]?.typed += more.typed
+            self[name]?.spoken += more.spoken
+        }
     }
 }
 

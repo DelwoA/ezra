@@ -98,7 +98,7 @@ private func places(_ text: String, with memory: Memory?, isQuiet: Bool = false)
     /// Catches a corrected word that is still offered as it was.
     @Test mutating func aCorrectedWordIsOfferedAsItIsNow() async throws {
         try writer.type("so zantha came", times: 3)
-        try writer.yours.save(try #require(try writer.item("zantha")), as: "Zanthe", isPinned: false)
+        try writer.correct("zantha", to: "Zanthe")
         let places = try await places("with zan", with: writer.memory)
         #expect(places.contains("Zanthe") && !places.contains("zantha"))
     }
@@ -109,20 +109,29 @@ private func places(_ text: String, with memory: Memory?, isQuiet: Bool = false)
         try writer.type("so tomorow zantha came", times: 4)
         #expect(
             try await suggestions("so zantha", with: writer.memory).words[0].kind == .typed(isKnown: true))
-        try writer.yours.save(try #require(try writer.item("zantha")), as: "Zanthe", isPinned: false)
+        try writer.correct("zantha", to: "Zanthe")
         let words = try await suggestions("so zantha", with: writer.memory).words
         #expect(words[0].text == "Zanthe" && words[0].kind == .correction)
         #expect(words.contains { $0.kind == .typed(isKnown: false) })
-        try writer.yours.save(try #require(try writer.item("tomorow")), as: "Tomoro", isPinned: false)
+        try writer.correct("tomorow", to: "Tomoro")
         #expect(try await places("so tomorow", with: writer.memory)[1] == "Tomoro")
     }
 
     /// Catches a word that was corrected into two, and that the bar writes without their capitals.
     @Test mutating func aWordCanBecomeTwo() async throws {
         try writer.type("so zanthemay came", times: 4)
-        try writer.yours.save(try #require(try writer.item("zanthemay")), as: "Zanthe May", isPinned: false)
+        try writer.correct("zanthemay", to: "Zanthe May")
         #expect(try await suggestions("so zanthemay", with: writer.memory).words[0].text == "Zanthe May")
         #expect(try writer.item("Zanthe May") != nil)
+    }
+
+    /// Catches the same inside a longer text, on the page and in the bar.
+    @Test mutating func twoWordsKeepTheirCapitalsInAPhrase() async throws {
+        try writer.type("back to newtown again", times: 8)
+        try writer.correct("newtown", to: "New Town")
+        #expect(try writer.item("back to New Town") != nil && writer.item("to New Town again") != nil)
+        #expect(
+            try await suggestions("back to ", with: writer.memory).phrase?.text == "New Town again")
     }
 
     /// Some apps make two characters of an "é". Catches a word that is only known in one of the two forms, itself and in
@@ -139,7 +148,7 @@ private func places(_ text: String, with memory: Memory?, isQuiet: Bool = false)
     /// Speech recognition writes "garden" for a name. Catches an English word that is called a mistake because of it.
     @Test mutating func anEnglishWordIsNoMistake() async throws {
         try writer.say("call garden now", times: 4)
-        try writer.yours.save(try #require(try writer.item("garden")), as: "Gaarden", isPinned: false)
+        try writer.correct("garden", to: "Gaarden")
         let words = try await suggestions("the garden", with: writer.memory).words
         #expect(words.contains { $0.kind == .typed(isKnown: true) })
         #expect(words.contains { $0.text == "Gaarden" && $0.kind == .word } && words[0].text != "Gaarden")

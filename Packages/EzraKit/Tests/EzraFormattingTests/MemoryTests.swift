@@ -76,6 +76,13 @@ struct MemoryWriter {
     func item(_ text: String) throws -> MemoryItem? {
         try memory.items(with: vocabulary).first { $0.text == text && $0.emoji == nil }
     }
+
+    /// As on the page.
+    mutating func correct(_ text: String, to new: String, isPinned: Bool = false) throws {
+        var memory = try memory
+        try memory.save(try #require(try item(text)), as: new, isPinned: isPinned)
+        yours = memory.yours
+    }
 }
 
 /// What reaches the files. Each of these is a promise of the privacy page.
@@ -452,7 +459,7 @@ struct MemoryWriter {
         try writer.say("call Carsun tomorrow", times: 5)
         let heard = try #require(try writer.item("Carsun"))
         #expect(heard.spoken == 5 && heard.typed == 0)
-        try writer.yours.save(heard, as: "Kasun", isPinned: false)
+        try writer.correct("Carsun", to: "Kasun")
         let item = try #require(try writer.item("Kasun"))
         #expect(item.spoken == 5 && item.isOffered && item.isShown && !item.isQuestion)
         #expect(item.was == ["carsun"])
@@ -463,9 +470,9 @@ struct MemoryWriter {
         #expect(try writer.item("Kasun")?.spoken == 6)
         #expect(try writer.item("Kasun")?.typed == 2)
         // Once more, and back again.
-        try writer.yours.save(try #require(try writer.item("Kasun")), as: "Kasoon", isPinned: true)
+        try writer.correct("Kasun", to: "Kasoon", isPinned: true)
         #expect(try writer.item("Kasoon")?.spoken == 6)
-        try writer.yours.save(try #require(try writer.item("Kasoon")), as: "carsun", isPinned: false)
+        try writer.correct("Kasoon", to: "carsun")
         #expect(try writer.item("carsun")?.spoken == 6)
         #expect(writer.yours.entries.count == 1)
     }
@@ -537,8 +544,7 @@ struct MemoryWriter {
     /// The page shows the item again with its new text, so it must find the entry again. Catches an entry for each save.
     @Test mutating func savingTwiceMakesOneEntry() throws {
         try writer.yours.add("let me know", isPinned: true)
-        try writer.yours.save(
-            try #require(try writer.item("let me know")), as: "Let me know", isPinned: false)
+        try writer.correct("let me know", to: "Let me know")
         let item = try #require(try writer.item("Let me know"))
         #expect(item.kind == .phrase && item.isAddedByUser && !item.isPinned)
         #expect(writer.yours.entries.count == 1 && writer.yours.entries[0].was == nil)
@@ -611,7 +617,7 @@ struct MemoryWriter {
             return try writer.memory.items(with: vocabulary).first { $0.name == name }
         }
         func correct(to text: String) throws {
-            try writer.yours.save(try #require(try item("thundar")), as: text, isPinned: false)
+            try writer.correct(try #require(try item("thundar")).text, to: text)
         }
         if order != .forgottenFirst { try correct(to: "Thunder") }
         writer.yours.forget(try #require(try item(key)))
@@ -647,6 +653,142 @@ struct MemoryWriter {
             try writer.yours.add(key.replacing("thundar", with: wanted))
         }
         #expect(try item(key) != nil && !writer.yours.hides(key))
+    }
+
+    /// The user has written "Zanthe May" himself, and that is not the month. Catches a page that hides something that goes
+    /// on counting in the files, and a "may" that stays elsewhere.
+    @Test(arguments: [true, false])
+    mutating func aForgottenWordLeavesTheUsersOwnNameAlone(isCorrectedFirst: Bool) throws {
+        try writer.type("hello zanthemay, in may", times: 5)
+        let uses = try #require(try writer.item("hello zanthemay")).typed
+        if isCorrectedFirst { try writer.correct("zanthemay", to: "Zanthe May") }
+        writer.yours.forget(try #require(try writer.item("may")))
+        if !isCorrectedFirst { try writer.correct("zanthemay", to: "Zanthe May") }
+        try writer.type("hello zanthemay, in may", times: 1)
+        #expect(try writer.item("Zanthe May") != nil && writer.item("hello Zanthe May")?.typed == uses + 1)
+        #expect(writer.lines(with: "may", in: writer.typed).isEmpty)
+        #expect(try writer.item("may") == nil && writer.item("in may") == nil)
+        // Until he wants to see no more of the name either.
+        writer.yours.forget(try #require(try writer.item("Zanthe May")))
+        try writer.type("hello zanthemay", times: 3)
+        #expect(try writer.item("hello Zanthe May") == nil)
+        #expect(writer.lines(with: "zanthemay", in: writer.typed).isEmpty)
+        #expect(writer.lines(with: "hello", in: writer.typed).count == 1)
+    }
+
+    /// The word and then the pair was corrected. Catches a line in the oldest spelling that stays in the file, and one that
+    /// is offered with the mistake in it.
+    @Test mutating func aWordAndItsPairCanBothBeCorrected() throws {
+        try writer.type("big velvet thundar", times: 6)
+        try writer.correct("thundar", to: "Thunder")
+        try writer.correct("velvet Thunder", to: "Velvet Thunderstorm")
+        #expect(try writer.item("big velvet Thunder") == nil)
+        writer.yours.forget(try #require(try writer.item("big Velvet Thunderstorm")))
+        #expect(writer.yours.hides("big velvet thundar") && !writer.yours.hides("velvet thundar"))
+        try writer.type("big velvet thundar", times: 3)
+        #expect(writer.lines(with: "big velvet thundar", in: writer.typed).isEmpty)
+        #expect(try writer.item("Velvet Thunderstorm")?.typed ?? 0 > 5)
+    }
+
+    /// "Call Kasun" is pinned, and that cuts "Kasun Perera" in two. Catches something forgotten that hides behind it.
+    @Test mutating func aForgottenPairCanBeginInTheUsersOwn() throws {
+        try writer.type("call kasun perera", times: 6)
+        try writer.yours.add("call kasun", isPinned: true)
+        writer.yours.forget(try #require(try writer.item("kasun perera")))
+        #expect(try writer.item("call kasun perera") == nil && writer.yours.hides("call kasun perera"))
+        #expect(try writer.item("call kasun")?.typed ?? 0 > 0)
+        // The same if only the corrected text has it.
+        try writer.type("hello zanthemay. hello zanthe", times: 6)
+        try writer.correct("zanthemay", to: "Zanthe May")
+        #expect(try writer.item("hello Zanthe May") != nil)
+        writer.yours.forget(try #require(try writer.item("hello zanthe")))
+        #expect(try writer.item("hello Zanthe May") == nil && writer.yours.hides("hello zanthemay"))
+    }
+
+    /// An emoji for "thumbs" says nothing about "thumbs up". Catches a forgotten word that stays behind an emoji.
+    @Test func anEmojiKeepsOnlyItsOwnWord() throws {
+        var memory = try Memory()
+        for _ in 0..<3 {
+            memory.typed.apply(.emoji("👍 thumbs"))
+            memory.typed.apply(.emoji("👍 thumbs up"))
+            memory.typed.apply(.word("thumbs", written: nil, isChosen: false))
+        }
+        try memory.yours.add("thumbs", emoji: "👍")
+        let word = try #require(memory.items(with: vocabulary).first { $0.kind == .word })
+        memory.yours.forget(word)
+        #expect(memory.items(with: vocabulary).map(\.name) == ["👍 thumbs"])
+    }
+
+    /// The wrong one was forgotten and the right one kept, and then both become the same. Catches a right one that
+    /// disappears, that no longer counts, or that has lost its counts when the correction is taken back.
+    @Test mutating func aCorrectionHidesNothingThatCouldBeSeen() throws {
+        try writer.type("call nethmi", times: 8)
+        try writer.type("call nethmy", times: 5)
+        try writer.say("call nethmi", times: 5)
+        let uses = try #require(try writer.item("call nethmi"))
+        writer.yours.forget(try #require(try writer.item("call nethmy")))
+        let before = writer.yours
+        try writer.correct("nethmy", to: "Nethmi")
+        let item = try #require(try writer.item("call Nethmi"))
+        #expect(item.typed >= uses.typed && item.spoken == uses.spoken)
+        try writer.type("call nethmi", times: 1)
+        #expect(try writer.item("call Nethmi")?.typed == item.typed + 1)
+        // Taken back, the wrong one is forgotten again.
+        writer.yours = before
+        try writer.type("call nethmy", times: 3)
+        #expect(try writer.item("call nethmi")?.typed == uses.typed + 1)
+        #expect(try writer.item("call nethmy") == nil)
+        #expect(writer.lines(with: "call nethmy", in: writer.typed).isEmpty)
+    }
+
+    /// Catches a first name that is written twice, because its full name has it too, and one that counts double.
+    @Test mutating func aNameCanBecomeLongerOrShorter() throws {
+        try writer.type("call zanthe perera now", times: 6)
+        try writer.correct("zanthe", to: "Zanthe Perera")
+        let names = try writer.memory.items(with: vocabulary).map(\.text)
+        #expect(names.filter { $0.lowercased().contains("zanthe") }.count == 4, "each once: \(names)")
+        #expect(!names.contains { $0.lowercased().contains("perera perera") })
+        #expect(try writer.item("Zanthe Perera")?.typed == 6 && writer.item("call Zanthe Perera")?.typed == 6)
+        try writer.correct("Zanthe Perera", to: "Zanthe")
+        #expect(try writer.item("Zanthe")?.typed == 6 && writer.item("call Zanthe")?.typed == 6)
+    }
+
+    /// Written both ways, it is still one name.
+    @Test mutating func bothWaysToWriteANameAreOneItem() throws {
+        try writer.type("call zanthemay", times: 5)
+        try writer.type("call zanthe may", times: 6)
+        let uses = try ["zanthemay", "zanthe may"].map { try #require(try writer.item($0)).typed }
+        try writer.correct("zanthemay", to: "Zanthe May")
+        let items = try writer.memory.items(with: vocabulary).filter { $0.text == "Zanthe May" }
+        #expect(items.map(\.typed) == [uses[0] + uses[1]])
+    }
+
+    /// A text replacement can be long, and the bar waits until it is known whether something in it is forgotten. Catches
+    /// work that doubles with each word, or with each spelling of one.
+    @Test(arguments: [1, 6]) mutating func aLongTextTakesNotMuchWork(spellings: Int) throws {
+        for number in 0..<spellings {
+            try writer.type("thunda\("abcdef".dropFirst(number).prefix(1)) velvet", times: 3)
+        }
+        let names = try writer.memory.items(with: vocabulary).filter {
+            $0.kind == .word && $0.key.hasPrefix("thunda")
+        }
+        #expect(names.count == spellings)
+        for name in names { try writer.correct(name.text, to: "Thunder") }
+        writer.yours.forget(try #require(try writer.item("velvet")))
+        /// How many texts are compared with what is forgotten.
+        func steps(words: Int) -> Int {
+            var steps = 0
+            let text = Array(repeating: "thunder", count: words).joined(separator: " ")
+            _ = writer.yours.hasPart(text) { _ in
+                steps += 1
+                return false
+            }
+            return steps
+        }
+        let (some, more) = (steps(words: 40), steps(words: 80))
+        #expect(some > 40 && more < 3 * some && more <= 80 * 7_000)
+        let long = Array(repeating: "thundaa", count: 80).joined(separator: " ")
+        #expect(!writer.yours.hides(long) && writer.yours.hides(long + " velvet"))
     }
 
     /// Catches a damaged file that counts as "nothing was forgotten".

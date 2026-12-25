@@ -61,18 +61,19 @@ enum MemoryKey {
     /// word of a dictionary, and the privacy page says so.
     static func code(_ key: some StringProtocol, salt: UInt64) -> UInt64 {
         var code = Code(salt: salt)
-        for byte in key.utf8 { code.add(byte) }
+        code.add(key)
         return code.value
     }
 
     /// The code of a text that is still going on.
-    private struct Code {
+    struct Code {
         private var state: UInt64
 
         init(salt: UInt64) { state = 0xcbf2_9ce4_8422_2325 ^ salt }
 
         // FNV-1a.
         mutating func add(_ byte: UInt8) { state = (state ^ UInt64(byte)) &* 0x100_0000_01b3 }
+        mutating func add(_ text: some StringProtocol) { for byte in text.utf8 { add(byte) } }
 
         /// With a last step that spreads each letter over all bits.
         var value: UInt64 {
@@ -86,15 +87,21 @@ enum MemoryKey {
     /// "me", "me know" and "know".
     ///
     /// Makes no strings, because it is asked for each line of a full file.
+    ///
+    /// - Parameter longest: how many words such a text can have.
     static func hasPart(
-        _ key: UnsafeRawBufferPointer, salt: UInt64, where isWanted: (UInt64) -> Bool
+        _ key: UnsafeRawBufferPointer, salt: UInt64, longest: Int, where isWanted: (UInt64) -> Bool
     ) -> Bool {
         let space = UInt8(ascii: " ")
         for start in key.indices where start == 0 || key[start - 1] == space {
             var code = Code(salt: salt)
+            var words = 0
             for place in start..<key.count {
                 code.add(key[place])
-                if place + 1 == key.count || key[place + 1] == space, isWanted(code.value) { return true }
+                guard place + 1 == key.count || key[place + 1] == space else { continue }
+                if isWanted(code.value) { return true }
+                words += 1
+                if words == longest { break }
             }
         }
         return false

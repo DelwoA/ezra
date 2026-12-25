@@ -147,6 +147,9 @@ struct MemoryCounts: Equatable, Sendable {
             || [pairs, phrases, emoji].contains { $0.hasKey(where: isForgotten) }
     }
 
+    /// All that can be read, in every spelling that it was counted in.
+    var keys: [String] { Array(words.keys) + Array(pairs.keys) + Array(phrases.keys) + Array(emoji.keys) }
+
     /// Drops all of that.
     mutating func drop(where isForgotten: (UnsafeRawBufferPointer) -> Bool) {
         words.removeKeys(where: isForgotten)
