@@ -460,6 +460,28 @@ import Testing
         #expect(world.item("machan")?.spoken == 0)
     }
 
+    /// The name is what the user wants, whatever words are in it, and the privacy policy says so. Catches a clean-up that
+    /// takes its counts, and a word that stays elsewhere because it is part of a name.
+    @Test func aNameThatTheUserHasConfirmedKeepsItsCounts() async throws {
+        await world.visit()
+        await world.teach("zanthe may", times: 4)
+        await world.teach("machan may", times: 4)
+        let name = try #require(world.library.items.first { $0.text.lowercased() == "zanthe may" })
+        try world.library.confirm(name)
+        await world.library.finish()
+        try world.library.forget(#require(world.library.items.first { $0.text.lowercased() == "may" }))
+        world.library.endUndo()
+        await world.library.finish()
+        let after = try #require(world.library.items.first { $0.id == name.id })
+        #expect(after.spoken == name.spoken && name.spoken > 0)
+        #expect(world.isAnywhere("zanthe may"))
+        #expect(!world.isAnywhere("machan may"))
+
+        try world.library.forget(after)
+        world.library.endUndo()
+        #expect(!world.isAnywhere("zanthe may"))
+    }
+
     /// iOS ends the app while Undo is offered. Catches a word that stays on the iPhone until the next dictation.
     @Test(arguments: [false, true]) func theAppDiesBeforeUndoEnds(comesToTheScreen: Bool) async throws {
         await world.visit()
