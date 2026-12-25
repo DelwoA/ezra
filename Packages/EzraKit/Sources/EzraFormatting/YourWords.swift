@@ -171,6 +171,8 @@ public struct YourWords: Equatable, Sendable {
             let old = entries.remove(at: place)
             entry.was = (old.was ?? []) + (entry.was ?? [])
             entry.isAddedByUser = entry.isAddedByUser || old.isAddedByUser
+            // Two become one here. Only the user's own switch for this one takes its pin away, see `save`.
+            entry.isPinned = entry.isPinned || old.isPinned
         }
         // Each spelling belongs to one entry, and none to itself.
         var seen: Set<String> = [entry.key]

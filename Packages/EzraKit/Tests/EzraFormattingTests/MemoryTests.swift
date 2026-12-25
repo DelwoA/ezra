@@ -741,6 +741,19 @@ struct MemoryWriter {
         #expect(writer.lines(with: "call nethmy", in: writer.typed).isEmpty)
     }
 
+    /// Catches a pin that is gone because of something else that becomes the same, and one that nobody can take away.
+    @Test mutating func onlyItsOwnSwitchTakesAPinAway() throws {
+        try writer.type("oya nethmi", times: 5)
+        try writer.type("oya nethmy", times: 4)
+        try writer.correct("nethmi", to: "Nethmi", isPinned: true)
+        try writer.correct("nethmy", to: "Nethmi")
+        #expect(try writer.item("Nethmi")?.isPinned == true)
+        try writer.yours.add("Nethmi")
+        #expect(try writer.item("Nethmi")?.isPinned == true)
+        try writer.correct("Nethmi", to: "Nethmi")
+        #expect(try writer.item("Nethmi")?.isPinned == false)
+    }
+
     /// Catches a first name that is written twice, because its full name has it too, and one that counts double.
     @Test mutating func aNameCanBecomeLongerOrShorter() throws {
         try writer.type("call zanthe perera now", times: 6)
