@@ -578,7 +578,7 @@ final class DictationUITests: KeyboardTestCase {
     /// The keyboard cannot get the microphone's permission or a model by itself. Catches one that opens the app, at the tap on
     /// the microphone or on the message.
     func testWhatOnlyTheAppCanDoIsSaidAndNothingOpens() {
-        // Without the made-up speech. A new Simulator has neither the permission nor a model, and the permission comes first.
+        // Without the made-up speech. The Simulator has no model, and the permission only if another test has asked for it.
         app.launchArguments = [
             "-onboardingPage", "finished", "-knowsThatRecordingsAreSaved", "YES",
             "-knowsThatTheKeyboardLearns", "YES",
@@ -590,8 +590,9 @@ final class DictationUITests: KeyboardTestCase {
         settings.buttons["mic-button"].tap()
         let notice = settings.buttons["notice"]
         XCTAssertTrue(notice.waitForExistence(timeout: 10))
-        XCTAssertTrue(notice.label.hasPrefix("Allow the microphone in "), notice.label)
-        screenshot("no-permission")
+        let messages = ["Allow the microphone in ", "Model not ready, open "]
+        XCTAssertTrue(messages.contains(where: notice.label.hasPrefix), notice.label)
+        screenshot("only-in-the-app")
         notice.tap()
         XCTAssertFalse(app.wait(for: .runningForeground, timeout: 3), "it was opened")
         XCTAssertEqual(app.state, .notRunning)
