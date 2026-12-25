@@ -554,7 +554,8 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Text
 
-    /// The field of the app. Nothing else may ask iOS for it, because iOS can be replacing it just then.
+    /// The field of the app. Nothing else may ask iOS for it, because iOS can be replacing it just then. Ask again after
+    /// each `await`, because a copy of it does not wait.
     private var field: any UITextDocumentProxy {
         waitForField()
         return textDocumentProxy

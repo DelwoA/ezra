@@ -72,7 +72,8 @@ public struct OwnField: Equatable, Sendable {
     /// What goes in when this is typed or pasted: one line, and only as much as there is room for.
     public static func fitting(_ text: String, at cursor: CursorContext) -> String {
         let room = max(0, limit - cursor.before.count - cursor.after.count)
-        return String(InsertionSpacing.onOneLine(text).prefix(room))
+        // A copy can be megabytes long, and a keyboard has no memory for a second one. The rest is for empty lines.
+        return String(InsertionSpacing.onOneLine(String(text.prefix(10 * limit))).prefix(room))
     }
 
     private mutating func insert(_ new: String, at cursor: CursorContext, time: TimeInterval) -> Edit? {
