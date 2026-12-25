@@ -2,14 +2,25 @@
 /// word is written.
 public struct WordContext: Equatable, Sendable {
     /// The letters before the cursor that can still become another word, as they were typed. Empty after a space.
-    let typed: String
+    public let typed: String
     /// All letters before the cursor, also those of a finished word.
     let atCursor: String
     /// Up to two words in front of it, in lowercase, or one of the signs that `Vocabulary` has for other places.
     let before: [String]
+    /// The last finished words in front of the cursor, as they were typed, also those of other sentences.
+    let words: [String]
+    /// Nothing can be seen before or after the cursor. iOS also says so for a moment while there is text.
+    let showsNothing: Bool
+    let isFieldEmpty: Bool
+    /// Shift was on by itself for the first letter of `typed`.
+    let startsWithCapital: Bool
     /// The first letter becomes a capital: at the start of a sentence, or because of shift.
     let isCapitalised: Bool
     let isAllCapitals: Bool
+    /// What stands before the cursor was dictated.
+    let isDictated: Bool
+    /// For an emoji. Nil if no word stands there.
+    let ending: WordEnding?
 
     /// Nil where no word can be offered: with a selection, or in the middle of a word. A tap would then have to
     /// change something after the cursor.
@@ -19,19 +30,26 @@ public struct WordContext: Equatable, Sendable {
     ///     offered.
     ///   - capitals: none in fields that switch them off, such as those for code, and where the user has just taken
     ///     back the capital that came by itself.
+    ///   - hasText: whether iOS says that the field has text, whatever can be seen of it.
     public init?(
         _ cursor: CursorContext, isFinished: Bool = false, capitals: Capitals = .sentences,
-        shift: ShiftState.Mode = .off
+        shift: ShiftState.Mode = .off, hasText: Bool = false
     ) {
         guard !cursor.hasSelection else { return nil }
         let (rest, word) = Self.split(cursor.before)
         guard word.isEmpty || !Self.isInsideWord(cursor.after) else { return nil }
         // The end of an address, a file name or a number is no word that can be completed.
         let isPlain = rest.last.map { !Self.marksInNames.contains($0) && !$0.isNumber } ?? true
+        isDictated = isFinished
+        ending = WordEnding(cursor.before)
         let isNext = isFinished || !isPlain || word.count > Self.longestWord
         atCursor = String(word)
         typed = isNext ? "" : atCursor
         let front = isNext ? cursor.before : String(rest)
+        words = Self.lastWords(of: front)
+        showsNothing = cursor.before.isEmpty && cursor.after.isEmpty
+        isFieldEmpty = showsNothing && !hasText
+        startsWithCapital = capitals.shift(after: front) == .nextLetter
         let startsSentence = InsertionSpacing.startsSentence(after: front)
         before = startsSentence ? [Self.sentenceStart] : Self.words(before: front)
         // What is typed already shows what the user wants. In front of it, the field and shift decide. One capital
@@ -52,7 +70,7 @@ public struct WordContext: Equatable, Sendable {
     static let anywhere = "*"
 
     /// Characters that make the letters after them part of a name, an address or code.
-    private static let marksInNames: Set<Character> = [
+    static let marksInNames: Set<Character> = [
         "@", "#", "_", "/", "\\", ".", "=", "&", "~", "%", "+", "$", "*", "<", ">", "|",
     ]
 
@@ -72,7 +90,7 @@ public struct WordContext: Equatable, Sendable {
         after.first.map { isInWord($0) || $0.isNumber } ?? false
     }
 
-    private static func isInWord(_ character: Character) -> Bool {
+    static func isInWord(_ character: Character) -> Bool {
         character.isLetter || character == "'" || character == "’"
     }
 
@@ -88,10 +106,13 @@ public struct WordContext: Equatable, Sendable {
 
     /// As the word lists have it.
     static func key(_ word: some StringProtocol) -> String {
-        word.lowercased().replacing("’", with: "'")
+        word.lowercased().withStraightApostrophes
     }
 
     var typedKey: String { Self.key(typed) }
+
+    /// Whether this is what was typed. An apostrophe may be curly or straight.
+    func isTyped(_ word: String) -> Bool { word.withStraightApostrophes == typed.withStraightApostrophes }
 
     /// Writes a word as this place needs it. A word with a capital of its own, such as "iPhone", keeps it.
     func written(_ word: String) -> String {

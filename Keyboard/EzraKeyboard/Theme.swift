@@ -40,6 +40,8 @@ enum Theme {
     static let flatKeyResting = Fill(UIColor(Palette.flatKeyResting))
     static let flatPopup = Fill(UIColor(Palette.flatPopup))
     static let flatText = UIColor(Palette.flatText)
+    /// ABC and delete below the emoji: quieter than the symbols between them, as on Apple's keyboard.
+    static let flatSign = UIColor(Palette.flatText, opacity: 0.83, inLight: 0.83)
     static let flatTextDisabled = UIColor(Palette.flatText, opacity: 0.09, inLight: 0.09)
     /// In light there is nothing on the keys then. As a colour like that of the key, it would leave its edges.
     static let flatTextResting = UIColor(Palette.flatTextResting, opacity: 1, inLight: 0)
@@ -66,6 +68,10 @@ enum Theme {
     static let tool = UIColor(Palette.ink, opacity: 0.07, inLight: 0.07)
     static let toolPressed = UIColor(Palette.ink, opacity: 0.16, inLight: 0.16)
     static let toolEdge = UIColor(Palette.ink, opacity: 0.12, inLight: 0.12)
+    /// Behind the symbol of the emoji group on screen.
+    static let groupMark = UIColor(Palette.ink, opacity: 0.13, inLight: 0.13)
+    /// The cross at the end of a search field.
+    static let fieldCross = UIColor(Palette.ink, opacity: 0.26, inLight: 0.36)
     /// The same on the sheet of a stopped dictation, where they are all there is to see. In light, they are nearly white.
     static let sheetTool = UIColor(Palette.edgeLight, opacity: 0.1, inLight: 0.6)
     static let sheetToolPressed = UIColor(Palette.ink, opacity: 0.2, inLight: 0.16)
@@ -130,6 +136,7 @@ struct KeyPrints: Equatable {
     let other: KeyPrint
     /// 123 and ABC beside the space bar.
     let layer: KeyPrint
+    let dotCom: KeyPrint
     /// In the third row.
     let toSymbols: KeyPrint
     let backToNumbers: KeyPrint
@@ -139,16 +146,27 @@ struct KeyPrints: Equatable {
     let returnSymbol: KeyPrint
     let face: KeyPrint
 
+    /// ABC and delete below the emoji, which are signs without a shape beside the symbols of the groups.
+    static let abcBelowEmoji = KeyPrint(size: 15, max: 19, drop: 5.4)
+    static let deleteBelowEmoji = KeyPrint(size: 20.6, max: 24, drop: 0)
+
+    /// The pad with the digits, which is only there upright. Its letters are small and far apart.
+    static let padDigit = KeyPrint(size: 22, max: 26, drop: 2.7)
+    static let padLetters = KeyPrint(size: 9, max: 10.5, drop: 17.9)
+    static let padLetterSpace: CGFloat = 2
+    static let padSign = KeyPrint(size: 25, max: 30, drop: 5.4)
+    static let padDelete = KeyPrint(size: 22.7, max: 27, drop: -0.2)
+
     static let upright = KeyPrints(
         smallLetter: .init(size: 25, max: 30, drop: 8.2), other: .init(size: 22, max: 27, drop: 8.2),
-        layer: .init(size: 18, max: 22, drop: 5.5),
+        layer: .init(size: 18, max: 22, drop: 5.5), dotCom: .init(size: 19, max: 23, drop: 3.2),
         toSymbols: .init(size: 13.4, max: 16, drop: 5.2, hasCapitalForms: true),
         backToNumbers: .init(size: 15, max: 18, drop: 5.9),
         symbol: .init(size: 19, max: 24, drop: 0.3), returnArrow: .init(size: 19, max: 24, drop: -1.25),
         returnSymbol: .init(size: 19, max: 24, drop: -2.1), face: .init(size: 19, max: 24, drop: -1))
     static let onItsSide = KeyPrints(
         smallLetter: .init(size: 22, max: 26, drop: 7), other: .init(size: 19, max: 23, drop: 7),
-        layer: .init(size: 16, max: 20, drop: 5.3),
+        layer: .init(size: 16, max: 20, drop: 5.3), dotCom: .init(size: 17, max: 21, drop: 3),
         toSymbols: .init(size: 13.4, max: 16, drop: 4.6, hasCapitalForms: true),
         backToNumbers: .init(size: 15, max: 18, drop: 5.6),
         symbol: .init(size: 18, max: 22, drop: -0.5), returnArrow: .init(size: 18, max: 22, drop: -1.4),
@@ -189,6 +207,8 @@ struct KeyboardMetrics: Equatable {
     let cornerRadius: CGFloat
     /// One item in the bar of a held key. Narrower where the items would not all fit.
     let rowItem: CGSize
+    /// The same for an ending such as ".com".
+    var rowWord: CGSize { CGSize(width: 60, height: rowItem.height) }
     /// Between that bar and the left or right edge of the keyboard. With the phone on its side, iOS's grey goes on
     /// beyond the edge, and the shadow of the bar has to end before it.
     let rowMargin: CGFloat
@@ -294,8 +314,9 @@ extension UIScrollView {
     /// iOS blurs what is near an edge, for the bars of an app. In a keyboard that is a whole row.
     func hideEdgeEffects() {
         guard #available(iOS 26, *) else { return }
-        topEdgeEffect.isHidden = true
-        bottomEdgeEffect.isHidden = true
+        for effect in [topEdgeEffect, bottomEdgeEffect, leftEdgeEffect, rightEdgeEffect] {
+            effect.isHidden = true
+        }
     }
 }
 

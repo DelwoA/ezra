@@ -12,9 +12,9 @@ This document defines how Ezra behaves for the person using it. The [architectur
 | Undo | Last insertion | History |
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
-| QWERTY | Three layers, shift, capitals that come by themselves, repeat delete, globe, two halves with the phone on its side | Autocorrect, swipe typing |
-| Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one | Learning from the user, other languages |
-| Emoji | All that this iOS can draw, the last ones used, skin tones, search in English | Search in other languages, two people with two skin tones |
+| QWERTY | Three layers, a last row and a pad of digits that [follow the field](#keys-that-follow-the-field), curly quotes and dashes, shift, capitals that come by themselves, repeat delete, globe, two halves with the phone on its side, the user's text replacements, "I" for "i" | Autocorrect, swipe typing |
+| Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one. Quiet while the user writes another language. An emoji at the right for a word that has one | Learning from the user, words of other languages |
+| Emoji | All that this iOS can draw, the ones used most, skin tones, search in English | Search in other languages, two people with two skin tones |
 | Clipboard | What was copied, kept for 24 hours, as cards or as a list. A tap types one, and holding one pins or deletes it. New copies join by themselves once iOS does not ask. A tap on a picture gets it ready for Paste. Off until the user turns it on | Search |
 | Session | 1 minute since last use, 60-minute cap, Live Activity | Action Button shortcut |
 
@@ -26,7 +26,7 @@ The keyboard is the product. The app sets it up and holds the models, and has no
 |---|---|
 | Home (opens first) | One line that says whether dictation works. If something is missing, one row names the first thing and has a button for it. A dictation without a text has a [card](#when-ezra-is-closed-in-the-middle). Below, a field to try the keyboard, and four small ticks: Model, Mic, Keyboard, Full Access |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
-| Customize | Colours, live words, filler words, the glossary, the [clipboard history](#clipboard), switches for [graphite keys](#look) and [split keys](#split-keys), haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the introduction once more, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
+| Customize | Colours, live words, filler words, the glossary, the [clipboard history](#clipboard), switches for [graphite keys](#look), [split keys](#split-keys) and [curly quotes](#curly-quotes-and-dashes), haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the introduction once more, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
 
 Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the home page shows only the field with two lines, because the title and the keyboard leave less than 100 points between them.
 
@@ -49,12 +49,15 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - Letters, numbers (`123`) and symbols (`#+=`), with shift, caps lock (double tap), space, return and repeat delete.
 - A pressed letter shows larger above the finger, on a tile of its own.
 - In the last row, 123 and the emoji key are on the left, Return is on the right, and the space bar between them is the widest key. On an iPhone with a home button, the globe is left of 123 and the space bar gets narrower. Return stays where it is. Each key of this row reacts on at least 44 points, however narrow the iPhone is.
+- That is the last row in a field for text. Others have [keys of their own](#keys-that-follow-the-field).
 - The emoji key is beside 123 on every layer. See [Emoji](#emoji).
-- Holding delete removes one more character after half a second, then ten a second, and after 20 of them, about two and a half seconds, whole words. A quick swipe to the left that starts on delete removes one word. A space ends a word, and so do a hyphen, a slash, a dot and an underscore: "well-known" goes in two steps.
+- Holding delete removes one more character after half a second, then ten a second, and after 20 of them, about two and a half seconds, whole words. A quick swipe to the left that starts on delete removes one word. A space ends a word, and so do a hyphen, a dash, a slash, a dot and an underscore: "well-known" goes in two steps.
 - Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. A quick finger takes it further, up to almost four times as far, so that the start of a line is one slide away. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed. Until the cursor has moved, [another finger on a key](#water-on-the-screen) ends the trackpad.
 - Holding a letter that has accents, or 123, opens a bar above it. See [Holding a key](#holding-a-key).
 - Two quick spaces after a word type a full stop and a space.
+- A space, Return or a mark writes out the user's text replacements, and "I" for a single "i". See [What the keyboard writes by itself](#what-the-keyboard-writes-by-itself).
 - Return shows what it does with a symbol, the same as on Apple's keyboard: an arrow back for a new line, a magnifier to search, an arrow up to send, an arrow to the right to go or join, a check mark for done, an angle for next, a phone for an emergency call. It is orange where it sends, searches, goes somewhere or is done. VoiceOver says the word. Where the app asks for it, Return is grey while the field is empty. It then does nothing, and the finger feels nothing.
+- Quotes come out [curly](#curly-quotes-and-dashes), and two hyphens become a dash.
 - Shift [turns itself on](#capitals-and-shift) where a sentence starts.
 - [123 changes the keys](#123-and-abc) when the finger lands, and one slide types a symbol.
 - The key for money has the sign of the region that is set on the iPhone, if there is one that people write: € in the euro area, £, ¥, ₩, ₽, ₹, ₺ and six more. Everywhere else it is $. The dollar is then on #+=.
@@ -89,10 +92,57 @@ Shift works as on Apple's keyboard. `ShiftState` in `EzraFormatting` decides whe
 - **Slide** from 123 to a symbol and let go: it is typed, and the letters are back. Sliding back to 123 types nothing.
 - **Hold** 123 with one thumb and tap symbols with the other: when the first thumb lifts, the letters are back. The thumb on 123 has to do that within 0.35 seconds of landing, because a finger that rests there opens the [Row](#holding-a-key). The letters are then back behind it.
 - #+= and ABC work the same, and lead back to the keys that were there before. They have no Row, so there is no hurry.
-- **After** a space, Return or an apostrophe, and in another field, the letters come back by themselves.
+- **After** a space, Return or an apostrophe, and in another field, the letters come back by themselves. In a [field for numbers](#keys-that-follow-the-field), 123 comes back instead, also from #+=.
 - **Two quick thumbs:** if the next finger lands before the last one has lifted, it means the keys that come back, so "don't" does not become "don'5". The keys never change under a finger that still has to type.
 - A finger that moves less than 9 points on 123 or shift has only tapped.
 - Below the emoji and the clipboard, ABC waits until the finger lifts.
+
+### Keys that follow the field
+
+The app says what its field is for, and the keys follow, as on Apple's keyboard. `FieldKind` in `EzraFormatting` holds the kinds, and `KeyLayout` the rows. The places and widths were measured on an iPhone 12 Pro Max with iOS 27.3.
+
+| Field | Last row of the letters |
+|---|---|
+| Text | 123, emoji, space, Return |
+| Web address | 123, emoji, ".", "/", ".com", Return. No space bar |
+| Address or search in one | 123, emoji, space, ".", a narrower Return. The "." stays on 123 and #+= |
+| E-mail | 123, emoji, space, "@", ".", Return |
+| Names and tags, as on Twitter | 123, emoji, space, "@", "#". No Return, which is on 123 |
+| Numbers and signs | It opens on 123, with a wider ABC and no emoji key |
+| Only digits, or digits with a decimal sign | A pad, see below |
+
+- **123 and #+=** have the ordinary last row, except in a web search.
+- **".com"** is typed at once, always in small letters. Holding it opens the [Row](#holding-a-key) with other endings: that of the region set on the iPhone, .us, .edu, .org and .net, with .com above the finger. Holding "." in an e-mail field opens the same Row. Endings in other scripts are left out.
+- **Holding "."** in a web address makes the keys a trackpad, because that field has no space bar. "@" only shows its letter.
+- Nothing adds a space or a capital after ".", "/", "@" or ".com".
+- **With a globe,** the other keys of the row get narrower, Return first, but each still reacts on 44 points. No key has to go, even on a screen of 320 points. In a web search the "." is 2 points wider than Apple's for the same reason.
+- **On its side,** the [two halves](#split-keys) and the gap stay as they are. The extra keys are in the right half, between the gap and Return, each as wide as a letter. The space bar there gets shorter, and in a web address ".", "/" and ".com" take its place, while the left half keeps its own.
+- **Another kind of field** changes the keys while the keyboard stays. A finger that is down at that moment types nothing. The emoji close if the new field has none. The [search for emoji](#searching-emoji) always has plain letters.
+
+**The pad** has the digits 1 to 9 and 0 in three columns, with the letters of a phone below 2 to 9. It is as high as the other keys, so nothing moves. Delete is at the bottom right and has no shape of its own. The place at the bottom left is empty, or has the decimal sign of the region. The globe goes there too, and shares it with the sign. The bar above stays, with the microphone, and a dictation goes in as it always did.
+
+- On its side the pad would have its middle column in the gap, where no thumb reaches. So the keys there are 123 in two halves.
+- iOS shows its own pad for phone numbers. If it ever leaves that to other keyboards, ours has "+" at the bottom left, and "*" and "#" when that is held.
+
+### Curly quotes and dashes
+
+The keys type what Apple's keyboard types with Smart Punctuation on. `SmartPunctuation` in `EzraFormatting` holds the rules.
+
+| Before the cursor | `"` | `'` | `--` |
+|---|---|---|---|
+| Nothing, a space, a new line, an opening bracket, a hyphen or a dash | “ | ‘ | A long dash |
+| A letter or a mark | ” | ’ | A long dash |
+| A digit | ” | ’ | A short dash |
+| “ | ” | ‘ | A long dash |
+| ‘ | “ | ’ | A long dash |
+
+- The second hyphen turns both into the dash at once. One more stays a hyphen, and so does each in a line of hyphens that is there already.
+- **Delete** then takes one character: the dash, or the quote. It does not bring the hyphens back.
+- **Where:** in text, names and tags, and a web search, if the app has not switched it off for the field. Never in web and e-mail addresses, fields for numbers, passwords, codes and user names. In a field that asks for plain characters (`.asciiCapable`), only if the app asks for them.
+- **The keys show it.** `"` and `'` are slanted where they type curly quotes, and straight where they type straight ones.
+- **Holding** `"` or `'` offers all kinds. The straight one is above the finger, and is typed as it is. Holding a hyphen offers the dashes.
+- An apostrophe leads back to the letters as before. "I’m", names and text replacements work with either kind, and suggested words have the kind that the keys type.
+- **The switch** is "Smart punctuation" under Customize, on by default. iOS does not tell a keyboard what the user chose in Settings. The keyboard remembers it, so without Full Access it does what the app said last. Dictated and pasted text is not touched.
 
 ### Split keys
 
@@ -125,6 +175,7 @@ The Row is one straight bar of items above the held key. `HoldMenu` in `EzraForm
 - More than one item past an end of the bar, or more than 96 points above or below its middle, nothing is highlighted. A finger that landed low on a card may go 24 points lower than where it landed. Letting go there chooses nothing, and coming back highlights again.
 - **Letters:** 18 of them have accents, the same as on Apple's keyboard and in its order: a, c, d, e, g, h, i, k, l, n, o, r, s, t, u, w, y and z. The longest bar, that of A, has 12 items. Each is 30 points wide on a phone of 375 points, and 26 on one of 320. The plain letter is above the finger and highlighted from the start, so holding a letter and letting go types it once. The accents keep one order, and near the left and right edge the plain letter moves instead. Capitals follow shift, which then ends as after any letter. ß stays ß, because its capital would be two letters, and ı stays ı, because its capital is the plain I beside it. Any other letter is typed when the finger lifts, however long that takes.
 - **123:** full stop, comma, question mark, exclamation mark, @, hyphen and apostrophe. Nothing is highlighted until the finger moves by 9 points. Sliding to a symbol and letting go types it, and the letters stay. Letting go without a slide leaves the bar open: a tap on a symbol types it, and a tap beside the bar closes it. A short tap on 123 still shows the numbers.
+- **Web addresses:** a held ".com", and the "." of an e-mail field, offer [other endings](#keys-that-follow-the-field) on places of 60 points.
 - **Numbers and symbols:** twelve of them offer more, such as ° on 0, longer dashes and • on the hyphen, … on the full stop, ¿ on the question mark, ≈ and ≠ on =, and curly quotation marks. The key for money has the other currencies. They work like a letter with accents, and the numbers stay, except after an apostrophe.
 - **Fast typing:** if a letter is held so long that its bar opens, the next finger on the keys first types what is highlighted, and then its own key.
 - If iOS takes the touch away, or the keyboard goes, the bar closes and types nothing. If the phone turns, the bar closes too, and the finger goes on as on any key: it types one character when it lifts.
@@ -154,26 +205,28 @@ What no keyboard can repair: a touch that the screen does not report, a finger w
 ```
 +------------------------------------------------+
 | (magnifier)  Search Emoji                      |
-| (clock)  the last ones used                    |
-+------------------------------------------------+
-| Smileys                                        |
-|  emoji in rows, which scroll up and down       |
-|                                                |
-| [ABC]  a symbol for each group       [delete]  |
+|  1   5   9   13  17  21  25  2                 |
+|  2   6   10  14  18  22  26  3      -->        |
+|  3   7   11  15  19  23  27  3                 |
+|  4   8   12  16  20  24  28  3                 |
+|  ABC  (clock) face dog food ... flag   delete  |
 +------------------------------------------------+
 ```
 
 - A tap on the emoji key puts all emoji in place of the keys and of the bar above them. ABC leads back to the letters.
-- **The keyboard is higher** while the emoji are open, by the 46 points of the search field. The keys stay where they are on the screen. With the phone on its side it is as high as ever, and the field stands to the left of the last ones used.
+- **Sizes** are those of Apple's keyboard, measured on an iPhone 12 Pro Max with iOS 27.3. The emoji are one list that scrolls sideways, in four rows, filled column by column. A face is 35 points wide, and it is about 54 points to the next one in both directions. That is the same on every iPhone, and the last column is cut where the screen ends.
+- **The keyboard is higher** while the emoji are open, as Apple's is: 306 points for the field, four rows and the last row, and 252 with the phone on its side, where there are three rows. So the emoji have the same size everywhere. A search needs 12 points more on wide iPhones, 4 on the others and none on its side, because the letters stay where they always are on the screen.
 - A tap types the emoji at once, and the panel stays open. Delete works as on the keys: held, or with a swipe to the left.
-- **The last ones used** are in the row at the top, the newest first. They keep their places while the panel is open, so that quick taps do not miss. Until enough were used, ten popular ones fill the row.
-- **Groups:** Smileys, People, Nature, Food, Activity, Travel, Objects, Symbols and Flags, in the order that Unicode gives. The symbol of the group on screen is marked. A tap on a symbol goes to its group at once, without scrolling past the others. On an iPhone, nine symbols have about 30 points each, so a finger can also slide along them and feels each step.
+- **Frequently used** is the first page, behind the clock. Each use gives an emoji one point, and takes 2% of the points that all of them have. So a favourite stays in front of a few new ones, and what is no longer used goes back step by step. The order is made when the panel opens and after a search, and stays while the panel is open, so that quick taps do not miss. Until 32 were used, well known ones fill the page.
+- **Where it opens:** on the first page, or on the smileys if no emoji was used yet. While the keyboard stays open, the panel comes back where the user left it.
+- **Groups:** Smileys and People, Animals and Nature, Food, Activity, Travel, Objects, Symbols and Flags. The order inside them is Unicode's, with two exceptions, so that people find them where Apple's keyboard has them: the hearts begin the symbols, whose sign is a heart, and the three monkeys that see, hear and say nothing follow the monkey. The list shows no titles.
+- **The last row** has ABC, nine symbols and delete in one line, without the shape of a key, white in dark and black in light, with ABC and delete a little quieter. The symbols are those of iOS that come closest to Apple's. It is the same with graphite keys. A grey circle marks the group on screen. A tap on a symbol goes to its group at once, without scrolling past the others. On an iPhone, nine symbols have about 35 points each, so a finger can also slide along them and feels each step.
 - **Skin tones:** holding a hand or a person opens the same bar as a held key, with yellow and the five tones. What a tap types is above the finger and highlighted from the start. The chosen tone stays with that emoji. Two people always get the same tone.
 - **Which emoji:** all of Unicode's Emoji 18.0, without those that this iOS has no picture for. The list is in `EzraFormatting/EmojiData.swift`, and `scripts/update-emoji-list.py` writes it. What came after iOS 18.0 is marked there, and only for those the keyboard asks iOS when the panel opens. The newest ones then appear with an iOS update, without an update of Ezra.
-- The keyboard remembers the last 24 emoji and the tones of at most 60, in its own storage. This works without Full Access, and the app cannot see it.
-- The emoji have one size, because they are pictures. The names of the groups follow the text size.
+- The keyboard remembers at most 32 emoji with their points, and the tones of at most 60, in its own storage. What build 6 stored is still read. This works without Full Access, and the app cannot see it.
+- The emoji do not follow the text size, because they are pictures. ABC and the symbols do, as far as there is room, and get heavier with Bold Text.
 - The globe is not here. ABC leads back to it.
-- When the phone turns, the panel stays at its group. When the keyboard goes or a dictation starts, the panel closes.
+- When the phone turns, the panel stays at its place. When the keyboard goes or a dictation starts, the panel closes.
 
 #### Searching emoji
 
@@ -188,21 +241,21 @@ What no keyboard can repair: a touch that the screen does not report, a finger w
 +------------------------------------------------+
 ```
 
-A tap on the field brings the letters back in place of the groups. The field and the row below it stay where they are. `OwnField` in `EzraFormatting` holds what the keys write, `EmojiWords` finds the emoji, and `SearchFieldView` and `EmojiPanelView` draw them.
+A tap on the field brings the letters back in place of the groups, with one row of emoji above them. The field moves up by the few points that the keyboard grows. `OwnField` in `EzraFormatting` holds what the keys write, `EmojiWords` finds the emoji, and `SearchFieldView` and `EmojiPanelView` draw them.
 
-- **The row** changes with each letter. Without a word in the field, it has the last ones used. The last emoji on the screen is cut in half, which shows that the row goes on.
+- **The row** changes with each letter. Without a word in the field, it has the ones used most. The emoji are as large as in the panel and about 56 points apart. The last one on the screen is cut in half, which shows that the row goes on.
 - **A tap** on a result types it into the app at once, where the cursor is, and the search stays open for the next one. Holding one opens the skin tones, and the chosen tone is remembered as in the panel.
 - **Nothing found:** the row says "No emoji found".
 - **All keys write into the field** and never into the app: letters, accents, numbers, symbols, space, and delete, also held or with a swipe. The field has no cursor to move, so a held space bar types a space. Capitals do not matter, and shift does not turn itself on. There are no suggested words, no automatic full stop, no Undo and no microphone in that time.
-- **Ways out:** the cross empties the field, and closes the search if the field is empty. The emoji key closes it at once. Both lead back to all emoji, at the group of before. Return is orange, shows a check mark and leads to the letters, to go on writing. ABC only brings the letters back from the numbers.
+- **Ways out:** the cross empties the field, and closes the search if the field is empty. The emoji key closes it at once. Both lead back to all emoji, at the place of before. Return is orange, shows a check mark and leads to the letters, to go on writing. ABC only brings the letters back from the numbers.
 - Another field, another app, a dictation or a lost keyboard ends the search. Nothing that was searched for is kept or logged.
 
 **How it finds.** Each typed word has to begin a word of the emoji, in any order: "red hea" finds the red heart. Capitals, accents and signs do not matter. The words are Unicode's, in English, and a few that Unicode does not have, such as "usa". Flags are found by the name of the country. The order is:
 
 1. Whole words before the beginnings of words.
-2. Emoji that the user used lately, and about 150 well known ones, before all others. Without this, "love" would begin with a love letter.
+2. Emoji that the user uses, and about 150 well known ones, before all others. Without this, "love" would begin with a love letter.
 3. Words of the emoji's name before its other words.
-4. The ones used last, then the well known ones, then the order of the panel.
+4. The ones used most, then the well known ones, then the order of the panel.
 
 `scripts/update-emoji-list.py` writes the words to `emoji-en.txt`, one file for each language. The keyboard goes through the whole file with each letter, which took less than 1 millisecond on a Mac and has not been measured on an iPhone.
 
@@ -265,17 +318,71 @@ The middle of the bar has three places, always equally wide, with a thin line be
 - **The best guess** is in the middle, heavier and in the colour of text. The other two are grey. Beside Undo no word stands out, because each of the two is only a guess. If nothing longer fits the finished word, it stands in the middle itself.
 - **A tap** replaces the word in front of the cursor, or adds the next word, and types a space. It never changes the text after the cursor. If a space is there already, the cursor moves past it instead.
 - **The space it typed** gives way: a full stop, comma or other mark closes up to the word, and a space bar tapped out of habit adds no second one. Two quick spaces still make a full stop.
-- **Nothing corrects itself.** The space bar types a space. A word that was typed stays as it is until the user taps another one.
+- **Nothing corrects itself**, apart from [two small things](#what-the-keyboard-writes-by-itself). A word that was typed stays as it is until the user taps another one.
 - **No words** while text is selected or the cursor is inside a word. The places stay empty then, and do not move.
 - **Fields that ask for no help** get none, and the bar is empty as before: autocorrection or spell checking off, web and e-mail addresses, numbers, user names, passwords and codes. Undo then stands alone in the middle.
 - **Priority:** a message covers all three places for its four seconds. Undo and a waiting dictation need only the first, with one word: "Undo", "Insert", or "Again?" if the text may already be there.
 - **Capitals** follow shift, caps lock, what was typed, and the start of a sentence, unless the field switches capitals off or the user has just taken the capital back. "Monday", "iPhone" and "I'm" keep their form.
 
-**Where the words come from.** The keyboard has two lists, made by `scripts/update-words.py` from English sentences of Tatoeba: 22,704 words with how common each is, and which words usually follow one or two others. They decide the order, so a rare word never stands in front of a common one. iOS's spelling checker (`UITextChecker`) is asked only about letters that the list does not know. Its order is no help, because it returns completions by the alphabet. Names from the contacts and the user's text replacements come from iOS too (`UILexicon`), which gives them to every keyboard. Swear words are known, so they are not called wrong, but never offered.
+#### The emoji of a word
 
-**Typing never waits for the words.** A key types its letter first. The lookup starts 35 milliseconds later, away from the main thread, and never twice at once. If the text has changed meanwhile, the answer is dropped and the lookup starts again. iOS wants its checker on the main thread. After an answer that took more than 4 milliseconds, the keyboard leaves it alone for twenty times as long, and the words come from the list. Meanwhile, letters that the list does not know get no quotation marks and no correction, because they may be a name. The checker is asked again when its rest is over. Its first answer does not count, because iOS then loads the dictionary. `LookupTurn` and `CheckerPace` hold these rules.
+A word or a name that stands for an emoji brings it along, at the right of the bar: "check", "birthday", "thumbs up".
 
-Nothing that is typed is kept, logged or learned. All of this works the same without Full Access. Terms of the [glossary](#personal-glossary) are not offered, because the keyboard never loads it.
+| Text | A tap on the emoji gives |
+|---|---|
+| `check` | The emoji in place of the word |
+| `check ` or `check! ` | The emoji after it |
+| `thumbs up` | The emoji in place of both words, because they are one name |
+
+- **The right place** is the only one it takes, also beside Undo and in the quiet bar. Two emoji stand there if each has 44 points, and one if not. Beside "Recording saved" on a small iPhone there is no right place, and so no emoji.
+- **Whole words only.** "chec" and "checke" have none, so nothing flickers while a longer word is typed. Capitals and accents make no difference, but a country needs its capital: "Turkey" is the flag and "turkey" the bird. The longest name wins: "broken heart" before "heart".
+- **It goes** with the next letter, a comma, or a second space. A word behind "@", "#", "/" or "-" has none, because it is a part of something else.
+- **The space** after it is that of a suggested word: a full stop, a comma or another emoji takes its place. One delete removes the space, and the next one the emoji.
+- **The user's own:** an emoji that the user types often comes first, in the skin tone they chose. A tap counts for the ones used most.
+- **A dictated word stays,** and the emoji comes after it, until the next key. Shift and 123 count as keys, as for the suggested words.
+- **If the text has changed** since the emoji was found, so that its word is no longer there, a tap changes nothing. For 0.2 seconds after a key, the keyboard goes by what it has typed itself, because iOS may still show the text from before.
+- **None** where there are no suggested words. There is no switch.
+
+`scripts/update-emoji-list.py` writes the list, `emoji-names-en.txt`, one for each language. It has the names that Unicode gives the emoji, and a list made by hand in the script for what people mean: "tick", "lol", "congrats". A wrong emoji beside every second word is worse than none. So a word that people also type without meaning a picture is left out, and one of the 1,500 most common words gets in only by hand. `EmojiNames` in `EzraFormatting` looks a name up, and `SuggestedEmoji` says what a tap does.
+
+#### The quiet bar
+
+Many people write another language in English letters, such as Sinhala or Hindi, and mix it with English. For them, an English guess in the middle of the bar is wrong most of the time. So the bar notices it and goes quiet. `OtherLanguage` holds the rule.
+
+- **A stranger** is a word of two letters or more, from a to z, that is not in the list, not a name or text replacement from iOS, and wrong for iOS's spelling checker. "dont" only lacks its apostrophe and is none. Addresses, tags, numbers and "b4" are no words at all. Without an answer from the checker, a word is no stranger.
+- **The bar is quiet** if there is a stranger among the last 20 finished words of this message. It is also quiet if this message has fewer than four finished words and at least three of the last 20 over all messages were strangers. So an English message after a Singlish one gets the usual bar back after four words.
+- **The word being typed has no say**, because half a word is always strange. The bar changes between two words, unless the checker answers late.
+
+| Quiet bar | Left | Middle | Right |
+|---|---|---|---|
+| While typing | The best guess | The word as typed | The second guess |
+| After a space, or at the start | Empty | Empty | Empty |
+
+- No guess has the orange line, and "I", "the" and "and" do not fill empty places.
+- A text replacement stands in the middle here too, because the next space writes it.
+- A name that iOS does not know, or a slip that was not repaired, also makes an English message quiet for 20 words. The guesses are then one place further to the side.
+
+The keyboard reads the words in front of the cursor each time. Of earlier messages it keeps 20 marks in memory, stranger or not, and no words. They are gone when iOS ends the keyboard.
+
+#### What the keyboard writes by itself
+
+Two things happen when a space, Return or a mark such as a comma finishes a word. Both need a field that wants words and is not for a password, a code or a card, and a word that was typed on the keys. Dictated and pasted text never changes. `AutomaticChange` and `WordSuggester` hold the rules.
+
+- **Text replacements** from the iPhone's settings are written out: "omw" becomes "On my way!". Entries that differ only in their capitals are names, and change nothing. "Omw" counts where shift came by itself, and "OMW" stays as typed. An abbreviation may consist of signs, such as "@@". It works in every language.
+- **A single "i"** becomes "I", also in "i'm", "i'll", "i've" and "i'd". Only while the bar is not quiet, and only behind at least one word, if all words before it, up to 20, are known and have only the letters a to z. Not in "i.e." or "i)", and not where the user has just turned shift off or the field wants no capitals.
+- **One delete** right after it takes the change back. The word stands there as it was typed, without the space, and does not change again in this place. Emptying the field ends that: the same abbreviation at its start is then written out again. After any other key, delete does what it always does. So it does behind a text in Sinhala, Hindi and other scripts with signs above or below a letter, where one delete may remove less than a whole character.
+
+No key waits for the spelling checker. If a word before the "i" has not been judged yet, or iOS has not shown the last letter yet, nothing changes.
+
+#### Where the words come from
+
+The keyboard has two lists, made by `scripts/update-words.py` from English sentences of Tatoeba: 22,704 words with how common each is, and which words usually follow one or two others. They decide the order, so a rare word never stands in front of a common one. iOS's spelling checker (`UITextChecker`) is asked only about letters that the list does not know. Its order is no help, because it returns completions by the alphabet. Names from the contacts and the user's text replacements come from iOS too (`UILexicon`), which gives them to every keyboard. Swear words are known, so they are not called wrong, but never offered.
+
+#### Typing never waits for the words
+
+A key types its letter first. The lookup starts 35 milliseconds later, away from the main thread, and never twice at once. If the text has changed meanwhile, the answer is dropped and the lookup starts again. iOS wants its checker on the main thread. After an answer that took more than 4 milliseconds, the keyboard leaves it alone for twenty times as long, and the words come from the list. Meanwhile, letters that the list does not know get no quotation marks and no correction, because they may be a name. The checker is asked again when its rest is over. Its first answer does not count, because iOS then loads the dictionary. `LookupTurn` and `CheckerPace` hold these rules.
+
+Nothing that is typed is stored, logged or learned. All of this works the same without Full Access. Terms of the [glossary](#personal-glossary) are not offered, because the keyboard never loads it.
 
 ### Listening sheet
 
@@ -621,7 +728,7 @@ With VoiceOver, each page starts at its title, and a change is announced. With R
 The rest is the same in both. The keyboard has one grey surface. It lies over the grey that iOS draws around every keyboard. That grey is glass, so the surface covers it wherever words, keys or emoji stand, and nothing of the app in front shines through there. At the edges it has iOS's own grey and ends at nothing, so no second tone shows between the two. The light set works the same way.
 
 - **Graphite keys** catch light on their top edge: a gradient, a thin bright line along the top, a hard line below and one soft shadow. Function keys are darker than letters. A pressed key is lighter, and a key that was let go stays a little brighter for a fifth of a second.
-- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the symbol of the emoji group on screen, the caret in the search field, a card that was tapped and its number, the line below the cards where a tap does something, the arrow of Undo, the main button of the sheet of a stopped dictation, the bars there while Ezra writes, the symbol of "Recording saved", the line under a correction, the button for a waiting text, "Transcribing…" with its spinner, for a moment a corrected word among the live words, and "Insert result" in the keyboard test. Graphite keys for shift and caps lock turn light instead, and differ by their symbol.
+- **Orange** is only where something is active: the microphone, the check mark, the waveform, Return where it finishes something, the space bar while it is a trackpad, the highlighted item above a held key, the caret in the search field, a card that was tapped and its number, the line below the cards where a tap does something, the arrow of Undo, the main button of the sheet of a stopped dictation, the bars there while Ezra writes, the symbol of "Recording saved", the line under a correction, the button for a waiting text, "Transcribing…" with its spinner, for a moment a corrected word among the live words, and "Insert result" in the keyboard test. Graphite keys for shift and caps lock turn light instead, and differ by their symbol.
 - **Buttons** and suggested words in the bar have no background until a finger lands on them. Messages and offers have one.
 - **The bar above a held key** is lighter than the keys, with the same bright line on its top edge. Everything behind it is at half strength.
 - **Phone on its side:** iOS's grey is also on the left and the right, so the surface ends at nothing there too. From 14 points inside the edges it covers everything: both halves of the keys, the gap between them and the words. Behind graphite keys the grey is even, and gets lighter only towards the edges: over 118 points on the left and the right, behind the words at the top, and over 54 points at the bottom. The bar above a held key stays 20 points away from the left and right edges, so that its shadow is not cut off. While the microphone listens there are no keys, and the deeper grey would be a cloud around the waveform. So iOS's grey is everywhere then, and it still covers the app.
@@ -641,7 +748,7 @@ The rest is the same in both. The keyboard has one grey surface. It lies over th
 | The emoji open | The keys step back while the emoji come up from 12 points below, within 0.26 seconds | A fade of 0.1 seconds |
 | ABC | The same way back | A fade of 0.1 seconds |
 | The keyboard gets higher for the emoji, and lower again | Its top edge moves within 0.26 seconds. The keys stay where they are | The same within 0.1 seconds |
-| The search among the emoji opens and closes | The letters or the groups come up from 12 points below within 0.26 seconds, and what was there steps back. The field and the row do not move | A fade of 0.1 seconds |
+| The search among the emoji opens and closes | The letters or the groups come up from 12 points below within 0.26 seconds, and what was there steps back. The row of emoji fades in within 0.17 seconds. The field moves with the top of the keyboard | A fade of 0.1 seconds |
 | The caret in the search field | It blinks, and is there while somebody types | It is always there |
 | The clipboard opens and closes | The same as the emoji | A fade of 0.1 seconds |
 | Card under a finger | Lighter at once, and back within 0.2 seconds | Back within 0.1 seconds |
@@ -651,7 +758,7 @@ The rest is the same in both. The keyboard has one grey surface. It lies over th
 | A deleted card | It shrinks to 85% and fades, and the others close the gap | It is gone at once |
 | A copy joins by itself with the clipboard closed | The filled symbol of the button fades in within 0.17 seconds, and after a second the other one | A fade of 0.1 seconds |
 | Emoji under a finger | 116% of its size at once, and back with a small bounce in 0.3 seconds | Only a light behind it |
-| Another group of emoji | The mark glides to its symbol with a small bounce. The emoji are there at once | The mark is there at once |
+| Another group of emoji | The grey circle glides to its symbol with a small bounce. The emoji are there at once | The mark is there at once |
 | Dictation starts | The keys step back while the sheet comes up from 12 points below, and the microphone turns into the check mark, within 0.35 seconds | A fade of 0.1 seconds |
 | Dictation ends | The same way back | A fade of 0.1 seconds |
 | A dictation stops by itself | X becomes the bin, the check mark grows into the main button and the clock moves up to the length of the recording, within 0.38 seconds. The title comes from 6 points below | A fade of 0.1 seconds |
@@ -682,15 +789,16 @@ The rest is the same in both. The keyboard has one grey surface. It lies over th
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
 - [Split keys](#split-keys) are read row by row, across the gap. The two G keys, V keys and space bars have the same name, because they do the same.
 - A grey Return is dimmed for VoiceOver.
+- The digits of the pad are spoken without the letters below them. The endings of web addresses are actions on ".com", and on the "." of an e-mail field. Where a quote is typed curly, the straight one is an action too.
 - Accents, the other signs of a number or symbol, and the symbols of 123 are actions on their keys, in VoiceOver and in Switch Control, so nobody has to hold a key. If someone does, each item under the finger is announced. A bar that stays open is a row of keys with a Close button, and the escape gesture closes it.
-- VoiceOver reads each emoji by the name that iOS has for it. The skin tones are actions on the emoji, the names of the groups are headings, the symbols are buttons with the name of their group, and the escape gesture leads back to the keys.
+- VoiceOver reads each emoji by the name that iOS has for it. The skin tones are actions on the emoji, the names of the groups are headings that only VoiceOver has, and it also says the name after its gesture for scrolling. The symbols are buttons with the name of their group, the one on screen is selected, and the escape gesture leads back to the keys.
 - The search field says what it is and what is in it. Once typing pauses for a second, VoiceOver says how many emoji were found. The escape gesture leads from the search to all emoji.
 - A picture among the cards says "Photo" and how old it is, and after a tap what is left to do. A card of the clipboard reads its text, how old it is or that it is pinned, whether it is a link, and its number after a tap. Pin, Unpin and Delete are actions on the card, and VoiceOver says when one is done or why it did not work. A copy that joins by itself is announced as "Added to the clipboard", without its text and without interrupting. The title says how many copies there are, and the escape gesture leads back to the keys. The keyboard never reads out a copy by itself.
-- Each suggested word is a button that says its word and what a tap does. New words are not announced, because they change with every key.
+- Each suggested word is a button that says its word and what a tap does. An emoji beside them says its name, that it is a suggestion, and what a tap does. New words are not announced, because they change with every key.
 - Text follows the chosen text size. A suggested word grows to 19 points, then gets smaller to fit its place, and ends in "…" if it is still too long. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
 - In the app, rows become columns and screens scroll at the largest sizes. In the introduction the buttons then scroll with the text.
 - Reduce Motion replaces the waveform with a level bar, holds the light behind it still, and stops the ring, the arc and the arrows on the handoff page, and everything that moves in the introduction. [Motion](#motion) lists the rest of the keyboard.
-- Every control in the keyboard's bar, the search field and its cross, and every control on the listening sheet and on the sheet of a stopped dictation reacts on at least 44 by 44 points, upright and on its side. An emoji is at least 44 points wide and 41 high, or 37 in the row at the top with the phone on its side. The symbols of the groups are narrower on an upright iPhone, as [Emoji](#emoji) says.
+- Every control in the keyboard's bar, the search field and its cross, and every control on the listening sheet and on the sheet of a stopped dictation reacts on at least 44 by 44 points, upright and on its side. An emoji has at least 53 by 52 points in the panel and 51 by 44 in a search. The symbols of the groups are narrower on an upright iPhone, as [Emoji](#emoji) says.
 - Recording is shown by shape and text as well as colour.
 - Live words are one element for VoiceOver, and it reads them when the user goes there. VoiceOver never reads them by itself: the phone would hear its own voice and write that down too. The focus starts on the check mark, and the text is announced once it is inserted.
 - When a dictation stops by itself, VoiceOver says so at once and in full, also how long the recording is, and the focus goes to the title of the sheet. The last words are read when the user goes there. The escape gesture means Later, or Keep while the sheet asks.
@@ -708,20 +816,20 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 6. Audio, models, the glossary and formatting stay in the app. The clipboard history is the keyboard's, and is in memory only while its panel is open, and for the moment in which a new copy is compared with the others and saved. A copied picture is never in memory as a whole photo: iOS writes it into a file, only the small pictures of the cards on the screen are decoded, and each goes with its card.
 7. No images where an SF Symbol works, and no custom fonts.
 8. The process is reused, so leaks add up. The memory test shows and hides the keyboard 50 times.
-9. Emoji are drawn in one size, at two pixels for each point, and only when they come on screen. The panel, its cells and their pictures go when it closes. But iOS keeps something of every emoji that a process has drawn, and offers no way to release it. On a Mac, all 1,923 emoji left about 16 MB that count against the limit, so about 8 KB each, and larger pictures that the system took back by itself. Drawing at three pixels took more than three times as long. So the cost grows with the number of different emoji that were on screen, and has an end. On an iPhone 12 Pro Max it was about 29 MB, and a second scroll added nothing ([measured](device-runs/2026-12-24-keyboard-memory.md) in a Debug build). The [release checklist](RELEASE_CHECKLIST.md) says how to measure it in a Release build.
+9. Emoji are drawn in one size, at two pixels for each point, and only when they come on screen. The panel, its cells and their pictures go when it closes. But iOS keeps something of every emoji that a process has drawn, and offers no way to release it. On a Mac, all 1,923 emoji left about 16 MB that count against the limit, so about 8 KB each, and larger pictures that the system took back by itself. At today's size (38 points, before that 28) it was the same 16 MB. Drawing at three pixels took more than one and a half times as long, and needs more than twice the memory for each picture. So the cost grows with the number of different emoji that were on screen, and has an end. On an iPhone 12 Pro Max it was about 29 MB, and a second scroll added nothing ([measured](device-runs/2026-12-24-keyboard-memory.md) in a Debug build, with the smaller emoji of build 6). The [release checklist](RELEASE_CHECKLIST.md) says how to measure it in a Release build.
 
 | Feature | Cost in the keyboard |
 |---|---|
 | Surface | One gradient layer. Once the phone was on its side, one picture of about 90 KB, and a second one for graphite keys |
 | Top bar | Two buttons, plus the last inserted text |
-| Suggested words | Three labels and two lines. The two lists, 520 KB together, are mapped from their files, so iOS loads only the pages that a search touches and can drop them again. At most 4,000 names and replacements from iOS. What iOS's spelling checker needs has not been measured on an iPhone |
+| Suggested words | Five labels and two lines, of which two labels are for emoji. The three lists, 570 KB together, are mapped from their files, so iOS loads only the pages that a search touches and can drop them again. At most 4,000 names and replacements from iOS. What iOS's spelling checker needs has not been measured on an iPhone |
 | Listening sheet | A few labels, two buttons and one gradient layer for the light, in place of the keys |
 | Sheet of a stopped dictation | Seven labels, three buttons and 40 small layers for the bars, in place of the keys and the listening sheet. At most 400 characters of a text that waits. Gone with the sheet |
 | Waveform | One layer and 32 numbers |
 | Live words | One picture of 2.8 MB upright and at most 4.5 MB on its side, computed for an iPhone 12 Pro Max, and a second one during a fade. TextKit for the text. Drawn again only when a draft differs, and gone with the sheet |
 | QWERTY | One view, and one small view for the letter above the finger. It goes when iOS warns about memory |
 | Bar above a held key | One view, empty and hidden. One label for each item, at most eight, only while it is open |
-| Emoji | Only while they are open, in place of the keys: the list as text (16 KB in the binary), one cell and one picture of about 17 KB for each emoji on screen and for the few cells that wait to be used again, nine symbols and two keys. What iOS keeps afterwards is in rule 9 |
+| Emoji | Only while they are open, in place of the keys: the list as text (16 KB in the binary), one cell and one picture of 32 KB for each emoji on screen and for the few cells that wait to be used again, nine symbols and two keys. An upright page of 32 takes 1.0 MB, and one of 39 to 42 on its side 1.3 MB. No other pictures are kept. What iOS keeps afterwards is in rule 9 |
 | Search among the emoji | In place of the groups, with the keys below it: at most 60 characters, and one row of emoji, of which only those on screen are drawn. The words, 92 KB, are mapped from their file like the word lists, and only while the search is open |
 | Clipboard | Only while it is open, in place of the keys: the texts, at most 70 with 30,000 bytes each, so 2.1 MB, one cell with three labels for each card on screen, and three keys. A card shows no more than the first 200 characters. A picture on a card has at most 400 by 400 pixels, so 0.64 MB, for about nine cards at once. A tap on one takes up to 5 MB for a moment, and as much again if iOS copies it. Not measured on an iPhone. Closed, it keeps the time of the next copy that is due and the last facts from iOS. The look each second asks iOS for two numbers. On a Mac it took about 0.03 milliseconds of the main thread |
 | Motion | A plain layer for each key that was let go, for 0.2 seconds |

@@ -4,10 +4,12 @@ import UIKit
 /// The middle of the bar: three places for words, always as wide as each other, with a thin line between them.
 ///
 /// Nothing moves when the words change. Only the words that are new fade in. Undo and a text that waits take the first
-/// place. A recording that waits takes more, and leaves the words what is left. A message takes all three.
+/// place. A recording that waits takes more, and leaves the words what is left. A message takes all three. An emoji for
+/// the word at the cursor takes the last place, and nothing else.
 final class WordRow: UIView {
     var onTouchDown: (() -> Void)?
     var onWord: ((SuggestedWord) -> Void)?
+    var onEmoji: ((SuggestedEmoji) -> Void)?
 
     /// False in a field that wants no words. What the user can do then stands in the middle, alone.
     var hasPlaces = false { didSet { if hasPlaces != oldValue { update() } } }
@@ -28,34 +30,32 @@ final class WordRow: UIView {
     /// The offer or the message. Made and changed by the bar.
     private let accessory: UIButton
     private let places = [WordPlace("word-left"), WordPlace("word-best"), WordPlace("word-right")]
+    /// Both in the last place.
+    private let emojiPlaces = [EmojiPlace("emoji-suggestion"), EmojiPlace("emoji-suggestion-second")]
     private let lines = [UIView(), UIView()]
-    /// While a finger is on a word. It must not change under the finger that is about to choose it.
+    /// While a finger is on a word or an emoji. It must not change under the finger that is about to choose it.
     private var isHeld = false
 
     private static let lineInset: CGFloat = 13
     private var showsPlaces: Bool { hasPlaces && !isCovered }
     /// Beside a wide offer there is not always room for both words. The second one goes first.
     private var hasRoomForSecond = true { didSet { if hasRoomForSecond != oldValue { update() } } }
+    private var mostEmoji = 1 { didSet { if mostEmoji != oldValue { update() } } }
 
     init(accessory: UIButton) {
         self.accessory = accessory
         super.init(frame: .zero)
         for place in places {
-            place.onTouchDown { [weak self] in
-                self?.isHeld = true
-                self?.onTouchDown?()
+            add(place) { [weak self, weak place] in
+                guard let word = place?.word else { return }
+                self?.onWord?(word)
             }
-            place.addAction(
-                UIAction { [weak self, weak place] _ in
-                    guard let word = place?.word else { return }
-                    self?.onWord?(word)
-                }, for: .touchUpInside)
-            place.addAction(
-                UIAction { [weak self] _ in
-                    self?.isHeld = false
-                    self?.update()
-                }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
-            addSubview(place)
+        }
+        for place in emojiPlaces {
+            add(place) { [weak self, weak place] in
+                guard let emoji = place?.emoji else { return }
+                self?.onEmoji?(emoji)
+            }
         }
         for line in lines {
             line.backgroundColor = Theme.wordLine
@@ -67,6 +67,20 @@ final class WordRow: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    private func add(_ place: BarPlace, onTap: @escaping () -> Void) {
+        place.onTouchDown { [weak self] in
+            self?.isHeld = true
+            self?.onTouchDown?()
+        }
+        place.addAction(UIAction { _ in onTap() }, for: .touchUpInside)
+        place.addAction(
+            UIAction { [weak self] _ in
+                self?.isHeld = false
+                self?.update()
+            }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        addSubview(place)
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -90,6 +104,13 @@ final class WordRow: UIView {
                 height: bounds.height - 2 * Self.lineInset)
         }
         hasRoomForSecond = hasRoom
+        mostEmoji = SuggestedEmoji.count(in: wordWidth)
+        let shownEmoji = emojiPlaces.filter { !$0.isHidden }
+        for (index, place) in shownEmoji.enumerated() {
+            let width = wordWidth / CGFloat(shownEmoji.count)
+            place.frame = CGRect(
+                x: places[2].frame.minX + CGFloat(index) * width, y: 0, width: width, height: bounds.height)
+        }
         // The offer fills its place. Alone, or as a message, it is as wide as its words.
         let isFirst = showsPlaces && offer != nil
         let space = isFirst ? first.insetBy(dx: 2, dy: 0) : bounds
@@ -110,18 +131,18 @@ final class WordRow: UIView {
             place.show(
                 index == 2 && !hasRoomForSecond ? nil : words?[index], isBest: index == 1 && offer == nil)
         }
+        let emoji = showsPlaces && hasRoomForSecond ? suggestions?.emoji.prefix(mostEmoji) ?? [] : []
+        for (index, place) in emojiPlaces.enumerated() {
+            place.show(index < emoji.count ? emoji[index] : nil)
+        }
         setNeedsLayout()
     }
 }
 
-/// One word. All of its place reacts to a finger, however short the word is.
-private final class WordPlace: UIControl {
-    private(set) var word: SuggestedWord?
+/// A word or an emoji. All of its place reacts to a finger, however short the word is.
+private class BarPlace: UIControl {
     private let fill = UIView()
-    private let label = UILabel()
-
-    /// Down to 11.5 points. A word that is still too long ends in "…".
-    private static let smallestScale: CGFloat = 11.5 / 16
+    let label = UILabel()
 
     init(_ identifier: String) {
         super.init(frame: .zero)
@@ -130,10 +151,6 @@ private final class WordPlace: UIControl {
         fill.isUserInteractionEnabled = false
         fill.isHidden = true
         label.textAlignment = .center
-        label.adjustsFontForContentSizeCategory = true
-        label.adjustsFontSizeToFitWidth = true
-        label.minimumScaleFactor = Self.smallestScale
-        label.baselineAdjustment = .alignCenters
         for view in [fill, label] { addSubview(view) }
         isAccessibilityElement = true
         accessibilityTraits = .button
@@ -153,6 +170,23 @@ private final class WordPlace: UIControl {
         label.frame = CGRect(
             x: 6, y: (bounds.midY - height / 2).rounded(), width: max(0, bounds.width - 12), height: height)
     }
+}
+
+private final class WordPlace: BarPlace {
+    private(set) var word: SuggestedWord?
+
+    /// Down to 11.5 points. A word that is still too long ends in "…".
+    private static let smallestScale: CGFloat = 11.5 / 16
+
+    override init(_ identifier: String) {
+        super.init(identifier)
+        label.adjustsFontForContentSizeCategory = true
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = Self.smallestScale
+        label.baselineAdjustment = .alignCenters
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
 
     func show(_ newWord: SuggestedWord?, isBest: Bool) {
         isHidden = newWord == nil
@@ -180,6 +214,34 @@ private final class WordPlace: UIControl {
             case .typed: String(localized: "Keeps the word as you typed it")
             case .next: String(localized: "Adds this word")
             }
+        Motion.fadeIn(label)
+    }
+}
+
+private final class EmojiPlace: BarPlace {
+    private(set) var emoji: SuggestedEmoji?
+
+    override init(_ identifier: String) {
+        super.init(identifier)
+        // A picture, so it does not follow the text size.
+        label.font = .systemFont(ofSize: 24)
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.7
+        // A few emoji are signs in the colour of text.
+        label.textColor = Theme.text
+        accessibilityValue = String(localized: "Suggested emoji")
+        accessibilityHint = String(localized: "Replaces the word you are typing, or follows a finished one")
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    func show(_ newEmoji: SuggestedEmoji?) {
+        isHidden = newEmoji == nil
+        let isNew = newEmoji?.text != emoji?.text
+        emoji = newEmoji
+        guard let newEmoji, isNew else { return }
+        label.text = newEmoji.text
+        accessibilityAttributedLabel = .spokenCharacter(newEmoji.text)
         Motion.fadeIn(label)
     }
 }

@@ -3,7 +3,8 @@ import UIKit
 
 /// Finds the words above the keys. What to offer is decided in `WordSuggester`; this decides when, and asks iOS.
 ///
-/// Nothing that the user types is kept, logged or learned. The text is read, used and dropped.
+/// Nothing that the user types is stored, logged or learned. The text is read, used and dropped. Of the words before,
+/// only 20 marks stay in memory, see `OtherLanguage`.
 final class WordLookup {
     /// Nil where no words are offered. The bar is then quiet.
     var onWords: ((Suggestions?) -> Void)?
@@ -19,8 +20,16 @@ final class WordLookup {
     /// Nil if the word lists are missing. The keyboard then types as ever.
     private var suggester = Vocabulary.bundled.map(WordSuggester.init)
     private let checker = Speller()
+    private var language = OtherLanguage()
+    /// Nil if the file is missing. The bar then has words only.
+    private let emojiNames = EmojiNames.bundled(language: "en")
+    private let emojiMemory: () -> EmojiMemory
 
-    init(read: @escaping () -> WordContext?) {
+    /// - Parameters:
+    ///   - emojiMemory: which emoji the user types often, and in which skin tone.
+    ///   - read: what stands at the cursor, or nil where no words are wanted.
+    init(emojiMemory: @escaping () -> EmojiMemory, read: @escaping () -> WordContext?) {
+        self.emojiMemory = emojiMemory
         self.read = read
     }
 
@@ -43,39 +52,72 @@ final class WordLookup {
 
     /// The keyboard goes. The next field starts with a quiet bar and not with the words of this one.
     func stop() {
+        forgetText()
+        onWords?(nil)
+    }
+
+    /// The cursor is in another field, and so in another message.
+    func fieldChanged() { forgetText() }
+
+    /// Of the text, only the marks stay. A lookup that still runs belongs to the old text.
+    private func forgetText() {
         task?.cancel()
         task = nil
         turn = LookupTurn()
         isSettled = false
-        onWords?(nil)
+        shown = nil
+        language.endMessage()
+    }
+
+    /// What a key writes by itself in place of the word that it finishes. The checker is not asked: a key never waits.
+    func automaticText(for word: AutomaticChange.Word) -> String? {
+        suggester?.automaticText(for: word, in: language)
     }
 
     /// Names from the contacts and text replacements. iOS gives them to every keyboard, also without Full Access.
     func use(_ lexicon: UILexicon) {
         suggester?.personal = PersonalWords(lexicon.entries.map { ($0.userInput, $0.documentText) })
+        language.forgetVerdicts()
+        isSettled = false
     }
 
     private func lookUp() async -> LookupTurn.Result? {
         // The key press is drawn first. This also turns the reports about one key into one lookup.
         try? await Task.sleep(for: .seconds(LookupTurn.pause))
         guard !Task.isCancelled, let suggester else { return nil }
+        defer { checker.forgetWord() }
         turn.willRead()
         let context = read()
         guard !isSettled || context != shown else { return turn.finish() }
-        let words =
-            if let context { await suggester.suggestions(for: context, asking: checker) } else {
-                Suggestions?.none
-            }
+        var words: Suggestions?
+        if let context {
+            for word in language.follow(context) { await judge(word, with: suggester) }
+            words = await suggester.suggestions(for: context, isQuiet: language.isQuiet, asking: checker)
+            words?.emoji =
+                emojiNames?.suggestions(
+                    for: context, memory: emojiMemory, canDraw: EmojiPainter.canDraw) ?? []
+            // It costs no second question, and is known when the word is finished.
+            if !context.typed.isEmpty { await judge(context.typed, with: suggester) }
+        }
         guard !Task.isCancelled else { return nil }
         let result = turn.finish()
         if result == .show {
             shown = context
-            isSettled = words?.isUnsure != true
+            isSettled = words?.isUnsure != true && (context == nil || language.isSure)
             onWords?(words)
             // Its first answer takes longest, because iOS loads its dictionary. Better now than under the first key.
             if words != nil { checker.wake() }
         }
         return result
+    }
+
+    /// Without an answer, the word stays unjudged, and is asked about again. An answer that comes late still belongs to
+    /// its word, whatever stands at the cursor by then.
+    private func judge(_ word: String, with suggester: WordSuggester) async {
+        guard let isStranger = await suggester.isStranger(word, asking: checker), !Task.isCancelled else {
+            return
+        }
+        language.judge(word, isStranger: isStranger)
     }
 }
 
@@ -86,6 +128,8 @@ private final class Speller: SpellingChecker {
     private let checker = UITextChecker()
     private var pace = CheckerPace()
     private var isAwake = false
+    /// The suggestions and the quiet bar ask about the same word in one lookup.
+    private var last: (word: String, isWord: Bool)?
     /// The user's own English comes first, for example British.
     private let language = UITextChecker.availableLanguages.first { $0.hasPrefix("en") } ?? "en_US"
 
@@ -95,15 +139,20 @@ private final class Speller: SpellingChecker {
         _ = isWord("hello")
     }
 
+    func forgetWord() { last = nil }
+
     /// How long it gives no answer.
     var rest: TimeInterval { pace.wait(at: CACurrentMediaTime()) }
 
     func isWord(_ word: String) -> Bool? {
-        ask { checker, language in
+        if let last, last.word == word { return last.isWord }
+        let isWord = ask { checker, language in
             checker.rangeOfMisspelledWord(
                 in: word, range: Self.whole(word), startingAt: 0, wrap: false, language: language
             ).location == NSNotFound
         }
+        last = isWord.map { (word, $0) }
+        return isWord
     }
 
     func completions(of word: String) -> [String] {
@@ -132,12 +181,24 @@ private final class Speller: SpellingChecker {
 extension Vocabulary {
     /// The lists stay in their files, and iOS loads the few pages that a search touches.
     fileprivate static var bundled: Vocabulary? {
-        func read(_ name: String) -> Data? {
-            Bundle.main.url(forResource: name, withExtension: "txt")
-                .flatMap { try? Data(contentsOf: $0, options: .alwaysMapped) }
+        guard let words = Data.mappedList("words"), let nextWords = Data.mappedList("next-words") else {
+            return nil
         }
-        guard let words = read("words"), let nextWords = read("next-words") else { return nil }
         return Vocabulary(words: words, nextWords: nextWords)
+    }
+}
+
+extension EmojiNames {
+    fileprivate static func bundled(language: String) -> EmojiNames? {
+        Data.mappedList(fileName(for: language)).map(EmojiNames.init)
+    }
+}
+
+extension Data {
+    /// One of the word lists of the keyboard. It stays in its file, and iOS can drop its pages again.
+    static func mappedList(_ name: String) -> Data? {
+        Bundle.main.url(forResource: name, withExtension: "txt")
+            .flatMap { try? Data(contentsOf: $0, options: .alwaysMapped) }
     }
 }
 
@@ -155,11 +216,16 @@ extension UITextDocumentProxy {
         case .default, .asciiCapable, .namePhonePad, .twitter, .webSearch: break
         @unknown default: break
         }
-        let quiet: [UITextContentType] = [
+        return !holdsNoWords
+    }
+
+    /// Whether the app says that the field is for an address, a number, a user name or a password.
+    var holdsNoWords: Bool {
+        let types: [UITextContentType] = [
             .username, .password, .newPassword, .oneTimeCode, .emailAddress, .URL, .telephoneNumber,
             .creditCardNumber, .postalCode,
         ]
-        guard let type = textContentType ?? nil else { return true }
-        return !quiet.contains(type)
+        guard let type = textContentType ?? nil else { return false }
+        return types.contains(type)
     }
 }

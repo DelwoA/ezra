@@ -82,6 +82,9 @@
     "Allow the microphone in Settings" : {
 
     },
+    "Animals and Nature" : {
+
+    },
     "Asks once more" : {
 
     },
@@ -172,6 +175,9 @@
     "Food" : {
 
     },
+    "Frequently used" : {
+
+    },
     "From your last dictation" : {
 
     },
@@ -215,6 +221,9 @@
 
     },
     "No emoji found" : {
+
+    },
+    "Replaces the word you are typing, or follows a finished one" : {
 
     },
     "Search Emoji" : {
@@ -269,9 +278,6 @@
 
     },
     "Microphone level" : {
-
-    },
-    "Nature" : {
 
     },
     "New copy. Add it" : {
@@ -337,9 +343,6 @@
     "Opens the app and starts recording" : {
 
     },
-    "People" : {
-
-    },
     "Photo" : {
 
     },
@@ -353,9 +356,6 @@
 
     },
     "Ready" : {
-
-    },
-    "Recently used" : {
 
     },
     "Recording saved" : {
@@ -412,7 +412,7 @@
     "Slide to move" : {
 
     },
-    "Smileys" : {
+    "Smileys and People" : {
 
     },
     "Start a session there, then come back here." : {
@@ -425,6 +425,9 @@
 
     },
     "Stops recording and inserts the text" : {
+
+    },
+    "Suggested emoji" : {
 
     },
     "Swipe left to cancel" : {

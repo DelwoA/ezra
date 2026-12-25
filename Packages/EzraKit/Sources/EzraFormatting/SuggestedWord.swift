@@ -23,6 +23,30 @@ public struct SuggestedWord: Equatable, Sendable {
         public let insertion: String
         /// How far the cursor moves on afterwards: over a space that is there already.
         public let steps: Int
+
+        init(deletions: Int, insertion: String, steps: Int) {
+            (self.deletions, self.insertion, self.steps) = (deletions, insertion, steps)
+        }
+
+        /// Adds the space that follows, unless one is there already or a mark comes next.
+        ///
+        /// - Parameter after: the text after the cursor.
+        init(deletions: Int, insertion: String, before after: String) {
+            let next = after.first
+            let hasSpace = next.map { $0.isWhitespace && !$0.isNewline } ?? false
+            let isBeforeMark = next.map(InsertionSpacing.closingMarks.contains) ?? false
+            self.init(
+                deletions: deletions, insertion: insertion + (hasSpace || isBeforeMark ? "" : " "),
+                steps: hasSpace ? 1 : 0)
+        }
+    }
+
+    /// The same word with curly apostrophes, as the keys type them. What was typed stays as it is, and so does everything
+    /// that is more than a word, such as an address.
+    fileprivate var withCurlyApostrophes: SuggestedWord {
+        if case .typed = kind { return self }
+        guard text.allSatisfy(WordContext.isInWord) else { return self }
+        return SuggestedWord(text: text.replacing("'", with: "’"), kind: kind, atCursor: atCursor)
     }
 
     /// Nil if the text has changed so much that the word no longer fits. Words are looked up a moment after a key, so
@@ -31,10 +55,6 @@ public struct SuggestedWord: Equatable, Sendable {
         guard !cursor.hasSelection else { return nil }
         let (_, current) = WordContext.split(cursor.before)
         guard current.isEmpty || !WordContext.isInsideWord(cursor.after) else { return nil }
-        let after = cursor.after.first
-        let hasSpace = after.map { $0.isWhitespace && !$0.isNewline } ?? false
-        let isBeforeMark = after.map(InsertionSpacing.closingMarks.contains) ?? false
-        let space = hasSpace || isBeforeMark ? "" : " "
 
         let isStillTyped = current.hasPrefix(atCursor) || atCursor.hasPrefix(current)
         let deletions: Int
@@ -50,7 +70,7 @@ public struct SuggestedWord: Equatable, Sendable {
         } else {
             return nil
         }
-        return Edit(deletions: deletions, insertion: insertion + space, steps: hasSpace ? 1 : 0)
+        return Edit(deletions: deletions, insertion: insertion, before: cursor.after)
     }
 
     /// Keeps the letters that are right already.
@@ -64,26 +84,34 @@ public struct SuggestedWord: Equatable, Sendable {
 /// Up to three words, the best guess first.
 public struct Suggestions: Equatable, Sendable {
     public let words: [SuggestedWord]
+    /// Up to two emoji for the word in front of the cursor. They take the right place, and nothing else changes.
+    public var emoji: [SuggestedEmoji] = []
 
     /// Nobody could say whether what was typed is a word. Worth asking again a little later.
     public var isUnsure: Bool { words.contains { $0.kind == .typed(isKnown: nil) } }
 
-    /// The words from left to right. The best guess is in the middle.
+    /// For a field where the keys type curly quotes.
+    public var withCurlyApostrophes: Suggestions {
+        Suggestions(words: words.map(\.withCurlyApostrophes), emoji: emoji)
+    }
+
+    /// The words from left to right. The best guess is in the middle. With an emoji, the right place has no word.
     ///
     /// - Parameter hasOffer: Undo, or a dictation that waits, takes the first place. The best guess stays where it is.
     public func places(hasOffer: Bool) -> [SuggestedWord?] {
         func word(_ index: Int) -> SuggestedWord? { index < words.count ? words[index] : nil }
-        return hasOffer ? [nil, word(0), word(1)] : [word(1), word(0), word(2)]
+        let right = emoji.isEmpty ? word(hasOffer ? 1 : 2) : nil
+        return [hasOffer ? nil : word(1), word(0), right]
     }
 }
 
-/// The space that comes with a suggested word. The next character may not need it, or need its place.
+/// The space that comes with a suggested word or emoji. The next character may not need it, or need its place.
 public struct AutomaticSpace: Equatable, Sendable {
     public enum Meeting: Equatable, Sendable {
         case nothing
         /// The user typed the space that is there already.
         case isAlreadyThere
-        /// A comma or a full stop belongs to the word, so the space goes.
+        /// A comma or a full stop belongs to the word, so the space goes. So does one between two emoji.
         case hasToGo
     }
 
@@ -93,9 +121,9 @@ public struct AutomaticSpace: Equatable, Sendable {
 
     public init() {}
 
-    /// A suggested word was typed.
+    /// A suggested word or emoji was typed.
     ///
-    /// - Parameter before: the text before the cursor when the word was tapped.
+    /// - Parameter before: the text before the cursor when it was tapped.
     public init(after edit: SuggestedWord.Edit, before: String) {
         guard edit.steps == 0, edit.insertion.hasSuffix(" ") else { return }
         // The edit alone may be no more than the space, which stands in many places. More than the word would be too
@@ -119,6 +147,9 @@ public struct AutomaticSpace: Equatable, Sendable {
         switch key {
         case .space: return .isAlreadyThere
         case .character(let text) where text.first.map(InsertionSpacing.closingMarks.contains) == true:
+            return .hasToGo
+        case .character(let text)
+        where text.first?.isPicture == true && expected.dropLast().last?.isPicture == true:
             return .hasToGo
         default: return .nothing
         }

@@ -87,7 +87,7 @@ final class TypingUITests: KeyboardTestCase {
         type("numbers", "'")
         XCTAssertTrue(key("a").waitForExistence(timeout: 5), "an apostrophe leads back")
         type("s")
-        waitForValue("A5De's", of: field)
+        waitForValue("A5De’s", of: field)
     }
 
     /// Quicker than a hold.

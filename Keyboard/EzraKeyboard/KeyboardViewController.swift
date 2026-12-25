@@ -7,11 +7,13 @@ final class KeyboardViewController: UIInputViewController {
     private enum DefaultsKey {
         /// Written by earlier builds, and read by nobody now.
         static let unused = ["dictationMode", "appDefaultMode", "appearance"]
-        /// The last emoji and the skin tones. They stay in the keyboard, so they need no Full Access.
+        /// The emoji that are used most and the skin tones. They stay in the keyboard, so they need no Full Access.
         static let emoji = "emoji"
         /// True if the keys stay in one piece with the phone on its side.
         static let keepsKeysTogether = "keepsKeysTogether"
         static let hasGraphiteKeys = "hasGraphiteKeys"
+        /// True if the keys type straight quotes and hyphens everywhere.
+        static let keepsPunctuationPlain = "keepsPunctuationPlain"
         /// How the listening sheet opens the next time.
         static let hadNoWords = "lastDictationHadNoWords"
     }
@@ -24,10 +26,14 @@ final class KeyboardViewController: UIInputViewController {
     private let surface = SurfaceView()
     private let identity = try? AppIdentity()
     private let topBar = TopBar()
-    private lazy var words = WordLookup { [weak self] in self?.wordContext }
+    private lazy var words = WordLookup(
+        emojiMemory: { [weak self] in self?.emojiMemory ?? EmojiMemory() },
+        read: { [weak self] in self?.wordContext })
     /// Only the one in front exists, apart from the moment when one replaces the other.
     private var grid: KeyGridView?
     private var emojiPanel: EmojiPanelView?
+    /// Where the user has left the emoji. Until the keyboard goes.
+    private var emojiPlace: EmojiGrid.Place?
     private var clipboardView: ClipboardView?
     private var sheet: ListeningSheetView?
     private var stoppedView: StoppedSheetView?
@@ -41,9 +47,12 @@ final class KeyboardViewController: UIInputViewController {
     private var topBarAtTop: NSLayoutConstraint?
     /// In place of the one above while the emoji are open. See `updateHeight`.
     private var topBarAboveKeys: NSLayoutConstraint?
+    private var heightChanges = 0
 
     /// What the grid shows. Never the emoji, which are a view of their own.
     private var layer = KeyLayer.letters
+    /// What the app says about its field. It decides which keys there are.
+    private var fieldKind = FieldKind.text
     private var shift = ShiftState()
     private var lastInsertion = LastInsertion()
     /// Finds out whether the last insertion can be undone.
@@ -52,6 +61,8 @@ final class KeyboardViewController: UIInputViewController {
     private var doubleSpace = DoubleSpace()
     /// Behind a suggested word, until the next character.
     private var automaticSpace = AutomaticSpace()
+    /// A text replacement, or "I" for "i", until the next key.
+    private var automaticChange = AutomaticChange()
     /// What was at the cursor when the finger landed on delete.
     private var beforeDelete: CursorContext?
     /// The search among the emoji. While there is one, the keys write into it, and nothing of that reaches the app.
@@ -100,7 +111,12 @@ final class KeyboardViewController: UIInputViewController {
         topBar.onMic = { [weak self] in self?.tapMic() }
         topBar.onMiddle = { [weak self] in self?.perform($0) }
         topBar.onWord = { [weak self] in self?.type($0) }
-        words.onWords = { [weak self] in self?.topBar.show($0) }
+        topBar.onEmoji = { [weak self] in self?.type($0) }
+        words.onWords = { [weak self] in
+            guard let self else { return }
+            // As the keys would type them.
+            topBar.show(punctuation.hasQuotes ? $0?.withCurlyApostrophes : $0)
+        }
         topBar.canHold = { [weak self] in self?.canHoldToTalk ?? false }
         topBar.onHold = { [weak self] in self?.follow($0) }
         topBar.onClipboard = { [weak self] in self?.openClipboard() }
@@ -150,6 +166,13 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillLayoutSubviews()
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // So that nobody sees the letters turn into a pad.
+        followKind()
+        updateKeyLooks()
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         isOnScreen = true
@@ -158,9 +181,10 @@ final class KeyboardViewController: UIInputViewController {
         hasDictationKey = true
         // The keyboard can come back for another field, with the keys of the last one.
         shift = ShiftState()
-        leaveNumbers()
+        followKind()
+        startWithHome()
         followField(cursor)
-        updateReturnKey()
+        updateKeyLooks()
         connect()
         client?.appear(now: .now)
         tripCheck?.cancel()
@@ -183,11 +207,13 @@ final class KeyboardViewController: UIInputViewController {
         isOnScreen = false
         animatesChanges = false
         words.stop()
+        automaticChange = AutomaticChange()
         lastInsertion.clear()
         // A running dictation keeps its sheet, and goes on without the finger.
         endHold()
         holdRow.close(animated: false)
         closeEmoji()
+        emojiPlace = nil
         closeClipboard()
         clipboard?.disappear()
         closeTest()
@@ -579,6 +605,7 @@ final class KeyboardViewController: UIInputViewController {
     private func insert(_ text: String, before: String, record: (inout LastInsertion) -> Void) {
         // First, because iOS may report the change before `insertText` returns.
         record(&lastInsertion)
+        automaticChange.forget()
         textDocumentProxy.insertText(text)
         textChanged(from: before, inserting: text)
         // Of several quick insertions, only the last one can be undone.
@@ -601,6 +628,7 @@ final class KeyboardViewController: UIInputViewController {
             return lastInsertion.clear()
         }
         lastInsertion.clear()
+        automaticChange.forget()
         deleteBackward(count)
         textChanged(from: cursor.before, deleting: count)
     }
@@ -625,7 +653,7 @@ final class KeyboardViewController: UIInputViewController {
         returnCheck = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
-            self?.updateReturnKey()
+            self?.updateKeyLooks()
         }
     }
 
@@ -635,11 +663,13 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     /// Writes into the app, or into the search while there is one.
-    private func press(_ key: Key) {
-        if search == nil { pressInApp(key) } else { pressInSearch(key) }
+    ///
+    /// - Parameter isExact: a quote or a hyphen stays as it is.
+    private func press(_ key: Key, isExact: Bool = false) {
+        if search == nil { pressInApp(key, isExact: isExact) } else { pressInSearch(key) }
     }
 
-    private func pressInApp(_ key: Key) {
+    private func pressInApp(_ key: Key, isExact: Bool = false) {
         // Read once, because the field is in another process.
         let before = textDocumentProxy.documentContextBeforeInput
         // The key may still be grey although a text has just come, and the other way round.
@@ -650,20 +680,11 @@ final class KeyboardViewController: UIInputViewController {
         if key != .space { doubleSpace.reset() }
         switch key {
         case .character(let text):
-            if space == .hasToGo { textDocumentProxy.deleteBackward() }
-            let typed = shift.type(text)
-            textDocumentProxy.insertText(typed)
-            textChanged(from: before, deleting: space == .hasToGo ? 1 : 0, inserting: typed)
+            write(
+                shift.type(text), deleting: space == .hasToGo ? 1 : 0, isExact: isExact, before: before)
         case .space: typeSpace(isThere: space == .isAlreadyThere, before: before)
-        case .enter:
-            textDocumentProxy.insertText("\n")
-            // Where Return sends or searches, only iOS knows what is there afterwards.
-            textChanged(from: before, inserting: returnActs ? "" : "\n")
-        case .delete:
-            let cursor = cursor
-            beforeDelete = cursor
-            textDocumentProxy.deleteBackward()
-            textChanged(from: before, deleting: cursor.hasSelection ? 0 : 1)
+        case .enter: write("\n", before: before)
+        case .delete: delete(before: before)
         // `liftShift` ends it.
         case .shift: shift.press(at: ProcessInfo.processInfo.systemUptime)
         case .layer(let layer): show(layer)
@@ -673,6 +694,75 @@ final class KeyboardViewController: UIInputViewController {
         if key.leadsToLetters { leaveNumbers() }
         showShift()
         updateStatus()
+    }
+
+    /// Types what a key stands for. If that finishes a word which the keyboard writes differently, the word changes first.
+    ///
+    /// - Parameters:
+    ///   - deleted: how many characters go before that. It is a space, so the key then finishes no word.
+    ///   - isExact: a quote or a hyphen stays as it is.
+    private func write(
+        _ text: String, deleting deleted: Int = 0, isExact: Bool = false, before: String?
+    ) {
+        let (text, hyphens) = isExact ? (text, 0) : punctuated(text, before: before)
+        if hyphens > 0 { automaticChange.deleted() }
+        let change = change(endedBy: text, before: before)
+        let deletions = deleted + hyphens + (change?.deletions ?? 0)
+        deleteBackward(deletions)
+        // Two steps, because an app that sends on Return waits for a line break of its own.
+        if let change { textDocumentProxy.insertText(change.text) }
+        textDocumentProxy.insertText(text)
+        // Where Return sends or searches, only iOS knows what is there afterwards.
+        if text == "\n", returnActs { return textChanged(from: before) }
+        textChanged(from: before, deleting: deletions, inserting: (change?.text ?? "") + text)
+    }
+
+    /// Curly quotes, and a dash in place of the second hyphen.
+    private func punctuated(_ text: String, before: String?) -> (text: String, deletions: Int) {
+        guard SmartPunctuation.mayChange(text) else { return (text, 0) }
+        let known = shift.known(before, at: ProcessInfo.processInfo.systemUptime)
+        let typed = punctuation.typed(text, before: known)
+        // With a selection, a delete would take that and not the first hyphen.
+        return typed.deletions > 0 && cursor.hasSelection ? (text, 0) : typed
+    }
+
+    private var punctuation: SmartPunctuation {
+        hasSmartPunctuation
+            ? textDocumentProxy.smartPunctuation : SmartPunctuation(hasQuotes: false, hasDashes: false)
+    }
+
+    private func change(endedBy text: String, before: String?) -> AutomaticChange.Change? {
+        let proxy = textDocumentProxy
+        // Nothing of a password stays in memory.
+        guard proxy.wantsWords, !proxy.isPrivate else {
+            automaticChange.forget()
+            return nil
+        }
+        // The app has sent the message. Shift knows which reports of iOS are only late.
+        if shift.showsNothing, before?.isEmpty ?? true { automaticChange.forget() }
+        let found = automaticChange.change(
+            endedBy: text, before: before, capitals: proxy.capitals, text: words.automaticText)
+        automaticChange.typed(text, before: before)
+        guard let found else { return nil }
+        let cursor = cursor
+        guard AutomaticChange.isPossible(at: cursor) else { return nil }
+        automaticChange.record(found, at: cursor)
+        return found
+    }
+
+    private func delete(before: String?) {
+        let cursor = cursor
+        beforeDelete = cursor
+        guard let old = automaticChange.takeBack(at: cursor) else {
+            if cursor.hasSelection { automaticChange.forget() } else { automaticChange.deleted() }
+            textDocumentProxy.deleteBackward()
+            return textChanged(from: before, deleting: cursor.hasSelection ? 0 : 1)
+        }
+        deleteBackward(old.deletions)
+        textDocumentProxy.insertText(old.typed)
+        // A swipe that starts here removes the word that has come back, as if only the space had gone.
+        beforeDelete?.before = cursor.before.dropLast(old.deletions) + old.typed + " "
+        textChanged(from: before, deleting: old.deletions, inserting: old.typed)
     }
 
     private func showShift() { grid?.shift = (search?.shift ?? shift).mode }
@@ -697,6 +787,7 @@ final class KeyboardViewController: UIInputViewController {
         let before = textDocumentProxy.documentContextBeforeInput
         let count = DeleteRepeat.count(tick: tick, before: before)
         guard count > 0 else { return }
+        automaticChange.forget()
         // Once the field is empty, the finger feels that nothing happens any more.
         if textDocumentProxy.hasText { haptics.press(.deleteRepeat) }
         deleteBackward(count)
@@ -710,6 +801,7 @@ final class KeyboardViewController: UIInputViewController {
         haptics.play(.threshold)
         let count = DeleteRepeat.restOfWord(
             before: beforeDelete.before, hadSelection: beforeDelete.hasSelection)
+        automaticChange.forget()
         deleteBackward(count)
         // iOS may have reported it by now, so what is there now does not count.
         textChanged(
@@ -726,7 +818,22 @@ final class KeyboardViewController: UIInputViewController {
         let cursor = cursor
         // The cursor has just moved somewhere else. The words follow it.
         guard let edit = word.edit(at: cursor) else { return updateWords() }
+        carryOut(edit, at: cursor)
+    }
+
+    /// A suggested emoji. It takes the place of a whole word, so a text that is a letter late would leave a piece of it.
+    private func type(_ emoji: SuggestedEmoji) {
+        var cursor = cursor
+        let time = ProcessInfo.processInfo.systemUptime
+        cursor.before = shift.known(textDocumentProxy.documentContextBeforeInput, at: time) ?? ""
+        guard let edit = emoji.edit(at: cursor) else { return updateWords() }
+        emojiMemory.use(emoji.text, of: emoji.emoji)
+        carryOut(edit, at: cursor)
+    }
+
+    private func carryOut(_ edit: SuggestedWord.Edit, at cursor: CursorContext) {
         lastInsertion.clear()
+        automaticChange.forget()
         dismissNotice()
         doubleSpace.reset()
         deleteBackward(edit.deletions)
@@ -741,11 +848,17 @@ final class KeyboardViewController: UIInputViewController {
         updateStatus()
     }
 
+    private var emojiMemory: EmojiMemory {
+        get { EmojiMemory(data: UserDefaults.standard.data(forKey: DefaultsKey.emoji)) }
+        set { UserDefaults.standard.set(newValue.data, forKey: DefaultsKey.emoji) }
+    }
+
     private var wordContext: WordContext? {
-        guard isOnScreen, textDocumentProxy.wantsWords else { return nil }
+        guard isOnScreen, textDocumentProxy.wantsWords, !textDocumentProxy.isPrivate else { return nil }
         return WordContext(
             cursor, isFinished: !lastInsertion.isEmpty,
-            capitals: shift.isTakenBack ? .none : textDocumentProxy.capitals, shift: shift.mode)
+            capitals: shift.isTakenBack ? .none : textDocumentProxy.capitals, shift: shift.mode,
+            hasText: textDocumentProxy.hasText)
     }
 
     /// The words above the keys follow the text a moment later.
@@ -759,10 +872,7 @@ final class KeyboardViewController: UIInputViewController {
     private func typeSpace(isThere: Bool, before: String?) {
         let isFullStop = doubleSpace.tap(at: ProcessInfo.processInfo.systemUptime, before: before)
         if isThere { return textChanged(from: before) }
-        if isFullStop { textDocumentProxy.deleteBackward() }
-        let text = isFullStop ? ". " : " "
-        textDocumentProxy.insertText(text)
-        textChanged(from: before, deleting: isFullStop ? 1 : 0, inserting: text)
+        write(isFullStop ? ". " : " ", deleting: isFullStop ? 1 : 0, before: before)
     }
 
     private func moveCursor(by offset: Int) {
@@ -785,22 +895,44 @@ final class KeyboardViewController: UIInputViewController {
         let cursor = cursor
         lastInsertion.contextChanged(to: cursor)
         followField(cursor)
-        updateReturnKey()
+        updateKeyLooks()
         // The user may have moved to the field that waits for a result.
         refresh()
     }
 
-    /// iOS reports the text, the cursor or another field, which starts with the letters.
+    /// iOS reports the text, the cursor or another field, which starts with its own keys.
     private func followField(_ cursor: CursorContext) {
+        // iOS says nothing about the field for a moment while text changes, and the keys must not change then.
+        if cursor.field != nil { followKind() }
         let isNewField = shift.follow(
             cursor, hasText: { textDocumentProxy.hasText }, capitals: textDocumentProxy.capitals,
             at: ProcessInfo.processInfo.systemUptime)
         if isNewField {
+            words.fieldChanged()
+            automaticChange = AutomaticChange()
             if search != nil { closeEmoji() }
-            leaveNumbers()
+            startWithHome()
         }
         showShift()
     }
+
+    /// Other fields have other keys. A finger that is still down then types nothing, because its key may be gone.
+    private func followKind() {
+        let kind = textDocumentProxy.fieldKind
+        guard kind != fieldKind else { return }
+        fieldKind = kind
+        if !kind.hasEmoji { closeEmoji() }
+        // The letters of a search are not for the app.
+        guard search == nil else { return }
+        grid?.releaseAll()
+        layer = home
+        grid?.layout = keys(of: layer)
+    }
+
+    /// The keys that the field starts with.
+    private var home: KeyLayer { search == nil ? fieldKind.home : FieldKind.text.home }
+
+    private func startWithHome() { if layer != home { show(home) } }
 
     // MARK: Views
 
@@ -1025,13 +1157,13 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func showKeys() {
-        layer = .letters
+        layer = home
         shift.startOver()
         let grid = makeGrid(keys(of: layer))
         self.grid = grid
         showShift()
         place(grid, below: topBar.bottomAnchor)
-        updateReturnKey()
+        updateKeyLooks()
     }
 
     /// - Parameter keepsShift: the letters were only away for a moment, and shift is as it was. Otherwise it starts over
@@ -1048,26 +1180,34 @@ final class KeyboardViewController: UIInputViewController {
         if search == nil { closeEmoji() }
     }
 
-    /// The letters come back from the numbers and symbols. The emoji stay.
+    /// The letters come back from the numbers and symbols, and in a field for numbers 123. The emoji stay.
     private func leaveNumbers() {
-        if layer == .numbers || layer == .symbols { show(.letters) }
+        if layer == .numbers || layer == .symbols { startWithHome() }
     }
 
     private func keys(of layer: KeyLayer) -> KeyLayout {
-        .qwerty(
+        let kind = search == nil ? fieldKind : .text
+        // On its side, a pad would have its middle column where no thumb reaches, so there it is 123.
+        if case .digits(let sign) = kind, metrics.isUpright {
+            return .pad(sign: sign, showsGlobe: needsInputModeSwitchKey)
+        }
+        return .qwerty(
             layer, showsGlobe: needsInputModeSwitchKey,
-            money: MoneySign(currency: Locale.current.currency?.identifier))
+            money: MoneySign(currency: Locale.current.currency?.identifier), field: kind,
+            endings: WebEndings(region: Locale.current.region?.identifier))
     }
 
     private func makeGrid(_ layout: KeyLayout) -> KeyGridView {
         let grid = KeyGridView(
             layout: layout,
             // There is no globe below a panel.
-            globeControl: layout.keys.contains(.space) ? makeGlobe(color: Theme.text) : nil, holdRow: holdRow)
+            globeControl: layout.layer != nil || layout.isPad ? makeGlobe(color: Theme.text) : nil,
+            holdRow: holdRow)
         grid.metrics = metrics
         grid.hasTrackpad = search == nil
         grid.onTouchDown = { [weak self] in self?.haptics.press(.init($0)) }
         grid.onKey = { [weak self] in self?.press($0) }
+        grid.onExact = { [weak self] in self?.press(.character($0), isExact: true) }
         grid.onShiftLift = { [weak self] in self?.liftShift(isTap: $0) }
         grid.onGoBack = { [weak self] layer, isDone in
             guard let self, layer != self.layer else { return }
@@ -1085,6 +1225,7 @@ final class KeyboardViewController: UIInputViewController {
             self?.haptics.play(.threshold)
             self?.lastInsertion.clear()
             self?.automaticSpace = AutomaticSpace()
+            self?.automaticChange.forget()
             self?.updateStatus()
         }
         grid.onCursorMove = { [weak self] in self?.moveCursor(by: $0) }
@@ -1134,7 +1275,17 @@ final class KeyboardViewController: UIInputViewController {
         set { UserDefaults.standard.set(newValue, forKey: DefaultsKey.hasGraphiteKeys) }
     }
 
+    /// And for this one.
+    private var hasSmartPunctuation: Bool {
+        get { !UserDefaults.standard.bool(forKey: DefaultsKey.keepsPunctuationPlain) }
+        set { UserDefaults.standard.set(!newValue, forKey: DefaultsKey.keepsPunctuationPlain) }
+    }
+
     private func followKeys(of client: DictationClient) {
+        if let isSmart = client.hasSmartPunctuation, isSmart != hasSmartPunctuation {
+            hasSmartPunctuation = isSmart
+            updateKeyLooks()
+        }
         if let splits = client.splitsKeys, splits != splitsKeys { splitsKeys = splits }
         if let isGraphite = client.hasGraphiteKeys, isGraphite != hasGraphiteKeys {
             hasGraphiteKeys = isGraphite
@@ -1152,32 +1303,42 @@ final class KeyboardViewController: UIInputViewController {
         // Everything starts upright.
         guard metrics != self.metrics else { return }
         self.metrics = metrics
+        // First, because it says how high the keyboard is.
+        emojiPanel?.use(metrics)
         updateHeight(animated: false)
         topBarHeight?.constant = metrics.topBar
         surface.use(metrics)
         topBar.use(metrics)
         grid?.metrics = metrics
-        emojiPanel?.use(metrics)
+        if case .digits = fieldKind, search == nil {
+            layer = home
+            grid?.layout = keys(of: layer)
+        }
         clipboardView?.use(metrics)
         sheet?.use(metrics)
     }
 
-    /// The emoji make the keyboard higher, by the field of the search. The keys and the bar above them stay where they
+    /// The emoji make the keyboard higher. The keys and the bar above them stay where they
     /// are on the screen and keep their size, whenever iOS gives the keyboard its new height. So as long as the height
     /// may still change, the bar hangs on the bottom of the keyboard and not on its top.
     private func updateHeight(animated: Bool) {
-        heightConstraint?.constant = metrics.height + (emojiPanel == nil ? 0 : metrics.searchField)
+        emojiPanel?.updateHeight()
+        heightConstraint?.constant = emojiPanel?.neededHeight ?? metrics.height
         topBarAboveKeys?.constant = metrics.topBar - metrics.height
         if emojiPanel != nil {
             topBarAtTop?.isActive = false
             topBarAboveKeys?.isActive = true
         }
+        heightChanges += 1
         guard animated else { return letTopBarFollow() }
+        let change = heightChanges
         Motion.ease(0.26) {
             self.view.superview?.layoutIfNeeded()
             self.view.layoutIfNeeded()
         } completion: { [weak self] in
-            self?.letTopBarFollow()
+            // An earlier animation ends while a later one still runs.
+            guard let self, change == heightChanges else { return }
+            letTopBarFollow()
         }
     }
 
@@ -1188,7 +1349,9 @@ final class KeyboardViewController: UIInputViewController {
         topBarAtTop?.isActive = true
     }
 
-    private func updateReturnKey() {
+    /// Return, and the keys for quotes.
+    private func updateKeyLooks() {
+        grid?.hasSmartQuotes = search == nil && punctuation.hasQuotes
         // The one of the search does not depend on the app.
         if search != nil {
             grid?.returnKey = .done
@@ -1334,14 +1497,13 @@ extension KeyboardViewController {
         guard emojiPanel == nil, !isSheetOpen else { return }
         grid?.stopWaiting()
         let panel = EmojiPanelView(
-            memory: EmojiMemory(data: UserDefaults.standard.data(forKey: DefaultsKey.emoji)),
-            keys: makeGrid(.qwerty(.emoji, showsGlobe: false)), holdRow: holdRow)
+            memory: emojiMemory, keys: makeGrid(.emoji), holdRow: holdRow, place: emojiPlace)
         panel.onTouchDown = { [weak self] in self?.haptics.press($0) }
         panel.onFeel = { [weak self] in self?.haptics.play($0) }
         panel.onEmoji = { [weak self, weak panel] in
             // Also from a search.
             self?.pressInApp(.character($0))
-            UserDefaults.standard.set(panel?.memory.data, forKey: DefaultsKey.emoji)
+            if let panel { self?.emojiMemory = panel.memory }
         }
         panel.onSearch = { [weak self] in self?.openSearch() }
         panel.onCross = { [weak self] in self?.tapCross() }
@@ -1366,23 +1528,24 @@ extension KeyboardViewController {
     /// Nothing of the panel stays, apart from what it remembers, and nothing of a search.
     private func closeEmoji() {
         guard let panel = emojiPanel else { return }
+        emojiPlace = panel.place
         emojiPanel = nil
         if search != nil {
             grid?.releaseAll()
             search = nil
             // The keys are there already, and write into the app again.
-            layer = .letters
+            layer = home
             shift.startOver()
             grid?.hasTrackpad = true
             grid?.layout = keys(of: layer)
             showShift()
-            updateReturnKey()
+            updateKeyLooks()
         }
         updateHeight(animated: animatesChanges)
         bringKeysBack(from: panel)
     }
 
-    /// The letters come back below the field and the row of emoji.
+    /// The letters come back below the field, with a row of emoji between them.
     private func openSearch() {
         guard let panel = emojiPanel, search == nil else { return }
         holdRow.close()
@@ -1393,6 +1556,7 @@ extension KeyboardViewController {
         topBar.isHidden = true
         showKeys()
         view.layoutIfNeeded()
+        updateHeight(animated: animatesChanges)
         if let grid { Motion.comeUp(grid) }
         UIAccessibility.post(notification: .screenChanged, argument: panel.fieldElement)
     }
@@ -1409,7 +1573,8 @@ extension KeyboardViewController {
             grid.accessibilityElementsHidden = true
             Motion.stepBack(grid).addCompletion { _ in grid.removeFromSuperview() }
         }
-        panel.endSearch(keys: makeGrid(.qwerty(.emoji, showsGlobe: false)))
+        panel.endSearch(keys: makeGrid(.emoji))
+        updateHeight(animated: animatesChanges)
         UIAccessibility.post(notification: .screenChanged, argument: panel.fieldElement)
     }
 
@@ -1487,7 +1652,7 @@ extension KeyboardViewController {
         panel.use(metrics)
         clipboard?.onChange = { [weak panel] in panel?.update() }
         clipboardView = panel
-        updateReturnKey()
+        updateKeyLooks()
         place(panel, below: view.topAnchor)
         view.layoutIfNeeded()
         bringUp(panel) { [weak self] in self?.clipboardView === panel }

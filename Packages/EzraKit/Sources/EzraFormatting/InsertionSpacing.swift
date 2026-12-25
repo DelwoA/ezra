@@ -106,8 +106,15 @@ public enum Capitals: Equatable, Sendable {
 extension Character {
     /// A quotation mark, a bracket or an emoji. It stands around words, and is neither a word nor the end of a sentence.
     fileprivate var surroundsWords: Bool {
-        if "\"'“”‘’„«»()[]{}¿¡".contains(self) { return true }
+        "\"'“”‘’„«»()[]{}¿¡".contains(self) || isPicture
+    }
+
+    /// An emoji. A digit is none, although Unicode has emoji that begin with one. A few hands and people are signs until
+    /// something behind them asks for a picture: a mark, or a skin tone in its place.
+    var isPicture: Bool {
         guard let first = unicodeScalars.first?.properties else { return false }
-        return first.isEmojiPresentation || first.isEmoji && unicodeScalars.contains("\u{FE0F}")
+        return first.isEmojiPresentation
+            || first.isEmoji
+                && unicodeScalars.dropFirst().contains { $0 == "\u{FE0F}" || $0.properties.isEmojiModifier }
     }
 }

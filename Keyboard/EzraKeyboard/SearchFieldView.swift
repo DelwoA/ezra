@@ -27,17 +27,24 @@ final class SearchFieldView: UIControl {
     private let caret = UIView()
     private let cross: ToolButton
 
-    // What is drawn. What reacts is as high as the view.
+    // What is drawn, with the sizes of Apple's keyboard. What reacts is as large as the view.
     private static let height: CGFloat = 40
-    private static let edge: CGFloat = 3
-    private static let magnifierWidth: CGFloat = 40
+    private static let edge: CGFloat = 2
+    private static let sideEdge: CGFloat = 8.5
+    /// From the left end of what is drawn.
+    private static let magnifierMiddle: CGFloat = 21.7
+    private static let textStart: CGFloat = 37.2
+    /// From its right end to the middle of the cross.
+    private static let crossMiddle: CGFloat = 18.3
     private static let crossWidth: CGFloat = 44
     private static let caretWidth: CGFloat = 2
 
     /// - Parameter name: what it searches. It stands in the empty field.
     init(name: String, identifier: String) {
         self.name = name
-        cross = ToolButton("xmark.circle.fill", label: "", identifier: "\(identifier)-cross")
+        cross = ToolButton(
+            "xmark.circle.fill", label: "", identifier: "\(identifier)-cross", symbolSize: 17.5,
+            color: Theme.fieldCross)
         super.init(frame: .zero)
         // One row. Longer text would push the cross out.
         maximumContentSizeCategory = .extraExtraLarge
@@ -109,16 +116,21 @@ final class SearchFieldView: UIControl {
     override func layoutSubviews() {
         super.layoutSubviews()
         let height = min(Self.height, bounds.height - 2 * Self.edge)
-        capsule.frame = CGRect(x: 0, y: (bounds.height - height) / 2, width: bounds.width, height: height)
+        let shape = CGRect(
+            x: Self.sideEdge, y: (bounds.height - height) / 2,
+            width: max(0, bounds.width - 2 * Self.sideEdge),
+            height: height)
+        capsule.frame = shape
         capsule.layer.cornerRadius = height / 2
-        magnifier.frame = CGRect(x: 0, y: 0, width: Self.magnifierWidth, height: bounds.height)
+        magnifier.frame = CGRect(x: shape.minX, y: 0, width: 2 * Self.magnifierMiddle, height: bounds.height)
         // Not its frame: under a finger the cross is a little smaller at this moment, and would then stay too large.
         cross.bounds.size = CGSize(width: Self.crossWidth, height: bounds.height)
-        cross.center = CGPoint(x: bounds.width - Self.crossWidth / 2, y: bounds.height / 2)
+        cross.center = CGPoint(x: shape.maxX - Self.crossMiddle, y: bounds.height / 2)
         cross.use(height: bounds.height)
 
-        let left = magnifier.frame.maxX
-        let right = bounds.width - (isOpen ? Self.crossWidth : Self.crossWidth / 2)
+        let left = shape.minX + Self.textStart
+        let end = isOpen ? cross.center.x - Self.crossWidth / 2 : bounds.width
+        let right = min(end, shape.maxX - Self.crossMiddle)
         label.frame = CGRect(
             x: left, y: 0, width: max(0, right - left - Self.caretWidth), height: bounds.height)
         // A label ends before a space at its end, and the caret has to move with it.
@@ -128,6 +140,6 @@ final class SearchFieldView: UIControl {
             x: left + min(written, label.frame.width), y: (bounds.height - line) / 2, width: Self.caretWidth,
             height: line)
         element.accessibilityFrameInContainerSpace = CGRect(
-            x: 0, y: 0, width: bounds.width - (isOpen ? Self.crossWidth : 0), height: bounds.height)
+            x: 0, y: 0, width: end, height: bounds.height)
     }
 }
