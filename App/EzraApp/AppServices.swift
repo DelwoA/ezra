@@ -2,7 +2,6 @@ import EzraAudio
 import EzraFormatting
 import EzraIPC
 import EzraInference
-import EzraLlama
 import EzraSetup
 import EzraWhisperKit
 import Foundation
@@ -20,9 +19,6 @@ final class AppServices {
     let dictation: DictationController
     let glossary: GlossaryLibrary
     let keyboard: KeyboardLink
-    /// Nil if its files cannot be made or read, as on a full phone. A page for testing must not keep the app from
-    /// starting.
-    let languageModelTester: LanguageModelTester?
     let liveWordsTest: LiveWordsTest
     let onboarding: Onboarding
     /// iOS does not report a change, so this is read again whenever the app comes to the screen.
@@ -38,8 +34,6 @@ final class AppServices {
     @ObservationIgnored private var hasReadSavedData = UIApplication.shared.isProtectedDataAvailable
 
     init() throws {
-        // Before any model is loaded.
-        let memoryAtStart = ProcessMemory.current
         identity = try AppIdentity()
         settings = AppSettings()
 
@@ -56,11 +50,9 @@ final class AppServices {
         preparedModels.removeThoseOfOldInstallations()
         let storage = try ModelStorage(root: support.appending(path: "Models"))
         let loadGuard = try ModelLoadGuard(
-            directory: support.appending(path: ModelLoadGuard.Folder.speech.rawValue),
-            appBuild: AppVersion.build)
+            directory: support.appending(path: "LoadGuard"), appBuild: AppVersion.build)
         try loadGuard.recoverAtLaunch()
         let engine = WhisperKitSpeechEngine()
-        // One for both kinds of model: iOS allows only one owner of a background session.
         let downloader = ModelDownloader.background(
             root: storage.root, identifier: "\(identity.bundleIDBase).models")
         library = ModelLibrary(
@@ -87,26 +79,17 @@ final class AppServices {
         keyboard = KeyboardLink(
             identity: identity, dictation: dictation, microphone: session, sounds: sounds)
 
-        let testGuard = try? ModelLoadGuard(
-            directory: support.appending(path: ModelLoadGuard.Folder.language.rawValue),
-            appBuild: AppVersion.build)
-        try? testGuard?.recoverAtLaunch()
-        if let testGuard, let languageModel = try? LanguageModelCatalog.bundled().models.first {
-            languageModelTester = LanguageModelTester(
-                model: languageModel, storage: storage, downloader: downloader, loadGuard: testGuard,
-                engine: LlamaEngine(), memoryAtAppStart: memoryAtStart, settings: settings, library: library,
-                dictation: dictation, session: session)
-        } else {
-            languageModelTester = nil
-        }
-        library.beforeLoad = { [weak languageModelTester] in
-            await languageModelTester?.makeWayForSpeechModel()
-        }
-
         onboarding = Onboarding(
             keyboard: keyboard,
             keyboardBundleID: Bundle.main.infoDictionary?["KeyboardBundleID"] as? String ?? "")
         session.onChange = { [weak keyboard] in keyboard?.publishSession() }
+
+        let removed = RemovedLanguageModel(storage: storage, support: support, downloader: downloader)
+        // After everything that the user waits for.
+        Task(priority: .background) { [library] in
+            // Its size was part of the figures on the Models page.
+            if await removed.delete() { library.refresh() }
+        }
     }
 
     /// Call when the app comes to the screen, before anything uses the settings or the models.

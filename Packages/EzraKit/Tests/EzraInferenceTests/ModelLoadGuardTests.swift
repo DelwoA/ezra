@@ -232,29 +232,6 @@ import Testing
         #expect(loadGuard.interruptedModelIDs() == ["test"])
     }
 
-    /// Catches one folder for both kinds of model: a language model that ended the app would then block speech
-    /// at the next launch.
-    @Test func aLanguageModelThatEndedTheAppDoesNotBlockSpeech() async throws {
-        #expect(Set(ModelLoadGuard.Folder.allCases.map(\.rawValue)).count == 2)
-        #expect(
-            ModelLoadGuard.Folder.speech.rawValue == "LoadGuard", "earlier builds keep their markers there")
-        func makeGuard(_ kind: ModelLoadGuard.Folder) throws -> ModelLoadGuard {
-            try ModelLoadGuard(directory: folder.url.appending(path: kind.rawValue), appBuild: "1")
-        }
-        let language = try makeGuard(.language)
-        let copy = folder.url.appending(path: "copy")
-        let marker = language.markerFile
-        try await language.load(model.model, in: model.folder, needing: 1) {
-            // iOS ends the app here: the marker stays on the disk.
-            try FileManager.default.copyItem(at: marker, to: copy)
-        }
-        try FileManager.default.moveItem(at: copy, to: marker)
-
-        for kind in ModelLoadGuard.Folder.allCases { try makeGuard(kind).recoverAtLaunch() }
-        #expect(try makeGuard(.language).interruptedModelIDs() == ["test"])
-        #expect(try makeGuard(.speech).interruptedModelIDs().isEmpty)
-    }
-
     @Test func tooLittleMemoryStopsTheLoad() async throws {
         let needed = model.model.estimatedPeakMemory
         let short = try makeGuard(available: needed - 1)

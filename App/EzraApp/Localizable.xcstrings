@@ -301,16 +301,10 @@
     "Download %@" : {
 
     },
-    "Download %@?" : {
-
-    },
     "Download a speech model" : {
 
     },
     "Download one to start. After that, dictation works offline." : {
-
-    },
-    "Download the model first." : {
 
     },
     "Downloading" : {
@@ -455,16 +449,6 @@
     "Good accuracy" : {
 
     },
-    "Graphics chip, sentence %lld of %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Graphics chip, sentence %1$lld of %2$lld"
-          }
-        }
-      }
-    },
     "Graphite keys" : {
 
     },
@@ -598,13 +582,7 @@
     "Keys with depth on a darker background, instead of flat ones." : {
 
     },
-    "Language model test" : {
-
-    },
     "Last dictations" : {
-
-    },
-    "Last result" : {
 
     },
     "Last seen %@" : {
@@ -692,9 +670,6 @@
 
     },
     "No speech model" : {
-
-    },
-    "No speech model is loaded, so the test will show less memory than real use takes." : {
 
     },
     "No speech model yet" : {
@@ -817,16 +792,6 @@
     "Private Whisper dictation inside any app. Your voice never leaves this iPhone." : {
 
     },
-    "Processor, sentence %lld of %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Processor, sentence %1$lld of %2$lld"
-          }
-        }
-      }
-    },
     "Ready" : {
 
     },
@@ -881,9 +846,6 @@
     "Show the keyboard test" : {
 
     },
-    "Shows whether this iPhone can run a language model beside the speech model. Dictation does not use the language model." : {
-
-    },
     "Shows whether this iPhone is fast enough to show words while you speak. Only times and other numbers appear here, never what you said." : {
 
     },
@@ -923,9 +885,6 @@
     "Start session" : {
 
     },
-    "Starting" : {
-
-    },
     "Starting the microphone" : {
 
     },
@@ -955,9 +914,6 @@
 
     },
     "Stopped at the 5 minute limit. Return to your app to insert the text." : {
-
-    },
-    "Stopping. This can take a few seconds." : {
 
     },
     "Subtle" : {
@@ -1008,19 +964,10 @@
     "Tap the orange mic on your keyboard." : {
 
     },
-    "Test" : {
-
-    },
     "Test field" : {
 
     },
-    "Test here" : {
-
-    },
     "The app cannot start" : {
-
-    },
-    "The app closed during the last test. The model may need more memory than this iPhone has." : {
 
     },
     "The app closed while it prepared this model, so it was not tried again." : {
@@ -1042,9 +989,6 @@
 
     },
     "The download was interrupted. Tap Resume to continue." : {
-
-    },
-    "The file comes from Hugging Face. You can delete it here at any time." : {
 
     },
     "The glossary cannot be read" : {
@@ -1086,9 +1030,6 @@
     "The microphone turns off after each dictation, and each dictation from the keyboard opens this app." : {
 
     },
-    "The model cleans up %lld built-in sentences, first on the processor and then on the graphics chip. Nothing that you dictate is used. Keep this app on the screen." : {
-
-    },
     "The model did not open" : {
 
     },
@@ -1119,9 +1060,6 @@
     "The shared file cannot be read." : {
 
     },
-    "The Simulator cannot run this model. Use an iPhone." : {
-
-    },
     "The speech model is almost ready. Keep %@ open for a minute or two." : {
 
     },
@@ -1145,16 +1083,6 @@
     },
     "There is not enough free memory for this model. Close other apps or use a smaller model." : {
 
-    },
-    "There is not enough free memory. The test needs %@, and iOS leaves this app %@. Choose a smaller speech model and try again." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "There is not enough free memory. The test needs %1$@, and iOS leaves this app %2$@. Choose a smaller speech model and try again."
-          }
-        }
-      }
     },
     "Third-party notices" : {
 
@@ -1238,12 +1166,6 @@
 
     },
     "View setup steps" : {
-
-    },
-    "Wait until the dictation is done." : {
-
-    },
-    "Wait until the speech model is ready." : {
 
     },
     "Waiting" : {

@@ -25,16 +25,13 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] The [keyboard test](#how-to-run-the-keyboard-test) ran once with the app's microphone off and once with it on, and both results are in `docs/device-runs/`.
 
-**Language model test**
-
-- [ ] The [language model test](#how-to-run-the-language-model-test) ran once beside the speech model that the phone uses, and the result is in `docs/device-runs/`. This informs a later feature and does not block a release.
-- [ ] Before anyone opens that page: the time of a cold launch right after installing, and the memory at app start, are no worse than in the build before. Compare the memory in Instruments or Xcode.
-- [ ] Leave Ezra during the test, after sentence 2 has started, and come back after a minute. The page does not say that the app closed, and the result says "left the screen". Before the first answer there is nothing to save, so the page then shows the earlier result or none.
-- [ ] Choose another installed speech model during the test. The test stops, the speech model loads, and a dictation works.
-
 **Live words test**
 
 - [ ] The [live words test](#how-to-run-the-live-words-test) ran once, and the result is in `docs/device-runs/`. It says what live words cost on that iPhone, and does not block a release.
+
+**Update from build 6**
+
+- [ ] On an iPhone where build 6 had downloaded the model of its old test page: after the update, Models shows about 530 MB less, and the speech model still loads and dictates.
 
 **A long dictation**
 
@@ -174,7 +171,7 @@ Do not charge the phone while its port is wet. No test has seen water, so write 
 - [ ] The three bundle IDs and the App Group exist in the developer account.
 - [ ] `ITSAppUsesNonExemptEncryption` is `false` in `Info.plist`. That is still right if the app uses only HTTPS from iOS and SHA-256.
 - [ ] Archive for a device, then in the Organizer: Validate App. Generate the privacy report there, and compare it with the three `PrivacyInfo.xcprivacy` files.
-- [ ] Run `scripts/check-privacy.sh` and `scripts/check-frameworks.sh` on the app inside the archive. The second fails if Xcode was started with `FOR_SIMULATOR`, which leaves llama.cpp out.
+- [ ] Run `scripts/check-privacy.sh` and `scripts/check-frameworks.sh` on the app inside the archive. The second fails if the app carries a framework.
 
 ## 3. TestFlight
 
@@ -216,20 +213,6 @@ The test shows whether the keyboard can record by itself on this iPhone, and how
 9. Send the note. It holds numbers, error codes, the iPhone model and the iOS version, and nothing that you said.
 
 If the keyboard disappears during the test, note that too: iOS may have ended it. Record the results with the `device-proof` skill, and turn the switch off again.
-
-## How to run the language model test
-
-The test shows how much memory a language model needs beside Whisper, and how fast it is on the processor and on Metal. The Simulator cannot run it, and a Mac's speed says nothing about an iPhone. Use a TestFlight build and Wi-Fi.
-
-1. Open Ezra. On the Models page, wait until the speech model in use is ready. Under Customize, Setup, end the session if one is active.
-2. In Customize, under For testing, open Language model test. Tap Download, and confirm.
-3. When the page says "Verified on", force-quit Ezra and open it again, so that the memory at app start is a fresh number. Wait until the speech model is ready.
-4. Open the page again and tap Test here. Do not leave Ezra until the result appears. The first test after an install can say "Starting" for a while, because Metal compiles its code once.
-5. Tap Copy result, and send the text. It holds numbers, the iPhone model, versions and the six built-in sentences, and nothing that you dictated.
-6. Dictate once from the keyboard, to see that dictation still works after the test.
-7. Delete the model on the same page if you need the space.
-
-If Ezra closes during the test, open it and look at the page: it says so, and a result from the processor may still be there. "Started" in the result, in UTC, tells whether it is from this test. That is a result too. Record it with the `device-proof` skill.
 
 ## How to run the live words test
 

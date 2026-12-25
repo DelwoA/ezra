@@ -56,7 +56,7 @@ xcodegen generate
 scripts/verify.sh
 ```
 
-`scripts/verify.sh` runs the formatter, the unit tests, the boundary, colour, privacy and text checks, and two unsigned Release builds: one for the Simulator, and one for an iPhone with another name and bundle ID. Set `JOBS=2` to keep a busy Mac usable. CI runs the same script. The first run downloads and compiles WhisperKit and downloads llama.cpp (80 MB), so it takes longer than later ones.
+`scripts/verify.sh` runs the formatter, the unit tests, the boundary, colour, privacy and text checks, and two unsigned Release builds: one for the Simulator, and one for an iPhone with another name and bundle ID. Set `JOBS=2` to keep a busy Mac usable. CI runs the same script. The first run downloads and compiles WhisperKit, so it takes longer than later ones.
 
 If you add or change a text that users see, run `scripts/update-strings.sh` after a build. It updates the `Localizable.xcstrings` files, and `verify.sh` fails if they are out of date.
 
@@ -65,8 +65,6 @@ If you add or change a text that users see, run `scripts/update-strings.sh` afte
 To try the app in the Simulator without a model or a microphone, add the launch argument `--demo`. It skips the introduction; `--demo --onboarding` starts it from the first page, with a made-up download. `--audio <file>` plays a recording to the real engine instead of the microphone. All of these exist only in Debug builds.
 
 To run the app, open `Ezra.xcodeproj`, choose the `EzraApp` scheme and an iPhone Simulator, and press Run. The app then shows how to add the keyboard.
-
-The Simulator needs one more step, because the official llama.cpp framework has no Simulator code. The build leaves llama.cpp out if `FOR_SIMULATOR=1` is set, and the scripts set it. Xcode reads it when it starts, so quit Xcode and run `open --env FOR_SIMULATOR=1 Ezra.xcodeproj`. Nobody has tried this last command yet. For an iPhone, start Xcode without it.
 
 ### Run on your iPhone
 
@@ -87,7 +85,6 @@ The Simulator has no Neural Engine, haptics, memory limits or real background au
 - Do the models fit into 4 GB of memory, and the keyboard into its budget?
 - Does the handoff open the app from the keyboard, and does the text land in the right field?
 - How good is the transcription with a real microphone, and how fast?
-- Does a language model fit beside Whisper, and how fast is it? Customize has a test for this.
 - Does Stop in the Live Activity turn the microphone off, and are the haptics felt?
 
 The steps are in Part 1 of the [release checklist](docs/RELEASE_CHECKLIST.md).
@@ -115,4 +112,4 @@ Read [AGENTS.md](AGENTS.md) first. It is short and applies to people and coding 
 
 ## License
 
-Ezra is available under the [MIT License](LICENSE). The [third-party notices](THIRD_PARTY_NOTICES.md) name the code of others in the app, above all WhisperKit and llama.cpp, and its licences. Models are downloaded from their publishers and keep their own licences.
+Ezra is available under the [MIT License](LICENSE). The [third-party notices](THIRD_PARTY_NOTICES.md) name the code of others in the app, above all WhisperKit, and its licences. Models are downloaded from their publishers and keep their own licences.

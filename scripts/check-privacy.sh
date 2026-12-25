@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks the privacy manifest of the app and of each extension in a build:
 # it exists, promises no tracking and no data collection, and names every kind of required-reason API the code uses.
-# The app's manifest also covers the frameworks in the app, because llama.framework comes without one.
+# A framework inside the app counts as the app.
 # Usage: scripts/check-privacy.sh <path to EzraApp.app>
 # Apple's list: https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api
 set -euo pipefail

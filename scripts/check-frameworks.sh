@@ -1,17 +1,18 @@
 #!/bin/bash
-# Checks which libraries a device build of the app carries: llama.cpp, and nothing else.
+# Checks that the app carries no library of its own: everything in it is linked statically.
 # Usage: scripts/check-frameworks.sh <path to EzraApp.app>
-# Needs a device build: the framework has no code for the Simulator.
+# Needs a Release build, because Debug builds move the code into a separate library.
 set -euo pipefail
 
 app=$1
 failed=0
 report() { echo "error: $1" >&2; failed=1; }
 
+[ -f "$app/EzraApp" ] || { echo "error: no app at $app" >&2; exit 1; }
 found=$(cd "$app" && find . \( -name '*.framework' -o -name '*.dylib' \) | sort)
-[ "$found" = ./Frameworks/llama.framework ] ||
-    report "the app must contain exactly Frameworks/llama.framework, and contains: ${found:-nothing}"
-otool -L "$app/EzraApp" | grep -q '@rpath/llama.framework/llama' || report "the app does not link llama.framework"
+[ -z "$found" ] || report "the app must contain no framework or library, and contains: $found"
+found=$(otool -L "$app/EzraApp" | grep -E '@rpath|@executable_path|@loader_path' || true)
+[ -z "$found" ] || report "the app links a bundled library: $found"
 
 [ "$failed" = 0 ] || exit 1
-echo "Frameworks: ok (llama.framework, $(du -k "$app/Frameworks/llama.framework/llama" | cut -f 1) KB)"
+echo "Frameworks: ok (none)"

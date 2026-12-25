@@ -33,8 +33,6 @@ packages:
     path: Packages/EzraKit
   EzraWhisperKit:
     path: Packages/EzraWhisperKit
-  EzraLlama:
-    path: Packages/EzraLlama
 
 # Each target's folder also holds its PrivacyInfo.xcprivacy and Localizable.xcstrings. XcodeGen adds both to the
 # bundle by their file type, and scripts/check-privacy.sh fails if a manifest is missing.
@@ -72,8 +70,6 @@ targets:
         product: EzraSetup
       - package: EzraWhisperKit
         product: EzraWhisperKit
-      - package: EzraLlama
-        product: EzraLlama
 
   # The keyboard may link EzraIPC and EzraFormatting only. scripts/check-boundaries.sh enforces it.
   EzraKeyboard:

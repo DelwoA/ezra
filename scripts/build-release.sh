@@ -4,18 +4,15 @@
 # Prints the path of the built app. Fails on warnings as well as errors.
 # Collects the texts of the packages too, which scripts/update-strings.sh needs; packages do not by default.
 # Skips the dSYM: no check needs it, and making one can print warnings about missing cache files.
-# A Simulator build has no llama.cpp. See Packages/EzraLlama/Package.swift.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 case $1 in
     simulator)
-        export FOR_SIMULATOR=1
         destination='generic/platform=iOS Simulator'
         products=Release-iphonesimulator
         ;;
     device)
-        unset FOR_SIMULATOR
         destination='generic/platform=iOS'
         products=Release-iphoneos
         ;;
