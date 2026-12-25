@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the two model manifests, for speech and for language: every file of every model, with its size and SHA-256.
+"""Writes the model manifest: every file of every model, with its size and SHA-256.
 
 Run it only to add a model or move a pin, then review the diff like code: the app trusts these hashes.
 Hugging Face publishes SHA-256 for large files. This script downloads the small ones and hashes them.
@@ -12,7 +12,7 @@ import pathlib
 import urllib.request
 
 HUB = "https://huggingface.co"
-RESOURCES = pathlib.Path(__file__).parent.parent / "Packages/EzraKit/Sources/EzraInference/Resources"
+OUTPUT = pathlib.Path(__file__).parent.parent / "Packages/EzraKit/Sources/EzraInference/Resources/models.json"
 
 WEIGHTS = ("argmaxinc/whisperkit-coreml", "0f63a7800b00dd0226abd051b906c246e1907482")
 TOKENIZER_FILES = ["config.json", "tokenizer.json", "tokenizer_config.json"]
@@ -72,16 +72,6 @@ MODELS = [
     },
 ]
 
-# One GGUF file each. The repository's "mmproj" files are for pictures, which Ezra does not use.
-LANGUAGE_MODELS = [
-    {
-        "id": "qwen3.5-0.8b-q4_k_m",
-        "name": "Qwen3.5 0.8B",
-        "source": ("unsloth/Qwen3.5-0.8B-GGUF", "6ab461498e2023f6e3c1baea90a8f0fe38ab64d0"),
-        "file": "Qwen3.5-0.8B-Q4_K_M.gguf",
-    },
-]
-
 
 def fetch(url):
     with urllib.request.urlopen(url, timeout=60) as response:
@@ -106,13 +96,6 @@ def source(repository, commit, folder, wanted):
     return {"repository": repository, "commit": commit, "folder": folder, "files": files}
 
 
-def write(name, models):
-    for model in models:
-        files = [file for part in ("weights", "tokenizer") for file in model.get(part, {}).get("files", [])]
-        print(f"{model['id']}: {sum(file['size'] for file in files) / 1e6:.0f} MB")
-    (RESOURCES / name).write_text(json.dumps({"models": models}, indent=2) + "\n")
-
-
 def main():
     models = []
     for model in MODELS:
@@ -122,14 +105,9 @@ def main():
         assert len(tokenizer["files"]) == len(TOKENIZER_FILES), f"{model['id']}: tokenizer files missing"
         fields = {key: value for key, value in model.items() if key not in ("folder", "tokenizer")}
         models.append({**fields, "weights": weights, "tokenizer": tokenizer})
-    write("models.json", models)
-
-    models = []
-    for model in LANGUAGE_MODELS:
-        weights = source(*model["source"], "", lambda path: path == model["file"])
-        assert len(weights["files"]) == 1, f"{model['id']}: file missing"
-        models.append({"id": model["id"], "name": model["name"], "weights": weights})
-    write("language-models.json", models)
+        size = sum(file["size"] for file in weights["files"] + tokenizer["files"])
+        print(f"{model['id']}: {size / 1e6:.0f} MB")
+    OUTPUT.write_text(json.dumps({"models": models}, indent=2) + "\n")
 
 
 if __name__ == "__main__":

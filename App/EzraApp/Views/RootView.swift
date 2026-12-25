@@ -46,13 +46,11 @@ struct RootView: View {
                 services.readSavedDataIfNeeded()
                 // The model first: a request from the keyboard needs to know whether there is one.
                 services.library.open()
-                services.languageModelTester?.open()
                 services.dictation.setActive(true)
                 services.publishStatusAndErase()
                 services.keyboard.setActive(true)
                 services.followSetup()
             } else if phase == .background {
-                services.languageModelTester?.stop(.leftScreen)
                 services.keyboard.setActive(false)
                 services.dictation.setActive(false)
                 services.library.leave()
@@ -64,9 +62,6 @@ struct RootView: View {
             } else {
                 services.keyboard.open(url)
             }
-        }
-        .onChange(of: services.languageModelTester?.obstacle) {
-            services.languageModelTester?.makeWayForDictation()
         }
         .onChange(of: services.onboarding.flow?.page == nil) { _, isThrough in
             // Started from Customize, it still ends on the home page, which has the button for what is missing.

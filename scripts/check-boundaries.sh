@@ -67,7 +67,7 @@ found=$(linked EzraLiveActivity)
 found=$(linked EzraKeyboard | grep -vxE 'EzraIPC|EzraFormatting' || true)
 [ -z "$found" ] || report "EzraKeyboard may link only EzraIPC and EzraFormatting in project.yml" "$found"
 
-# 4. Only EzraWhisperKit imports WhisperKit, and only EzraLlama imports llama.cpp.
+# 4. Only EzraWhisperKit imports WhisperKit.
 only_in() {
     local package=$1 modules=$2 found
     found=$(swift_files App Design Keyboard Widgets UITests Packages | grep -v "^Packages/$package/" | imports |
@@ -75,7 +75,6 @@ only_in() {
     [ -z "$found" ] || report "only $package may import ${modules//|/, }" "$found"
 }
 only_in EzraWhisperKit 'WhisperKit|ArgmaxCore|ArgmaxOSS'
-only_in EzraLlama 'llama'
 
 # 5. Only the model downloader uses the network. Its tests run a server on this Mac.
 downloader=Packages/EzraKit/Sources/EzraInference/ModelDownloader.swift
@@ -85,7 +84,7 @@ found=$(swift_files App Design Keyboard Widgets UITests Packages | grep -vxF "$d
     matches 'URLSession|NWConnection|NWListener|CFNetwork|import Network|https?://' |
     # The name of the system's "downloads finished" event, which the app passes on.
     grep -vE '^App/EzraApp/AppDelegate\.swift:[0-9]+:.* handleEventsForBackgroundURLSession identifier: String,$' |
-    grep -vE '^Packages/(EzraWhisperKit|EzraLlama)/Package\.swift:' || true)
+    grep -vE '^Packages/EzraWhisperKit/Package\.swift:' || true)
 [ -z "$found" ] || report "only $downloader may use the network" "$found"
 
 # 6. No escape from the concurrency checks.

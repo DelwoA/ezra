@@ -1,6 +1,6 @@
 /// A model as the downloader and the storage see it: files from one or more sources, each in a folder of its own.
 public protocol DownloadableModel: Equatable, Sendable {
-    /// Also the name of its folder, so no two models of any kind may share one.
+    /// Also the name of its folder, so no two models may share one.
     var id: String { get }
     var parts: [ModelPart] { get }
 }

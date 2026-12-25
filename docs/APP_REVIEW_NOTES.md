@@ -25,8 +25,6 @@ Copy this section into "Notes" in App Store Connect.
 >
 > **The keyboard test.** Customize has a switch, "Show the keyboard test", which is off by default. It adds a Test button behind the "…" at the top of the keyboard's clipboard. A tap on Test tries to listen for about two seconds inside the keyboard, to find out whether iOS allows that, and shows the result and the keyboard's memory use on screen. The sound is measured in memory and dropped at once. It is never written, logged or sent, and dictation does not use this path. It has no Live Activity, because it ends by itself after about two seconds. The keyboard has a microphone permission text for this test only.
 >
-> **The language model test.** Customize also has a page called "Language model test". It is there to find out whether an iPhone has enough memory and speed for a language model, and dictation does not use it. If the user asks for it, the page downloads the open model Qwen3.5 0.8B (532.5 MB), after a question that names the size. A tap on Test here lets the model clean up six sentences that are part of the app, and shows the speed, the memory use and the six answers. It runs only while the app is on screen. When the user leaves, it stops as soon as the step in progress is done, usually within seconds, and then frees the memory. The model file is data for the llama.cpp library inside the app, and contains no code that the app runs. The user can delete it on the same page.
->
 > **Live words.** While the user dictates, the keyboard shows the words that the speech model has understood so far. The model runs on the iPhone and works only on the dictation that the user started. The words are only shown: when the user taps the check mark, the final text is inserted and nothing else. They are in the folder that the app shares with its keyboard until the recording ends. The switch "Live words" in Customize turns them off. The microphone does not stay on any longer because of them.
 >
 > **The live words test.** Customize also has a page called "Live words test". It is there to find out whether an iPhone is fast enough for live words. The page shows times, memory use and heat for the last ten dictations, with live words on or off, and no words. The list is gone when the app closes. Only the numbers of the last dictation stay in the app, until the next one.
@@ -58,7 +56,7 @@ Copy this section into "Notes" in App Store Connect.
 | Guideline | Question a reviewer may ask | Answer in the app |
 |---|---|---|
 | 2.5.4 Background modes | Is audio in the background used as intended? | Recording that the user started, visible the whole time, with time limits. The guideline names audio playback and not recording, so the notes must explain this. |
-| 2.3.1 Accurate notes | Are new features described specifically, and none of them hidden? | The text above, which names live words, the clipboard history and the keyboard test with their switches, the live words test and the language model test; generic notes are rejected |
+| 2.3.1 Accurate notes | Are new features described specifically, and none of them hidden? | The text above, which names live words, the clipboard history and the keyboard test with their switches, and the live words test; generic notes are rejected |
 | 2.5.14 Recording | Is there consent and a clear indication? | Permission text, orange indicator, Live Activity, waveform |
 | 2.5.14 Recording | Does the user agree to the clipboard history, and does he see it? | It is off until he turns it on, on a page that says what is kept. A copy is added when he opens the clipboard, and appears there as a card. Once he has allowed pasting for good in Settings, new copies also join by themselves, and the clipboard button is filled for a second when one does |
 | 4.4.1 Keyboards | Does it work without Full Access and without a network? | QWERTY does; dictation explains what it needs |
@@ -96,7 +94,7 @@ The whole process is in the [release checklist](RELEASE_CHECKLIST.md). For these
 - [ ] A physical iPhone has done all the test steps with the build that is submitted.
 - [ ] On that iPhone, Stop in the Live Activity turned off the orange indicator, and the session worked with Live Activities off.
 - [ ] The build uses `coldHandoffEnabled` as these notes describe.
-- [ ] For the App Store: a maintainer decided whether the keyboard test, the language model test and the live words test stay. If one goes, its text above goes too.
+- [ ] For the App Store: a maintainer decided whether the keyboard test and the live words test stay. If one goes, its text above goes too.
 - [ ] Someone checked the wording of the guidelines above against [Apple's current text](https://developer.apple.com/app-store/review/guidelines/).
 
 No iPhone has done these steps yet. Do not submit before one has.

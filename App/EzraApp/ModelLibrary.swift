@@ -33,8 +33,6 @@ final class ModelLibrary {
     private(set) var engineState = EngineState.idle
     private(set) var crashNotice: CrashNotice?
 
-    /// Runs before each load. It returns once nothing else holds the memory that the model needs.
-    @ObservationIgnored var beforeLoad: (() async -> Void)?
     @ObservationIgnored private let storage: ModelStorage
     @ObservationIgnored private let downloader: ModelDownloader
     @ObservationIgnored private let loadGuard: ModelLoadGuard
@@ -257,8 +255,6 @@ final class ModelLibrary {
         replaceLoad { [weak self, loadGuard, engine] in
             // The user may have chosen another model while the previous one was loading.
             guard let self, engineState == .preparing(modelID: id) else { return }
-            await beforeLoad?()
-            guard engineState == .preparing(modelID: id) else { return }
             let result: EngineState
             do {
                 try await loadGuard.load(installed, with: engine)
@@ -279,7 +275,7 @@ final class ModelLibrary {
         }
     }
 
-    /// Call when files changed. The language model of the test page is in the same storage.
+    /// Call when files changed.
     func refresh() {
         states = Dictionary(uniqueKeysWithValues: catalog.models.map { ($0.id, storage.state(of: $0)) })
         shortfalls = catalog.models.reduce(into: [:]) { result, model in

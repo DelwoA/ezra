@@ -56,7 +56,16 @@ public final class ModelDownloader: NSObject, FileTransport, URLSessionDownloadD
 
     /// True if iOS is still downloading files from an earlier launch.
     public func hasRunningTasks(under folder: String) async -> Bool {
-        await tasks().contains { Self.request(of: $0)?.destination.hasPrefix(folder) == true }
+        await !tasks(under: folder).isEmpty
+    }
+
+    /// Stops these downloads and keeps nothing to continue them.
+    func cancelTasks(under folder: String) async {
+        for task in await tasks(under: folder) { task.cancel() }
+    }
+
+    private func tasks(under folder: String) async -> [URLSessionDownloadTask] {
+        await tasks().filter { Self.request(of: $0)?.destination.hasPrefix(folder) == true }
     }
 
     public func download(_ request: FileRequest, progress: @escaping @Sendable (Int64) -> Void) async throws {

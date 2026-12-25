@@ -30,10 +30,9 @@ final class AppSettings {
         static let splitsKeys = "splitsKeys"
         static let hasGraphiteKeys = "hasGraphiteKeys"
         static let showsLiveWords = "showsLiveWords"
-        static let languageModelReport = "languageModelReport"
         static let clipboard = "clipboard"
         /// Written by earlier builds, and read by nobody now.
-        static let unused = "dictationMode"
+        static let unused = ["dictationMode", "languageModelReport"]
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -73,10 +72,6 @@ final class AppSettings {
     var hasGraphiteKeys: Bool { didSet { defaults.set(hasGraphiteKeys, forKey: Key.hasGraphiteKeys) } }
     /// Whether the keyboard shows the words while the user speaks. Read when a dictation starts.
     var showsLiveWords: Bool { didSet { defaults.set(showsLiveWords, forKey: Key.showsLiveWords) } }
-    /// What the language model test found last. It holds no dictated text.
-    var languageModelReport: String? {
-        didSet { defaults.set(languageModelReport, forKey: Key.languageModelReport) }
-    }
 
     /// Whether the clipboard history is on. Nil until the user chooses, and while iOS cannot read the choice yet.
     ///
@@ -102,7 +97,7 @@ final class AppSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        defaults.removeObject(forKey: Key.unused)
+        for key in Key.unused { defaults.removeObject(forKey: key) }
         activeModelID = defaults.string(forKey: Key.activeModel)
         removesFillers = Self.isOn(Key.removesFillers, in: defaults)
         sessionTimeout = Self.sessionTimeout(in: defaults)
@@ -113,7 +108,6 @@ final class AppSettings {
         splitsKeys = Self.isOn(Key.splitsKeys, in: defaults)
         hasGraphiteKeys = defaults.bool(forKey: Key.hasGraphiteKeys)
         showsLiveWords = Self.isOn(Key.showsLiveWords, in: defaults)
-        languageModelReport = defaults.string(forKey: Key.languageModelReport)
         clipboard = Self.clipboard(in: defaults)
     }
 
@@ -130,7 +124,6 @@ final class AppSettings {
         splitsKeys = Self.isOn(Key.splitsKeys, in: defaults)
         hasGraphiteKeys = defaults.bool(forKey: Key.hasGraphiteKeys)
         showsLiveWords = Self.isOn(Key.showsLiveWords, in: defaults)
-        languageModelReport = defaults.string(forKey: Key.languageModelReport)
         clipboard = Self.clipboard(in: defaults)
     }
 
