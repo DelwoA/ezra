@@ -6,6 +6,10 @@ import UIKit
 /// A key press draws only that key again. The rest of the picture stays.
 final class KeyGridView: UIView {
     var onKey: ((Key) -> Void)?
+    /// The finger that landed on shift has lifted. Not a tap if it slid to a letter, or if iOS took it away.
+    var onShiftLift: ((_ isTap: Bool) -> Void)?
+    /// The keys from before 123, #+= or ABC come back. `isDone` is false if nothing was meant to come of it.
+    var onGoBack: ((_ layer: KeyLayer, _ isDone: Bool) -> Void)?
     /// A held delete key. The number counts repeats, starting at 1.
     var onDeleteRepeat: ((Int) -> Void)?
     /// A quick swipe to the left that started on delete.
@@ -20,10 +24,26 @@ final class KeyGridView: UIView {
     var onCapsLock: (() -> Void)?
 
     var layout: KeyLayout { didSet { rebuild() } }
-    var shift = ShiftState.Mode.off { didSet { if shift != oldValue { rebuild() } } }
+    var shift = ShiftState.Mode.off {
+        didSet {
+            guard shift != oldValue else { return }
+            rebuild()
+            // A letter that is above a finger now changes too.
+            if !fingers.presses.isEmpty { pressesChanged() }
+        }
+    }
     var returnTitle = "return" { didSet { if returnTitle != oldValue { rebuild() } } }
     /// Return sends, searches or goes somewhere, so it stands out.
     var isReturnAccented = false { didSet { if isReturnAccented != oldValue { setNeedsDisplay() } } }
+    /// False where the app wants no Return in an empty field. The key is then grey, and the finger feels nothing.
+    var isReturnEnabled = true {
+        didSet {
+            guard isReturnEnabled != oldValue else { return }
+            // No key moves, and an open Row stays.
+            accessibilityElements = makeAccessibilityElements()
+            setNeedsDisplay(.init(.enter))
+        }
+    }
     var metrics = KeyboardMetrics.upright {
         didSet {
             guard metrics != oldValue else { return }
@@ -103,8 +123,7 @@ final class KeyGridView: UIView {
         guard bounds.width > 0, bounds.height > 0 else { return }
         let hasFinger = closeRow()
         laidOutSize = bounds.size
-        slots = layout.slots(
-            in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin, isSplit: metrics.isSplit)
+        slots = slots(of: layout)
         isSplit = slots.contains { $0.place.isSecond }
         let globeSlot = slots.first { $0.key == .globe }
         // A button draws its symbol even in an empty frame, so without a globe key it has to be hidden.
@@ -204,7 +223,11 @@ final class KeyGridView: UIView {
         return isSplit && trackpad.place != place ? nil : String(localized: "Slide to move")
     }
 
-    private func isAccented(_ key: Key) -> Bool { key == .enter && isReturnAccented }
+    private func isAccented(_ key: Key) -> Bool {
+        key == .enter && isReturnAccented && isReturnEnabled
+    }
+
+    private func isDisabled(_ key: Key) -> Bool { key == .enter && !isReturnEnabled }
 
     private func look(of key: Key, isPressed: Bool) -> (fill: Theme.Fill, edge: UIColor, ink: UIColor) {
         if isAccented(key) {
@@ -218,7 +241,8 @@ final class KeyGridView: UIView {
             return (.init(Theme.shiftOn), Theme.functionKeyEdge, Theme.onShift)
         }
         let fill = isPressed ? .init(Theme.functionKeyPressed) : Theme.functionKey
-        return (fill, Theme.functionKeyEdge, Theme.text)
+        let ink = isDisabled(key) ? Theme.text.withAlphaComponent(0.3) : Theme.text
+        return (fill, Theme.functionKeyEdge, ink)
     }
 
     private func drawSymbol(_ name: String, color: UIColor, in frame: CGRect) {
@@ -278,24 +302,37 @@ final class KeyGridView: UIView {
 
     // MARK: Touches
 
-    private func place(at point: CGPoint) -> KeyLayout.Place? {
+    private func place(at point: CGPoint) -> KeyLayout.Place? { place(at: point, in: slots) }
+
+    /// - Parameter layer: the keys that will be there in a moment, once the steps are done.
+    private func place(at point: CGPoint, on layer: KeyLayer?) -> KeyLayout.Place? {
+        guard let layer, layer != layout.layer else { return place(at: point) }
+        return place(at: point, in: slots(of: layout.showing(layer)))
+    }
+
+    private func place(at point: CGPoint, in slots: [KeyLayout.Slot]) -> KeyLayout.Place? {
         // A finger that slid just outside still counts for the nearest key.
         let inside = CGPoint(
             x: min(max(point.x, 0), bounds.width - 0.5), y: min(max(point.y, 0), bounds.height - 0.5))
         return slots.first { $0.touchFrame.contains(inside) }?.place
     }
 
+    private func slots(of layout: KeyLayout) -> [KeyLayout.Slot] {
+        layout.slots(
+            in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin, isSplit: metrics.isSplit)
+    }
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let landings = touches.compactMap { touch in
-            let point = touch.location(in: self)
-            return place(at: point).map {
-                Fingers.Landing(touch, on: $0, at: point, time: touch.timestamp)
-            }
-        }
         // There are no keys yet.
-        guard !landings.isEmpty else { return }
+        guard !slots.isEmpty else { return }
+        let landings = touches.map {
+            Fingers.Landing($0, at: $0.location(in: self), time: $0.timestamp)
+        }
         let chosen = takeFromRow()
-        perform(fingers.land(landings, chosenInRow: chosen))
+        let steps = fingers.land(landings, chosenInRow: chosen, on: layout.layer) { point, layer in
+            place(at: point, on: layer)
+        }
+        perform(steps)
         pressesChanged(hasLanded: true)
     }
 
@@ -306,7 +343,7 @@ final class KeyGridView: UIView {
                 continue
             }
             let point = touch.location(in: self)
-            perform(fingers.move(touch, to: point, on: place(at: point)))
+            perform(fingers.move(touch, to: point, on: place(at: point), at: touch.timestamp))
         }
     }
 
@@ -323,8 +360,10 @@ final class KeyGridView: UIView {
     private func perform(_ steps: [FingerStep]) {
         for step in steps {
             switch step {
-            case .feel(let key): onTouchDown?(key)
+            case .feel(let key): if !isDisabled(key) { onTouchDown?(key) }
             case .type(let key): onKey?(key)
+            case .liftShift(let isTap): onShiftLift?(isTap)
+            case .goBack(let layer, let isDone): onGoBack?(layer, isDone)
             case .startDeleting: startDeleting()
             case .stopDeleting: stopDeleting()
             case .deleteWord: onDeleteWord?()
@@ -349,8 +388,12 @@ final class KeyGridView: UIView {
 
     /// - Parameter hasLanded: false for a finger that slid to another key or lifted.
     private func pressesChanged(hasLanded: Bool = false) {
-        if fingers.typing == nil { stopWaiting() }
-        let places = Set(fingers.presses.map(\.place))
+        if fingers.holdable == nil { stopWaiting() }
+        // Under a finger that has just changed the keys is another one now, for example ABC in the place of 123.
+        let places = Set(
+            fingers.presses.compactMap { press in
+                slot(at: press.place) == nil ? place(at: press.finger.location(in: self)) : press.place
+            })
         for place in places.symmetricDifference(pressedPlaces) where place.key != .globe {
             setPressed(place, places.contains(place))
         }
@@ -373,7 +416,7 @@ final class KeyGridView: UIView {
     }
 
     private func setPressed(_ place: KeyLayout.Place, _ isPressed: Bool) {
-        guard pressedPlaces.contains(place) != isPressed else { return }
+        guard pressedPlaces.contains(place) != isPressed, !isPressed || !isDisabled(place.key) else { return }
         if isPressed {
             pressedPlaces.insert(place)
         } else {
@@ -433,20 +476,20 @@ final class KeyGridView: UIView {
 
     private func holdReached() {
         stopWaiting()
-        guard let press = fingers.typing else { return }
-        if press.key == .space {
-            startTrackpad(with: press)
-        } else if let menu = layout.menu(for: press.key), let slot = slot(at: press.place) {
-            // The key and its popup are done.
-            fingers.moveToRow()
-            pressesChanged()
-            open(menu, above: slot.frame, under: press.finger)
-        }
+        guard let press = fingers.holdable else { return }
+        if press.key == .space { return startTrackpad(with: press) }
+        // 123 has a Row only among the letters. They come back behind it.
+        guard press.hasActed || layout.menu(for: press.key) != nil else { return }
+        perform(fingers.moveToRow())
+        // The key and its popup are done.
+        pressesChanged()
+        guard let menu = layout.menu(for: press.key), let slot = slot(at: press.place) else { return }
+        open(menu, above: slot.frame, under: press.finger)
     }
 
     private func startTrackpad(with press: Fingers<UITouch>.Press) {
         let x = press.finger.location(in: self).x
-        fingers.startTrackpad(at: x)
+        fingers.startTrackpad(at: x, time: press.finger.timestamp)
         pressesChanged()
         setNeedsDisplay()
         if !Motion.isReduced, let slot = slot(at: press.place) {
@@ -476,7 +519,8 @@ final class KeyGridView: UIView {
     private func closeRow() -> Bool {
         // It may also stand open without a finger.
         defer { holdRow.close() }
-        guard let touch = fingers.rowFinger else { return false }
+        // Not open yet: the letters come back behind the Row of 123 right before it opens, under the same finger.
+        guard holdRow.isOpen, let touch = fingers.rowFinger else { return false }
         let key = takeFromRow()
         fingers.leaveRow(for: key, at: touch.location(in: self))
         return key != nil
@@ -523,9 +567,13 @@ final class KeyGridView: UIView {
             element.accessibilityIdentifier =
                 identifier(for: slot.key) + (slot.place.isSecond ? "-right" : "")
             if slot.key == .shift, shift != .off { element.accessibilityTraits.insert(.selected) }
+            if isDisabled(slot.key) { element.accessibilityTraits.insert(.notEnabled) }
             element.activate = { [weak self] in
-                self?.onTouchDown?(slot.key)
-                self?.onKey?(slot.key)
+                guard let self, !isDisabled(slot.key) else { return }
+                onTouchDown?(slot.key)
+                onKey?(slot.key)
+                // VoiceOver has no finger on the key.
+                if slot.key == .shift { onShiftLift?(true) }
             }
             element.makeActions = { [weak self] in self?.makeActions(for: slot.key) ?? [] }
             return element

@@ -41,12 +41,12 @@ private struct RestingChecker: SpellingChecker {
 }
 
 private func context(
-    _ before: String, after: String = "", isFinished: Bool = false, capitalizesSentences: Bool = true,
+    _ before: String, after: String = "", isFinished: Bool = false, capitals: Capitals = .sentences,
     shift: ShiftState.Mode = .off
 ) -> WordContext? {
     WordContext(
         CursorContext(before: before, after: after, field: nil), isFinished: isFinished,
-        capitalizesSentences: capitalizesSentences, shift: shift)
+        capitals: capitals, shift: shift)
 }
 
 private func suggestions(_ context: WordContext?, personal: PersonalWords = .init()) async throws
@@ -146,7 +146,7 @@ struct SuggestedWordsWhileTypingTests {
         #expect(try await shown(context("so TOMOR"))[1] == "TOMORROW")
         #expect(try await shown(context("Tomor"))[1] == "Tomorrow")
         #expect(try await shown(context("tomor"))[1] == "Tomorrow", "a sentence starts here")
-        #expect(try await shown(context("tomor", capitalizesSentences: false))[1] == "tomorrow")
+        #expect(try await shown(context("tomor", capitals: .none))[1] == "tomorrow")
         #expect(try await shown(context("Iphon"))[1] == "iPhone")
         #expect(try await shown(context("so I'"))[1] == "I'm", "one capital is no caps lock")
         #expect(try await shown(context("so I’L"))[1] == "I'LL")
@@ -256,6 +256,10 @@ struct NextWordTests {
     @Test func shiftIsForTheNextWordToo() async throws {
         #expect(try await shown(context("Let me ", shift: .nextLetter)) == ["See", "Know", "Check"])
         #expect(try await shown(context("Let me ", shift: .locked)) == ["SEE", "KNOW", "CHECK"])
+        // Shift that is on by itself, in a field that wants only capitals, and one that the user has taken back.
+        let codes = context("Let me ", capitals: .all, shift: .nextLetter)
+        #expect(try await shown(codes) == ["SEE", "KNOW", "CHECK"])
+        #expect(try await shown(context("", capitals: .none)) == ["I", "thanks", "the"])
     }
 
     /// Catches a list with a typing mistake, or with a word that must not be brought up.

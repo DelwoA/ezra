@@ -55,22 +55,22 @@ final class EmojiUITests: KeyboardTestCase {
         screenshot("emoji")
         emoji("😀").tap()
         emoji("😃").tap()
-        waitForValue("a😀😃", of: field)
+        waitForValue("A😀😃", of: field)
         type("delete")
-        waitForValue("a😀", of: field)
+        waitForValue("A😀", of: field)
         XCTAssertTrue(emoji("😀").exists, "the emoji stay")
 
         closeEmoji()
         XCTAssertTrue(app.buttons["mic-button"].isHittable, "the bar above the keys is back too")
         type("b")
-        waitForValue("a😀b", of: field)
+        waitForValue("A😀b", of: field)
 
         openEmoji()
         XCTAssertTrue(recent("😃").exists)
         XCTAssertLessThan(recent("😃").frame.minX, recent("😀").frame.minX, "the last one is first")
         screenshot("emoji-recent")
         recent("😀").tap()
-        waitForValue("a😀b😀", of: field)
+        waitForValue("A😀b😀", of: field)
         // Delete goes on while it is held, as on the keys.
         key("delete").press(forDuration: 2)
         emoji("😀").tap()
@@ -104,7 +104,7 @@ final class EmojiUITests: KeyboardTestCase {
             list.press(forDuration: 0.05, thenDragTo: list.withOffset(CGVector(dx: 0, dy: -110)))
         }
         XCTAssertTrue(group("people").isSelected, "the symbol follows the scrolling")
-        waitForValue("a", of: field)
+        waitForValue("A", of: field)
     }
 
     /// Catches a held hand without its skin tones, a tone that is forgotten, and one that cannot be taken back.
@@ -116,7 +116,7 @@ final class EmojiUITests: KeyboardTestCase {
         let hand = emoji("🖖")
         XCTAssertTrue(hand.waitForExistence(timeout: 5))
         let before = hand.label
-        var typed = "a"
+        var typed = "A"
 
         // What a tap types is above the finger, with two others on its left. The first of those is yellow, unless the
         // hand is yellow already.
@@ -187,7 +187,7 @@ final class EmojiUITests: KeyboardTestCase {
         waitUntilHittable(emoji("🍇"), "and still there after turning back")
         closeEmoji()
         type("b")
-        waitForValue("🍇b", of: field)
+        waitForValue("🍇B", of: field)
     }
 
     /// Catches keys below the letters that are too small for a finger. The space bar has to stay the widest.

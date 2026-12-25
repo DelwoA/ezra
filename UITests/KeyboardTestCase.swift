@@ -264,14 +264,23 @@ class KeyboardTestCase: XCTestCase {
         for name in keys { key(name).tap() }
     }
 
+    /// Shift turns itself on at the start of a text. For tests that need a word in small letters.
+    func takeBackCapital(in host: XCUIApplication? = nil) {
+        let shift = key("shift", in: host)
+        if shift.isSelected { shift.tap() }
+    }
+
     func middle(of key: XCUIElement) -> XCUICoordinate { point(key.frame.midX, key.frame.midY) }
 
+    /// So slow that the cursor moves one character for every 9 points. A quicker finger takes it further.
+    static let exact: XCUIGestureVelocity = 50
+
     /// Holds a key, slides by this much, and lets go.
-    func hold(_ name: String, slide x: CGFloat, _ y: CGFloat = 0) {
+    func hold(_ name: String, slide x: CGFloat, _ y: CGFloat = 0, velocity: XCUIGestureVelocity = .slow) {
         let start = middle(of: key(name))
         // Longer than a Row or the trackpad needs to start, also on a slow machine.
         start.press(
-            forDuration: 0.8, thenDragTo: start.withOffset(CGVector(dx: x, dy: y)), withVelocity: .slow,
+            forDuration: 0.8, thenDragTo: start.withOffset(CGVector(dx: x, dy: y)), withVelocity: velocity,
             thenHoldForDuration: 0.1)
     }
 

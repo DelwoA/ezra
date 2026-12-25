@@ -16,19 +16,19 @@ final class HoldRowUITests: KeyboardTestCase {
     func testAHeldLetterTypesItselfOnceOrAnAccent() {
         let field = openSampleField()
         key("e").press(forDuration: Self.hold)
-        waitForValue("e", of: field)
+        waitForValue("E", of: field)
         hold("e", slide: -42)
-        waitForValue("eé", of: field)
+        waitForValue("Eé", of: field)
         type("shift")
         hold("e", slide: -42)
-        waitForValue("eéÉ", of: field)
+        waitForValue("EéÉ", of: field)
         type("a")
-        waitForValue("eéÉa", of: field)
+        waitForValue("EéÉa", of: field)
 
         // Far below the bar there is no item. A letter without accents is typed as ever.
         hold("e", slide: 0, 120)
-        key("t").press(forDuration: Self.hold)
-        waitForValue("eéÉat", of: field)
+        key("m").press(forDuration: Self.hold)
+        waitForValue("EéÉam", of: field)
         XCTAssertFalse(app.keys["row-e"].exists)
     }
 
@@ -38,10 +38,15 @@ final class HoldRowUITests: KeyboardTestCase {
         type("a")
         // The third of seven items. The bar starts 5 points from the edge.
         hold("numbers", slide: 5 + 2.5 * 42 - key("numbers").frame.midX)
-        waitForValue("a?", of: field)
+        waitForValue("A?", of: field)
         XCTAssertTrue(key("a").exists, "the letters stay")
         type("numbers", "1")
-        waitForValue("a?1", of: field)
+        waitForValue("A?1", of: field)
+
+        // The numbers have Rows too: °, with 0 above the finger.
+        hold("0", slide: -42)
+        waitForValue("A?1°", of: field)
+        XCTAssertTrue(key("0").exists, "the numbers stay")
     }
 
     /// Catches a hold that is the only way to a symbol, and an open Row that cannot be closed or that stays in front

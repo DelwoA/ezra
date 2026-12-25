@@ -8,11 +8,11 @@ This document defines how Ezra behaves for the person using it. The [architectur
 |---|---|---|
 | Microphone | Tap to start and stop; hold to talk during a warm session | Adjustable hold delay |
 | Editing | Space bar as a trackpad, swipe on delete for a word, two spaces for a full stop | Moving by line |
-| Holding a key | Accents on letters, seven symbols on 123, skin tones on emoji | Menus for other buttons |
+| Holding a key | Accents on letters, more signs on numbers and symbols, seven symbols on 123, skin tones on emoji | Menus for other buttons |
 | Undo | Last insertion | History |
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
-| QWERTY | Three layers, shift, repeat delete, globe, two halves with the phone on its side | Autocorrect, swipe typing |
+| QWERTY | Three layers, shift, capitals that come by themselves, repeat delete, globe, two halves with the phone on its side | Autocorrect, swipe typing |
 | Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one | Learning from the user, other languages |
 | Emoji | All that this iOS can draw, the last ones used, skin tones | Search, two people with two skin tones |
 | Clipboard | What was copied, kept for 24 hours, as cards or as a list. A tap types one, and holding one pins or deletes it. New copies join by themselves once iOS does not ask. Off until the user turns it on | Pictures, search |
@@ -50,12 +50,14 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - A pressed letter shows larger above the finger.
 - In the last row, 123 and the emoji key are on the left, Return is on the right, and the space bar between them is the widest key. On an iPhone with a home button, the globe is left of 123 and the space bar gets narrower. Return stays where it is. Each key of this row reacts on at least 44 points, however narrow the iPhone is.
 - The emoji key is beside 123 on every layer. See [Emoji](#emoji).
-- Holding delete removes characters, and after about two seconds whole words. A quick swipe to the left that starts on delete removes one word.
-- Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed. Until the cursor has moved, [another finger on a key](#water-on-the-screen) ends the trackpad.
+- Holding delete removes one more character after half a second, then ten a second, and after 20 of them, about two and a half seconds, whole words. A quick swipe to the left that starts on delete removes one word. A space ends a word, and so do a hyphen, a slash, a dot and an underscore: "well-known" goes in two steps.
+- Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. A quick finger takes it further, up to almost four times as far, so that the start of a line is one slide away. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed. Until the cursor has moved, [another finger on a key](#water-on-the-screen) ends the trackpad.
 - Holding a letter that has accents, or 123, opens a bar above it. See [Holding a key](#holding-a-key).
 - Two quick spaces after a word type a full stop and a space.
-- Return is orange where it sends, searches, goes somewhere or is done.
-- Not in v1: automatic capitals while typing.
+- Return is orange where it sends, searches, goes somewhere or is done. Where the app asks for it, Return is grey while the field is empty. It then does nothing, and the finger feels nothing.
+- Shift [turns itself on](#capitals-and-shift) where a sentence starts.
+- [123 changes the keys](#123-and-abc) when the finger lands, and one slide types a symbol.
+- The key for money has the sign of the region that is set on the iPhone, if there is one that people write: € in the euro area, £, ¥, ₩, ₽, ₹, ₺ and six more. Everywhere else it is $. The dollar is then on #+=.
 - The bar above the keys has the button of the [clipboard](#clipboard) on the left and the orange microphone on the right. Neither ever moves. Between them are three [suggested words](#suggested-words). When there is a reason, Undo or a waiting dictation takes the first place, or one short message takes all three. "Recording saved" is wider than one place: beside it two words stay where each still gets 56 points, and otherwise the best guess alone.
 - A green dot on the microphone means that a session is running, so a dictation starts at once and without opening the app.
 - iOS leaves out its own microphone key below the keyboard, because the keyboard says that it has one (`hasDictationKey`). It does so also without Full Access, when Ezra's microphone can only say what is missing.
@@ -64,6 +66,33 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - The keys must work without Full Access and without a model. App Review guideline 4.4.1 requires this.
 - The globe key appears when `needsInputModeSwitchKey` is true.
 - Keys never gain a hidden second job, such as holding Return to dictate. Guideline 4.4.1 forbids it. What a held letter or 123 offers is typing: characters, and nothing else.
+
+### Capitals and shift
+
+Shift works as on Apple's keyboard. `ShiftState` in `EzraFormatting` decides when it is on, and `InsertionSpacing` where a sentence starts, for the keys, the suggested words and a dictation alike.
+
+- **By itself,** shift is on at the start of a field, on a new line, and after a full stop, question mark or exclamation mark with a space. A quotation mark, a bracket or an emoji there is no first word, so the letter after it is the capital. "e.g. ", "3.5" and "example.org" start no sentence. Other abbreviations do, such as "Dr. " and "approx. ".
+- **The field decides:** some want a capital on each word, some want only capitals, and some want none. Fields for web and e-mail addresses and for passwords never get one.
+- It follows the text: a deleted full stop, Return, a moved cursor, another field, a suggested word, a dictation, a copy and Undo. Where iOS does not say what is in front of the cursor, there is no capital.
+- **One tap takes the capital back,** and it stays away until the text or the cursor changes.
+- **A single shift** is for the next letter. It ends with a space, delete, Return or a moved cursor too.
+- **Two quick taps** lock it, also when shift was on already. Caps lock ends with a tap, when the letters come back from the numbers, the emoji, the clipboard or a dictation, and in another field.
+- **Slide** from shift to a letter for one capital. **Hold** shift with one finger, and all letters that another one types are capitals. Only lifting the finger from shift takes a capital back, not landing on it.
+- iOS does not tell a keyboard whether the user has turned Auto-Capitalization off in Settings. Ezra has no switch of its own for it yet.
+- Shift that turns itself on is not felt, and VoiceOver says nothing. Its key says "selected".
+
+**What a key costs.** The text is in another process, so the keyboard asks for it as rarely as before: once with each key, and once more when iOS reports the change. What follows from its own keys, it works out itself. So shift is right before the next finger lands, and a report that still has the text from before the last key changes nothing for 0.2 seconds.
+
+### 123 and ABC
+
+- 123 changes the keys when the finger lands. After a tap they stay.
+- **Slide** from 123 to a symbol and let go: it is typed, and the letters are back. Sliding back to 123 types nothing.
+- **Hold** 123 with one thumb and tap symbols with the other: when the first thumb lifts, the letters are back. The thumb on 123 has to do that within 0.35 seconds of landing, because a finger that rests there opens the [Row](#holding-a-key). The letters are then back behind it.
+- #+= and ABC work the same, and lead back to the keys that were there before. They have no Row, so there is no hurry.
+- **After** a space, Return or an apostrophe, and in another field, the letters come back by themselves.
+- **Two quick thumbs:** if the next finger lands before the last one has lifted, it means the keys that come back, so "don't" does not become "don'5". The keys never change under a finger that still has to type.
+- A finger that moves less than 9 points on 123 or shift has only tapped.
+- Below the emoji and the clipboard, ABC waits until the finger lifts.
 
 ### Split keys
 
@@ -94,13 +123,14 @@ The Row is one straight bar of items above the held key. `HoldMenu` in `EzraForm
 - It opens after 0.35 seconds, inside the keyboard. The rest of the keyboard goes to half its strength.
 - Sliding moves the highlight. Only the sideways position counts, because the finger is on its key, below the bar. Letting go chooses.
 - More than one item past an end of the bar, or more than 96 points above or below its middle, nothing is highlighted. A finger that landed low on a card may go 24 points lower than where it landed. Letting go there chooses nothing, and coming back highlights again.
-- **Letters:** a, c, e, i, l, n, o, s, u, y and z have accents. The plain letter is above the finger and highlighted from the start, so holding a letter and letting go types it once. The accents keep one order, and near the left and right edge the plain letter moves instead. Capitals follow shift, which then ends as after any letter. ß stays ß, because its capital would be two letters. Any other letter is typed when the finger lifts, however long that takes.
+- **Letters:** 18 of them have accents, the same as on Apple's keyboard and in its order: a, c, d, e, g, h, i, k, l, n, o, r, s, t, u, w, y and z. The longest bar, that of A, has 12 items. Each is 30 points wide on a phone of 375 points, and 26 on one of 320. The plain letter is above the finger and highlighted from the start, so holding a letter and letting go types it once. The accents keep one order, and near the left and right edge the plain letter moves instead. Capitals follow shift, which then ends as after any letter. ß stays ß, because its capital would be two letters, and ı stays ı, because its capital is the plain I beside it. Any other letter is typed when the finger lifts, however long that takes.
 - **123:** full stop, comma, question mark, exclamation mark, @, hyphen and apostrophe. Nothing is highlighted until the finger moves by 9 points. Sliding to a symbol and letting go types it, and the letters stay. Letting go without a slide leaves the bar open: a tap on a symbol types it, and a tap beside the bar closes it. A short tap on 123 still shows the numbers.
+- **Numbers and symbols:** twelve of them offer more, such as ° on 0, longer dashes and • on the hyphen, … on the full stop, ¿ on the question mark, ≈ and ≠ on =, and curly quotation marks. The key for money has the other currencies. They work like a letter with accents, and the numbers stay, except after an apostrophe.
 - **Fast typing:** if a letter is held so long that its bar opens, the next finger on the keys first types what is highlighted, and then its own key.
 - If iOS takes the touch away, or the keyboard goes, the bar closes and types nothing. If the phone turns, the bar closes too, and the finger goes on as on any key: it types one character when it lifts.
 - **Split keys:** the bar is above the key that is held, also for a key beside the gap, where it lies over the gap.
 - **Emoji:** hands and people have skin tones. See [Emoji](#emoji).
-- On the layers with numbers and symbols, no key opens a bar. The microphone has a [hold of its own](#recording), also without one.
+- The microphone has a [hold of its own](#recording), also without one.
 
 ### Water on the screen
 
@@ -108,13 +138,14 @@ To iOS, a drop of water is a finger like any other, and nothing says "wet". So a
 
 - **On delete:** the repeats stop for good when another finger lands on a key, because nobody holds delete and types. The resting finger then takes no word either when it moves away. They also stop when a dictated text goes in, or a drop would delete what was just inserted.
 - **On the space bar:** if the trackpad has not moved the cursor yet, it ends when another finger lands on a key, and that key counts. Once the cursor has moved, other fingers do nothing until the one on the space bar lifts.
+- **On shift:** all letters are capitals until the drop goes, because nothing can tell it from a finger that holds shift.
 - **On a letter:** the letter is typed once, when the next finger lands. Nothing can tell it from a real one in time.
 - If iOS takes one touch away, that finger types nothing, and the others go on.
 - Two fingers that iOS reports together type in the order of their times.
 
 What no keyboard can repair: a touch that the screen does not report, a finger whose place the water has moved far, and a drop that looks like a short tap. So Ezra does not promise that typing works in the rain. Three limits of these rules:
 
-- A drop that stays on delete deletes like a held finger, after about two seconds whole words, until another finger lands on a key, a dictated text goes in or the drop goes. One that goes at once takes one character.
+- A drop that stays on delete deletes like a held finger, after about two and a half seconds whole words, until another finger lands on a key, a dictated text goes in or the drop goes. One that goes at once takes one character.
 - The suggested words, the emoji and the cards of the clipboard are not keys. A tap on one of them does not stop a drop on delete.
 - A drop that rests on 123 opens the bar of symbols, and the next tap goes to the bar and not to a key.
 
@@ -204,7 +235,7 @@ The middle of the bar has three places, always equally wide, with a thin line be
 - **No words** while text is selected or the cursor is inside a word. The places stay empty then, and do not move.
 - **Fields that ask for no help** get none, and the bar is empty as before: autocorrection or spell checking off, web and e-mail addresses, numbers, user names, passwords and codes. Undo then stands alone in the middle.
 - **Priority:** a message covers all three places for its four seconds. Undo and a waiting dictation need only the first, with one word: "Undo", "Insert", or "Again?" if the text may already be there.
-- **Capitals** follow shift, caps lock, what was typed, and the start of a sentence, unless the field switches capitals off. "Monday", "iPhone" and "I'm" keep their form.
+- **Capitals** follow shift, caps lock, what was typed, and the start of a sentence, unless the field switches capitals off or the user has just taken the capital back. "Monday", "iPhone" and "I'm" keep their form.
 
 **Where the words come from.** The keyboard has two lists, made by `scripts/update-words.py` from English sentences of Tatoeba: 22,704 words with how common each is, and which words usually follow one or two others. They decide the order, so a rare word never stands in front of a common one. iOS's spelling checker (`UITextChecker`) is asked only about letters that the list does not know. Its order is no help, because it returns completions by the alphabet. Names from the contacts and the user's text replacements come from iOS too (`UILexicon`), which gives them to every keyboard. Swear words are known, so they are not called wrong, but never offered.
 
@@ -428,9 +459,9 @@ The feedback comes when the finger lands on a key or a button, before the text c
 
 | Event | Feedback | When |
 |---|---|---|
-| Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands |
+| Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands. None for a slide from 123 or shift: the finger has felt that key |
 | Emoji | The same as a letter | It gets larger under the finger. None for a finger that scrolls |
-| Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, a suggested word, the clipboard button, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands |
+| Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, a suggested word, the clipboard button, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands. None for a grey Return, or for shift that turns itself on |
 | Delete | Heavy impact at 50%, 65% or 80% | Finger lands |
 | Each repeat of a held delete | Light impact at 60%, 80% or 100% | Before the text goes. None once the field is empty |
 | Trackpad starts, word deleted, the held microphone records, or lifting the finger now cancels | Rigid impact | At that moment |
@@ -605,7 +636,8 @@ The keyboard has one deep grey surface. It lies over the grey that iOS draws aro
 - Punctuation keys are spoken by name. Caps lock is also an action on Shift, because two quick taps are not possible with VoiceOver.
 - VoiceOver users start and stop with a double tap. Hold is never the only way.
 - [Split keys](#split-keys) are read row by row, across the gap. The two G keys, V keys and space bars have the same name, because they do the same.
-- Accents and the symbols of 123 are actions on their keys, in VoiceOver and in Switch Control, so nobody has to hold a key. If someone does, each item under the finger is announced. A bar that stays open is a row of keys with a Close button, and the escape gesture closes it.
+- A grey Return is dimmed for VoiceOver.
+- Accents, the other signs of a number or symbol, and the symbols of 123 are actions on their keys, in VoiceOver and in Switch Control, so nobody has to hold a key. If someone does, each item under the finger is announced. A bar that stays open is a row of keys with a Close button, and the escape gesture closes it.
 - VoiceOver reads each emoji by the name that iOS has for it. The skin tones are actions on the emoji, the names of the groups are headings, the symbols are buttons with the name of their group, and the escape gesture leads back to the keys.
 - A card of the clipboard reads its text, how old it is or that it is pinned, whether it is a link, and its number after a tap. Pin, Unpin and Delete are actions on the card, and VoiceOver says when one is done or why it did not work. A copy that joins by itself is announced as "Added to the clipboard", without its text and without interrupting. The title says how many copies there are, and the escape gesture leads back to the keys. The keyboard never reads out a copy by itself.
 - Each suggested word is a button that says its word and what a tap does. New words are not announced, because they change with every key.

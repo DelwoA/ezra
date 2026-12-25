@@ -40,6 +40,8 @@ import Testing
             ("hello", "Really?", "Hello"),
             ("hello", "He said \"no.\" ", "Hello"),
             ("hello", "A line\n", "Hello"),
+            // A quotation that opens or an emoji is no first word.
+            ("hello", "Done. (", "Hello"), ("hello", "Done. 😀 ", "Hello"), ("hello", "Yes 😀 ", "hello"),
             ("don't", nil, "Don't"),
             ("well, yes", nil, "Well, yes"),
             ("über", nil, "Über"),

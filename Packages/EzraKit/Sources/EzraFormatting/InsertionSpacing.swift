@@ -24,15 +24,19 @@ public enum InsertionSpacing {
         return first.uppercased() + text.dropFirst()
     }
 
-    static func startsSentence(after before: String) -> Bool {
+    /// - Parameter needsSpace: false for a text that brings its own space along, as a dictation does. For a key, the
+    ///   letter right behind a full stop belongs to it, as in "3.5" and "example.org".
+    static func startsSentence(after before: String, needsSpace: Bool = false) -> Bool {
         var rest = Substring(before)
-        while let last = rest.last, last.isWhitespace {
+        var hasSpace = false
+        // The full stop may be inside a quotation or a bracket. One that opens, or an emoji, is no first word.
+        while let last = rest.last, last.isWhitespace || last.surroundsWords {
             if last.isNewline { return true }
+            if last.isWhitespace { hasSpace = true }
             rest.removeLast()
         }
-        // The full stop may be inside a quotation or a bracket.
-        while let last = rest.last, ["\"", "'", "”", "’", ")", "]"].contains(last) { rest.removeLast() }
         guard let last = rest.last else { return true }
+        guard hasSpace || !needsSpace else { return false }
         if last == "!" || last == "?" { return true }
         // "e.g." and "3 p.m." are no ends of sentences more often than they are.
         return last == "." && !rest.dropLast().reversed().prefix { !$0.isWhitespace }.contains(".")
@@ -75,5 +79,35 @@ public enum InsertionSpacing {
             return !opens
         }
         return true
+    }
+}
+
+/// Which letters a field wants as capitals. iOS has the same four.
+public enum Capitals: Equatable, Sendable {
+    case none, words, sentences, all
+
+    /// What shift does by itself before the next key.
+    ///
+    /// - Parameter before: the text before the cursor. Nil if nobody knows it, and then only a field that wants all
+    ///   letters as capitals gets one.
+    func shift(after before: String?) -> ShiftState.Mode {
+        if self == .all { return .nextLetter }
+        guard let before else { return .off }
+        let isFirstLetter =
+            switch self {
+            case .none, .all: false
+            case .sentences: InsertionSpacing.startsSentence(after: before, needsSpace: true)
+            case .words: before.last { !$0.surroundsWords }?.isWhitespace ?? true
+            }
+        return isFirstLetter ? .nextLetter : .off
+    }
+}
+
+extension Character {
+    /// A quotation mark, a bracket or an emoji. It stands around words, and is neither a word nor the end of a sentence.
+    fileprivate var surroundsWords: Bool {
+        if "\"'“”‘’„«»()[]{}¿¡".contains(self) { return true }
+        guard let first = unicodeScalars.first?.properties else { return false }
+        return first.isEmojiPresentation || first.isEmoji && unicodeScalars.contains("\u{FE0F}")
     }
 }

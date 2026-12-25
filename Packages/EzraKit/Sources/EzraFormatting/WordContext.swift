@@ -17,9 +17,10 @@ public struct WordContext: Equatable, Sendable {
     /// - Parameters:
     ///   - isFinished: what stands before the cursor was dictated. It is not corrected, and only what comes next is
     ///     offered.
-    ///   - capitalizesSentences: false in fields that switch capitals off, such as those for code.
+    ///   - capitals: none in fields that switch them off, such as those for code, and where the user has just taken
+    ///     back the capital that came by itself.
     public init?(
-        _ cursor: CursorContext, isFinished: Bool = false, capitalizesSentences: Bool = true,
+        _ cursor: CursorContext, isFinished: Bool = false, capitals: Capitals = .sentences,
         shift: ShiftState.Mode = .off
     ) {
         guard !cursor.hasSelection else { return nil }
@@ -37,9 +38,10 @@ public struct WordContext: Equatable, Sendable {
         // shows nothing yet, as in "I'", and neither do letters that have no capitals.
         let hasSmallLetter = typed.contains(where: \.isLowercase)
         let isShown = hasSmallLetter || typed.filter(\.isUppercase).count > 1
-        isAllCapitals = isShown ? !hasSmallLetter : shift == .locked
+        isAllCapitals =
+            isShown ? !hasSmallLetter : shift == .locked || capitals == .all && shift != .off
         isCapitalised =
-            startsSentence && capitalizesSentences || typed.first?.isUppercase ?? (shift == .nextLetter)
+            startsSentence && capitals != .none || typed.first?.isUppercase ?? (shift == .nextLetter)
     }
 
     /// Nobody types a word that is longer.

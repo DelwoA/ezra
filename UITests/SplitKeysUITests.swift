@@ -35,7 +35,7 @@ final class SplitKeysUITests: KeyboardTestCase {
         waitForTwoHalves()
         screenshot("split-letters")
         type("g", "g-right", "v", "v-right")
-        waitForValue("ggvv", of: field)
+        waitForValue("Ggvv", of: field)
 
         XCTAssertGreaterThan(gap, 88, "two fingers fit into it")
         XCTAssertGreaterThan(key("a").frame.minX, key("q").frame.minX + 10)
@@ -45,10 +45,10 @@ final class SplitKeysUITests: KeyboardTestCase {
         tap(beside: "t", by: gap / 2 - 12)
         tap(beside: "y", by: 12 - gap / 2)
         tap(beside: "a", by: -12)
-        waitForValue("ggvvtya", of: field)
+        waitForValue("Ggvvtya", of: field)
 
         type("numbers", "5", "6")
-        waitForValue("ggvvtya56", of: field)
+        waitForValue("Ggvvtya56", of: field)
         screenshot("split-numbers")
         type("symbols")
         XCTAssertTrue(key("[").waitForExistence(timeout: 5))
@@ -59,7 +59,7 @@ final class SplitKeysUITests: KeyboardTestCase {
         XCTAssertTrue(key("space-right").waitForNonExistence(timeout: 10), "upright there is one space bar")
         XCTAssertFalse(key("g-right").exists)
         type("g")
-        waitForValue("ggvvtya56g", of: field)
+        waitForValue("Ggvvtya56g", of: field)
     }
 
     /// Catches a second space bar that only looks like one: it types, moves the cursor and makes a full stop.
@@ -67,18 +67,18 @@ final class SplitKeysUITests: KeyboardTestCase {
         let field = openOnItsSide()
         waitForTwoHalves()
         type("a", "space", "b", "space-right", "c")
-        waitForValue("a b c", of: field)
+        waitForValue("A b c", of: field)
 
-        hold("space", slide: -22)
+        hold("space", slide: -22, velocity: Self.exact)
         type("x")
-        waitForValue("a bx c", of: field)
-        hold("space-right", slide: -22)
+        waitForValue("A bx c", of: field)
+        hold("space-right", slide: -22, velocity: Self.exact)
         type("y")
-        waitForValue("a ybx c", of: field)
+        waitForValue("A ybx c", of: field)
         // Back to the end, past which it cannot go.
         hold("space-right", slide: 80)
         key("space-right").doubleTap()
-        waitForValue("a ybx c. ", of: field)
+        waitForValue("A ybx c. ", of: field)
     }
 
     /// Catches a bar that opens at the other half or not at all, and a second G that types nothing after a hold.
@@ -86,11 +86,11 @@ final class SplitKeysUITests: KeyboardTestCase {
         let field = openOnItsSide()
         waitForTwoHalves()
         hold("y", slide: 0)
-        waitForValue("y", of: field)
-        hold("y", slide: 42)
-        waitForValue("yÿ", of: field)
+        waitForValue("Y", of: field)
+        hold("y", slide: -42)
+        waitForValue("Yÿ", of: field)
         hold("g-right", slide: 0)
-        waitForValue("yÿg", of: field)
+        waitForValue("Yÿg", of: field)
     }
 
     /// Catches a switch that the keyboard does not follow, in either direction.
@@ -99,7 +99,7 @@ final class SplitKeysUITests: KeyboardTestCase {
         screenshot("split-switch")
         let field = openOnItsSide()
         type("g", "space", "h")
-        waitForValue("g h", of: field)
+        waitForValue("G h", of: field)
         // By now the phone has turned.
         XCTAssertGreaterThan(app.frame.width, app.frame.height)
         XCTAssertFalse(key("space-right").exists, "the keys are still in two halves")
