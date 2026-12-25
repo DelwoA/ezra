@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import EzraIPC
@@ -70,9 +71,13 @@ import Testing
         (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
     }
 
-    private func moveFirst(to place: ClipboardPlace, with store: ClipboardStore? = nil) throws {
+    private func moveFirst(to place: ClipboardPlace, at index: Int = 0, with store: ClipboardStore? = nil)
+        throws
+    {
         now += 1
-        try (store ?? self.store).move(id(#require(items().first)), to: place, in: generation, now: now)
+        let items = try items()
+        try #require(items.indices.contains(index))
+        try (store ?? self.store).move(id(items[index]), to: place, in: generation, now: now)
     }
 
     // MARK: Keeping
@@ -153,11 +158,13 @@ import Testing
         #expect(throws: ClipboardStore.NoRoom.self) { try save("four") }
         #expect(try save("abc"), "there is room for three bytes")
         #expect(try items().map(\.isPinned) == [true, true, false])
+        try moveFirst(to: .pinned, at: 2)
+        #expect(try !save("abc"), "it is there already, and that is no question of room")
         try saveText("one")
         #expect(try items().count == 4)
-        try moveFirst(to: .recent)
+        try moveFirst(to: .recent, at: 1)
         #expect(try save("four"))
-        #expect(try items().map(\.isPinned) == [true, false, false], "the text, and the new picture")
+        #expect(try items().map(\.isPinned) == [true, true, false, false], "the text, and the new picture")
     }
 
     // MARK: Time and erasing
@@ -192,7 +199,7 @@ import Testing
         #expect(names(in: pinned).isEmpty)
     }
 
-    /// iOS ends the keyboard in the middle of deleting a folder. Catches a card without a picture that stays for good.
+    /// Nothing in Ezra leaves this behind. Catches a card without a picture that stays for good.
     @Test(arguments: [ClipboardPlace.recent, .pinned], ["small", "original.public.png"])
     func whatIsLeftOfAPictureGoes(place: ClipboardPlace, isGone: String) throws {
         try save("aaa")
@@ -276,7 +283,7 @@ import Testing
             #expect(names(in: recent).count == 2, "crash \(crashes)")
             crashes += 1
         }
-        #expect(crashes == 6, "the folder, its mark, two files, the rename, and deleting the older one")
+        #expect(crashes == 7, "the folder, its mark, two files, the rename, and two to delete the older one")
         #expect(try cards() == ["aaa", "bbb"])
     }
 
@@ -355,6 +362,63 @@ import Testing
         #expect(try items().map(\.isPinned) == [place == .pinned])
     }
 
+    /// Everything that deletes a copy.
+    enum Way: CaseIterable { case one, oneThatIsNotPinned, all, sweep, load }
+
+    private func delete(_ id: UUID, by way: Way, with disk: TestDisk) throws {
+        let store = ClipboardStore(directory: directory, disk: disk.disk)
+        switch way {
+        case .one: try store.delete(id, in: generation)
+        case .oneThatIsNotPinned: try store.deleteRecent(id, in: generation)
+        case .all: try store.deleteAllRecent(in: generation)
+        case .sweep:
+            ClipboardEraser(directory: directory, disk: disk.disk).sweep(lifetime: .day, now: now + day)
+        case .load:
+            // A newer picture takes all the room.
+            if names(in: recent).count == 1 { try put(bytes: ClipboardStore.maxPictureBytes) }
+            _ = try store.load(generation, now: now)
+        }
+    }
+
+    /// Another keyboard pins the picture while it is being deleted. Its files go one after the other, so catches a pin
+    /// that keeps a part of them and says that it has worked.
+    @Test(arguments: Way.allCases, [ClipboardDisk.Change.move, .delete])
+    func aPinDuringADeleteKeepsAllOrNothing(way: Way, change: ClipboardDisk.Change) throws {
+        try save("aaa")
+        let id = try id(#require(items().first))
+        let (other, generation, time) = (store, generation, now)
+        let hasPinned = Mutex(false)
+        let disk = TestDisk()
+        disk.before(change) {
+            guard (try? other.move(id, to: .pinned, in: generation, now: time)) != nil else { return }
+            hasPinned.withLock { $0 = true }
+        }
+        try delete(id, by: way, with: disk)
+        #expect(
+            hasPinned.withLock(\.self) == (change == .move), "no file goes while the picture has its name")
+        #expect(try items().contains { $0.id == id.uuidString } == (change == .move))
+        #expect(names(in: pinned).count == (change == .move ? 1 : 0))
+    }
+
+    /// The process dies before each change of a delete. Catches half a picture that nobody deletes, also a pinned one,
+    /// which has no time.
+    @Test(arguments: Way.allCases.map { (ClipboardPlace.recent, $0) } + [(.pinned, .one)])
+    func aCrashWhileDeletingLeavesNoPart(place: ClipboardPlace, way: Way) throws {
+        try save("aaa")
+        if place == .pinned { try moveFirst(to: .pinned) }
+        let id = try id(#require(items().first))
+        for crash in 0...1 {
+            let disk = TestDisk()
+            disk.crash(after: crash)
+            try? delete(id, by: way, with: disk)
+            #expect(disk.hasCrashed)
+            #expect((store.picture(id, in: generation) != nil) == (crash == 0), "all of it, or none")
+        }
+        eraser.sweep(now: now)
+        #expect(names(in: pinned).isEmpty)
+        #expect(!names(in: recent).contains { $0.hasPrefix(".") })
+    }
+
     /// Another keyboard unpins a picture between the two folders of a load. Catches a load that takes it for a second one
     /// and deletes the only one.
     @Test func anUnpinDuringALoadLosesNothing() throws {
@@ -373,6 +437,73 @@ import Testing
         #expect(items.count == 1)
         #expect(try cards() == ["aaa"])
         #expect(names(in: pinned).isEmpty)
+    }
+}
+
+/// What iOS leaves in the keyboard's folder for temporary files when the keyboard dies during a read.
+@Suite struct ClipboardLeftoversTests {
+    private let world = ClipboardWorld()
+    private var folder: URL { world.temporaryDirectory }
+
+    /// - Parameter age: in seconds.
+    private func leave(_ name: String, age: TimeInterval) throws {
+        let left = folder.appending(path: name)
+        try FileManager.default.createDirectory(at: left, withIntermediateDirectories: true)
+        try Data("a photo".utf8).write(to: left.appending(path: "photo.heic"))
+        try FileManager.default.setAttributes(
+            [.modificationDate: world.now - age], ofItemAtPath: left.path)
+    }
+
+    private var left: Set<String> {
+        let names = [folder, folder.appending(path: "TemporaryItems")]
+            .flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0.path)) ?? [] }
+        return Set(names).subtracting(["TemporaryItems"])
+    }
+
+    /// Catches a photo that stays on the iPhone for as long as iOS likes, one that goes while another keyboard reads it,
+    /// and somebody else's file that goes too.
+    @Test func aPhotoFromAReadThatWasCutOffGoes() async throws {
+        let prefix = ClipboardLeftovers.prefix
+        try leave(prefix + "old", age: 600)
+        try leave("TemporaryItems/\(prefix)below", age: 601)
+        try leave(prefix + "new", age: 60)
+        try leave(prefix + "tomorrow", age: -3600)
+        try leave("other", age: 9999)
+        // The history is off, as after the user has switched it off because of that photo.
+        let due = try #require(await world.keyboard.sweep(now: world.now))
+        #expect(left == [prefix + "new", "other"])
+        #expect(abs(due.timeIntervalSince(world.now) - 540) < 1, "the keyboard wakes up for the next one")
+        #expect(await world.keyboard.sweep(now: due) == nil)
+        #expect(left == ["other"])
+    }
+
+    /// Catches a photo that outlives the button that promises to delete everything.
+    @Test func deleteAllTakesItAtOnce() async throws {
+        let world = await ClipboardWorld.on()
+        let new = world.temporaryDirectory.appending(path: ClipboardLeftovers.prefix + "new")
+        try FileManager.default.createDirectory(at: new, withIntermediateDirectories: true)
+        #expect(await world.keyboard.eraseAll())
+        #expect(!FileManager.default.fileExists(atPath: new.path))
+    }
+
+    /// The name is Apple's, and no document has it. Catches a new one, with which every photo would stay. An iPhone can
+    /// still differ from this Mac.
+    @Test func theSystemStillUsesThisName() async throws {
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: "public.png", visibility: .all) { give in
+            give(Data([1]), nil)
+            return nil
+        }
+        let file = await withCheckedContinuation { continuation in
+            _ = provider.loadFileRepresentation(forTypeIdentifier: "public.png") { file, _ in
+                continuation.resume(returning: file)
+            }
+        }
+        let folder = try #require(file).deletingLastPathComponent()
+        #expect(folder.lastPathComponent.hasPrefix(ClipboardLeftovers.prefix))
+        let places = ClipboardLeftovers(directory: .temporaryDirectory, disk: ClipboardDisk()).places
+        let parent = folder.deletingLastPathComponent().resolvingSymlinksInPath().path
+        #expect(places.map { $0.resolvingSymlinksInPath().path }.contains(parent))
     }
 }
 
@@ -407,18 +538,43 @@ import Testing
         #expect(ClipboardPicture.isOutweighed(by: text) == isOutweighed)
     }
 
-    /// Catches a photo or a screenshot that is refused, and a picture that ends the keyboard while it is decoded.
+    /// Catches a photo or a screenshot that is refused, and a picture that ends the keyboard while it is decoded. The type
+    /// is that of the file. An app can offer a WebP as a JPEG, and nobody knows what an AVIF needs.
     @Test(
         arguments: [
-            (.png, 1320, 2868, true), (.png, 4000, 1000, true), (.png, 4001, 1000, false),
-            (.heic, 4032, 3024, true), (.heif, 8064, 6048, true), (.jpeg, 8064, 6048, true),
-            (.jpeg, 12000, 9000, false), (.png, .max, .max, false), (.jpeg, 0, 10, false),
-            (.png, 10, -1, false),
-        ] as [(ClipboardPicture.Format, Int, Int, Bool)])
-    func onlyWhatFitsIntoMemoryIsDecoded(
-        format: ClipboardPicture.Format, width: Int, height: Int, canDecode: Bool
-    ) {
-        #expect(ClipboardPicture.canDecode(format, width: width, height: height) == canDecode)
+            ("public.png", 1320, 2868, true), ("public.png", 4000, 1000, true),
+            ("public.png", 4001, 1000, false), ("public.heic", 4032, 3024, true),
+            ("public.heif", 8064, 6048, true), ("public.jpeg", 8064, 6048, true),
+            ("public.jpeg", 12000, 9000, false), ("org.webmproject.webp", 4032, 3024, false),
+            ("com.compuserve.gif", 2000, 1000, true), ("com.compuserve.gif", 2001, 1000, false),
+            ("public.avif", 4032, 3024, false),
+            ("public.avif", 1000, 1000, true), (nil, 4032, 3024, false), ("public.png", .max, .max, false),
+            ("public.jpeg", 0, 10, false), ("public.png", 10, -1, false),
+        ] as [(String?, Int, Int, Bool)])
+    func onlyWhatFitsIntoMemoryIsDecoded(type: String?, width: Int, height: Int, canDecode: Bool) {
+        #expect(ClipboardPicture.canDecode(type, width: width, height: height) == canDecode)
+    }
+
+    /// Catches a link that is lost because the picture beside it is too large, and a card with nothing but the sign for a
+    /// picture.
+    @Test func aLinkStaysIfItsPictureCannot() {
+        typealias Content = PasteboardReading.Content
+        func choose(_ picture: Content?, _ text: String?) -> String {
+            switch Content.choose(picture, or: text) {
+            case .text(let text): text
+            case .picture: "the picture"
+            case .tooLargePicture: "too large"
+            case .damagedPicture: "damaged"
+            case nil: "nothing"
+            }
+        }
+        let link = "https" + "://example.org/a.png"
+        let picture = Content.picture(ClipboardPicture(format: .png, original: Data([1])), small: Data([1]))
+        #expect(choose(picture, link) == "the picture")
+        #expect([.tooLargePicture, .damagedPicture, nil].map { choose($0, link) } == [link, link, link])
+        #expect(choose(.tooLargePicture, "\u{FFFC}") == "too large")
+        #expect(choose(.damagedPicture, nil) == "damaged")
+        #expect(choose(nil, "\u{FFFC}") == "nothing")
     }
 
     // MARK: Joining the history
@@ -513,7 +669,8 @@ import Testing
         #expect(world.files.count == 2, "the first text and the first picture")
     }
 
-    /// Catches a new picture that goes at once, again and again, because the pinned ones take all the room.
+    /// Catches a new picture that goes at once because the pinned ones take all the room, and one that cannot be added
+    /// although the user has unpinned another one, as the note says.
     @Test func pinnedPicturesThatTakeAllTheRoomAreNamed() async throws {
         let world = await worldThatReadsByItself()
         let folder = try #require(world.published?.generation).name
@@ -529,11 +686,17 @@ import Testing
         world.copyPicture("a photo")
         #expect(await world.look(.watched))
         #expect(await world.keyboard.note == .noRoom)
-        #expect(await !world.look(.asked), "only unpinning helps")
+        #expect(await !world.look(.watched), "nothing has changed")
+        #expect(await world.look(.asked))
+        #expect(await world.keyboard.note == .noRoom)
         #expect(await world.items()?.count == 21)
+        let pinned = try #require(await world.items()?.first)
+        #expect(await world.keyboard.unpin(pinned.id, now: world.now) == .done)
+        #expect(await world.look(.asked))
+        #expect(await world.keyboard.note == nil)
+        #expect(await world.items()?.first { !$0.isPinned }?.content == .picture)
         world.copy("one")
-        #expect(await world.look(.watched), "a text needs no such room")
-        #expect(await world.items()?.count == 22)
+        #expect(await world.look(.watched), "it still knows that iOS does not ask")
     }
 
     /// The keyboard dies before each change of a read. Catches a photo that ends every keyboard, and one that can never be

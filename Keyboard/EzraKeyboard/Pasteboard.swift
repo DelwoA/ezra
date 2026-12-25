@@ -33,10 +33,10 @@ actor Pasteboard: PasteboardSource {
         let hasPicture = !ClipboardPicture.Format.known(in: types).isEmpty
         /// When iOS had given the first thing. A question can only come before that.
         var end: ContinuousClock.Instant?
+        var text: String?
         if pasteboard.hasStrings || !hasPicture {
             // Asks for one of the two only. After a no, a second try could make iOS ask again.
-            let text =
-                pasteboard.hasStrings ? pasteboard.strings?.first : pasteboard.urls?.first?.absoluteString
+            text = pasteboard.hasStrings ? pasteboard.strings?.first : pasteboard.urls?.first?.absoluteString
             let now = ContinuousClock.now
             guard let text, hasPicture, !ClipboardPicture.isOutweighed(by: text) else {
                 return reading(text.map { .text($0) }, at: now)
@@ -44,7 +44,9 @@ actor Pasteboard: PasteboardSource {
             end = now
         }
         let picture = await firstPicture()
-        return reading(picture.content, at: end ?? picture.end)
+        /// Not after a no, because iOS could ask again.
+        var address: String? { picture.content == nil ? nil : pasteboard.urls?.first?.absoluteString }
+        return reading(.choose(picture.content, or: text ?? address), at: end ?? picture.end)
     }
 
     /// Of several pictures in one copy, only the first.
@@ -72,7 +74,6 @@ actor Pasteboard: PasteboardSource {
         await withCheckedContinuation { continuation in
             provider.loadFileRepresentation(forTypeIdentifier: format.rawValue) { @Sendable file, _ in
                 let end = ContinuousClock.now
-                // iOS deletes the file after this.
                 let content = file.flatMap { ClipboardThumbnail.read($0, as: format) }
                 continuation.resume(returning: (content, end))
             }

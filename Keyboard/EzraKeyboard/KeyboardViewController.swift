@@ -251,7 +251,9 @@ final class KeyboardViewController: UIInputViewController {
         }
         if clipboard == nil, let copies = ClipboardLocation.directory(appGroupID: groupID) {
             clipboard = ClipboardKeeper(
-                client: ClipboardClient(directory: copies, privateDirectory: .applicationSupportDirectory),
+                client: ClipboardClient(
+                    directory: copies, privateDirectory: .applicationSupportDirectory,
+                    temporaryDirectory: .temporaryDirectory),
                 pasteboard: Pasteboard(),
                 surroundings: { [weak self] in self?.surroundings })
             clipboard?.onJoin = { [weak self] in self?.copyJoined() }

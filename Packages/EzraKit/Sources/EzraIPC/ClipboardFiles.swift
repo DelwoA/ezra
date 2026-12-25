@@ -6,9 +6,9 @@ import Foundation
 //     <App Group>/clipboard/<generation>/pinned/<time>-<UUID>.txt
 //     <App Group>/clipboard/<generation>/recent/<time>-<UUID>.image/   original.<format>, small
 //
-// Each copy is one file, or for a picture one folder, which is dealt with like a file. The keyboard writes it once and never changes it, so no process can overwrite another's
-// work. The time is in the name, so whoever erases opens nothing and needs no file dates. Pinning a copy moves its
-// file, and the file gets the time of that moment.
+// Each copy is one file, or for a picture one folder, which is dealt with like a file. The keyboard writes it once and
+// never changes it, so no process can overwrite another's work. The time is in the name, so whoever erases opens nothing
+// and needs no file dates. Pinning a copy moves its file, and the file gets the time of that moment.
 
 /// The folder inside the App Group that holds the clipboard history.
 public enum ClipboardLocation {
@@ -179,6 +179,64 @@ struct ClipboardDisk: Sendable {
             return
         }
     }
+
+    /// Deletes a copy, in such a way that nobody can keep a part of it.
+    ///
+    /// A picture is a folder, whose files go one after the other, and another keyboard could pin it in between. So it
+    /// first gets a hidden name in `recent/`, which is one step. If this process dies after that, the next sweep finds it
+    /// there.
+    func deleteCopy(_ url: URL) throws {
+        guard ClipboardName(fileName: url.lastPathComponent)?.kind == ClipboardName.picture else {
+            return try delete(url)
+        }
+        let generation = url.deletingLastPathComponent().deletingLastPathComponent()
+        let hidden = generation.appending(path: ClipboardPlace.recent.rawValue)
+            .appending(path: ".\(UUID().uuidString)")
+        do { try move(url, to: hidden) } catch POSIXError.ENOENT { return }
+        try delete(hidden)
+    }
+}
+
+/// What iOS leaves behind if the keyboard dies while it reads a copied picture: all of the picture, in the folder for
+/// temporary files. iOS deletes it only after the read, and empties that folder when it likes. Only the keyboard can
+/// open the folder.
+struct ClipboardLeftovers: Sendable {
+    /// How iOS names the folder of such a read. The rest of the name is random.
+    static let prefix = ".com.apple.Foundation.NSItemProvider."
+
+    /// The keyboard's folder for temporary files.
+    let directory: URL
+    let disk: ClipboardDisk
+
+    /// Where iOS makes that folder: at the top, or as macOS does, one below.
+    var places: [URL] { [directory, directory.appending(path: "TemporaryItems")] }
+
+    /// Deletes each one that no other keyboard can still be reading. Returns when the next one is due.
+    @discardableResult
+    func sweep(now: Date) -> Date? {
+        var next: Date?
+        for folder in (try? folders()) ?? [] {
+            let made = try? folder.resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate
+            if let made, made <= now + ClipboardName.clockTolerance, made + ClipboardName.writingLimit > now {
+                next = min(next ?? .distantFuture, made + ClipboardName.writingLimit)
+            } else {
+                try? disk.delete(folder)
+            }
+        }
+        return next
+    }
+
+    /// Also those that another keyboard is reading. Its read then fails.
+    func deleteAll() throws {
+        for folder in try folders() { try disk.delete(folder) }
+    }
+
+    private func folders() throws -> [URL] {
+        try places.flatMap { place in
+            try disk.names(in: place).filter { $0.hasPrefix(Self.prefix) }.map { place.appending(path: $0) }
+        }
+    }
 }
 
 /// Erases copies. It can do nothing else: it reads names, and never what was copied. The app reaches it only through
@@ -219,7 +277,7 @@ struct ClipboardEraser: Sendable {
                 if let due = ClipboardName.dueDate(ofFile: file, lifetime: lifetime, now: now) {
                     next = min(next ?? due, due)
                 } else {
-                    attempt { try disk.delete(recent.appending(path: file)) }
+                    attempt { try disk.deleteCopy(recent.appending(path: file)) }
                 }
             }
         }

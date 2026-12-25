@@ -613,7 +613,7 @@ private struct ClipboardNoteLook {
             case .tooLargePicture: text = String(localized: "The last picture is too large to keep")
             case .damagedPicture:
                 text = String(localized: "The last picture cannot be opened, so it is not kept")
-            case .noRoom: text = String(localized: "Pinned pictures take all the room. Unpin one first.")
+            case .noRoom: text = String(localized: "No room left. Unpin a picture, then try again")
             case .otherKind: text = String(localized: "Only text, links and pictures are kept")
             }
             isButton = note.offersToRead || (note == .asksEachTime && canOpenApp)

@@ -37,11 +37,15 @@ public struct ClipboardPicture: Equatable, Sendable {
     }
 
     /// Whether the keyboard has the memory to make the small picture. Not for a size that no picture can have.
-    public static func canDecode(_ format: Format, width: Int, height: Int) -> Bool {
+    ///
+    /// - Parameter type: what the file itself is. An app can offer it as something else, which needs less memory.
+    public static func canDecode(_ type: String?, width: Int, height: Int) -> Bool {
         let limit =
-            switch format {
+            switch type.flatMap(Format.init(rawValue:)) {
             case .jpeg, .heic, .heif: maxPixelsOfPhotos
-            case .png, .gif, .webp, .tiff: maxPixels
+            // It takes 8 bytes for each pixel.
+            case .gif: maxPixels / 2
+            case .png, .webp, .tiff, nil: maxPixels
             }
         // Divided, because a damaged file can claim sides whose product does not fit into a number.
         return width > 0 && height > 0 && width <= limit / height

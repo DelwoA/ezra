@@ -219,7 +219,8 @@ public final class ClipboardKeeper {
         let picture = await client.picture(id)
         guard isOpen else { return false }
         guard let picture else {
-            failure = .readying(id)
+            // Something that is still to be erased says more.
+            if failure?.isToDo != true { failure = .readying(id) }
             // The card may be gone.
             await inTurn { await self.refresh() }.value
             return false

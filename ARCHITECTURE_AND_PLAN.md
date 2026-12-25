@@ -253,6 +253,7 @@ The host marks the folder `ipc/` as left out of backups, where a copy of a text 
 <App Group>/clipboard/<generation>/recent/<time>-<UUID>.image/  keyboard, one picture, also in pinned/
     original.<type>                                             its bytes as they were copied, such as original.public.heic
     small                                                       at most 400 pixels long, for the card. JPEG or PNG
+<App Group>/clipboard/<generation>/recent/.<UUID>/              a picture that is being deleted, also one from pinned/
 <App Group>/clipboard/.<UUID>/                                  a retired generation that is being deleted
 <keyboard's own folder>/clipboard/state.json                    keyboard, holds nothing that was copied
 ```
@@ -454,7 +455,8 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | Keyboard dies or goes away after a copy has joined by itself, before it has filled the symbol of its button | The file | The copy is there without its sign. The next opening shows its card among the others |
 | The same, and then Clear all in either process, or the card is deleted | No file, and `isDone` is true | Nothing comes back |
 | Keyboard dies while it writes a picture: before or after its folder, its mark for the backup, the original or the small one | A hidden folder with a part of it | As for a text. Never shown, deleted by a sweep after 10 minutes, and the copy is offered |
-| Keyboard or app dies while it deletes a picture, which are several files | A folder with its name, without the original or the small one | Not shown. The next load deletes the rest, also among the pinned ones, and a sweep does it when its time is over |
+| Keyboard or app dies while it deletes a picture, which are several files | A hidden folder in `recent/`, also for a pinned one. The rename to that name is the first step | Never shown. The next sweep of either process deletes it |
+| Keyboard dies while iOS hands it a picture | All of the picture in the keyboard's own folder for temporary files, where iOS has put it. Once the keyboard has opened the file, it has no name any more | The next sweep of a keyboard deletes it, once it is 10 minutes old, because another keyboard could be reading it. Clear all in the keyboard takes it at once. The app cannot reach that folder |
 | Keyboard dies after it has put a tapped picture on iOS's clipboard | A new count, and a copy with Ezra's mark in its types | Every keyboard knows the mark and leaves the copy alone. Nothing has to be saved for that, so there is no moment in between |
 | Keyboard dies between saving a repeated text and deleting its older file | Two files with one text | Shown once. The next load deletes the older one |
 | Keyboard dies while it pins, before the rename | The copy among the recent ones, and perhaps an empty `pinned/` | It is not pinned, and the user can hold it again |
@@ -488,7 +490,7 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | Two keyboards pin or unpin the same copy | One rename wins | The other one finds it there already, or fails and shows what is there now |
 | One keyboard unpins a copy while another loads the history, after it has read the pinned ones | The same UUID in both places | The load knows it and leaves the file alone. The copy is shown as pinned until the next load |
 | Two keyboards pin two copies, and there was room for one | 21 pinned copies | All are shown. No pinned copy is ever dropped, and the next pin is refused |
-| A copy is pinned while its time ends, or while another keyboard erases it | No file under the old name | The pin fails, and the card is gone |
+| A copy is pinned while its time ends, or while another keyboard erases it | No file under the old name | The pin fails, and the card is gone. No file of a picture goes while the picture still has its name, so a pin never keeps a part |
 | A copy is pinned while the app retires its generation | No folder | The pin fails. `pinned/` is made without the folders above it, so a retired generation does not come back |
 | Two keyboards save `state.json` in the same few milliseconds | The last one | At worst one copy is read, offered or dropped once more than needed |
 | The app sweeps while the keyboard saves | An old name goes, a new one stays | They never touch the same file |
@@ -530,6 +532,7 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | Copied text, links and pictures | 24 hours after they were added, or the 1 hour or 7 days that the user has chosen, each on its own. At most 50, and at most 100 MB of pictures: the oldest one that is not pinned goes first. All of them at once by Clear all, and by switching the history off |
 | Pinned copies | When the user unpins them (then their time starts again) or deletes them. All of them by Clear all in the app, and by switching the history off. Clear all in the keyboard leaves them. At most 20 |
 | Half a copy, after a crash | After 10 minutes |
+| A picture that iOS was handing to the keyboard when that died | After 10 minutes, or by Clear all in the keyboard. Only the keyboard can do that. iOS empties the folder too, when it likes |
 | Which copy was seen last (`state.json`) | Kept until the keyboard is deleted. It is a generation, three numbers, two values that are yes or no, and a file name, and never what was copied |
 
 A copy goes when it is due if the keyboard is on the screen then. Otherwise it goes as soon as the keyboard or the app is next opened, whichever comes first, and whatever the app has said about the history. Neither runs in between, so until then the file is there and nobody shows it. Without Full Access only the app can erase, so then the copy waits until the app is opened.
@@ -574,17 +577,17 @@ The keyboard reads iOS's clipboard and writes the history. The app can only swit
 - **Even then nothing is read by itself** if an app has marked it as secret, if the count is not higher than the last one, if it may be from before a Clear all in the app, or in a private field: one that says it is for a password, a code or the number of a card. The copy is then noted, and offered in the next field too. Most apps do not say what their fields are for, so no text for the user promises this.
 
 - **Never read, not even on a tap:** a copy that an app marks with a type name as secret, temporary or made by a machine, and one without a text, a link or a picture. iOS has marks of its own (it expires, it stays on this iPhone, it is concealed), but no way for another app to read them. So a copy that has only those is read and kept.
-- **Not kept:** a text of more than 30,000 bytes, spaces alone, a picture of more than 5 MB or more than 4 million pixels (50 million for JPEG and HEIC), and one that cannot be opened.
+- **Not kept:** a text of more than 30,000 bytes, spaces alone, a picture of more than 5 MB or more than 4 million pixels (50 million for JPEG and HEIC, 2 million for GIF), and one that cannot be opened.
 - **Most passwords have no mark,** also those from password apps. Ezra keeps them like any other text. A test holds this, so that no text for the user promises more.
 - **An emptied clipboard** takes its copy out of the history, if the count is the remembered one or the next. Password apps empty it after a while. If the file cannot be deleted, each look tries again as long as the clipboard stays empty. This is a help and no promise: if something else is copied before the next look, nobody can tell.
 
 **Pictures.** A keyboard has little memory, so a copied photo is never decoded as a whole if that can be helped, and never kept that way:
 
-- iOS writes the picture into a file (`NSItemProvider.loadFileRepresentation`). `ClipboardThumbnail`, the only file in the keyboard with ImageIO, asks how large it is before it decodes anything, and makes the small picture for the card. The original is copied from file to file through memory that iOS can take back at any time.
+- iOS writes the picture into a file (`NSItemProvider.loadFileRepresentation`). `ClipboardThumbnail`, the only file in the keyboard with ImageIO, asks what it is and how large before it decodes anything, and makes the small picture for the card. It goes by the file and not by what the other app calls it, because a WebP that is offered as a JPEG needs far more memory. The original is copied from file to file through memory that iOS can take back at any time. iOS's file is deleted as soon as it is open.
 - **What counts as one:** PNG, JPEG, HEIC, HEIF, GIF, WebP and TIFF. An app often offers several, the best one first. Ezra takes the first one that is small enough. If one copy has several pictures, only the first is kept.
-- **Text and picture together:** real text wins, as from a table or a document. The address of the picture is no real text, and neither is the sign that stands for a picture inside a text.
+- **Text and picture together:** real text wins, as from a table or a document. The address of the picture is no real text, and neither is the sign that stands for a picture inside a text. If the picture cannot be kept, its address is.
 - **Two equal pictures are one card.** Only two with the same number of bytes are ever compared, so nothing has to be read otherwise.
-- **All of them together** have at most 100 MB, without the small ones. The oldest one that is not pinned goes first. If the pinned ones leave no room for a new one, the user is told, because trying again would not help.
+- **All of them together** have at most 100 MB, without the small ones. The oldest one that is not pinned goes first. If the pinned ones leave no room for a new one, the user is told, and a tap adds it once another one is unpinned.
 - **A tap** cannot put a picture into a field, because iOS lets a keyboard type text only. So the keyboard puts it on iOS's clipboard, for this iPhone only, and the user pastes it. That copy carries a type of Ezra's own, `PasteboardFacts.ownMark`. A keyboard that sees the mark notes the copy as finished and never reads it: it is in the history already, and a read of it would prove nothing about iOS.
 - **How long iOS took** is measured until iOS has given the first file, and not until the small picture is made. A large picture from a Mac nearby can still look like a question.
 
