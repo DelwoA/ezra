@@ -260,6 +260,9 @@ public struct ShiftState: Equatable, Sendable {
     /// The user does not want the capital that this place asks for.
     public var isTakenBack: Bool { isChosen && mode == .off }
 
+    /// Nothing can be seen before the cursor. A report that is only late does not count.
+    public var showsNothing: Bool { place?.before?.isEmpty ?? true }
+
     // MARK: The key
 
     /// A finger lands on shift. Until it lifts, every letter is a capital.

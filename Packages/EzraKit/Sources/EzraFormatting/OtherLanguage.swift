@@ -22,6 +22,8 @@ public struct OtherLanguage: Equatable, Sendable {
     /// How many words were there already when the keyboard first saw this message. They were counted before, or
     /// somebody else wrote them. Nil until then.
     private var alreadyThere: Int?
+    /// iOS shows nothing, but says that there is text. What comes next tells whether the message was sent.
+    private var isBlank = false
 
     public init() {}
 
@@ -29,14 +31,30 @@ public struct OtherLanguage: Equatable, Sendable {
     ///
     /// - Returns: the finished words that still have to be judged.
     public mutating func follow(_ context: WordContext) -> [String] {
-        // An app that sends a message empties its field.
-        if context.isFieldEmpty { endMessage() }
-        words = context.words
-        typed = context.typed
-        if alreadyThere == nil { alreadyThere = words.count + (typed.isEmpty ? 0 : 1) }
-        verdicts = verdicts.filter { $0.key == typed || words.contains($0.key) }
+        if context.showsNothing, !context.isFieldEmpty {
+            isBlank = true
+        } else {
+            // An app that sends a message empties its field.
+            if context.isFieldEmpty {
+                endMessage()
+            } else if isBlank, !isContinued(in: context) {
+                endMessage()
+                alreadyThere = 0
+            }
+            isBlank = false
+            words = context.words
+            typed = context.typed
+            if alreadyThere == nil { alreadyThere = words.count + (typed.isEmpty ? 0 : 1) }
+            verdicts = verdicts.filter { $0.key == typed || words.contains($0.key) }
+        }
         var seen: Set<String> = []
         return words.filter { verdicts[$0] == nil && seen.insert($0).inserted }
+    }
+
+    /// Whether the same text stands there as before, with at most one character less.
+    private func isContinued(in context: WordContext) -> Bool {
+        (context.words + [context.typed]).joined(separator: " ")
+            .hasPrefix((words + [typed]).joined(separator: " ").dropLast())
     }
 
     public mutating func judge(_ word: String, isStranger: Bool) { verdicts[word] = isStranger }
@@ -48,7 +66,7 @@ public struct OtherLanguage: Equatable, Sendable {
     public mutating func endMessage() {
         let own = (words + (typed.isEmpty ? [] : [typed])).dropFirst(alreadyThere ?? 0)
         earlier = (earlier + own.map { verdicts[$0] == true }).suffix(Self.reach)
-        (words, typed, verdicts, alreadyThere) = ([], "", [:], nil)
+        (words, typed, verdicts, alreadyThere, isBlank) = ([], "", [:], nil, false)
     }
 
     public var isQuiet: Bool {

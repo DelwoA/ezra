@@ -40,12 +40,12 @@ public struct PersonalWords: Sendable {
     func isReplacement(_ key: String) -> Bool { replacements[key] != nil }
 
     /// The long text for a finished abbreviation. In capitals, it stays as it was typed, unless it is written that way.
-    fileprivate func text(for word: AutomaticChange.Word) -> String? {
-        guard let entry = replacements[WordContext.key(word.typed)] else { return nil }
-        if word.typed == entry.typed || word.typed == word.typed.lowercased() { return entry.text }
-        guard word.startsWithCapital, word.typed.dropFirst() == word.typed.dropFirst().lowercased() else {
-            return nil
-        }
+    ///
+    /// - Parameter startsWithCapital: shift was on by itself for its first letter.
+    fileprivate func automaticText(for typed: String, startsWithCapital: Bool) -> String? {
+        guard let entry = replacements[WordContext.key(typed)] else { return nil }
+        if typed == entry.typed || typed == typed.lowercased() { return entry.text }
+        guard startsWithCapital, typed.dropFirst() == typed.dropFirst().lowercased() else { return nil }
         return InsertionSpacing.capitalizingSentenceStart(entry.text, before: nil)
     }
 
@@ -162,7 +162,7 @@ public struct WordSuggester: Sendable {
         let key = WordContext.key(word)
         // Other alphabets are typed on other keyboards, and say nothing about these letters.
         guard key.count > 1, key.count <= WordContext.longestWord,
-            key.utf8.allSatisfy({ UInt8(ascii: "a")...UInt8(ascii: "z") ~= $0 || $0 == UInt8(ascii: "'") })
+            Self.hasOnlyEnglishLetters(key)
         else { return true }
         func isListed(_ key: String) -> Bool { vocabulary.word(key) != nil || personal.text(for: key) != nil }
         // "dont" only lacks its apostrophe, and "Nethmi's" is the car of somebody in the contacts.
@@ -170,10 +170,15 @@ public struct WordSuggester: Sendable {
             || key.hasSuffix("'s") && isListed(String(key.dropLast(2)))
     }
 
+    private static func hasOnlyEnglishLetters(_ key: String) -> Bool {
+        key.utf8.allSatisfy { UInt8(ascii: "a")...UInt8(ascii: "z") ~= $0 || $0 == UInt8(ascii: "'") }
+    }
+
     /// What the keyboard writes by itself in place of a word that has just been finished. Asks no checker, because a key
     /// waits for the answer.
     public func automaticText(for word: AutomaticChange.Word, in language: OtherLanguage) -> String? {
-        personal.text(for: word) ?? capitalI(for: word, in: language)
+        personal.automaticText(for: word.typed, startsWithCapital: word.startsWithCapital)
+            ?? capitalI(for: word, in: language)
     }
 
     /// "I" for "i", also in "i'm".
@@ -184,8 +189,11 @@ public struct WordSuggester: Sendable {
         // "i.e." and the points of a list.
         if word.typed == "i", [".", ")", "]", "}"].contains(word.mark) { return nil }
         // Where shift comes by itself, a small letter means that the user has turned it off.
-        guard word.capitals != .none, !word.startsWithCapital,
-            language.isSurelyEnglish(WordContext.lastWords(of: word.front), isKnown: isKnown)
+        // Where nothing says that this is English, as behind "@anna" or "så", it can be a word of another language.
+        let before = WordContext.lastWords(of: word.front)
+        guard word.capitals != .none, !word.startsWithCapital, !before.isEmpty,
+            before.allSatisfy({ Self.hasOnlyEnglishLetters(WordContext.key($0)) }),
+            language.isSurelyEnglish(before, isKnown: isKnown)
         else { return nil }
         return "I" + word.typed.dropFirst()
     }
@@ -224,7 +232,9 @@ public struct WordSuggester: Sendable {
         {
             candidates.append(
                 Candidate(
-                    text: text, score: Self.replacement, isAutomatic: isReplacement && !context.isAllCapitals)
+                    text: text, score: Self.replacement,
+                    isAutomatic: personal.automaticText(
+                        for: context.typed, startsWithCapital: context.startsWithCapital) != nil)
             )
         }
         // One letter fits half of all names.

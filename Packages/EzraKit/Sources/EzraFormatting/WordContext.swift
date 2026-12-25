@@ -9,8 +9,11 @@ public struct WordContext: Equatable, Sendable {
     let before: [String]
     /// The last finished words in front of the cursor, as they were typed, also those of other sentences.
     let words: [String]
-    /// Nothing stands before or after the cursor.
+    /// Nothing can be seen before or after the cursor. iOS also says so for a moment while there is text.
+    let showsNothing: Bool
     let isFieldEmpty: Bool
+    /// Shift was on by itself for the first letter of `typed`.
+    let startsWithCapital: Bool
     /// The first letter becomes a capital: at the start of a sentence, or because of shift.
     let isCapitalised: Bool
     let isAllCapitals: Bool
@@ -23,9 +26,10 @@ public struct WordContext: Equatable, Sendable {
     ///     offered.
     ///   - capitals: none in fields that switch them off, such as those for code, and where the user has just taken
     ///     back the capital that came by itself.
+    ///   - hasText: whether iOS says that the field has text, whatever can be seen of it.
     public init?(
         _ cursor: CursorContext, isFinished: Bool = false, capitals: Capitals = .sentences,
-        shift: ShiftState.Mode = .off
+        shift: ShiftState.Mode = .off, hasText: Bool = false
     ) {
         guard !cursor.hasSelection else { return nil }
         let (rest, word) = Self.split(cursor.before)
@@ -37,7 +41,9 @@ public struct WordContext: Equatable, Sendable {
         typed = isNext ? "" : atCursor
         let front = isNext ? cursor.before : String(rest)
         words = Self.lastWords(of: front)
-        isFieldEmpty = cursor.before.isEmpty && cursor.after.isEmpty
+        showsNothing = cursor.before.isEmpty && cursor.after.isEmpty
+        isFieldEmpty = showsNothing && !hasText
+        startsWithCapital = capitals.shift(after: front) == .nextLetter
         let startsSentence = InsertionSpacing.startsSentence(after: front)
         before = startsSentence ? [Self.sentenceStart] : Self.words(before: front)
         // What is typed already shows what the user wants. In front of it, the field and shift decide. One capital

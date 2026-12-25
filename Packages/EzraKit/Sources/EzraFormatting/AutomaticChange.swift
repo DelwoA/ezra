@@ -79,6 +79,8 @@ public struct AutomaticChange: Equatable, Sendable {
         guard !typedHere.isEmpty, let before, mark.count == 1, let mark = mark.first, Self.isEnd(mark) else {
             return nil
         }
+        // All that was typed has to stand there, and not only an end of it: with "part ii", a late iOS shows "part i".
+        guard before.hasSuffix(typedHere) else { return nil }
         for (front, typed) in Self.lastWords(of: before) where typedHere.hasSuffix(typed) {
             let word = Word(typed: String(typed), front: String(front), mark: mark, capitals: capitals)
             let isKept = kept?.typed == word.typed && kept?.front == word.front
@@ -96,6 +98,7 @@ public struct AutomaticChange: Equatable, Sendable {
     ///
     /// - Parameter cursor: what was visible before the change.
     public mutating func record(_ change: Change, at cursor: CursorContext) {
+        guard !change.text.contains(where: Self.mayGoInParts) else { return }
         var place = cursor
         place.before = change.word.front
         last = change.word
@@ -110,6 +113,13 @@ public struct AutomaticChange: Equatable, Sendable {
         forget()
         kept = last
         return (deletions, last.typed)
+    }
+
+    /// In scripts such as Sinhala, a delete may remove only the last sign of a character. Counting characters would then
+    /// leave half of the text behind. An emoji goes as a whole.
+    private static func mayGoInParts(_ character: Character) -> Bool {
+        guard let first = character.unicodeScalars.first else { return false }
+        return character.unicodeScalars.count > 1 && !first.properties.isEmoji
     }
 
     // MARK: Words
