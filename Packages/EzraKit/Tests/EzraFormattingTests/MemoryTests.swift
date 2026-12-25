@@ -562,7 +562,15 @@ struct MemoryWriter {
 
     /// Catches a list that grows until the keyboard cannot read it, and one that loses words when it is full.
     @Test mutating func itHasLimits() throws {
-        #expect(throws: YourWords.Problem.empty) { try writer.yours.add(" \n ") }
+        // Among them a space without width and a letter that nobody sees.
+        for nothing in [" \n ", "\u{200B}", "\u{3164}", "..."] {
+            #expect(throws: YourWords.Problem.empty) { try writer.yours.add(nothing) }
+        }
+        for something in ["4", "❤️", "👍🏽", "ආයුබෝවන්", "\"été\""] {
+            var yours = YourWords()
+            try yours.add(something)
+            #expect(yours.entries.map(\.text) == [something])
+        }
         #expect(throws: YourWords.Problem.tooLong) { try writer.yours.add(String(repeating: "a", count: 61)) }
         #expect(throws: YourWords.Problem.tooLong) {
             try writer.yours.add("one two three four five six seven")

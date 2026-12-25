@@ -34,6 +34,7 @@ public struct YourWords: Equatable, Sendable {
     }
 
     public enum Problem: Error, Equatable {
+        /// No letter, no digit and no emoji.
         case empty
         /// More than 60 characters or six words.
         case tooLong
@@ -154,11 +155,16 @@ public struct YourWords: Equatable, Sendable {
         index()
     }
 
-    /// One line, with single spaces.
+    /// One line, with single spaces. Nobody could find a text again in which there is nothing to see, and some letters are
+    /// invisible.
     private static func clean(_ text: String) throws(Problem) -> String {
         let words = text.split(whereSeparator: \.isWhitespace)
         let text = words.joined(separator: " ")
-        guard !text.isEmpty else { throw .empty }
+        let hasContent = text.contains { character in
+            (character.isLetter || character.isNumber || character.isPicture)
+                && character.unicodeScalars.first?.properties.isDefaultIgnorableCodePoint == false
+        }
+        guard hasContent else { throw .empty }
         guard text.count <= longestText, words.count <= mostWords else { throw .tooLong }
         return text
     }
