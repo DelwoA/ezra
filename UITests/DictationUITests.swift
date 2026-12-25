@@ -771,11 +771,14 @@ final class DictationUITests: KeyboardTestCase {
         screenshot("handoff-no-model")
         settings.activate()
         let notice = settings.buttons["notice"]
+        // Then the results show that the first way back brought none.
+        if !notice.waitForExistence(timeout: 2) { screenshot("no notice after the first way back") }
         waitForNoModelNotice(notice)
         XCTAssertTrue(notice.label.hasPrefix("Model not ready"), notice.label)
         screenshot("no-model")
         XCTAssertFalse(settings.buttons["insert-last"].exists)
-        // It may have gone during these looks.
+        // A new one, because this one may go before the tap.
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 15), "the notice stays")
         waitForNoModelNotice(notice)
         // The message leads to the page that solves it.
         notice.tap()
