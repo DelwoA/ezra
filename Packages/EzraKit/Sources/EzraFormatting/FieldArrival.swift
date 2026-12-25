@@ -3,11 +3,11 @@ import Foundation
 /// The moment in which iOS replaces all that it knows about the field and its text.
 ///
 /// iOS does that on a thread of its own, right after `textWillChange` and right before `textDidChange`. A keyboard that
-/// asks for the field in between can crash. What waited behind `textWillChange` runs exactly then, so everything that
-/// can wait has to ask here first.
+/// asks for the field in between can crash. What waited for the main thread behind `textWillChange` runs exactly then.
 public struct FieldArrival: Equatable, Sendable {
-    /// iOS needs less than a millisecond. If its second call never comes, the keyboard must not stay deaf.
-    static let limit: TimeInterval = 0.1
+    /// iOS replaces the field as soon as `textWillChange` has returned, which takes far less than a millisecond. This is
+    /// a fifth of a frame, so nobody sees it.
+    static let duration: TimeInterval = 0.003
 
     private var start: TimeInterval?
 
@@ -22,8 +22,9 @@ public struct FieldArrival: Equatable, Sendable {
         start = nil
     }
 
-    public func isUnderWay(at time: TimeInterval) -> Bool {
-        guard let start else { return false }
-        return time - start < Self.limit
+    /// How long a question about the field has to wait.
+    public func rest(at time: TimeInterval) -> TimeInterval {
+        guard let start else { return 0 }
+        return max(0, start + Self.duration - time)
     }
 }
