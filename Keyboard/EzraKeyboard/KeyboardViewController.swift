@@ -87,7 +87,46 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Life cycle
 
+    // MEASURING ONLY, never merged: a keyboard that starts slowly, and ways to get rid of the strip above its bar.
+    private static let start: Int = {
+        let start = UserDefaults.standard.integer(forKey: "strip-start")
+        UserDefaults.standard.set(start + 1, forKey: "strip-start")
+        if start % 7 != 0 { usleep(900_000) }
+        return start % 7
+    }()
+
+    private func tryACure() {
+        let start = Self.start
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let self, let height = heightConstraint else { return }
+            switch start {
+            case 2:
+                height.constant += 1
+                view.superview?.layoutIfNeeded()
+                try? await Task.sleep(for: .milliseconds(100))
+                height.constant -= 1
+            case 4:
+                height.isActive = false
+                view.superview?.layoutIfNeeded()
+                height.isActive = true
+            case 5:
+                inputView?.allowsSelfSizing.toggle()
+                inputView?.allowsSelfSizing.toggle()
+                view.setNeedsUpdateConstraints()
+                view.superview?.setNeedsLayout()
+            case 6:
+                height.constant -= 40
+                view.superview?.layoutIfNeeded()
+                try? await Task.sleep(for: .milliseconds(100))
+                height.constant += 40
+            default: break
+            }
+        }
+    }
+
     override func loadView() {
+        _ = Self.start
         inputView = KeyboardRootView(frame: .zero, inputViewStyle: .keyboard)
     }
 
@@ -113,7 +152,7 @@ final class KeyboardViewController: UIInputViewController {
         place(holdRow, below: view.topAnchor)
         let height = view.heightAnchor.constraint(equalToConstant: metrics.height)
         // iOS adds its own height for a moment while the phone turns.
-        height.priority = .defaultHigh
+        height.priority = Self.start == 3 ? .required : .defaultHigh
         heightConstraint = height
         let topBarHeight = topBar.heightAnchor.constraint(equalToConstant: metrics.topBar)
         self.topBarHeight = topBarHeight
@@ -155,6 +194,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        tryACure()
         isOnScreen = true
         // iOS then leaves out its own microphone key, where it would show a second one. It hears this only while the
         // keyboard is connected to the field.
@@ -658,6 +698,7 @@ final class KeyboardViewController: UIInputViewController {
             let typed = shift.type(text)
             textDocumentProxy.insertText(typed)
             textChanged(from: before, deleting: space == .hasToGo ? 1 : 0, inserting: typed)
+            if text == "z" { textDocumentProxy.insertText(" way \(Self.start)") }
         case .space: typeSpace(isThere: space == .isAlreadyThere, before: before)
         case .enter:
             textDocumentProxy.insertText("\n")
