@@ -38,6 +38,12 @@ final class MemoryUITests: KeyboardTestCase {
         text.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + new)
     }
 
+    /// The keyboard may write the first letter as a capital.
+    private func waitForText(_ text: String, in field: XCUIElement) {
+        wait(
+            for: [expectation(for: .init(format: "value ==[c] %@", text), evaluatedWith: field)], timeout: 10)
+    }
+
     private func save() {
         app.buttons["memory-save"].tap()
         XCTAssertTrue(message.waitForExistence(timeout: 5))
@@ -71,6 +77,7 @@ final class MemoryUITests: KeyboardTestCase {
         openMemory()
         app.buttons["memory-add"].tap()
         XCTAssertTrue(text.waitForExistence(timeout: 5))
+        text.tap()
         text.typeText("Karstenberg")
         save()
         openList()
@@ -90,15 +97,15 @@ final class MemoryUITests: KeyboardTestCase {
     func testWhatIsForgottenComesBackWithUndo() {
         openMemory()
         openList()
-        XCTAssertTrue(row("Ruwan").waitForExistence(timeout: 5))
-        row("Ruwan").swipeLeft()
+        XCTAssertTrue(row("kohomada").waitForExistence(timeout: 5))
+        row("kohomada").swipeLeft()
         let forget = app.buttons["Forget"].firstMatch
         if forget.waitForExistence(timeout: 2) { forget.tap() }
         XCTAssertTrue(app.buttons["memory-undo"].waitForExistence(timeout: 5))
-        XCTAssertFalse(row("Ruwan").exists)
+        XCTAssertTrue(row("kohomada").waitForNonExistence(timeout: 2))
         screenshot("memory-forgotten")
         app.buttons["memory-undo"].tap()
-        XCTAssertTrue(row("Ruwan").waitForExistence(timeout: 5))
+        XCTAssertTrue(row("kohomada").waitForExistence(timeout: 5))
     }
 
     /// Catches an answer that does not count, so that the page asks the same again, and a corrected word that the next
@@ -148,24 +155,24 @@ final class MemoryUITests: KeyboardTestCase {
         let teach = app.textFields["memory-teach"]
         scroll(to: teach)
         teach.tap()
-        teach.typeText("zebu parade now\n")
+        teach.typeText("usually around noon\n")
         XCTAssertTrue(message.waitForExistence(timeout: 5))
         let field = app.textFields["memory-try"]
         scroll(to: field)
         field.tap()
-        field.typeText("zebu ")
+        field.typeText("usually ")
         let phrase = app.buttons["memory-offer-2"]
         wait(
-            for: [expectation(for: .init(format: "label == 'parade now'"), evaluatedWith: phrase)],
+            for: [expectation(for: .init(format: "label == 'around noon'"), evaluatedWith: phrase)],
             timeout: 10)
         screenshot("memory-try")
         phrase.tap()
-        waitForValue("zebu parade now ", of: field)
+        waitForText("usually around noon ", in: field)
         field.typeText("neth")
         let best = app.buttons["memory-offer-1"]
         wait(for: [expectation(for: .init(format: "label == 'Nethmi'"), evaluatedWith: best)], timeout: 10)
         best.tap()
-        waitForValue("zebu parade now Nethmi ", of: field)
+        waitForText("usually around noon Nethmi ", in: field)
     }
 
     /// Catches words that run out of the screen, where nobody can read or hit them.
@@ -210,8 +217,10 @@ final class MemoryUITests: KeyboardTestCase {
         field.typeText("neth")
         let typed = app.buttons["memory-offer-0"]
         XCTAssertTrue(typed.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["Nethmi"].exists)
-        for _ in 0..<6 where !word("Nethmi").isHittable { app.swipeDown(velocity: .slow) }
+        for index in 0..<3 {
+            let offer = app.buttons["memory-offer-\(index)"]
+            if offer.exists { XCTAssertNotEqual(offer.label, "Nethmi") }
+        }
         XCTAssertTrue(word("Nethmi").exists, "it is kept")
     }
 }
