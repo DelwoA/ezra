@@ -13,6 +13,7 @@ final class Onboarding {
         static let removedAt = "keyboardRemovedAt"
         static let trip = "settingsTrip"
         static let knowsSavedSound = "knowsThatRecordingsAreSaved"
+        static let knowsMemory = "knowsThatTheKeyboardLearns"
     }
 
     /// Nil until the saved page can be read. Right after a restart of the iPhone it cannot.
@@ -29,6 +30,8 @@ final class Onboarding {
     /// The user knows the app from before it saved recordings, and has not read yet that it does. New users read it in
     /// the introduction.
     private(set) var owesSavedSoundNotice = false
+    /// Nobody has told the user yet that the keyboard learns. That is on from the start, so new users read it too.
+    private(set) var owesMemoryNotice = false
     #if DEBUG
         /// Stands in for the download, so that the whole flow can be walked without a network.
         @ObservationIgnored let pretendModel: PretendModel?
@@ -49,11 +52,11 @@ final class Onboarding {
             if Self.startsOver {
                 defaults.set(SetupPage.welcome.rawValue, forKey: Key.page)
                 for key in [Key.silentAt, Key.removedAt, Key.trip] { defaults.removeObject(forKey: key) }
-                defaults.set(true, forKey: Key.knowsSavedSound)
+                for key in [Key.knowsSavedSound, Key.knowsMemory] { defaults.set(true, forKey: key) }
             } else if ProcessInfo.processInfo.arguments.contains("--demo") {
                 // Everybody who only wants to see the app is through with it.
                 defaults.set("finished", forKey: Key.page)
-                defaults.set(true, forKey: Key.knowsSavedSound)
+                for key in [Key.knowsSavedSound, Key.knowsMemory] { defaults.set(true, forKey: key) }
             }
         #endif
         seen = Self.savedEvidence(in: defaults)
@@ -78,12 +81,18 @@ final class Onboarding {
         let flow = SetupFlow(saved: defaults.string(forKey: Key.page), facts: facts)
         if flow.isFirstLaunch { defaults.set(true, forKey: Key.knowsSavedSound) }
         owesSavedSoundNotice = !defaults.bool(forKey: Key.knowsSavedSound)
+        owesMemoryNotice = !defaults.bool(forKey: Key.knowsMemory)
         self.flow = flow
     }
 
     func readSavedSoundNotice() {
         defaults.set(true, forKey: Key.knowsSavedSound)
         owesSavedSoundNotice = false
+    }
+
+    func readMemoryNotice() {
+        defaults.set(true, forKey: Key.knowsMemory)
+        owesMemoryNotice = false
     }
 
     /// Reads again what was saved. Needed if the app started before the first unlock after a restart.

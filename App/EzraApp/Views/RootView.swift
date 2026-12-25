@@ -2,7 +2,7 @@ import EzraIPC
 import SwiftUI
 
 struct RootView: View {
-    enum Page: Hashable { case home, models, customize }
+    enum Page: Hashable { case home, models, memory, customize }
 
     let services: AppServices
     @State private var page = Page.home
@@ -80,10 +80,14 @@ struct RootView: View {
     private var tabs: some View {
         TabView(selection: $page) {
             Tab("Home", systemImage: "house", value: .home) {
-                HomeView(services: services) { page = .models }.tint(EzraTheme.accent)
+                HomeView(services: services, showMemory: { page = .memory }) { page = .models }
+                    .tint(EzraTheme.accent)
             }
             Tab("Models", systemImage: "square.stack.3d.up", value: .models) {
                 ModelsView(library: services.library, settings: services.settings).tint(EzraTheme.accent)
+            }
+            Tab("Memory", systemImage: "bookmark", value: .memory) {
+                MemoryView(services: services).tint(EzraTheme.accent)
             }
             Tab("Customize", systemImage: "slider.horizontal.3", value: .customize) {
                 CustomizeView(services: services, openPage: $customizePage) { page = .models }

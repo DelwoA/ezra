@@ -2,6 +2,7 @@ import EzraAudio
 import EzraFormatting
 import EzraIPC
 import EzraInference
+import EzraMemory
 import EzraSetup
 import EzraWhisperKit
 import Foundation
@@ -19,6 +20,8 @@ final class AppServices {
     let dictation: DictationController
     let glossary: GlossaryLibrary
     let keyboard: KeyboardLink
+    /// What was learned, as the app shows it. In demo mode these are made-up entries, and dictations teach only them.
+    let memory: MemoryLibrary
     let liveWordsTest: LiveWordsTest
     let onboarding: Onboarding
     /// iOS does not report a change, so this is read again whenever the app comes to the screen.
@@ -28,6 +31,8 @@ final class AppServices {
     private(set) var isClipboardUnfinished = false
     /// Nil if this build cannot reach the App Group.
     @ObservationIgnored private let clipboard: ClipboardHost?
+    /// What the keyboard uses. The same as `memory`, except in demo mode.
+    @ObservationIgnored private let keyboardMemory: MemoryLibrary
 
     @ObservationIgnored private let preparedModels: PreparedModels
     /// False if iOS started the app while its files were still closed, as after a restart.
@@ -76,13 +81,33 @@ final class AppServices {
         dictation = DictationController(
             session: session, engine: speech, settings: settings, library: library, glossary: glossary,
             liveWordsTest: liveWordsTest, sounds: sounds, needsMicrophone: needsMicrophone)
+        let vocabulary = try Vocabulary.bundled()
+        keyboardMemory = MemoryLibrary(
+            host: MemoryLocation.directory(appGroupID: identity.appGroupID).map(MemoryHost.init),
+            vocabulary: vocabulary)
+        #if DEBUG
+            memory =
+                ProcessInfo.processInfo.arguments.contains("--demo")
+                ? try .demo(in: .temporaryDirectory.appending(path: "DemoMemory"), vocabulary: vocabulary)
+                : keyboardMemory
+        #else
+            memory = keyboardMemory
+        #endif
         keyboard = KeyboardLink(
-            identity: identity, dictation: dictation, microphone: session, sounds: sounds)
+            identity: identity, dictation: dictation, microphone: session, sounds: sounds,
+            learn: { [memory] in memory.learn($0) })
 
         onboarding = Onboarding(
             keyboard: keyboard,
             keyboardBundleID: Bundle.main.infoDictionary?["KeyboardBundleID"] as? String ?? "")
         session.onChange = { [weak keyboard] in keyboard?.publishSession() }
+        keyboardMemory.connection = .init(
+            saved: { [settings] in settings.memory },
+            published: { [weak keyboard] in keyboard?.publishedMemory },
+            save: { [settings] in settings.save($0) },
+            publish: { [weak self] in self?.publishStatus() ?? false },
+            glossary: { [glossary] in glossary.isUnreadable ? nil : glossary.entries },
+            saveGlossary: { [glossary] in try glossary.save($0) })
 
         let removed = RemovedLanguageModel(storage: storage, support: support, downloader: downloader)
         // After everything that the user waits for.
@@ -169,15 +194,27 @@ final class AppServices {
     }
 
     /// Call when the app comes to the screen, instead of `publishStatus`. Also erases the copies that are over their
-    /// time, and finishes what the app could not do before.
+    /// time, and finishes what the app could not do before, there and with what was learned.
     func publishStatusAndErase() {
         guard let clipboard else {
             publishStatus()
             return
         }
+        // Before anything is published, because that replaces what the keyboard was told last.
+        let memory = keyboard.publishedMemory
         isClipboardUnfinished = !clipboard.visit(
             saved: settings.clipboard, published: keyboard.publishedClipboard, now: .now,
-            save: { settings.save($0) }, publish: { publishStatus() })
+            save: { settings.save($0) },
+            publish: {
+                // Inside, so that both choices are up to date before the keyboard hears of either.
+                var isPublished: Bool?
+                keyboardMemory.visit(published: memory, now: .now) {
+                    let isDone = publishStatus()
+                    isPublished = isDone
+                    return isDone
+                }
+                return isPublished ?? publishStatus()
+            })
     }
 
     /// Tells the keyboard whether the app is set up, and which settings concern it. Returns false if the keyboard

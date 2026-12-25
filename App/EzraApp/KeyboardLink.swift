@@ -35,9 +35,11 @@ final class KeyboardLink {
     @ObservationIgnored private var pendingHandoff: UUID?
     @ObservationIgnored private var cleanUp: Task<Void, Never>?
 
+    /// - Parameter learn: gets the text of each dictation that has arrived in a field that is not private, once its file is
+    ///   deleted. It has to return at once.
     init(
         identity: AppIdentity, dictation: DictationController, microphone: SessionController,
-        sounds: SoundFolder
+        sounds: SoundFolder, learn: @escaping (String) -> Void
     ) {
         self.dictation = dictation
         self.microphone = microphone
@@ -45,7 +47,7 @@ final class KeyboardLink {
         store = IPCLocation.directory(appGroupID: identity.appGroupID).map(HostStore.init)
         let groupID = identity.appGroupID
         session = store.map {
-            HostSession(store: $0, sounds: SoundFiles(folder: sounds), now: .now) {
+            HostSession(store: $0, sounds: SoundFiles(folder: sounds), now: .now, learn: learn) {
                 DarwinNotification($0, appGroupID: groupID).post()
             }
         }
@@ -95,6 +97,9 @@ final class KeyboardLink {
 
     /// What the keyboard was told last about the clipboard history.
     var publishedClipboard: ClipboardOptions? { session?.status.clipboard }
+
+    /// What the keyboard was told last about learning.
+    var publishedMemory: MemoryOptions? { session?.status.memory }
 
     /// Call when the session starts, is used or ends.
     func publishSession() {

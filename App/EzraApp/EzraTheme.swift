@@ -21,6 +21,9 @@ enum EzraTheme {
     static let destructive = Color(Palette.destructive)
 
     static let track = Color(Palette.track)
+    /// The keyboard behind its suggested words, and the line between two of them.
+    static let keyboard = Color(Palette.strip)
+    static let wordLine = Color(Palette.ink).opacity(0.14)
     /// As in the moving picture of Settings.
     static let popup = Color(Palette.popup)
 }
