@@ -14,7 +14,8 @@ public struct ClipboardCard: Equatable, Sendable {
     /// Longer copies say how many words they have, because the card cannot show it.
     static let shortText = 18
 
-    /// The beginning, without empty lines, and without the first part of a web address.
+    public let isPicture: Bool
+    /// The beginning, without empty lines, and without the first part of a web address. Empty for a picture.
     public let preview: String
     public let isLink: Bool
     /// Nil for a short copy. Only counts words with spaces between them.
@@ -25,15 +26,17 @@ public struct ClipboardCard: Equatable, Sendable {
     public var isPinned: Bool { age == nil }
 
     public init(_ item: ClipboardItem, now: Date) {
+        let text = item.text ?? ""
+        isPicture = item.content == .picture
         isLink = item.isLink
         // Far fewer characters than there may be, and more than the card needs, also with an indent in each line.
-        let start = item.text.drop(while: \.isWhitespace).prefix(5 * Self.previewLength)
+        let start = text.drop(while: \.isWhitespace).prefix(5 * Self.previewLength)
         let lines = start.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         var preview = lines.joined(separator: "\n")
         if isLink, let scheme = preview.range(of: "://") { preview.removeSubrange(..<scheme.upperBound) }
         self.preview = String(preview.prefix(Self.previewLength))
-        words = Self.countWords(in: item.text)
+        words = Self.countWords(in: text)
         age = item.isPinned ? nil : Age(seconds: now.timeIntervalSince(item.addedAt))
     }
 

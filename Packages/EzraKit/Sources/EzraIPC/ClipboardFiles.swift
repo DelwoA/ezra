@@ -4,8 +4,9 @@ import Foundation
 //
 //     <App Group>/clipboard/<generation>/recent/<time>-<UUID>.txt
 //     <App Group>/clipboard/<generation>/pinned/<time>-<UUID>.txt
+//     <App Group>/clipboard/<generation>/recent/<time>-<UUID>.image/   original.<format>, small
 //
-// Each copy is one file. The keyboard writes it once and never changes it, so no process can overwrite another's
+// Each copy is one file, or for a picture one folder, which is dealt with like a file. The keyboard writes it once and never changes it, so no process can overwrite another's
 // work. The time is in the name, so whoever erases opens nothing and needs no file dates. Pinning a copy moves its
 // file, and the file gets the time of that moment.
 
@@ -65,11 +66,13 @@ enum ClipboardPlace: String, CaseIterable {
     case recent
 }
 
-/// The name of the file with one copy: `<time>-<UUID>.<kind>`. No other code knows how it is built.
+/// The name of the file or the folder with one copy: `<time>-<UUID>.<kind>`. No other code knows how it is built.
 struct ClipboardName: Hashable, Comparable, Sendable {
     /// Plain UTF-8 text. A new format gets a new kind: a build that does not know it does not show it, and still
     /// erases it on time.
     static let text = "txt"
+    /// A folder with the picture as it was copied, and a small one for the card.
+    static let picture = "image"
     /// A file that is still being written after this time belongs to a keyboard that has died.
     static let writingLimit: TimeInterval = 10 * 60
     /// How far ahead a time may be. iOS sets the clock right by a few seconds now and then.
@@ -86,6 +89,9 @@ struct ClipboardName: Hashable, Comparable, Sendable {
 
     /// For a file that moves. It is the same copy, so its UUID stays.
     func moved(at now: Date) -> ClipboardName { ClipboardName(stamp: .init(now, id: stamp.id), kind: kind) }
+
+    /// The same copy, once it is known what it is.
+    func with(kind: String) -> ClipboardName { ClipboardName(stamp: stamp, kind: kind) }
 
     private init(stamp: ClipboardStamp, kind: String) {
         self.stamp = stamp

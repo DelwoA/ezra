@@ -152,9 +152,9 @@ private typealias Occasion = ClipboardClient.Occasion
         #expect(await world.cards() == ["made-up password"])
     }
 
-    @Test func onlyTextAndLinksAreRead() async {
+    @Test func onlyTextLinksAndPicturesAreRead() async {
         let world = await ClipboardWorld.on()
-        world.copy(nil, types: ["public.png"])
+        world.copy(nil, types: ["public.mpeg-4"])
         for occasion in Occasion.allCases { #expect(await !world.look(occasion)) }
         #expect(await world.keyboard.note == .otherKind)
         let link = PasteboardFacts(
@@ -409,7 +409,7 @@ private typealias Occasion = ClipboardClient.Occasion
         world.now += 40
         #expect(
             await first.finish(
-                PasteboardReading(change: reading.change, text: reading.text, seconds: 40), permit,
+                PasteboardReading(change: reading.change, content: reading.content, seconds: 40), permit,
                 now: world.now))
         #expect(await world.cards() == ["two", "first"])
         await world.look(.watched)
@@ -1290,5 +1290,7 @@ private typealias Occasion = ClipboardClient.Occasion
         #expect(total.dropped > 0, "some reads must end after the history was erased")
         #expect(total.byItself > 5)
         #expect(total.pinned > 5)
+        #expect(total.pictures > 5)
+        #expect(total.tappedPictures > 0)
     }
 }

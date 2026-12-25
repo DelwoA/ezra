@@ -9,6 +9,8 @@ public protocol PasteboardSource: Sendable {
     func facts(unlike known: PasteboardFacts?) async -> PasteboardFacts?
     /// Can make iOS ask the user, and then it returns only after the answer.
     func read() async -> PasteboardReading
+    /// Puts a picture there, only for this iPhone and with `PasteboardFacts.ownMark`. Returns the count after that.
+    func put(_ picture: ClipboardPicture) async -> Int
 }
 
 /// The history while the keyboard is there: when it looks at iOS's clipboard, what the panel shows, and when copies
@@ -32,6 +34,9 @@ public final class ClipboardKeeper {
         case tooManyPinned
         case notPinned
         case notUnpinned
+        /// The picture that was tapped is on iOS's clipboard, and the user has to paste it.
+        case pictureReady
+        case pictureNotReady
     }
 
     /// Called when the panel has something else to show.
@@ -58,12 +63,13 @@ public final class ClipboardKeeper {
         case erasingAll
         case tooManyPinned
         case pinning(ClipboardItem.ID, isPinned: Bool)
+        case readying(ClipboardItem.ID)
 
         /// The others only explain.
         var isToDo: Bool {
             switch self {
             case .erasing, .erasingAll: true
-            case .tooManyPinned, .pinning: false
+            case .tooManyPinned, .pinning, .readying: false
             }
         }
     }
@@ -96,6 +102,10 @@ public final class ClipboardKeeper {
 
     /// The cards that were tapped since the panel opened, in this order.
     private var added: [ClipboardItem.ID] = []
+    /// The picture that is on iOS's clipboard since the user has tapped it, and iOS's count since then.
+    private var ready: (id: ClipboardItem.ID, change: Int)?
+    /// Whether that was the last tap on a card.
+    private var isReadyNews = false
     private var clientNote: ClipboardClient.Note?
     /// Whether a card was tapped after the note came up.
     private var isNoteRead = false
@@ -180,20 +190,55 @@ public final class ClipboardKeeper {
         wish = nil
         content = nil
         added = []
+        ready = nil
         clientNote = nil
         failure = nil
         waitForNext()
     }
 
     /// Nil if the card has just gone.
-    public func text(of id: ClipboardItem.ID) -> String? {
+    public func item(_ id: ClipboardItem.ID) -> ClipboardItem? {
         guard case .items(let items) = content else { return nil }
-        return items.first { $0.id == id }?.text
+        return items.first { $0.id == id }
     }
+
+    /// What the card of a picture shows. The keeper does not hold on to it. Nil if the picture is gone or cannot be read.
+    public func smallPicture(of id: ClipboardItem.ID) async -> Data? { await client.smallPicture(of: id) }
 
     /// The user has tapped this card, and its text is in the field.
     public func add(_ id: ClipboardItem.ID) {
         added.append(id)
+        isReadyNews = false
+        noteTap()
+    }
+
+    /// The user has tapped a picture. iOS lets a keyboard type nothing but text, so the picture goes on iOS's clipboard,
+    /// and the user pastes it. Returns false if that did not work. The note then says why.
+    @discardableResult
+    public func makeReady(_ id: ClipboardItem.ID) async -> Bool {
+        let picture = await client.picture(id)
+        guard isOpen else { return false }
+        guard let picture else {
+            failure = .readying(id)
+            // The card may be gone.
+            await inTurn { await self.refresh() }.value
+            return false
+        }
+        let change = await pasteboard.put(picture)
+        guard isOpen else { return true }
+        ready = (id, change)
+        isReadyNews = true
+        noteTap()
+        // What was there before is gone, and so must be an offer to add it.
+        look(.watched)
+        return true
+    }
+
+    /// Whether this picture is on iOS's clipboard, for the user to paste it.
+    public func isReady(_ id: ClipboardItem.ID) -> Bool { ready?.id == id }
+
+    /// The user has read what only explains.
+    private func noteTap() {
         isNoteRead = true
         if failure?.isToDo == false { failure = nil }
         onChange?()
@@ -209,10 +254,13 @@ public final class ClipboardKeeper {
         case .erasing, .erasingAll: return .notErased
         case .tooManyPinned: return .tooManyPinned
         // If the card has gone meanwhile, there is nothing to say about it.
-        case .pinning(let id, let isPinned) where text(of: id) != nil:
+        case .pinning(let id, let isPinned) where item(id) != nil:
             return isPinned ? .notPinned : .notUnpinned
-        case .pinning, nil: break
+        case .readying(let id) where item(id) != nil: return .pictureNotReady
+        case .pinning, .readying, nil: break
         }
+        // Without the second step, the tap has done nothing that the user can see in the text.
+        if ready != nil, isReadyNews { return .pictureReady }
         // Something to do stays until it is done. Something that only explains gives way to the next tap on a card.
         if let clientNote, clientNote.offersToRead || !isNoteRead { return .lastCopy(clientNote) }
         return added.isEmpty ? .lifetime : .added(added.count)
@@ -225,10 +273,12 @@ public final class ClipboardKeeper {
             switch failure {
             case .erasingAll: await eraseAll()
             case .erasing(let id): await erase(id)
-            case .tooManyPinned, .pinning, nil: break
+            case .tooManyPinned, .pinning, .readying, nil: break
             }
         case .lastCopy(let note) where note.offersToRead: look(.asked)
-        case .lastCopy, .lifetime, .added, .tooManyPinned, .notPinned, .notUnpinned: break
+        case .lastCopy, .lifetime, .added, .tooManyPinned, .notPinned, .notUnpinned, .pictureReady,
+            .pictureNotReady:
+            break
         }
     }
 
@@ -326,6 +376,8 @@ public final class ClipboardKeeper {
         guard isWanted(occasion), let isFieldPrivate = surroundings()?.isFieldPrivate else { return }
         let surroundings = ClipboardSurroundings(ownCopy: ownCopy, isFieldPrivate: isFieldPrivate)
         (seen, heardOwnCopy) = (facts, ownCopy)
+        // The user has copied something else, and Paste would bring that. An older count is from before the tap.
+        if let ready, facts.change > ready.change, !facts.isOwnCard { self.ready = nil }
         if let permit = await client.begin(facts, on: occasion, around: surroundings, now: now()) {
             // iOS must not ask for a panel that has closed while that was saved. The copy then counts as unfinished,
             // and is offered next time.

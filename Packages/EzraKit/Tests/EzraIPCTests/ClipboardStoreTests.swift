@@ -37,7 +37,7 @@ import Testing
     private var off: ClipboardOptions { ClipboardOptions(isOn: false, after: nil, now: now) }
 
     private var texts: [String] {
-        get throws { try store.load(generation, now: now).map(\.text) }
+        get throws { try store.load(generation, now: now).compactMap(\.text) }
     }
 
     private var files: [String] {
@@ -59,7 +59,7 @@ import Testing
     }
 
     private func item(_ text: String) -> ClipboardItem {
-        ClipboardItem(id: "", text: text, addedAt: now, isPinned: false)
+        ClipboardItem(id: "", content: .text(text), addedAt: now, isPinned: false)
     }
 
     private func setPermissions(_ permissions: Int, of url: URL) throws {
@@ -73,7 +73,7 @@ import Testing
         let copied = ["Zeile eins\n\"quoted\" 👩‍💻\r\n", "  spaces  ", "e\u{301}", "\u{e9}"]
         for text in copied { try save(text) }
         let items = try store.load(generation, now: now)
-        #expect(items.map { Array($0.text.utf8) } == copied.reversed().map { Array($0.utf8) })
+        #expect(items.map { Array(($0.text ?? "").utf8) } == copied.reversed().map { Array($0.utf8) })
         #expect(items.first?.addedAt == ClipboardName(time: now).stamp.time)
         #expect(Set(items.map(\.id)).count == copied.count)
     }
