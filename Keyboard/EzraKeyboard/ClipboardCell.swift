@@ -1,9 +1,16 @@
 import EzraIPC
 import UIKit
 
-/// One copy: the beginning of its text, and how old it is, or that it is pinned. After a tap it has a number, which says
-/// in which order the copies went into the text.
+/// One copy: the beginning of its text or a small picture, and how old it is, or that it is pinned.
 final class ClipboardCell: UICollectionViewCell {
+    /// What a tap has done with it.
+    enum Mark: Equatable {
+        /// When its text went into the field, counted from 1.
+        case added(Int)
+        /// The picture waits for Paste.
+        case ready
+    }
+
     enum Form {
         /// The facts are in one line under the text.
         case card
@@ -28,6 +35,17 @@ final class ClipboardCell: UICollectionViewCell {
     private let text = UILabel()
     private let facts = UILabel()
     private let badge = UILabel()
+    /// The picture fills a card, and stands at the left of a row.
+    private let picture = UIImageView()
+    /// Instead of the picture, until it is there.
+    private let placeholder = UIImageView(image: .symbol("photo", size: 17, weight: .regular))
+    /// Lets the facts be read on any picture.
+    private let shade = CAGradientLayer()
+    private var card: ClipboardCard?
+    private var mark: Mark?
+    /// The copy whose picture is here or on its way.
+    private var pictureID: ClipboardItem.ID?
+    private var loading: Task<Void, Never>?
     /// What the line of facts says where there is room for all of it, and where there is not.
     private var factsLine = (whole: NSAttributedString(), short: NSAttributedString())
 
@@ -37,6 +55,8 @@ final class ClipboardCell: UICollectionViewCell {
     private static let ring: CGFloat = 3
     /// Between the text of a row and its facts.
     private static let column: CGFloat = 12
+    /// Around the picture of a row.
+    private static let pictureInset: CGFloat = 5
 
     private static var factsFont: UIFont { .label(.systemFont(ofSize: 11.5), max: 18) }
 
@@ -67,10 +87,15 @@ final class ClipboardCell: UICollectionViewCell {
         badge.layer.cornerRadius = 7
         badge.layer.masksToBounds = true
         badge.isHidden = true
-        for view in [text, facts, badge] { contentView.addSubview(view) }
+        picture.contentMode = .scaleAspectFill
+        picture.clipsToBounds = true
+        picture.layer.cornerCurve = .continuous
+        picture.accessibilityIgnoresInvertColors = true
+        picture.layer.addSublayer(shade)
+        placeholder.contentMode = .center
+        placeholder.tintColor = Theme.mutedText
+        for view in [placeholder, picture, text, facts, badge] { contentView.addSubview(view) }
         isAccessibilityElement = true
-        accessibilityTraits = .button
-        accessibilityHint = String(localized: "Types it at the cursor")
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (cell: ClipboardCell, _) in
             cell.updateEdge()
         }
@@ -78,21 +103,19 @@ final class ClipboardCell: UICollectionViewCell {
 
     required init?(coder: NSCoder) { nil }
 
-    /// - Parameter order: when it went in, counted from 1. Nil if it did not.
-    func show(_ card: ClipboardCard, as form: Form, order: Int?) {
+    /// - Parameter mark: nil if it was not tapped.
+    func show(_ card: ClipboardCard, as form: Form, mark: Mark?) {
+        self.card = card
         self.form = form
+        self.mark = mark
         text.font = form.textFont
-        text.text = card.preview
+        // On a card, the picture says it.
+        text.text = !card.isPicture ? card.preview : form == .row ? Self.photo : nil
         facts.numberOfLines = form == .card ? 1 : 2
         facts.textAlignment = form == .card ? .left : .right
-        let words = card.words.map { String(localized: "\($0) words") }
-        let pinned = String(localized: "Pinned")
-        let first = card.age?.short ?? pinned
-        func line(_ parts: String?...) -> NSAttributedString {
-            Self.line(parts.compactMap(\.self).joined(separator: form == .card ? " · " : "\n"), of: card)
-        }
-        factsLine = (whole: line(first, words), short: line(first))
+        if card.isPicture { updateFacts() } else { dropPicture() }
 
+        let order: Int? = if case .added(let order) = mark { order } else { nil }
         let isNew = order.map { "\($0)" != badge.text || badge.isHidden } ?? false
         badge.text = order.map { "\($0)" }
         badge.isHidden = order == nil
@@ -103,15 +126,80 @@ final class ClipboardCell: UICollectionViewCell {
             Motion.spring(0.28) { self.badge.transform = .identity }
         }
 
-        accessibilityLabel = card.preview
+        accessibilityLabel = card.isPicture ? Self.photo : card.preview
         accessibilityValue = [
-            card.age?.spoken ?? pinned, card.isLink ? String(localized: "Link") : nil, words,
-            order.map { String(localized: "Added, number \($0)") },
+            card.age?.spoken ?? Self.pinned, card.isLink ? String(localized: "Link") : nil,
+            Self.words(of: card), order.map { String(localized: "Added, number \($0)") },
         ].compactMap(\.self).joined(separator: ", ")
+        accessibilityHint =
+            card.isPicture
+            ? String(localized: "Gets it ready to paste") : String(localized: "Types it at the cursor")
+        accessibilityTraits = mark == .ready ? [.button, .selected] : .button
     }
 
+    private static var photo: String { String(localized: "Photo") }
+    private static var pinned: String { String(localized: "Pinned") }
+
+    private static func words(of card: ClipboardCard) -> String? {
+        card.words.map { String(localized: "\($0) words") }
+    }
+
+    /// Their colour depends on whether a picture is behind them.
+    private func updateFacts() {
+        guard let card else { return }
+        let isOnPicture = card.isPicture && form == .card && picture.image != nil
+        shade.isHidden = !isOnPicture
+        placeholder.isHidden = !card.isPicture || picture.image != nil
+        let first = card.age?.short ?? Self.pinned
+        func line(_ parts: String?...) -> NSAttributedString {
+            Self.line(
+                parts.compactMap(\.self).joined(separator: form == .card ? " · " : "\n"), of: card,
+                isOnPicture: isOnPicture)
+        }
+        factsLine = (whole: line(first, Self.words(of: card)), short: line(first))
+        setNeedsLayout()
+    }
+
+    // MARK: The picture
+
+    /// Call for each card with a picture that comes on the screen. Does nothing if its picture is there already.
+    func showPicture(of id: ClipboardItem.ID, load: @escaping () async -> Data?) {
+        guard pictureID != id else { return }
+        dropPicture()
+        pictureID = id
+        loading = Task { [weak self] in
+            // Decoded away from the main thread, so that scrolling does not wait for it.
+            let image = await load().flatMap { UIImage(data: $0) }?.byPreparingForDisplay()
+            guard let self, !Task.isCancelled else { return }
+            guard let image else {
+                // It could not be read. The next time the card is shown, it tries again.
+                pictureID = nil
+                return
+            }
+            picture.image = image
+            updateFacts()
+            Motion.fadeIn(picture)
+        }
+    }
+
+    /// The card has left the screen, and its picture leaves the memory.
+    func dropPicture() {
+        loading?.cancel()
+        (loading, pictureID, picture.image) = (nil, nil, nil)
+        updateFacts()
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        dropPicture()
+    }
+
+    // MARK: The facts
+
     /// A pin or a link has a symbol in front.
-    private static func line(_ facts: String, of card: ClipboardCard) -> NSAttributedString {
+    private static func line(
+        _ facts: String, of card: ClipboardCard, isOnPicture: Bool
+    ) -> NSAttributedString {
         let line = NSMutableAttributedString()
         let mark = card.isPinned ? "pin.fill" : card.isLink ? "link" : nil
         let symbol = mark.flatMap {
@@ -123,10 +211,10 @@ final class ClipboardCell: UICollectionViewCell {
         }
         line.append(NSAttributedString(string: facts))
         line.addAttributes(
-            [.font: factsFont, .foregroundColor: Theme.mutedText],
+            [.font: factsFont, .foregroundColor: isOnPicture ? Theme.onPicture : Theme.mutedText],
             range: NSRange(location: 0, length: line.length))
         // The symbol takes the colour of its text.
-        if card.isPinned, symbol != nil {
+        if card.isPinned, symbol != nil, !isOnPicture {
             line.addAttribute(
                 .foregroundColor, value: Theme.accentText, range: NSRange(location: 0, length: 1))
         }
@@ -146,6 +234,7 @@ final class ClipboardCell: UICollectionViewCell {
     }
 
     private func layOutCard(in area: CGRect) {
+        placePicture(in: contentView.bounds, cornerRadius: contentView.layer.cornerRadius)
         let line = Self.factsFont.lineHeight.rounded(.up)
         let badgeLeft = contentView.bounds.maxX - 5 - badge.bounds.width
         badge.center = CGPoint(
@@ -161,6 +250,22 @@ final class ClipboardCell: UICollectionViewCell {
         text.numberOfLines = max(1, Int(room / text.font.lineHeight))
         let height = text.sizeThatFits(CGSize(width: area.width, height: room)).height
         text.frame = CGRect(x: area.minX, y: area.minY, width: area.width, height: min(room, height))
+        // From well above the line of facts, so that it has no edge.
+        let top = max(0, facts.frame.minY - line)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        shade.frame = CGRect(
+            x: 0, y: top, width: contentView.bounds.width, height: contentView.bounds.height - top)
+        CATransaction.commit()
+    }
+
+    /// Not by the frame: a picture that is still fading in keeps its size right.
+    private func placePicture(in frame: CGRect, cornerRadius: CGFloat) {
+        for view in [placeholder, picture] {
+            view.bounds.size = frame.size
+            view.center = CGPoint(x: frame.midX, y: frame.midY)
+        }
+        picture.layer.cornerRadius = cornerRadius
     }
 
     /// Two lines of text, and beside them two short lines of facts. The number takes the place of the second one.
@@ -176,21 +281,30 @@ final class ClipboardCell: UICollectionViewCell {
             height: height)
         badge.center = CGPoint(
             x: area.maxX - badge.bounds.width / 2, y: facts.frame.maxY + below - Self.badgeSize / 2)
+        var left = area.minX
+        if card?.isPicture == true {
+            let side = contentView.bounds.height - 2 * Self.pictureInset
+            let frame = CGRect(x: Self.pictureInset, y: Self.pictureInset, width: side, height: side)
+            placePicture(in: frame, cornerRadius: contentView.layer.cornerRadius - Self.pictureInset)
+            left = frame.maxX + 10
+        }
         // A label wants a little more than two line heights for two lines, and shows only one where it does not fit.
         let room = CGSize(
-            width: max(0, area.width - width - Self.column), height: contentView.bounds.height - 6)
+            width: max(0, area.maxX - left - width - Self.column), height: contentView.bounds.height - 6)
         text.numberOfLines = 2
         let textHeight = min(text.sizeThatFits(room).height, room.height)
         text.frame = CGRect(
-            x: area.minX, y: (area.midY - textHeight / 2).rounded(), width: room.width, height: textHeight)
+            x: left, y: (area.midY - textHeight / 2).rounded(), width: room.width, height: textHeight)
     }
 
     /// Layers need a colour that no longer changes.
     private func updateEdge() {
-        let isAdded = !badge.isHidden
-        contentView.layer.borderWidth = isAdded ? 1.25 : 0.75
+        // On a picture, the thin one would hardly be seen.
+        contentView.layer.borderWidth = mark == .ready ? 2 : mark == nil ? 0.75 : 1.25
         contentView.layer.borderColor =
-            (isAdded ? Theme.accent : Theme.tool).resolvedColor(with: traitCollection).cgColor
+            (mark == nil ? Theme.tool : Theme.accent).resolvedColor(with: traitCollection).cgColor
+        let bottom = Theme.pictureShade.resolvedColor(with: traitCollection)
+        shade.colors = [bottom.withAlphaComponent(0).cgColor, bottom.cgColor]
     }
 
     /// Lighter at once under the finger, as a key, and back in a moment.
@@ -200,10 +314,15 @@ final class ClipboardCell: UICollectionViewCell {
             guard !isHighlighted else {
                 contentView.layer.removeAllAnimations()
                 contentView.backgroundColor = Theme.keyPressed
+                picture.layer.removeAllAnimations()
+                picture.alpha = 0.7
                 return
             }
             // From the pressed look, which iOS never drew if the tap was a quick one.
-            Motion.ease(0.2) { self.contentView.backgroundColor = Theme.chip }
+            Motion.ease(0.2) {
+                self.contentView.backgroundColor = Theme.chip
+                self.picture.alpha = 1
+            }
         }
     }
 }

@@ -10,6 +10,9 @@
     "%@ could not keep the last copy. Try again" : {
 
     },
+    "%@ could not open this picture" : {
+
+    },
     "%@ could not pin this copy" : {
 
     },
@@ -175,6 +178,9 @@
     "Get the text" : {
 
     },
+    "Gets it ready to paste" : {
+
+    },
     "Glossary" : {
 
     },
@@ -301,7 +307,7 @@
     "Objects" : {
 
     },
-    "Only text and links are kept" : {
+    "Only text, links and pictures are kept" : {
 
     },
     "Only the beginning is saved." : {
@@ -334,10 +340,16 @@
     "People" : {
 
     },
+    "Photo" : {
+
+    },
     "Pin" : {
 
     },
     "Pinned" : {
+
+    },
+    "Pinned pictures take all the room. Unpin one first." : {
 
     },
     "Ready" : {
@@ -421,6 +433,9 @@
     "Symbols" : {
 
     },
+    "Tap the field, then Paste" : {
+
+    },
     "Tap the microphone to go on." : {
 
     },
@@ -458,6 +473,12 @@
 
     },
     "The last copy is too long to keep" : {
+
+    },
+    "The last picture cannot be opened, so it is not kept" : {
+
+    },
+    "The last picture is too large to keep" : {
 
     },
     "The last words were" : {

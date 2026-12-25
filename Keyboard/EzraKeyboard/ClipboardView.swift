@@ -3,8 +3,8 @@ import EzraIPC
 import UIKit
 
 /// What was copied, as cards or as a list in place of the keys. A tap types a card at the cursor, and the panel stays for
-/// the next one. Holding a card opens the Row, which pins and deletes it. Below the cards are ABC, a note, Return and
-/// delete.
+/// the next one. A keyboard can only type text, so a tap on a picture puts it on iOS's clipboard. Holding a card opens
+/// the Row, which pins and deletes it. Below the cards are ABC, a note, Return and delete.
 ///
 /// It exists only while it is open, and draws what `ClipboardKeeper` says. No text that was copied may be in an
 /// identifier.
@@ -175,7 +175,7 @@ final class ClipboardView: UIView {
         // The user has just chosen the other one in the app.
         if let layout = keeper?.layout, layout != laidOutAs { layOutAgain() }
         // Its time may be over, and then there is nothing left to pin or delete.
-        if let held, keeper?.text(of: held) == nil { holdRow.close() }
+        if let held, keeper?.item(held) == nil { holdRow.close() }
         let kind = kind
         show(kind)
         head.show(
@@ -242,7 +242,12 @@ final class ClipboardView: UIView {
 
     private func fill(_ cell: ClipboardCell, with id: ClipboardItem.ID, at path: IndexPath) {
         guard let item = items?.first(where: { $0.id == id }) else { return }
-        cell.show(ClipboardCard(item, now: .now), as: form, order: keeper?.order(of: id))
+        let mark: ClipboardCell.Mark? =
+            keeper?.isReady(id) == true ? .ready : keeper?.order(of: id).map { .added($0) }
+        let isPicture = item.content == .picture
+        // Very large text needs the whole width, and a picture that fills it would be a stripe.
+        cell.show(ClipboardCard(item, now: .now), as: isPicture && hasLargeText ? .row : form, mark: mark)
+        if isPicture { cell.showPicture(of: id) { [keeper] in await keeper?.smallPicture(of: id) } }
         cell.isSetBack = held != nil && held != id
         cell.accessibilityIdentifier = "clip-\(path.item)"
         cell.accessibilityCustomActions = CardAction.all(for: item).map { action in
@@ -294,12 +299,21 @@ final class ClipboardView: UIView {
         }
     }
 
-    private func type(_ id: ClipboardItem.ID) {
+    private func use(_ id: ClipboardItem.ID) {
         // It may have been erased a moment ago.
-        guard let keeper, let text = keeper.text(of: id) else { return }
-        onText?(text)
-        keeper.add(id)
-        UIAccessibility.post(notification: .announcement, argument: String(localized: "Inserted"))
+        guard let keeper, let item = keeper.item(id) else { return }
+        switch item.content {
+        case .text(let text):
+            onText?(text)
+            keeper.add(id)
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "Inserted"))
+        case .picture:
+            Task { [weak self] in
+                let isDone = await keeper.makeReady(id)
+                self?.onFeel?(isDone ? .clipInserted : .failed)
+                self?.report(isDone, ClipboardNoteLook.pasteIt)
+            }
+        }
     }
 
     // MARK: Holding a card
@@ -381,8 +395,9 @@ final class ClipboardView: UIView {
     private var reasonForFailure: String? {
         guard let keeper else { return nil }
         switch keeper.note {
-        case .notErased, .tooManyPinned, .notPinned, .notUnpinned: return look(of: keeper).text
-        case .lifetime, .added, .lastCopy:
+        case .notErased, .tooManyPinned, .notPinned, .notUnpinned, .pictureNotReady:
+            return look(of: keeper).text
+        case .lifetime, .added, .lastCopy, .pictureReady:
             // Another keyboard has erased it, or its time was over.
             guard case .items = keeper.content else { return nil }
             return String(localized: "This copy is no longer there")
@@ -430,7 +445,22 @@ final class ClipboardView: UIView {
 extension ClipboardView: UICollectionViewDelegate {
     func collectionView(_ collection: UICollectionView, didSelectItemAt path: IndexPath) {
         collection.deselectItem(at: path, animated: false)
-        if let id = source.itemIdentifier(for: path) { type(id) }
+        if let id = source.itemIdentifier(for: path) { use(id) }
+    }
+
+    /// iOS can show a card again without making it anew, and that one has lost its picture.
+    func collectionView(
+        _ collection: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt path: IndexPath
+    ) {
+        guard let cell = cell as? ClipboardCell, let id = source.itemIdentifier(for: path) else { return }
+        fill(cell, with: id, at: path)
+    }
+
+    /// No picture stays in memory for a card that nobody sees.
+    func collectionView(
+        _ collection: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt path: IndexPath
+    ) {
+        (cell as? ClipboardCell)?.dropPicture()
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -536,6 +566,9 @@ private struct ClipboardNoteLook {
     /// Something can be done about it.
     var isButton = false
 
+    /// iOS lets a keyboard type nothing but text, so this step stays with the user.
+    static var pasteIt: String { String(localized: "Tap the field, then Paste") }
+
     init(
         _ note: ClipboardKeeper.Note, lifetime: ClipboardOptions.Lifetime, appName: String, canOpenApp: Bool
     ) {
@@ -557,6 +590,12 @@ private struct ClipboardNoteLook {
         case .notUnpinned:
             text = String(localized: "\(appName) could not unpin this copy")
             color = Theme.secondaryText
+        case .pictureReady:
+            text = Self.pasteIt
+            (size, weight, color) = (13, .semibold, Theme.accentText)
+        case .pictureNotReady:
+            text = String(localized: "\(appName) could not open this picture")
+            color = Theme.secondaryText
         case .lastCopy(let note):
             switch note {
             case .newCopy: text = String(localized: "New copy. Add it")
@@ -571,7 +610,11 @@ private struct ClipboardNoteLook {
             case .notKept: text = String(localized: "\(appName) could not keep the last copy. Try again")
             case .secret: text = String(localized: "The last copy is marked as secret, so it is not kept")
             case .tooLong: text = String(localized: "The last copy is too long to keep")
-            case .otherKind: text = String(localized: "Only text and links are kept")
+            case .tooLargePicture: text = String(localized: "The last picture is too large to keep")
+            case .damagedPicture:
+                text = String(localized: "The last picture cannot be opened, so it is not kept")
+            case .noRoom: text = String(localized: "Pinned pictures take all the room. Unpin one first.")
+            case .otherKind: text = String(localized: "Only text, links and pictures are kept")
             }
             isButton = note.offersToRead || (note == .asksEachTime && canOpenApp)
             color = Theme.secondaryText

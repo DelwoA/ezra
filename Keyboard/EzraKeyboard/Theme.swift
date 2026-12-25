@@ -84,6 +84,10 @@ enum Theme {
     /// Behind coloured text, which would be too weak on iOS's light grey.
     static let chip = UIColor(.init(dark: Palette.functionKeyTop.dark, light: Palette.card.light))
 
+    /// Behind the small text at the bottom of a copied picture, which can have any colour.
+    static let pictureShade = UIColor(Palette.shadow, opacity: 0.72, inLight: 0.72)
+    static let onPicture = UIColor(Palette.edgeLight)
+
     static let text = UIColor(Palette.text)
     static let secondaryText = UIColor(Palette.secondary)
     /// The light grey of the app would be too weak on the darker keyboard.
