@@ -78,11 +78,11 @@ struct MemoryView: View {
                 "lock", .neutral)
         case .newerVersion:
             state(
-                "A newer version of \(name) has written this. Nothing was changed. Update the app to see it.",
+                "A newer version of \(name) has written this, and nothing was changed. Until you update the app, the keyboard offers and learns no words of yours. To start again instead, erase everything below.",
                 "arrow.down.app", .neutral)
         case .damaged:
             state(
-                "Your own words cannot be read. Nothing was written over them, and the keyboard learns nothing now. To start again, erase everything below.",
+                "Your own words cannot be read, and nothing was written over them. Until you erase everything below, the keyboard offers and learns no words of yours.",
                 "exclamationmark.triangle", .warning)
         case .unreachable:
             state(
@@ -287,7 +287,7 @@ private struct MemorySwitches: View {
             .card()
         }
         Text(
-            "Only on this iPhone, not in backups, and never sent. Nothing is learned in fields for passwords, codes and cards, and no message is kept as a whole."
+            "Only on this iPhone, not in backups, and never sent. No message is kept as a whole. Nothing is learned in fields that say they are for a password, a code or a card, but some password fields do not say so. If a password was learned, search for it under \"See all\" and forget it there."
         )
         .font(.footnote)
         .foregroundStyle(EzraTheme.muted)

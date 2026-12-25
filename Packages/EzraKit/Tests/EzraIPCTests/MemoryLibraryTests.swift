@@ -296,6 +296,11 @@ import Testing
         #expect(throws: MemoryLibrary.Problem.notSaved) { try world.library.add("machan") }
         await world.dictate("hello and hello")
         #expect(world.file(name) == later)
+        // The other way out, besides an update.
+        #expect(world.library.erase(now: world.processes.now))
+        await world.library.finish()
+        #expect(world.library.state == .open)
+        try world.library.add("machan")
     }
 
     /// As while the iPhone is locked. Catches a page that says "nothing learned yet", and one that stays like that.
