@@ -40,7 +40,6 @@ public struct KeyboardFeedback: Equatable, Sendable {
     }
 
     public enum Style: CaseIterable, Sendable {
-        case light
         case medium
         case heavy
         case rigid
@@ -135,18 +134,19 @@ public struct KeyboardFeedback: Equatable, Sendable {
         switch event {
         case nil: [.recordingStart]
         // Holding it can open a menu, and a finger can slide along the groups of emoji.
-        case .letter, .functionKey: [.menuOpened, .menuItem, .recordingStart]
+        case .letter: [.menuOpened, .menuItem, .recordingStart]
+        // It may also have opened the clipboard.
+        case .functionKey: [.menuOpened, .menuItem, .recordingStart, .clipInserted, .clipsErased]
         case .space: [.trackpad, .recordingStart]
         case .delete, .deleteRepeat, .deleteWord: [.recordingStart]
         case .trackpad: []
         case .threshold: [.recordingDone, .cancel]
-        case .menuOpened, .menuItem: [.menuItem]
+        case .menuOpened, .menuItem: [.menuItem, .recordingStart]
         case .recordingStart: [.threshold, .recordingDone, .cancel, .failed]
         case .recordingDone: [.inserted, .failed]
-        case .cancel, .failed: [.recordingStart]
-        case .undo: [.failed]
-        case .inserted: [.undo]
-        case .clipInserted, .clipsErased: []
+        case .cancel, .failed, .clipInserted, .clipsErased: [.recordingStart]
+        case .undo: [.failed, .recordingStart]
+        case .inserted: [.undo, .recordingStart]
         }
     }
 

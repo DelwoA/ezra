@@ -11,52 +11,50 @@ final class KeyTaps {
     /// Nil until the first start, and on hardware that cannot be felt, such as an iPad.
     private var engine: CHHapticEngine?
     private var players: [Tap: any CHHapticPatternPlayer] = [:]
-    private var isStarting = false
-    /// The last tap that found the engine asleep.
-    private var missed: Tap?
+    private var starts = TapEngineStarts()
 
     /// Does not wait for the engine, so that the keyboard appears at once.
     func start(with taps: Set<Tap>) {
         guard !taps.isEmpty else { return }
+        let number = starts.begin()
         engine = engine ?? makeEngine()
         for tap in taps { _ = player(for: tap) }
-        start()
+        start(number)
     }
 
     func stop() {
-        missed = nil
+        starts.rest()
         engine?.stop()
     }
 
     /// iOS stops the engine for reasons of its own, and an earlier `stop()` may end after the next start. So only
     /// playing shows whether it runs. If it does not, it starts again and the tap comes a moment later.
     func play(_ tap: Tap) {
-        guard !tryToPlay(tap) else { return }
+        guard starts.letsTry(now: .now), !tryToPlay(tap) else { return }
         players = [:]
-        missed = tap
-        start()
+        if let number = starts.begin(for: tap) { start(number) }
     }
 
-    private func start() {
+    private func start(_ number: Int) {
         engine = engine ?? makeEngine()
-        guard !isStarting, let engine else { return }
-        isStarting = true
+        guard let engine else { return started(number, runs: false) }
         engine.start { @Sendable [weak self] error in
             let runs = error == nil
-            Task { @MainActor in self?.started(runs) }
+            Task { @MainActor in self?.started(number, runs: runs) }
         }
     }
 
-    private func started(_ runs: Bool) {
-        isStarting = false
-        let tap = missed
-        missed = nil
-        if runs, let tap { _ = tryToPlay(tap) }
+    private func started(_ number: Int, runs: Bool) {
+        guard let tap = starts.end(number, runs: runs, now: .now) else { return }
+        if !tryToPlay(tap) { starts.failed(now: .now) }
     }
 
     private func tryToPlay(_ tap: Tap) -> Bool {
-        guard let player = player(for: tap) else { return false }
-        return (try? player.start(atTime: CHHapticTimeImmediate)) != nil
+        guard let player = player(for: tap), (try? player.start(atTime: CHHapticTimeImmediate)) != nil else {
+            return false
+        }
+        starts.played()
+        return true
     }
 
     private func player(for tap: Tap) -> (any CHHapticPatternPlayer)? {

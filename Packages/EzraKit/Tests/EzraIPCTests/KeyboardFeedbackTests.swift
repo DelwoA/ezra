@@ -90,6 +90,9 @@ import Testing
             (.recordingStart, .cancel), (.recordingStart, .failed), (.threshold, .threshold),
             (.threshold, .recordingDone), (.threshold, .cancel), (.recordingDone, .inserted),
             (.recordingDone, .failed), (.cancel, .recordingStart), (.inserted, .undo), (.undo, .failed),
+            (.functionKey, .clipInserted), (.functionKey, .clipsErased), (.clipInserted, .clipInserted),
+            (.clipInserted, .recordingStart), (.clipsErased, .recordingStart), (.menuOpened, .recordingStart),
+            (.menuItem, .recordingStart), (.inserted, .recordingStart), (.undo, .recordingStart),
         ] as [(Event?, Event)])
     func whatComesNextIsAwake(event: Event?, next: Event) throws {
         let feedback = KeyboardFeedback()

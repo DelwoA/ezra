@@ -9,7 +9,6 @@ final class Haptics {
 
     private let keyTaps = KeyTaps()
     // Made once for the whole life of the keyboard, because a new one is not ready.
-    private let light: UIImpactFeedbackGenerator
     private let medium: UIImpactFeedbackGenerator
     private let heavy: UIImpactFeedbackGenerator
     private let rigid: UIImpactFeedbackGenerator
@@ -19,7 +18,6 @@ final class Haptics {
 
     /// - Parameter view: the keyboard's root view, which outlives the keys and the sheet.
     init(view: UIView) {
-        light = UIImpactFeedbackGenerator(style: .light, view: view)
         medium = UIImpactFeedbackGenerator(style: .medium, view: view)
         heavy = UIImpactFeedbackGenerator(style: .heavy, view: view)
         rigid = UIImpactFeedbackGenerator(style: .rigid, view: view)
@@ -72,7 +70,6 @@ final class Haptics {
 
     private func impact(_ style: KeyboardFeedback.Style) -> UIImpactFeedbackGenerator {
         switch style {
-        case .light: light
         case .medium: medium
         case .heavy: heavy
         case .rigid: rigid

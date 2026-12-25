@@ -370,7 +370,7 @@ final class ClipboardView: UIView {
                 case .unpin: await keeper.pin(id, false)
                 case .delete: await keeper.erase(id)
                 }
-            // The finger has felt the Row, so only a failure is felt here.
+            // Choosing in the Row is silent, as with a held letter, and the cards show what has happened.
             if !isDone { self?.onFeel?(.failed) }
             self?.report(isDone, action.done)
         }
