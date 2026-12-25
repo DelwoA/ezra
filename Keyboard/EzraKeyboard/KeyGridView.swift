@@ -81,6 +81,8 @@ final class KeyGridView: UIView {
     private var deleteTimer: Timer?
     /// Runs while the newest finger may be about to hold its key.
     private var holdTimer: Timer?
+    /// What the open Row types as it shows it: the straight one among curly quotes.
+    private var exactInRow: Key?
     /// Made with the first key that needs it, and moved from key to key.
     private var popup: KeyPopup?
     private var laidOutSize = CGSize.zero
@@ -453,7 +455,7 @@ final class KeyGridView: UIView {
         let steps = fingers.land(landings, chosenInRow: chosen, on: layout.layer) { point, layer in
             place(at: point, on: layer)
         }
-        perform(steps)
+        perform(steps, exact: chosen == exactInRow ? chosen : nil)
         pressesChanged(hasLanded: true)
     }
 
@@ -478,7 +480,8 @@ final class KeyGridView: UIView {
         pressesChanged()
     }
 
-    private func perform(_ steps: [FingerStep]) {
+    /// - Parameter exact: a key among them that types what the Row showed.
+    private func perform(_ steps: [FingerStep], exact: Key? = nil) {
         let releases = releases
         for step in steps {
             // One of them can change what the keys write into, such as Return in a search. The others were meant for
@@ -486,6 +489,7 @@ final class KeyGridView: UIView {
             guard releases == self.releases else { return }
             switch step {
             case .feel(let key): if !isDisabled(key) { onTouchDown?(key) }
+            case .type(.character(let text)) where exact == .character(text): onExact?(text)
             case .type(let key): onKey?(key)
             case .liftShift(let isTap): onShiftLift?(isTap)
             case .goBack(let layer, let isDone): onGoBack?(layer, isDone)
@@ -627,6 +631,7 @@ final class KeyGridView: UIView {
     }
 
     private func open(_ menu: KeyMenu, above frame: CGRect, under touch: UITouch) {
+        exactInRow = menu.plain.map { .character($0) }
         holdRow.open(
             menu, above: frame, of: self, finger: touch.location(in: holdRow), metrics: metrics,
             // The items of 123 type what their keys type.

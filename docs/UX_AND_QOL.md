@@ -138,7 +138,7 @@ The keys type what Apple's keyboard types with Smart Punctuation on. `SmartPunct
 
 - The second hyphen turns both into the dash at once. One more stays a hyphen, and so does each in a line of hyphens that is there already.
 - **Delete** then takes one character: the dash, or the quote. It does not bring the hyphens back.
-- **Where:** in text, names and tags, and a web search, if the app has not switched it off for the field. Never in web and e-mail addresses, fields for numbers, passwords, codes and user names.
+- **Where:** in text, names and tags, and a web search, if the app has not switched it off for the field. Never in web and e-mail addresses, fields for numbers, passwords, codes and user names. In a field that asks for plain characters (`.asciiCapable`), only if the app asks for them.
 - **The keys show it.** `"` and `'` are slanted where they type curly quotes, and straight where they type straight ones.
 - **Holding** `"` or `'` offers all kinds. The straight one is above the finger, and is typed as it is. Holding a hyphen offers the dashes.
 - An apostrophe leads back to the letters as before. "I’m", names and text replacements work with either kind, and suggested words have the kind that the keys type.

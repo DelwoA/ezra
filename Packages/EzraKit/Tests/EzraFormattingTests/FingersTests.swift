@@ -147,7 +147,7 @@ private let apostrophe = Key.character("'")
         #expect(hands.layer == .numbers)
     }
 
-    /// Catches letters that go away again after ABC, and a slide from ABC that stays on them.
+    /// Catches letters that go away again after ABC, and a slide from ABC or a held ABC that stays on them.
     @Test func theLettersAreThereAfterABC() throws {
         var hands = Hands(layer: .numbers, field: .numbers)
         try hands.land("left", on: letters)
@@ -161,6 +161,13 @@ private let apostrophe = Key.character("'")
         hands.lift("left")
         try hands.land("left", on: letters)
         try hands.slide("left", to: .space)
+        hands.lift("left")
+        #expect(hands.layer == .numbers)
+        // Held, it lends its letters, also for a space.
+        try hands.land("left", on: letters)
+        try hands.land("right", on: .space)
+        hands.lift("right")
+        #expect(hands.layer == .letters)
         hands.lift("left")
         #expect(hands.layer == .numbers)
     }

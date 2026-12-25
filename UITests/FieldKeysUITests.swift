@@ -120,6 +120,13 @@ final class FieldKeysUITests: KeyboardTestCase {
         key("\"").press(forDuration: Self.hold)
         waitForValue("“1”2\u{2013}\"", of: field)
     }
+
+    /// Catches a user name or a code that the app refuses because of a curly quote or a dash.
+    func testAFieldForPlainCharactersKeepsThem() {
+        let field = openSampleField("--field", "ascii")
+        type("numbers", "\"", "1", "-", "-")
+        waitForValue("\"1--", of: field)
+    }
 }
 
 /// The switch for curly quotes is in the app, so this needs Full Access.

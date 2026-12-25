@@ -150,6 +150,7 @@ struct TestField: View {
         case "numbers": .numbersAndPunctuation
         case "digits": .numberPad
         case "decimal": .decimalPad
+        case "ascii": .asciiCapable
         default: .default
         }
     }()

@@ -31,11 +31,15 @@ extension UITextDocumentProxy {
         }
     }
 
-    /// Curly quotes and dashes where the app has not switched them off, and where they cannot break anything. Whether the
-    /// field wants its words corrected says nothing about them.
+    /// Curly quotes and dashes where the app has not switched them off, and where they cannot break anything. A field for
+    /// plain characters is for names, codes and commands, so there the app has to ask for them. Whether the field wants
+    /// its words corrected says nothing about them.
     var smartPunctuation: SmartPunctuation {
         guard fieldKind.isProse, !isPrivate, !holdsNoWords else {
             return SmartPunctuation(hasQuotes: false, hasDashes: false)
+        }
+        if keyboardType == .asciiCapable {
+            return SmartPunctuation(hasQuotes: smartQuotesType == .yes, hasDashes: smartDashesType == .yes)
         }
         return SmartPunctuation(hasQuotes: smartQuotesType != .no, hasDashes: smartDashesType != .no)
     }

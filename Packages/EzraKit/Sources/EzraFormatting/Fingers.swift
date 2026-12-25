@@ -316,7 +316,7 @@ public struct Fingers<Finger: Hashable> {
         if case .layer = key {
             // It leads to other keys itself.
             layerHold = nil
-        } else if hold.finger != finger, !hold.hasLifted, key?.leadsToLetters == true {
+        } else if hold.finger != finger, !hold.hasLifted, key?.leadsToLetters == true, home == .letters {
             // The letters are back already. Lifting 123 or #+= changes nothing any more.
             layerHold = nil
         } else if hold.finger == finger || hold.hasLifted {
