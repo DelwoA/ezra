@@ -85,6 +85,13 @@ GROUPS = {
     "flags": ["Flags"],
 }
 
+# Where people know these from Apple's keyboard. Unicode has the hearts among the smileys, but the symbol of the group
+# "Symbols" is a heart. Each entry: the emoji in their new order, the group of Unicode, and the emoji they come after.
+MOVED = [
+    ("❤️ 🩷 🧡 💛 💚 🩵 💙 💜 🖤 🩶 🤍 🤎 💔 ❤️‍🔥 ❤️‍🩹 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 💌", "Symbols", None),
+    ("🙈 🙉 🙊", "Animals & Nature", "🐵"),
+]
+
 TONES = [chr(tone) for tone in range(0x1F3FB, 0x1F400)]
 PICTURE_MARK = "\uFE0F"
 PEOPLE = "\U0001F468\U0001F469\U0001F9D1"
@@ -99,6 +106,19 @@ def read(text):
         entry = re.match(r"([0-9A-F ]+?) *; fully-qualified +# \S+ E(\d+\.\d+) ", line)
         if entry:
             yield group, "".join(chr(int(code, 16)) for code in entry[1].split()), float(entry[2])
+
+
+def moved(rows):
+    """The rows with what `MOVED` says."""
+    for text, group, before in MOVED:
+        emoji = text.split()
+        versions = {row[1]: row[2] for row in rows}
+        rows = [row for row in rows if row[1] not in emoji]
+        # The first of the group, or the one after `before`.
+        place = next(at for at, row in enumerate(rows) if row[0] == group) if before is None else (
+            next(at for at, row in enumerate(rows) if row[1] == before) + 1)
+        rows[place:place] = [(group, one, versions[one]) for one in emoji]
+    return rows
 
 
 def with_tone(emoji, tone):
@@ -162,7 +182,7 @@ def write_words(language, emoji):
 
 
 def main():
-    rows = list(read(fetch(SOURCE)))
+    rows = moved(list(read(fetch(SOURCE))))
     versions = {emoji: version for _, emoji, version in rows}
     plain = [row for row in rows if not any(tone in row[1] for tone in TONES)]
     order = [group for groups in GROUPS.values() for group in groups]

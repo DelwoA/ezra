@@ -24,6 +24,14 @@ private func emoji(_ text: String, in list: EmojiList = everything) throws -> Em
         #expect(all.filter(\.takesTone).count == 332)
     }
 
+    /// Catches a heart as the sign of a group that has no hearts, which is what Unicode's own order gives.
+    @Test func theHeartLeadsToTheHearts() throws {
+        let symbols = try #require(everything.groups.first { $0.group == .symbols }).emoji
+        #expect(symbols.prefix(3).map(\.text) == ["❤️", "🩷", "🧡"])
+        let animals = try #require(everything.groups.first { $0.group == .nature }).emoji
+        #expect(animals.prefix(4).map(\.text) == ["🐵", "🙈", "🙉", "🙊"])
+    }
+
     /// Catches groups under the wrong name, or in another order than the symbols that jump to them.
     @Test func eachGroupHoldsWhatItSays() {
         #expect(everything.groups.map(\.group) == EmojiGroup.allCases)
