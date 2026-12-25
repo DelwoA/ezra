@@ -4,16 +4,29 @@ import Testing
 
 @Suite struct KeyboardFeedbackTests {
     typealias Event = KeyboardFeedback.Event
-    private static let keys: [Event] = [.letter, .functionKey, .delete, .deleteRepeat]
+    typealias Tap = KeyboardFeedback.Tap
+    typealias Strength = KeyboardOptions.HapticStrength
 
-    private func intensity(_ event: Event, _ strength: KeyboardOptions.HapticStrength) throws -> Double {
-        let haptic = KeyboardFeedback(strength: strength).haptic(for: event)
-        guard case .impact(_, let intensity) = haptic else {
-            Issue.record("\(event) has no strength")
-            return 0
+    /// The patterns of iOS's own keyboard, from iOS 27.
+    private static let apple: [(Event, Tap)] = [
+        (.letter, Tap(intensity: 0.51, sharpness: 0.31)),
+        (.space, Tap(intensity: 0.43, sharpness: 0.64)),
+        (.functionKey, Tap(intensity: 0.49, sharpness: 0.229)),
+        (.delete, Tap(intensity: 0.45, sharpness: 0.313)),
+        (.deleteRepeat, Tap(intensity: 0.35, sharpness: 0.313)),
+        (.deleteWord, Tap(intensity: 0.4, sharpness: 0.313)),
+    ]
+    /// Of Ezra's own buttons, those that are on screen together or follow each other.
+    private static let buttons: [Event] = [.recordingStart, .recordingDone, .cancel, .undo, .failed]
+
+    private func tap(_ event: Event, _ strength: Strength = .standard) throws -> Tap {
+        guard case .tap(let tap) = KeyboardFeedback(strength: strength).haptic(for: event) else {
+            throw NotATap(event: event)
         }
-        return intensity
+        return tap
     }
+
+    private struct NotATap: Error { let event: Event }
 
     /// Two feels that a finger can tell apart: another kind, or clearly stronger.
     private func areDistinct(_ one: KeyboardFeedback.Haptic?, _ other: KeyboardFeedback.Haptic?) -> Bool {
@@ -23,87 +36,60 @@ import Testing
         return one != other
     }
 
-    /// Catches an event that nobody feels, at any strength.
-    @Test(arguments: KeyboardOptions.HapticStrength.allCases)
-    func everyEventIsFelt(strength: KeyboardOptions.HapticStrength) {
-        let feedback = KeyboardFeedback(strength: strength)
-        for event in Event.allCases {
-            #expect(feedback.haptic(for: event) != nil, "\(event)")
-            if case .impact(_, let intensity) = feedback.haptic(for: event) {
-                #expect((0.5...1).contains(intensity), "\(event)")
-            }
-        }
+    /// Catches a key that no longer feels as it does on Apple's keyboard, which is what Standard promises.
+    @Test(arguments: apple)
+    func theKeysFeelLikeApples(event: Event, expected: Tap) throws {
+        #expect(try tap(event) == expected)
     }
 
-    /// Catches a new event that forgets the switch, and generators that are kept awake for nothing.
+    /// Catches steps in the wrong order, a setting that changes nothing for one of the keys, or one that makes it a
+    /// different tap instead of a harder one. And a tap that is not ready before the finger lands.
+    @Test(arguments: apple.map(\.0))
+    func theStrengthChangesOnlyHowHardATapIs(event: Event) throws {
+        let taps = try Strength.allCases.map { strength in
+            let tap = try tap(event, strength)
+            #expect(KeyboardFeedback(strength: strength).taps.contains(tap))
+            return tap
+        }
+        #expect(Strength.allCases == [.subtle, .standard, .crisp])
+        #expect(taps[0].intensity < taps[1].intensity && taps[1].intensity < taps[2].intensity)
+        #expect(Set(taps.map(\.sharpness)).count == 1)
+        #expect(taps.allSatisfy { (0.2...1).contains($0.intensity) })
+    }
+
+    /// Catches a new event that forgets the switch, and an engine that is kept awake for nothing.
     @Test func offIsSilent() {
         let feedback = KeyboardFeedback(isEnabled: false, strength: .crisp)
         #expect(Event.allCases.allSatisfy { feedback.haptic(for: $0) == nil })
         #expect(Event.allCases.allSatisfy { feedback.generatorsToPrepare(after: $0).isEmpty })
         #expect(feedback.generatorsToPrepare(after: nil).isEmpty)
+        #expect(feedback.taps.isEmpty)
     }
 
-    /// Catches steps in the wrong order, and a setting that changes nothing for one of the keys.
-    @Test(arguments: keys + [.menuOpened, .menuChosen, .menuCancelled])
-    func theStepsGetStronger(event: Event) throws {
-        let subtle = try intensity(event, .subtle)
-        let standard = try intensity(event, .standard)
-        let crisp = try intensity(event, .crisp)
-        #expect(subtle < standard)
-        #expect(standard < crisp)
-    }
-
-    /// Catches a change that makes a delete feel like a letter, or the check mark like the X.
-    @Test func eachKindOfPressFeelsDifferent() {
-        let feedback = KeyboardFeedback()
-        let events = Self.keys + [.recordingStart, .recordingDone, .cancel, .failed]
-        for (index, one) in events.enumerated() {
-            for other in events.dropFirst(index + 1) {
+    /// Catches a change that makes the check mark feel like the X, or the microphone like a key.
+    @Test(arguments: Strength.allCases)
+    func ezrasOwnButtonsFeelDifferent(strength: Strength) {
+        let feedback = KeyboardFeedback(strength: strength)
+        for (index, one) in Self.buttons.enumerated() {
+            for other in Self.buttons.dropFirst(index + 1) + Self.apple.map(\.0) {
                 #expect(
                     areDistinct(feedback.haptic(for: one), feedback.haptic(for: other)), "\(one), \(other)")
             }
         }
     }
 
-    /// Catches a strength that makes two buttons feel the same while both are on screen.
-    @Test(arguments: KeyboardOptions.HapticStrength.allCases)
-    func whatIsOnScreenTogetherFeelsDifferent(strength: KeyboardOptions.HapticStrength) {
-        let feedback = KeyboardFeedback(strength: strength)
-        for events in [Self.keys + [.recordingStart, .undo], [.recordingDone, .cancel]] {
-            for (index, one) in events.enumerated() {
-                for other in events.dropFirst(index + 1) {
-                    #expect(
-                        areDistinct(feedback.haptic(for: one), feedback.haptic(for: other)),
-                        "\(one), \(other)")
-                }
-            }
-        }
-    }
-
-    /// Catches a step of a held key that feels like another one, or like the key that was just pressed.
-    @Test(arguments: KeyboardOptions.HapticStrength.allCases)
-    func theStepsOfAHeldKeyFeelDifferent(strength: KeyboardOptions.HapticStrength) {
-        let feedback = KeyboardFeedback(strength: strength)
-        let events: [Event] = [
-            .letter, .functionKey, .menuOpened, .menuItem, .menuChosen, .menuCancelled,
-        ]
-        #expect(Set(events.map { feedback.haptic(for: $0)?.generator }).count == events.count)
-    }
-
     /// Catches a generator that is still asleep when its moment comes, so that the feedback is late. The one for
     /// Undo was never woken.
     @Test(
         arguments: [
-            (nil, .letter), (nil, .functionKey), (nil, .delete), (nil, .recordingStart),
-            (.letter, .letter), (.letter, .delete), (.delete, .deleteRepeat), (.delete, .threshold),
-            (.deleteRepeat, .deleteRepeat), (.functionKey, .threshold), (.threshold, .cursorStep),
-            (.cursorStep, .cursorStep), (.recordingStart, .threshold), (.recordingStart, .cancel),
-            (.recordingStart, .failed), (.threshold, .recordingDone), (.recordingDone, .inserted),
-            (.inserted, .undo), (.undo, .failed), (.letter, .menuOpened), (.functionKey, .menuOpened),
-            (.menuOpened, .menuItem), (.menuOpened, .menuChosen), (.menuItem, .menuItem),
-            (.menuItem, .menuChosen), (.menuItem, .menuCancelled), (.menuChosen, .letter),
-            (.functionKey, .menuItem), (.functionKey, .clipInserted), (.clipInserted, .clipInserted),
-            (.clipInserted, .delete), (.clipsErased, .functionKey),
+            (nil, .recordingStart), (.letter, .recordingStart), (.space, .recordingStart),
+            (.functionKey, .recordingStart), (.delete, .recordingStart), (.deleteRepeat, .recordingStart),
+            (.deleteWord, .recordingStart), (.space, .trackpad), (.letter, .menuOpened),
+            (.functionKey, .menuOpened), (.letter, .menuItem), (.menuOpened, .menuItem),
+            (.menuItem, .menuItem), (.recordingStart, .threshold), (.recordingStart, .recordingDone),
+            (.recordingStart, .cancel), (.recordingStart, .failed), (.threshold, .threshold),
+            (.threshold, .recordingDone), (.threshold, .cancel), (.recordingDone, .inserted),
+            (.recordingDone, .failed), (.cancel, .recordingStart), (.inserted, .undo), (.undo, .failed),
         ] as [(Event?, Event)])
     func whatComesNextIsAwake(event: Event?, next: Event) throws {
         let feedback = KeyboardFeedback()

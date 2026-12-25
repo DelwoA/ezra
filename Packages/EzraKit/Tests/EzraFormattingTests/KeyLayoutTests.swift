@@ -524,6 +524,8 @@ import Testing
 
     @Test func startsWithCharacters() {
         #expect((1...20).allSatisfy { DeleteRepeat.count(tick: $0, before: "some words") == 1 })
+        // The finger feels the difference.
+        #expect(!DeleteRepeat.isWord(tick: 20) && DeleteRepeat.isWord(tick: 21))
     }
 
     @Test(arguments: [

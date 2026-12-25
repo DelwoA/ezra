@@ -80,7 +80,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
         clipboard.onTouchDown { [weak self] in self?.onTouchDown?(.functionKey) }
         clipboard.addAction(UIAction { [weak self] _ in self?.onClipboard?() }, for: .touchUpInside)
 
-        words.onTouchDown = { [weak self] in self?.onTouchDown?(.functionKey) }
+        words.onTouchDown = { [weak self] in self?.onTouchDown?(.letter) }
         words.onWord = { [weak self] in self?.onWord?($0) }
         words.onEmoji = { [weak self] in self?.onEmoji?($0) }
         middle.configuration?.titleLineBreakMode = .byTruncatingTail

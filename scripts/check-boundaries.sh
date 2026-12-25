@@ -49,8 +49,11 @@ tester=Keyboard/EzraKeyboard/MicrophoneTest.swift
 # memory than a keyboard has.
 thumbnail=Keyboard/EzraKeyboard/ClipboardThumbnail.swift
 [ -f "$thumbnail" ] || report "$thumbnail is gone; update this check"
+# One file runs the engine behind the keys' haptics.
+taps=Keyboard/EzraKeyboard/KeyTaps.swift
+[ -f "$taps" ] || report "$taps is gone; update this check"
 allow_imports Keyboard/EzraKeyboard 'UIKit|Foundation|os|EzraIPC|EzraFormatting' \
-    "$tester: AVFAudio" "$thumbnail: ImageIO"
+    "$tester: AVFAudio" "$thumbnail: ImageIO" "$taps: CoreHaptics"
 # It may measure sound, but not keep it, and nothing it hears may reach a log.
 found=$(matches "AVAudioFile|AVAudioRecorder|FileManager|FileHandle|UserDefaults|\.write\(|$logs" <<<"$tester")
 [ -z "$found" ] || report "$tester must not store or log anything" "$found"

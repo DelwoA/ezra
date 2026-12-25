@@ -7,6 +7,7 @@ final class Haptics {
     /// From the app's settings.
     var feedback = KeyboardFeedback()
 
+    private let keyTaps = KeyTaps()
     // Made once for the whole life of the keyboard, because a new one is not ready.
     private let light: UIImpactFeedbackGenerator
     private let medium: UIImpactFeedbackGenerator
@@ -29,7 +30,13 @@ final class Haptics {
 
     /// Call when the keyboard appears, so that the first key is not late.
     func prepare() {
+        keyTaps.start(with: feedback.taps)
         prepareGenerators(after: nil)
+    }
+
+    /// Call when the keyboard goes away.
+    func rest() {
+        keyTaps.stop()
     }
 
     /// A finger landed on a key or a button. Call it before anything else that the touch does.
@@ -43,6 +50,7 @@ final class Haptics {
     /// Something happened that is not a finger landing.
     func play(_ event: KeyboardFeedback.Event) {
         switch feedback.haptic(for: event) {
+        case .tap(let tap): keyTaps.play(tap)
         case .impact(let style, let intensity): impact(style).impactOccurred(intensity: intensity)
         case .selection: selection.selectionChanged()
         case .success: notification.notificationOccurred(.success)
@@ -82,9 +90,15 @@ extension KeyboardFeedback.Event {
     init(_ key: Key) {
         switch key {
         case .character: self = .letter
+        case .space: self = .space
         case .delete: self = .delete
-        case .shift, .space, .enter, .layer, .globe: self = .functionKey
+        case .shift, .enter, .layer, .globe: self = .functionKey
         }
+    }
+
+    /// - Parameter tick: counts from 1.
+    init(repeatOfDelete tick: Int) {
+        self = DeleteRepeat.isWord(tick: tick) ? .deleteWord : .deleteRepeat
     }
 }
 

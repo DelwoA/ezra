@@ -249,16 +249,12 @@ final class HoldRowView: UIView {
         case .choose(let index): choose(index)
         case .stayOpen:
             UIAccessibility.post(notification: .screenChanged, argument: accessibilityElements?.first)
-        case .cancel:
-            onFeel?(.menuCancelled)
-            close()
+        case .cancel: close()
         case nil: break
         }
     }
 
     private func choose(_ index: Int) {
-        // Before the text, as with every key.
-        onFeel?(.menuChosen)
         let pick = pick
         close()
         pick?(index)
