@@ -62,11 +62,12 @@ import Testing
         #expect(field.text.isEmpty)
     }
 
-    /// Catches a held delete that never gets faster.
+    /// Catches a held delete that never gets faster, and one that is felt although nothing goes.
     @Test mutating func aLongHoldTakesWords() {
         type("red heart")
-        _ = field.repeatDelete(tick: 21, at: 99)
-        #expect(field.text == "red ")
+        let deleted = (21...23).map { field.repeatDelete(tick: $0, at: 99) }
+        #expect(deleted == [true, false, true])
+        #expect(field.text.isEmpty)
     }
 
     /// Catches a swipe that takes one letter too many or a second word.

@@ -31,7 +31,13 @@
     "%lld copies are pinned already. Unpin one first." : {
 
     },
+    "%lld emoji found" : {
+
+    },
     "%lld words" : {
+
+    },
+    "1 emoji found" : {
 
     },
     "1 hour" : {
@@ -82,6 +88,9 @@
     "Caps lock" : {
 
     },
+    "Clear the search" : {
+
+    },
     "Clipboard" : {
 
     },
@@ -98,6 +107,9 @@
 
     },
     "Close other apps, or use a smaller model." : {
+
+    },
+    "Close the search" : {
 
     },
     "Connecting mic…" : {
@@ -194,6 +206,15 @@
 
     },
     "Interrupted, tap to try again" : {
+
+    },
+    "No emoji found" : {
+
+    },
+    "Search Emoji" : {
+
+    },
+    "Shows the letters, which write in here" : {
 
     },
     "iOS asks each time. %@ says how to stop that." : {

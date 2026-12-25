@@ -39,10 +39,11 @@ public struct OwnField: Equatable, Sendable {
 
     /// A held delete key.
     ///
-    /// - Returns: false if nothing is left to delete.
+    /// - Returns: false if nothing goes this time: whole words are slower, and at some point nothing is left.
     public mutating func repeatDelete(tick: Int, at time: TimeInterval) -> Bool {
-        guard !text.isEmpty else { return false }
-        delete(DeleteRepeat.count(tick: tick, before: text), at: time)
+        let count = DeleteRepeat.count(tick: tick, before: text)
+        guard count > 0, !text.isEmpty else { return false }
+        delete(count, at: time)
         return true
     }
 

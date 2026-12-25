@@ -22,6 +22,11 @@ final class KeyGridView: UIView {
     var onTouchDown: ((Key) -> Void)?
     /// VoiceOver's way to caps lock, which otherwise needs two quick taps.
     var onCapsLock: (() -> Void)?
+    /// VoiceOver's gesture for going back. Returns false if there is nothing to go back from.
+    var onEscape: (() -> Bool)?
+
+    /// False while the keys write into a field that has no cursor. A held space bar then types a space when it lifts.
+    var hasTrackpad = true
 
     var layout: KeyLayout { didSet { rebuild() } }
     var shift = ShiftState.Mode.off {
@@ -378,7 +383,9 @@ final class KeyGridView: UIView {
         }
     }
 
-    private func releaseAll() {
+    /// The fingers that are down mean nothing any more. The controller calls this when the keys are about to go, or to
+    /// write somewhere else: a held delete must not go on in another text.
+    func releaseAll() {
         if fingers.trackpad != nil { setNeedsDisplay() }
         fingers = Fingers()
         stopDeleting()
@@ -453,7 +460,7 @@ final class KeyGridView: UIView {
     private func waitForHold(on key: Key, hasLanded: Bool) {
         stopWaiting()
         let delay: TimeInterval
-        if key == .space, hasLanded {
+        if key == .space, hasLanded, hasTrackpad {
             delay = SpaceCursor.delay
         } else if layout.menu(for: key) != nil {
             delay = HoldMenu.delay
@@ -553,6 +560,8 @@ final class KeyGridView: UIView {
     }
 
     // MARK: Accessibility
+
+    override func accessibilityPerformEscape() -> Bool { onEscape?() ?? false }
 
     private func makeAccessibilityElements() -> [Any] {
         slots.map { slot in
