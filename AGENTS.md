@@ -30,6 +30,7 @@ Trust is built in four layers. Fix a problem in the lowest layer that can hold i
 
 ## Where to look
 
+- State, limits and next steps: `docs/PROGRESS.md`
 - Design and IPC contract: `ARCHITECTURE_AND_PLAN.md`
 - Behaviour, haptics and keyboard memory rules: `docs/UX_AND_QOL.md`
 - Current milestone and acceptance criteria: `docs/MILESTONES.md`
