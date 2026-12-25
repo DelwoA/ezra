@@ -30,9 +30,9 @@ final class KeyTaps {
     /// iOS stops the engine for reasons of its own, and an earlier `stop()` may end after the next start. So only
     /// playing shows whether it runs. If it does not, it starts again and the tap comes a moment later.
     func play(_ tap: Tap) {
-        guard starts.letsTry(now: .now), !tryToPlay(tap) else { return }
+        guard starts.letsTry(now: .now), !starts.holds(tap), !tryToPlay(tap) else { return }
         players = [:]
-        if let number = starts.begin(for: tap) { start(number) }
+        start(starts.begin(for: tap))
     }
 
     private func start(_ number: Int) {
@@ -53,7 +53,7 @@ final class KeyTaps {
         guard let player = player(for: tap), (try? player.start(atTime: CHHapticTimeImmediate)) != nil else {
             return false
         }
-        starts.played()
+        starts.recovered()
         return true
     }
 
@@ -83,7 +83,10 @@ final class KeyTaps {
         engine.isAutoShutdownEnabled = true
         // After a failure of iOS's own service, every player is dead. The next tap makes new ones.
         engine.resetHandler = { @Sendable [weak self] in
-            Task { @MainActor in self?.players = [:] }
+            Task { @MainActor in
+                self?.players = [:]
+                self?.starts.recovered()
+            }
         }
         return engine
     }

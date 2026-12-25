@@ -42,12 +42,21 @@ public struct TapEngineStarts: Sendable {
         return now - lastFailure >= Self.pause
     }
 
+    /// While a start is under way, a tap waits for its end. Otherwise it could come before the one that waits already.
+    ///
+    /// - Returns: whether the tap waits now.
+    public mutating func holds(_ tap: Tap) -> Bool {
+        guard isUnderWay else { return false }
+        missed = tap
+        return true
+    }
+
     /// A tap found the engine asleep, and comes when the engine runs.
     ///
-    /// - Returns: the number to give to `end`, or nil if a start is under way.
-    public mutating func begin(for tap: Tap) -> Int? {
+    /// - Returns: the number to give to `end`.
+    public mutating func begin(for tap: Tap) -> Int {
         missed = tap
-        return isUnderWay ? nil : next()
+        return next()
     }
 
     /// - Returns: the tap to play now.
@@ -62,7 +71,8 @@ public struct TapEngineStarts: Sendable {
         return missed
     }
 
-    public mutating func played() {
+    /// A tap has played, or iOS says that its service is back.
+    public mutating func recovered() {
         failures = 0
     }
 

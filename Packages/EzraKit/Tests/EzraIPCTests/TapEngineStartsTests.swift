@@ -13,7 +13,8 @@ import Testing
         let old = starts.begin()
         starts.rest()
         let new = starts.begin()
-        #expect(starts.begin(for: tap) == nil)
+        let waits = starts.holds(tap)
+        #expect(waits)
         #expect(starts.end(old, runs: true, now: now) == nil)
         #expect(starts.end(new, runs: true, now: now) == tap)
     }
@@ -21,7 +22,7 @@ import Testing
     /// Catches a tap out of nowhere when the keyboard comes back.
     @Test func whatWasMissedGoesWithTheKeyboard() {
         var starts = TapEngineStarts()
-        #expect(starts.begin(for: tap) != nil)
+        _ = starts.begin(for: tap)
         starts.rest()
         let new = starts.begin()
         #expect(starts.end(new, runs: true, now: now) == nil)
@@ -29,23 +30,31 @@ import Testing
 
     /// Catches an engine that stays silent, because the start for the first missed tap blocks all later ones.
     @Test(arguments: [true, false])
-    func aMissedTapCanStartItAgain(runs: Bool) throws {
+    func aMissedTapCanStartItAgain(runs: Bool) {
+        var starts = TapEngineStarts()
+        let first = starts.begin(for: tap)
+        #expect(starts.end(first, runs: runs, now: now) == (runs ? tap : nil))
+        let waits = starts.holds(tap)
+        #expect(!waits)
+    }
+
+    /// Catches two quick keys that are felt in the wrong order, or the first of them after the finger has long gone.
+    @Test func whileTheEngineStartsOnlyTheLastTapWaits() {
         var starts = TapEngineStarts()
         let number = starts.begin(for: tap)
-        let first = try #require(number)
-        #expect(starts.end(first, runs: runs, now: now) == (runs ? tap : nil))
-        #expect(starts.begin(for: tap) != nil)
+        let last = KeyboardFeedback.Tap(intensity: 0.4, sharpness: 0.6)
+        let waits = starts.holds(last)
+        #expect(waits)
+        #expect(starts.end(number, runs: true, now: now) == last)
     }
 
     /// Catches a keyboard without Full Access that asks for the engine with every key, before the text goes in. And
     /// one that never asks again.
-    @Test func whereIOSRefusesTheEngineTheKeysStopAsking() throws {
+    @Test func whereIOSRefusesTheEngineTheKeysStopAsking() {
         var starts = TapEngineStarts()
         #expect(starts.end(starts.begin(), runs: false, now: now) == nil)
         #expect(starts.letsTry(now: now))
-        let number = starts.begin(for: tap)
-        let second = try #require(number)
-        #expect(starts.end(second, runs: false, now: now) == nil)
+        #expect(starts.end(starts.begin(for: tap), runs: false, now: now) == nil)
         #expect(!starts.letsTry(now: now))
         #expect(!starts.letsTry(now: now + .seconds(9)))
         #expect(starts.letsTry(now: now + .seconds(10)))
@@ -61,7 +70,7 @@ import Testing
         for _ in 0..<5 {
             starts.failed(now: now)
             #expect(starts.letsTry(now: now))
-            starts.played()
+            starts.recovered()
         }
     }
 }
