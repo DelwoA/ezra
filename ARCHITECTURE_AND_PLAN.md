@@ -718,7 +718,7 @@ The keyboard learns which words the user writes and which follow each other, fro
 - **A generation is a folder, and only the app makes it.** The app publishes the new generation, makes its folder, and then deletes the others, in this order. A keyboard that saves late finds no folder and gives up.
 - **A switch keeps the generation.** Off means that nothing is used and nothing is added. The app asks whether to erase as well.
 - **`revision`** goes up with each switch and each file that the app writes. The keyboard reads again when it changes, and whenever it appears.
-- **Each visit of the app** carries out the last choice again: it publishes, makes the folder, marks it as left out of backups and deletes what is retired. Two visits in a row change nothing. If nobody has chosen, it is on.
+- **Each visit of the app** carries out the last choice again: it publishes, makes the folder, marks it as left out of backups and deletes what is retired. Two visits in a row change nothing. If nobody has chosen, it is on. Demo mode (Debug builds only) tells the keyboard "off" with the revision of the choice, so the next visit without it goes back to the choice.
 
 ## 6. Flows
 

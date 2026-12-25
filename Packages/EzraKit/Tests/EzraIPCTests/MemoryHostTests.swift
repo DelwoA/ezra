@@ -269,6 +269,20 @@ private final class MemoryWorld {
         #expect(!world.isOnDisk("one"))
     }
 
+    /// Catches demo mode that leaves learning off, and one that lets the keyboard learn the words of a test.
+    @Test func aPauseIsNoChoice() throws {
+        world.visit()
+        try world.type("one")
+        let choice = try #require(world.saved)
+        world.processes.options.memory = choice.paused
+        #expect(world.processes.publishOptions())
+        #expect(world.typed == nil)
+        #expect(world.visit())
+        #expect(world.saved == choice)
+        #expect(world.published == choice)
+        #expect(world.typed == "one")
+    }
+
     /// Only the settings are old, and the status is gone. The later folder shows it.
     @Test func aLaterFolderIsNotErased() throws {
         world.visit()

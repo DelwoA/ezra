@@ -37,6 +37,10 @@ final class AppServices {
     @ObservationIgnored private let preparedModels: PreparedModels
     /// False if iOS started the app while its files were still closed, as after a restart.
     @ObservationIgnored private var hasReadSavedData = UIApplication.shared.isProtectedDataAvailable
+    #if DEBUG
+        /// See `Demo`.
+        fileprivate static let isDemo = ProcessInfo.processInfo.arguments.contains("--demo")
+    #endif
 
     init() throws {
         identity = try AppIdentity()
@@ -87,7 +91,7 @@ final class AppServices {
             vocabulary: vocabulary)
         #if DEBUG
             memory =
-                ProcessInfo.processInfo.arguments.contains("--demo")
+                Self.isDemo
                 ? try .demo(in: .temporaryDirectory.appending(path: "DemoMemory"), vocabulary: vocabulary)
                 : keyboardMemory
         #else
@@ -230,14 +234,20 @@ final class AppServices {
             } else {
                 .ready
             }
-        return keyboard.publish(setup: setup, options: settings.keyboardOptions)
+        var options = settings.keyboardOptions
+        #if DEBUG
+            // The keyboard would learn the words of one UI test and offer them in the next.
+            if Self.isDemo { options.memory = options.memory?.paused }
+        #endif
+        return keyboard.publish(setup: setup, options: options)
     }
 }
 
 #if DEBUG
     /// Replaces the microphone, for the Simulator and for screenshots.
     ///
-    /// `--demo` uses made-up audio and a made-up transcript, and needs no model. Next to it,
+    /// `--demo` uses made-up audio, a made-up transcript and made-up learned words, and needs no model. The keyboard then
+    /// learns nothing. Next to it,
     /// - `--onboarding` starts the app like the first time, with a made-up download and the real question for the
     ///   microphone.
     /// - `--late-voice` begins with eight seconds of a quiet room, and no draft finds words in what follows.
@@ -252,7 +262,7 @@ final class AppServices {
         let engine: FakeSpeechEngine?
 
         init?(arguments: [String]) throws {
-            if arguments.contains("--demo") {
+            if AppServices.isDemo {
                 let isVoiceLate = arguments.contains("--late-voice")
                 let doDraftsEnd = arguments.contains("--drafts-end")
                 let isCutOff = arguments.contains("--cut-off")
