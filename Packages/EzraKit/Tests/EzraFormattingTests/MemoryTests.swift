@@ -566,13 +566,87 @@ struct MemoryWriter {
         try writer.type("oya", times: 3)
         writer.yours.forget(try #require(try writer.item("oya")))
         for number in 1..<YourWords.mostEntries { try writer.yours.add("word\(number)") }
-        #expect(!writer.yours.hasForgotten, "the forgotten ones make room")
+        #expect(writer.yours.hides("oya"), "the user's words do not push it out")
+        // Forgetting works where nothing more can be added.
+        try writer.type("machan", times: 3)
+        writer.yours.forget(try #require(try writer.item("machan")))
+        #expect(try writer.item("machan") == nil && YourWords(writer.yours.data).hides("machan"))
         let full = writer.yours
         #expect(throws: YourWords.Problem.full) { try writer.yours.add("another") }
         #expect(writer.yours == full)
         try writer.yours.add("word1", isPinned: true)
         #expect(writer.yours.entries.count == YourWords.mostEntries)
         #expect(try YourWords(full.data) == full)
+    }
+
+    /// Catches a file that grows with each forgotten word, and a new one that is not kept.
+    @Test mutating func theOldestForgottenWordGoesFirst() throws {
+        let word = { (number: Int) in
+            MemoryItem(
+                kind: .word, text: "word\(number)", emoji: nil, was: [], typed: 3, spoken: 0, isPinned: false,
+                isAddedByUser: false, isShown: true, isOffered: true, isQuestion: false)
+        }
+        for number in 0...YourWords.mostForgotten { writer.yours.forget(word(number)) }
+        #expect(!writer.yours.hides("word0") && writer.yours.hides("word1"))
+        #expect(writer.yours.hides("word\(YourWords.mostForgotten)"))
+        #expect(try YourWords(writer.yours.data) == writer.yours)
+    }
+
+    enum Order: CaseIterable { case correctedFirst, forgottenFirst, correctedAgain }
+
+    /// The mark is made from one spelling, and the files can have another. Catches something forgotten that can still be
+    /// read, that goes on counting, or that comes back under its new name.
+    @Test(arguments: ["velvet thundar", "velvet thundar over", "🎉 thundar"], Order.allCases)
+    mutating func whatIsForgottenIsForgottenInEachSpelling(key: String, order: Order) throws {
+        try writer.type("velvet thundar over mountains", times: 6)
+        try writer.say("velvet thundar over mountains", times: 6)
+        var counts = [try MemoryCounts(writer.typed), try MemoryCounts(writer.spoken)]
+        for index in counts.indices { counts[index].apply(.emoji("🎉 thundar")) }
+        (writer.typed, writer.spoken) = (counts[0].data(), counts[1].data())
+        #expect(writer.lines(with: key, in: writer.typed).count > 0)
+        #expect(writer.lines(with: key, in: writer.spoken).count > 0)
+
+        func item(_ name: String) throws -> MemoryItem? {
+            let name = writer.yours.corrected(name)
+            return try writer.memory.items(with: vocabulary).first { $0.name == name }
+        }
+        func correct(to text: String) throws {
+            try writer.yours.save(try #require(try item("thundar")), as: text, isPinned: false)
+        }
+        if order != .forgottenFirst { try correct(to: "Thunder") }
+        writer.yours.forget(try #require(try item(key)))
+        if order == .forgottenFirst { try correct(to: "Thunder") }
+        if order == .correctedAgain { try correct(to: "Thundra") }
+
+        #expect(try item(key) == nil)
+        writer.yours = try YourWords(writer.yours.data)
+        #expect(try MemoryCounts(writer.typed).has(where: writer.yours.hides))
+        writer.spoken = try Memory.spokenWithoutForgotten(writer.spoken, yours: writer.yours.data)
+        let spellings = ["thundar", "thunder", "thundra"]
+        for spelling in spellings {
+            try writer.type("velvet \(spelling) over mountains", times: 5)
+            try writer.say("velvet \(spelling) over mountains", times: 5)
+            var (keys, counts) = (MemoryLearner(), try MemoryCounts(writer.typed))
+            for _ in 0..<2 { _ = keys.learn(emoji: "🎉", for: spelling, in: &counts, yours: writer.yours) }
+            writer.typed = counts.data()
+        }
+        for file in [writer.typed, writer.spoken] {
+            for spelling in spellings where order == .correctedAgain || spelling != "thundra" {
+                let text = key.replacing("thundar", with: spelling)
+                #expect(writer.lines(with: text, in: file).isEmpty, "\(text)")
+                #expect(writer.lines(with: spelling, in: file).count > 0, "the word itself stays")
+            }
+        }
+        #expect(try item(key) == nil)
+
+        // By hand, it comes back in each spelling.
+        let wanted = order == .correctedAgain ? "Thundra" : "Thunder"
+        if key.hasPrefix("🎉") {
+            try writer.yours.add(wanted, emoji: "🎉")
+        } else {
+            try writer.yours.add(key.replacing("thundar", with: wanted))
+        }
+        #expect(try item(key) != nil && !writer.yours.hides(key))
     }
 
     /// Catches a damaged file that counts as "nothing was forgotten".

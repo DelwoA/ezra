@@ -73,6 +73,20 @@ struct WordTable<Value: Equatable & Sendable>: Equatable, Sendable {
         if left.count < count { keep(left) }
     }
 
+    /// Makes no strings, as `removeAll` does.
+    mutating func removeKeys(where isUnwanted: (UnsafeRawBufferPointer) -> Bool) {
+        let left = letters.withUnsafeBytes { letters in
+            indices.filter { !isUnwanted(UnsafeRawBufferPointer(rebasing: letters[range($0)])) }
+        }
+        if left.count < count { keep(left) }
+    }
+
+    func hasKey(where isWanted: (UnsafeRawBufferPointer) -> Bool) -> Bool {
+        letters.withUnsafeBytes { letters in
+            indices.contains { isWanted(UnsafeRawBufferPointer(rebasing: letters[range($0)])) }
+        }
+    }
+
     /// Of what is worth the same, the first in the order stays.
     mutating func keepBest(_ most: Int, by worth: (Value) -> Double) {
         guard count > most else { return }

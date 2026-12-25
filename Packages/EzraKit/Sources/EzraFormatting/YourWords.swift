@@ -42,6 +42,7 @@ public struct YourWords: Equatable, Sendable {
     }
 
     public static let mostEntries = 1_000
+    static let mostForgotten = 1_000
     public static let longestText = 60
     public static let mostWords = 6
     private static let version = 1
@@ -62,6 +63,8 @@ public struct YourWords: Equatable, Sendable {
     // The same two, for looking up. Everything that changes them ends with `index`.
     private var hidden: Set<UInt64> = []
     private var spellings: [String: String] = [:]
+    /// By the code of each spelling that the user has corrected or wants: all that mean the same.
+    private var sameWords: [UInt64: [String]] = [:]
     private var places: [String: Int] = [:]
 
     /// Without any words.
@@ -171,10 +174,12 @@ public struct YourWords: Equatable, Sendable {
                 entries[index].was = left?.isEmpty == false ? left : nil
             }
         }
-        let code = code(entry.name)
-        forgotten.removeAll { $0 == code }
         entries.append(entry)
         index()
+        // What the user writes by hand is no longer forgotten.
+        let codes = Set(allSpellings(of: MemoryKey.words(of: entry.name)[...]).map { code($0) })
+        forgotten.removeAll(where: codes.contains)
+        hidden = Set(forgotten)
     }
 
     private mutating func mark(_ name: String) {
@@ -184,15 +189,16 @@ public struct YourWords: Equatable, Sendable {
     }
 
     private mutating func index() {
-        // A word that was forgotten long ago is the least that can be lost.
-        let room = max(0, Self.mostEntries - entries.count)
-        forgotten = forgotten.suffix(room)
+        // The file must not grow for ever, and what was forgotten long ago is the least that can be lost.
+        forgotten = forgotten.suffix(Self.mostForgotten)
         hidden = Set(forgotten)
         places = Dictionary(
             entries.enumerated().map { ($1.name, $0) }, uniquingKeysWith: { first, _ in first })
-        spellings = [:]
+        (spellings, sameWords) = ([:], [:])
         for entry in entries where entry.emoji == nil {
-            for was in entry.was ?? [] { spellings[was] = entry.key }
+            guard let was = entry.was else { continue }
+            for spelling in was { spellings[spelling] = entry.key }
+            for spelling in [entry.key] + was { sameWords[code(spelling)] = [entry.key] + was }
         }
     }
 
@@ -216,13 +222,35 @@ public struct YourWords: Equatable, Sendable {
 
     /// Whether the user wants to see none of this, or of any words in it.
     func hides(_ key: String) -> Bool {
+        var key = key
+        return key.withUTF8 { hides(UnsafeRawBufferPointer($0)) }
+    }
+
+    /// The same for letters where they lie.
+    func hides(_ key: UnsafeRawBufferPointer) -> Bool {
         guard hasForgotten else { return false }
-        let words = key.split(separator: " ")
-        for first in words.indices {
-            for last in first..<words.endIndex
-            where hidden.contains(code(key[words[first].startIndex..<words[last].endIndex])) { return true }
+        if MemoryKey.hasPart(key, salt: salt, where: hidden.contains) { return true }
+        // A mark is made from the spelling of its time, and the files have the spelling of theirs.
+        guard hasCorrections, MemoryKey.hasPart(key, salt: salt, where: { sameWords[$0] != nil }) else {
+            return false
         }
-        return false
+        let words = MemoryKey.words(of: String(decoding: key, as: UTF8.self))
+        return words.indices.contains { first in
+            words.indices[first...].contains { last in
+                allSpellings(of: words[first...last]).contains { hidden.contains(code($0)) }
+            }
+        }
+    }
+
+    /// A text in every mixture of the spellings that mean the same. One of them can be several words.
+    private func allSpellings(of words: ArraySlice<String>) -> [String] {
+        (1...words.count).flatMap { length -> [String] in
+            let start = words.prefix(length).joined(separator: " ")
+            guard let starts = sameWords[code(start)] ?? (length == 1 ? [start] : nil) else { return [] }
+            let rest = words.dropFirst(length)
+            guard !rest.isEmpty else { return starts }
+            return allSpellings(of: rest).flatMap { end in starts.map { $0 + " " + end } }
+        }
     }
 
     /// The spelling that the user wants, for one word or several.

@@ -60,12 +60,44 @@ enum MemoryKey {
     /// The salt makes the marks of two iPhones differ. It protects nothing from somebody who has the file and tries every
     /// word of a dictionary, and the privacy page says so.
     static func code(_ key: some StringProtocol, salt: UInt64) -> UInt64 {
-        // FNV-1a, and a last step that spreads each letter over all bits.
-        var code: UInt64 = 0xcbf2_9ce4_8422_2325 ^ salt
-        for byte in key.utf8 { code = (code ^ UInt64(byte)) &* 0x100_0000_01b3 }
-        code = (code ^ (code >> 30)) &* 0xbf58_476d_1ce4_e5b9
-        code = (code ^ (code >> 27)) &* 0x94d0_49bb_1331_11eb
-        return code ^ (code >> 31)
+        var code = Code(salt: salt)
+        for byte in key.utf8 { code.add(byte) }
+        return code.value
+    }
+
+    /// The code of a text that is still going on.
+    private struct Code {
+        private var state: UInt64
+
+        init(salt: UInt64) { state = 0xcbf2_9ce4_8422_2325 ^ salt }
+
+        // FNV-1a.
+        mutating func add(_ byte: UInt8) { state = (state ^ UInt64(byte)) &* 0x100_0000_01b3 }
+
+        /// With a last step that spreads each letter over all bits.
+        var value: UInt64 {
+            var code = (state ^ (state >> 30)) &* 0xbf58_476d_1ce4_e5b9
+            code = (code ^ (code >> 27)) &* 0x94d0_49bb_1331_11eb
+            return code ^ (code >> 31)
+        }
+    }
+
+    /// Whether one of the texts in this one has such a code. In "let me know", these are "let", "let me", "let me know",
+    /// "me", "me know" and "know".
+    ///
+    /// Makes no strings, because it is asked for each line of a full file.
+    static func hasPart(
+        _ key: UnsafeRawBufferPointer, salt: UInt64, where isWanted: (UInt64) -> Bool
+    ) -> Bool {
+        let space = UInt8(ascii: " ")
+        for start in key.indices where start == 0 || key[start - 1] == space {
+            var code = Code(salt: salt)
+            for place in start..<key.count {
+                code.add(key[place])
+                if place + 1 == key.count || key[place + 1] == space, isWanted(code.value) { return true }
+            }
+        }
+        return false
     }
 
     static func newSalt() -> UInt64 { .random(in: 1 ... .max) }

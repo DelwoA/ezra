@@ -141,18 +141,18 @@ struct MemoryCounts: Equatable, Sendable {
 
     /// Whether something is there that the user wants forgotten.
     ///
-    /// - Parameter isForgotten: gets each word, pair and phrase, and each emoji with its words.
-    func has(where isForgotten: (String) -> Bool) -> Bool {
-        words.keys.contains(where: isForgotten)
-            || [pairs, phrases, emoji].contains { $0.keys.contains(where: isForgotten) }
+    /// - Parameter isForgotten: gets the letters of each word, pair and phrase, and each emoji with its words.
+    func has(where isForgotten: (UnsafeRawBufferPointer) -> Bool) -> Bool {
+        words.hasKey(where: isForgotten)
+            || [pairs, phrases, emoji].contains { $0.hasKey(where: isForgotten) }
     }
 
     /// Drops all of that.
-    mutating func drop(where isForgotten: (String) -> Bool) {
-        words.removeAll { isForgotten($0.key) }
-        pairs.removeAll { isForgotten($0.key) }
-        phrases.removeAll { isForgotten($0.key) }
-        emoji.removeAll { isForgotten($0.key) }
+    mutating func drop(where isForgotten: (UnsafeRawBufferPointer) -> Bool) {
+        words.removeKeys(where: isForgotten)
+        pairs.removeKeys(where: isForgotten)
+        phrases.removeKeys(where: isForgotten)
+        emoji.removeKeys(where: isForgotten)
     }
 
     /// For each thousand of finished words. Drops what is old, slips, and the least useful of what is too much.
