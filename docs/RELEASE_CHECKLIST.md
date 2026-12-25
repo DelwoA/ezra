@@ -107,6 +107,8 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] The emoji are sharp, scroll without a stutter, and none is an empty box: look through all nine groups, also on the oldest iOS that a tester has. The bar with the skin tones is right above the finger, also for the first row and for the emoji that the right edge cuts. ABC, the nine symbols and delete stand in one line, in light and dark mode and with graphite keys.
 - [ ] Opening the emoji makes the keyboard higher without a jump: the keys stay where they are, nothing is cut off at the top, and it is as high as before after ABC. Also in Messages, and after turning the phone.
 - [ ] [Searching emoji](UX_AND_QOL.md#searching-emoji): the results keep up with fast typing. Nothing of the search ends up in the app, also when delete is held while the cross is tapped.
+- [ ] The search field, with Full Access: a tap and a drag put the cursor where the finger lets go, a hold shows the loupe and it is not cut off, two and three taps select, and the menu stands where it can be read. iOS shows no second keyboard and does not ask before Paste. After the cross, Return, another field, another app and the globe, the keys write into the app at the cursor of before. Also in Messages, and with the phone on its side.
+- [ ] The same field without Full Access: the search opens, finds and types, and the keyboard does not disappear.
 
 **Wet screen**
 

@@ -30,7 +30,8 @@ final class KeyGridView: UIView {
     /// Whether the keys for quotes type curly ones here. They look like it then.
     var hasSmartQuotes = false { didSet { if hasSmartQuotes != oldValue { setNeedsDisplay() } } }
 
-    /// False while the keys write into a field that has no cursor. A held space bar then types a space when it lifts.
+    /// False while the keys write into a field whose cursor cannot move. A held space bar then types a space when it
+    /// lifts.
     var hasTrackpad = true
 
     var layout: KeyLayout {

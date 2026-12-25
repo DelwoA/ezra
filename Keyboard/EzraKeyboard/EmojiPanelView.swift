@@ -17,6 +17,8 @@ final class EmojiPanelView: UIView {
     var onSearch: (() -> Void)?
     /// A tap on the cross at the end of the field.
     var onCross: (() -> Void)?
+    /// The text of the search is another one.
+    var onSearchText: (() -> Void)?
     /// VoiceOver's gesture for going back.
     var onClose: (() -> Void)?
 
@@ -27,10 +29,12 @@ final class EmojiPanelView: UIView {
     /// What is on screen, or was before the search.
     var place: EmojiGrid.Place { groups?.place ?? placeBeforeSearch }
     /// Where VoiceOver starts when the search opens.
-    var fieldElement: Any { field.element }
+    var fieldElement: Any { field.firstElement }
+    /// Where the keys write during a search.
+    var searchText: any SearchText { field.content }
 
     private let picker: EmojiPicker
-    private let field = SearchFieldView(name: String(localized: "Search Emoji"), identifier: "emoji-search")
+    private let field: SearchFieldView
     /// Only during a search.
     private var row: EmojiShelf?
     private let nothingFound = UILabel()
@@ -39,6 +43,8 @@ final class EmojiPanelView: UIView {
 
     /// Nil without a word to search for. The row then has the ones that are used most.
     private var found: [Emoji]?
+    /// The text that `found` belongs to.
+    private var searched = ""
     /// Only during a search.
     private var words: EmojiWords?
     /// Tells VoiceOver how many there are once typing pauses.
@@ -55,8 +61,14 @@ final class EmojiPanelView: UIView {
     ///   - keys: the row below the emoji.
     ///   - holdRow: where a held hand or person shows its skin tones.
     ///   - place: where the user has left the emoji. Nil if that was not since the keyboard came.
-    init(memory: EmojiMemory, keys: KeyGridView, holdRow: HoldRowView, place: EmojiGrid.Place?) {
+    ///   - canHaveFocus: false without Full Access. See `SearchTextField`.
+    init(
+        memory: EmojiMemory, keys: KeyGridView, holdRow: HoldRowView, place: EmojiGrid.Place?,
+        canHaveFocus: Bool
+    ) {
         picker = EmojiPicker(memory: memory, holdRow: holdRow)
+        field = SearchFieldView(
+            name: String(localized: "Search Emoji"), identifier: "emoji-search", canHaveFocus: canHaveFocus)
         // Before the first use, the first page has nothing of the user's.
         placeBeforeSearch = place ?? .init(group: memory.isEmpty ? 1 : 0)
         super.init(frame: .zero)
@@ -77,6 +89,7 @@ final class EmojiPanelView: UIView {
         field.onTouchDown = { [weak self] in self?.onTouchDown?(.functionKey) }
         field.onOpen = { [weak self] in self?.onSearch?() }
         field.onCross = { [weak self] in self?.onCross?() }
+        field.onChange = { [weak self] in self?.search() }
         addGroups(keys: keys)
 
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: EmojiPanelView, _) in
@@ -174,16 +187,18 @@ final class EmojiPanelView: UIView {
         Motion.fadeIn(row)
     }
 
-    /// - Parameter text: what the keys have written so far.
-    func search(for text: String) {
-        guard text != field.text else { return }
-        field.text = text
+    /// iOS and the field may both report the same change.
+    private func search() {
+        let text = field.content.written
+        guard text != searched else { return }
+        searched = text
         let new = words?.find(text, in: picker.list, memory: picker.memory)
         if new != found {
             found = new
             fillRow()
         }
         announceResults()
+        onSearchText?()
     }
 
     /// Nothing of the search stays.
@@ -193,7 +208,7 @@ final class EmojiPanelView: UIView {
         announcement?.cancel()
         words = nil
         found = nil
-        field.text = ""
+        searched = ""
         field.isOpen = false
         nothingFound.isHidden = true
         row?.removeFromSuperview()
