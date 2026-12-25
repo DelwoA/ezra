@@ -2,7 +2,7 @@
 
 Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech model on the iPhone itself, so your voice never leaves the device. It is built first for dictating prompts to AI tools, and works in any app that accepts custom keyboards.
 
-> **Status: M0 to M4 are built.** The first run on an iPhone [ended in a crash](docs/device-runs/2026-12-23-first-run.md), which is fixed but not yet retested. Everything below works in unit tests or the iOS Simulator. Memory, speed, haptics, the microphone and background work are unproven. There is no public TestFlight or App Store build. See [what needs an iPhone](#what-needs-an-iphone).
+> **Status: M0 to M4 are built.** Everything below works in unit tests or the iOS Simulator, and parts of it have run on [one iPhone](docs/device-runs). Dictation in the keyboard alone is new and has not been tried with a real voice. There is no public TestFlight or App Store build. See [where things stand](docs/PROGRESS.md).
 
 ## What it does
 
@@ -95,13 +95,13 @@ The steps are in Part 1 of the [release checklist](docs/RELEASE_CHECKLIST.md).
 | Milestone | Result | State |
 |---|---|---|
 | M0 | Project, packages, checks and CI | Done |
-| M0.5 | A physical iPhone 12 proves or disproves the risky assumptions | Not started; blocks a release |
+| M0.5 | A physical iPhone 12 proves or disproves the risky assumptions | Begun on an iPhone 12 Pro Max; blocks a release |
 | M1 | Whisper runs inside the app | Built; iPhone checks open |
 | M2 | The keyboard dictates and types, using the handoff to the app | Built; iPhone checks open |
 | M3 | Background session with a Live Activity | Built; iPhone checks open |
 | M4 | Accessibility, reliability, privacy and TestFlight | Built, except the App Store submission; iPhone checks open |
 
-Details: [milestones](docs/MILESTONES.md), [UX](docs/UX_AND_QOL.md), [feature map](docs/FEATURE_MAP.md), [release checklist](docs/RELEASE_CHECKLIST.md).
+Details: [where things stand](docs/PROGRESS.md), [milestones](docs/MILESTONES.md), [UX](docs/UX_AND_QOL.md), [feature map](docs/FEATURE_MAP.md), [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## Contributing
 
