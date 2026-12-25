@@ -329,6 +329,7 @@ import Testing
             let isErased = world.library.erase(isOn: false, now: world.processes.now)
             #expect(isErased == !disk.hasCrashed, "after \(step) steps")
             #expect(world.library.isUnfinished == !isErased)
+            #expect(world.library.state == (isErased ? .open : .unread), "the page goes away for a moment")
             #expect(world.library.items.isEmpty)
             reachedTheEnd = isErased
 

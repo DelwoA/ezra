@@ -163,7 +163,11 @@ public final class MemoryLibrary {
         listing?.cancel()
         items = []
         loaded = nil
-        state = .unread
+        // The new folder is empty. Said at once, so that the page does not go and come back.
+        if !isUnfinished, let options = self.options, let empty = try? Memory() {
+            loaded = Loaded(generation: options.generation, memory: empty)
+        }
+        state = loaded == nil ? .unread : .open
         listing = Task { await refresh() }
         return !isUnfinished
     }

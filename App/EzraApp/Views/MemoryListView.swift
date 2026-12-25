@@ -33,7 +33,7 @@ struct MemoryListView: View {
         }
         .endsAboveTabBar()
         .themedPage()
-        .overlay { if groups?.isEmpty == true { nothing } }
+        .overlay { if groups?.isEmpty == true, editing.library.state == .open { nothing } }
         .showsMessage(of: editing)
         .navigationTitle("Everything learned")
         .navigationBarTitleDisplayMode(.inline)
@@ -120,15 +120,13 @@ struct MemoryListView: View {
                 Image(systemName: "bookmark").foregroundStyle(EzraTheme.accent)
             }
         } actions: {
-            if editing.library.state == .open {
-                Button {
-                    editing.openNew(wanted)
-                } label: {
-                    wanted.isEmpty ? Text("Add a word or phrase") : Text("Add \"\(wanted)\"")
-                }
-                .buttonStyle(.accent)
-                .accessibilityIdentifier("memory-add-found")
+            Button {
+                editing.openNew(wanted)
+            } label: {
+                wanted.isEmpty ? Text("Add a word or phrase") : Text("Add \"\(wanted)\"")
             }
+            .buttonStyle(.accent)
+            .accessibilityIdentifier("memory-add-found")
         }
     }
 }

@@ -32,7 +32,7 @@ struct MemorySentences: View {
 private struct SentenceView: View {
     let pieces: [MemorySummary.Sentence.Piece]
     let open: (MemoryItem) -> Void
-    /// Between two words.
+    /// Between two words. Each brings its own, so that it is a part of what a finger can hit.
     @ScaledMetric(relativeTo: .title3) private var space = 5
 
     /// The words up to the first entry. VoiceOver reads them as one, and then goes from entry to entry.
@@ -47,22 +47,28 @@ private struct SentenceView: View {
             ForEach(Array(pieces.enumerated()), id: \.offset) { index, piece in
                 switch piece {
                 case .plain(let word):
-                    Text(word).accessibilityLabel(beginning).accessibilityHidden(index > 0)
+                    Text(word).padding(.trailing, space)
+                        .accessibilityLabel(beginning).accessibilityHidden(index > 0)
                 case .item(let item, let before, let after):
                     Button {
                         open(item)
                     } label: {
                         Text(Self.text(of: item, before: before, after: after))
+                            .padding(.trailing, space)
                             .frame(minWidth: 44, minHeight: 44, alignment: .leading)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel([item.text, item.emoji].compactMap(\.self).joined(separator: " "))
+                    .accessibilityLabel(Self.name(of: item))
                     .accessibilityHint("Opens it, to change or forget it")
-                    .accessibilityIdentifier("memory-word-\(item.text)")
+                    .accessibilityIdentifier("memory-word-\(Self.name(of: item))")
                 }
             }
         }
+    }
+
+    private static func name(of item: MemoryItem) -> String {
+        [item.text, item.emoji].compactMap(\.self).joined(separator: " ")
     }
 
     private static func text(of item: MemoryItem, before: String, after: String) -> AttributedString {
@@ -75,6 +81,7 @@ private struct SentenceView: View {
 
 /// Puts words beside each other like a text, line by line, on one baseline.
 private struct SentenceLayout: Layout {
+    /// What each word has behind it. At the end of a line it needs no room.
     let space: CGFloat
 
     private struct Line {
@@ -92,8 +99,8 @@ private struct SentenceLayout: Layout {
         for (index, subview) in subviews.enumerated() {
             let size = subview.sizeThatFits(most)
             let ascent = subview.dimensions(in: most)[VerticalAlignment.firstTextBaseline]
-            var x = lines[lines.count - 1].places.isEmpty ? 0 : lines[lines.count - 1].width + space
-            if x > 0, x + size.width > width {
+            var x = lines[lines.count - 1].width
+            if x > 0, x + size.width - space > width {
                 lines.append(Line())
                 x = 0
             }

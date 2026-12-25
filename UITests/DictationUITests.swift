@@ -691,7 +691,10 @@ final class DictationUITests: KeyboardTestCase {
     /// comes.
     func testAMessageLeavesByItselfInTheAppToo() {
         // Without the made-up engine, and this Simulator has no model.
-        app.launchArguments = ["-onboardingPage", "finished", "-knowsThatRecordingsAreSaved", "YES"]
+        app.launchArguments = [
+            "-onboardingPage", "finished", "-knowsThatRecordingsAreSaved", "YES",
+            "-knowsThatTheKeyboardLearns", "YES",
+        ]
         app.launch()
         let field = app.descendants(matching: .any)["sample"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))

@@ -8,7 +8,8 @@ final class AppUITests: KeyboardTestCase {
         app.launch()
         XCTAssertTrue(app.navigationBars[keyboardName].waitForExistence(timeout: 10))
         XCTAssertEqual(
-            app.tabBars.buttons.allElementsBoundByIndex.map(\.label), ["Home", "Models", "Customize"])
+            app.tabBars.buttons.allElementsBoundByIndex.map(\.label),
+            ["Home", "Models", "Memory", "Customize"])
         XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
         XCTAssertFalse(app.buttons["record"].exists)
         screenshot("page-home")
@@ -34,7 +35,10 @@ final class AppUITests: KeyboardTestCase {
     func testTheHomePageSaysWhatIsMissing() {
         app.resetAuthorizationStatus(for: .microphone)
         // As after a finished introduction.
-        app.launchArguments = ["-onboardingPage", "finished", "-knowsThatRecordingsAreSaved", "YES"]
+        app.launchArguments = [
+            "-onboardingPage", "finished", "-knowsThatRecordingsAreSaved", "YES",
+            "-knowsThatTheKeyboardLearns", "YES",
+        ]
         app.launch()
         XCTAssertTrue(app.staticTexts["Microphone is off"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.buttons["home-fix"].label, "Continue")
@@ -55,21 +59,30 @@ final class AppUITests: KeyboardTestCase {
         XCTAssertTrue(app.tabBars.buttons["Models"].isSelected)
     }
 
-    /// Somebody who has used the app before it saved recordings was told that it never does. Catches a notice that never
-    /// comes, and one that comes at every start.
-    func testWhoeverHasUpdatedReadsOnceThatRecordingsAreSaved() {
-        app.launchArguments = ["-onboardingPage", "finished", "-knowsThatRecordingsAreSaved", "NO"]
+    /// Somebody who has used the app before it saved recordings was told that it never does, and nobody has told them that
+    /// the keyboard learns. Catches a notice that never comes, and one that comes at every start.
+    func testWhoeverHasUpdatedReadsOnceWhatIsNew() {
+        app.launchArguments = [
+            "-onboardingPage", "finished", "-knowsThatRecordingsAreSaved", "NO",
+            "-knowsThatTheKeyboardLearns", "NO",
+        ]
         app.launch()
         let notice = app.staticTexts["saved-notice"]
         XCTAssertTrue(notice.waitForExistence(timeout: 10))
         screenshot("home-saved-notice")
         app.buttons["saved-notice-ok"].tap()
         XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+        let open = app.buttons["memory-notice-open"]
+        scroll(to: open)
+        screenshot("home-memory-notice")
+        open.tap()
+        XCTAssertTrue(app.tabBars.buttons["Memory"].isSelected)
         app.terminate()
         app.launchArguments = ["-onboardingPage", "finished"]
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
         XCTAssertFalse(notice.waitForExistence(timeout: 3))
+        XCTAssertFalse(open.exists)
     }
 
     /// Catches a build that leaves the licences out, which other people's code requires.
@@ -95,9 +108,11 @@ final class AppUITests: KeyboardTestCase {
         let last = [
             "Home": app.descendants(matching: .any)["tick-model"].firstMatch,
             "Models": app.staticTexts["Speed and accuracy compare these models with each other."],
+            "Memory": app.staticTexts.containing(.init(format: "label BEGINSWITH 'Only on this iPhone'"))
+                .firstMatch,
             "Customize": app.staticTexts["Version"],
         ]
-        for page in ["Home", "Models", "Customize"] {
+        for page in ["Home", "Models", "Memory", "Customize"] {
             let tab = app.tabBars.buttons[page]
             XCTAssertTrue(tab.waitForExistence(timeout: 10))
             tab.tap()

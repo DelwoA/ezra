@@ -142,7 +142,7 @@ private struct MemoryMessage: View {
         .transition(.opacity)
         .task {
             // Whoever listens needs longer to get to the button.
-            let time: Duration = !message.canUndo ? .seconds(3) : hasVoiceOver ? .seconds(20) : .seconds(6)
+            let time: Duration = !message.canUndo ? .seconds(3) : hasVoiceOver ? .seconds(20) : .seconds(8)
             guard (try? await Task.sleep(for: time)) != nil else { return }
             editing.endMessage()
         }
