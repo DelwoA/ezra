@@ -109,6 +109,9 @@ public struct MemoryHost: Sendable {
 
     /// Writes what the user has changed on the page. The keyboard reads it at once, also while it is on the screen.
     ///
+    /// Here and below, `saved` is saved again with a higher `revision`. So read it right before the call and never before
+    /// an `await`: an old value would turn learning on again after the user has turned it off.
+    ///
     /// Throws if the file could not be written, and then nothing has changed. Returns false if only the keyboard could not
     /// be told: it then reads the file when it next appears.
     public func write(
@@ -124,6 +127,26 @@ public struct MemoryHost: Sendable {
         publish: () throws -> Bool
     ) throws -> Bool {
         try write(spoken, to: .spoken, after: saved, save: save, publish: publish)
+    }
+
+    /// Takes out of `spoken.txt` what the user wants forgotten. The keyboard does the same with its own file.
+    ///
+    /// Call it once a Forget can no longer be taken back, and at each launch and each visit, because the app can end before
+    /// that. Twice changes nothing, and where nothing has to go, nothing is written and the keyboard hears nothing.
+    ///
+    /// Throws if the files cannot be read or written now. Then nothing has changed, so call it again later.
+    ///
+    /// - Parameter clean: gets both files as they are on the disk. Returns what `spoken.txt` has to hold instead, or nil if
+    ///   nothing in it has to go. This is `Memory.spokenWithoutForgotten`, which this package cannot see.
+    /// - Returns: false if only the keyboard could not be told.
+    public func removeForgotten(
+        after saved: MemoryOptions, save: (MemoryOptions) throws -> Void, publish: () throws -> Bool,
+        clean: (_ spoken: Data?, _ yours: Data?) throws -> Data?
+    ) throws -> Bool {
+        guard let files = try read(saved.generation), let spoken = try clean(files.spoken, files.yours) else {
+            return true
+        }
+        return try write(spoken: spoken, after: saved, save: save, publish: publish)
     }
 
     private func write(

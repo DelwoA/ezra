@@ -25,12 +25,12 @@ struct MemoryWriter {
     /// Types a text on the keys, and the keyboard saves.
     mutating func type(_ text: String) throws {
         var counts = try MemoryCounts(typed)
-        let before = counts
+        let thousand = counts.thousand
         for word in FinishedWord.words(in: text) {
             _ = keys.learn(word, in: &counts, yours: yours, vocabulary: vocabulary)
         }
         keys.endText()
-        typed = counts.saved(after: before, yours: yours, vocabulary: vocabulary)
+        typed = counts.saved(after: thousand, yours: yours, vocabulary: vocabulary)
     }
 
     mutating func say(_ text: String) throws {
@@ -113,6 +113,15 @@ struct MemoryWriter {
         writer.restart()
         try writer.type("moonrakerz")
         #expect(writer.lines(with: "moonrakerz", in: writer.typed).count == 1)
+    }
+
+    /// Somebody says a password into a field that does not say that it is for one.
+    @Test mutating func aDictationOfOneWordTeachesNothing() throws {
+        for _ in 0..<3 {
+            try writer.say("Moonrakerz.")
+            #expect(writer.spoken.map { try? MemoryCounts($0).hasSeen("moonrakerz") } != true)
+            try writer.wait(dictating: true)
+        }
     }
 
     /// Codes can be tried with a dictionary, and two words that were used once say much more than one. Catches a file that
@@ -467,6 +476,28 @@ struct MemoryWriter {
         #expect(try writer.item("machan")?.typed ?? 0 >= 2)
     }
 
+    /// The app's own file. Catches a word that stays there until the next dictation, a file that is written for nothing,
+    /// and one that nobody can read and that would lose everything.
+    @Test mutating func aForgottenWordLeavesTheDictatedWords() throws {
+        try writer.type("oya machan ekka", times: 5)
+        try writer.say("oya machan ekka", times: 5)
+        #expect(try Memory.spokenWithoutForgotten(writer.spoken, yours: writer.yours.data) == nil)
+        writer.yours.forget(try #require(try writer.item("machan")))
+        let yours = try writer.yours.data
+        let cleaned = try #require(try Memory.spokenWithoutForgotten(writer.spoken, yours: yours))
+        let (old, new) = (try MemoryCounts(writer.spoken), try MemoryCounts(cleaned))
+        #expect(!String(decoding: cleaned, as: UTF8.self).contains("machan"))
+        #expect(new.words["ekka"] == old.words["ekka"] && new.finished == old.finished)
+        #expect(try Memory.spokenWithoutForgotten(cleaned, yours: yours) == nil)
+        #expect(try Memory.spokenWithoutForgotten(nil, yours: yours) == nil)
+        #expect(throws: MemoryError.damaged) {
+            try Memory.spokenWithoutForgotten(writer.spoken, yours: Data("{".utf8))
+        }
+        #expect(throws: MemoryError.newerVersion) {
+            try Memory.spokenWithoutForgotten(Data("memory 2 new\n".utf8), yours: yours)
+        }
+    }
+
     /// Forgetting "oya machan" is not forgetting "machan".
     @Test mutating func aForgottenPairLeavesItsWords() throws {
         try writer.type("oya machan ekka", times: 6)
@@ -608,6 +639,6 @@ struct MemoryWriter {
     @Test func aDictationWithoutWordsChangesNothing() throws {
         var learner = DictationLearner()
         #expect(learner.learn("12:30, 4711", in: try Memory(), with: vocabulary) == nil)
-        #expect(learner.learn("Hello", in: try Memory(), with: vocabulary) != nil)
+        #expect(learner.learn("Hello you", in: try Memory(), with: vocabulary) != nil)
     }
 }

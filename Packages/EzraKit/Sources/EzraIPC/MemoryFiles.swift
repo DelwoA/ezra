@@ -78,7 +78,13 @@ struct MemoryFolder: Sendable {
     }
 
     /// Replaces the file in one step. Fails if the generation has no folder, so nothing that was erased comes back.
-    func save(_ data: Data, as file: File, in generation: Stamp) throws {
+    ///
+    /// - Parameter mayReplace: gets the file as it is right before that step. If the answer is no, nothing changes.
+    /// - Returns: that answer.
+    @discardableResult
+    func save(
+        _ data: Data, as file: File, in generation: Stamp, mayReplace: (Data?) -> Bool = { _ in true }
+    ) throws -> Bool {
         let folder = folder(generation)
         // Only this writer uses such names. If a second keyboard is writing in this moment, its rename fails, and it
         // tries again with its next save.
@@ -88,7 +94,12 @@ struct MemoryFolder: Sendable {
         let unfinished = folder.appending(path: ".\(file.rawValue).\(UUID().uuidString).tmp")
         do {
             try disk.write(data, to: unfinished)
+            guard mayReplace(try read(file, in: generation)) else {
+                try disk.delete(unfinished)
+                return false
+            }
             try disk.move(unfinished, to: folder.appending(path: file.rawValue))
+            return true
         } catch {
             // A full disk can take a part of it.
             try? disk.delete(unfinished)
@@ -113,7 +124,13 @@ public struct KeyboardMemoryStore: Sendable {
     public func read(_ generation: Stamp) throws -> MemoryFiles? { try folder.read(generation) }
 
     /// Fails if the app has erased the generation in the meantime, and without Full Access.
-    public func write(typed: Data, in generation: Stamp) throws {
-        try folder.save(typed, as: .typed, in: generation)
+    ///
+    /// iOS can pause a keyboard in the middle of a save, for hours, and another one learns meanwhile. So the file has to be
+    /// the one that was read. There is no lock, because iOS ends a process that is paused while it holds one.
+    ///
+    /// - Parameter old: the file that the new one was made from. Nil if there was none.
+    /// - Returns: false if there is another one by now. Nothing has changed then: read it, and start over.
+    public func write(typed: Data, replacing old: Data?, in generation: Stamp) throws -> Bool {
+        try folder.save(typed, as: .typed, in: generation) { $0 == old }
     }
 }

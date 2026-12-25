@@ -320,6 +320,9 @@ private final class Folder: Sendable {
         var isLocked = false
         var isFull = false
         var writes = 0
+        var reads = 0
+        /// Another keyboard saves this just before the next writes.
+        var rivals: [Data] = []
     }
     private let state = Mutex(State())
     struct Refused: Error {}
@@ -337,15 +340,26 @@ private final class Folder: Sendable {
         set { state.withLock { $0.isFull = newValue } }
     }
     var writes: Int { state.withLock(\.writes) }
+    var reads: Int { state.withLock(\.reads) }
+    var rivals: [Data] {
+        get { state.withLock(\.rivals) }
+        set { state.withLock { $0.rivals = newValue } }
+    }
 
     func read() throws -> TypedMemory.Files? {
+        state.withLock { $0.reads += 1 }
         if isLocked { throw Refused() }
         return files
     }
-    func write(_ data: Data) throws {
+    func write(_ data: Data, replacing old: Data?) throws -> Bool {
         if isLocked || isFull || files == nil { throw Refused() }
-        files?.typed = data
-        state.withLock { $0.writes += 1 }
+        return state.withLock {
+            if !$0.rivals.isEmpty { $0.files?.typed = $0.rivals.removeFirst() }
+            guard $0.files?.typed == old else { return false }
+            $0.files?.typed = data
+            $0.writes += 1
+            return true
+        }
     }
     var typed: String { String(decoding: files?.typed ?? Data(), as: UTF8.self) }
 }
@@ -354,7 +368,12 @@ private final class Folder: Sendable {
     private let folder = Folder()
     private let keys = TypedMemory(vocabulary: vocabulary)
 
-    private func open(_ name: String? = "a") async -> Memory? { await keys.open(name, read: folder.read) }
+    @discardableResult private func open(_ name: String = "a", isUsed: Bool = true) async -> Memory? {
+        await keys.open(name, isUsed: isUsed, read: folder.read)
+    }
+    @discardableResult private func saveIfDue() async -> Memory? {
+        await keys.saveIfDue(read: folder.read, write: folder.write)
+    }
     @discardableResult private func save() async -> Memory? {
         await keys.save(read: folder.read, write: folder.write)
     }
@@ -484,6 +503,114 @@ private final class Folder: Sendable {
         folder.files?.yours = try yours.data
         #expect(await save()?.typed.words["kohomada"] == nil)
         #expect(!folder.typed.contains("kohomada"))
+    }
+
+    /// The user forgets a word, and types nothing more, or has turned learning or all of it off. Catches a word that stays
+    /// in the file for good, and one that is written again at each appearance.
+    @Test(arguments: [true, false]) func aForgottenWordLeavesTheFileWithoutAnyTyping(isUsed: Bool)
+        async throws
+    {
+        var writer = MemoryWriter()
+        try writer.type("oya kohomada", times: 3)
+        folder.files?.typed = writer.typed
+        await open(isUsed: isUsed)
+        await saveIfDue()
+        #expect(folder.writes == 0, "nothing to forget")
+        writer.yours.forget(try #require(try writer.item("kohomada")))
+        folder.files?.yours = try writer.yours.data
+        #expect(await (open(isUsed: isUsed) != nil) == isUsed)
+        #expect(await (saveIfDue() != nil) == isUsed)
+        #expect(folder.writes == 1 && !folder.typed.contains("kohomada"))
+        #expect(folder.typed.contains("w oya 3 0"))
+        await open(isUsed: isUsed)
+        await saveIfDue()
+        #expect(folder.writes == 1)
+    }
+
+    /// The keyboard is ended before it could save, or the iPhone is locked. Catches a word that is only looked for once.
+    @Test func aForgottenWordGoesAtTheNextAppearance() async throws {
+        var writer = MemoryWriter()
+        try writer.type("oya kohomada", times: 3)
+        writer.yours.forget(try #require(try writer.item("kohomada")))
+        folder.files = (writer.typed, nil, try writer.yours.data)
+        folder.isFull = true
+        await open()
+        await saveIfDue()
+        #expect(folder.typed.contains("kohomada"))
+        folder.isFull = false
+        await open()
+        await saveIfDue()
+        #expect(!folder.typed.contains("kohomada"))
+    }
+
+    /// The page says what Undo gives back. Catches a word that is hidden for ever, or that the keyboard brings back with
+    /// counts that it should no longer have.
+    @Test func afterUndoTheWordCanBeLearnedAgain() async throws {
+        var writer = MemoryWriter()
+        try writer.type("oya kohomada", times: 3)
+        try writer.say("oya kohomada", times: 2)
+        let before = writer.yours
+        writer.yours.forget(try #require(try writer.item("kohomada")))
+        folder.files = (writer.typed, writer.spoken, try writer.yours.data)
+        await open()
+        #expect(await saveIfDue()?.spoken.words["oya"]?.use.uses == 2, "the dictations are still there")
+        folder.files?.yours = try before.data
+        #expect(await open()?.typed.words["kohomada"] == nil)
+        #expect(await saveIfDue()?.spoken.words["kohomada"]?.use.uses == 2)
+        for _ in 0..<2 {
+            await type("oya kohomada")
+            await wait()
+        }
+        await save()
+        #expect(folder.typed.contains("w kohomada 2 0"))
+    }
+
+    /// Another keyboard saves between the look at the file and the write. Catches the words of either being lost.
+    @Test func aSaveStartsOverWhenAnotherKeyboardWasFaster() async throws {
+        await open()
+        await type("oya")
+        var other = MemoryWriter()
+        try other.type("saffron", times: 3)
+        folder.rivals = [try #require(other.typed)]
+        #expect(try #require(await save()).typed.words["saffron"]?.use.uses == 3)
+        #expect(folder.writes == 1 && folder.typed.contains("w saffron 3 0"))
+        #expect(try MemoryCounts(folder.files?.typed).hasSeen("oya"))
+        #expect(try MemoryCounts(folder.files?.typed).finished == MemoryCounts(other.typed).finished + 1)
+    }
+
+    /// Catches a save that never ends, and one that gives up its words.
+    @Test func aSaveThatIsAlwaysTooLateWaits() async throws {
+        await open()
+        await type("oya")
+        var other = MemoryWriter()
+        for _ in 0..<4 {
+            try other.type("saffron")
+            folder.rivals.append(try #require(other.typed))
+        }
+        await save()
+        #expect(folder.writes == 0 && folder.rivals.count == 1)
+        folder.rivals = []
+        await save()
+        #expect(try MemoryCounts(folder.files?.typed).hasSeen("oya"))
+    }
+
+    /// Catches a keyboard that reads and writes everything again with each word while saving fails.
+    @Test func afterAFailedSaveItWaitsForMoreWords() async throws {
+        await open()
+        folder.isFull = true
+        for _ in 0..<50 { await type("the") }
+        #expect(await keys.isSaveDue)
+        await saveIfDue()
+        let reads = folder.reads
+        for _ in 0..<49 {
+            await type("the")
+            await saveIfDue()
+        }
+        #expect(folder.reads == reads)
+        folder.isFull = false
+        await type("the")
+        await saveIfDue()
+        #expect(try MemoryCounts(folder.files?.typed).finished == 100)
     }
 
     /// Catches a tap on an emoji that teaches nothing, and one that is written down at its first use.

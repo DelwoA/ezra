@@ -167,25 +167,30 @@ public struct DictationLearner: Sendable {
     /// Counts the words of a text.
     ///
     /// - Parameter memory: made from the files as they are now.
-    /// - Returns: what has to be in `spoken.txt` from now on. Nil if the text has no words. The text itself is not kept.
+    /// - Returns: what has to be in `spoken.txt` from now on. Nil if the text teaches nothing. The text itself is not kept.
     public mutating func learn(_ text: String, in memory: Memory, with vocabulary: Vocabulary) -> Data? {
+        let words = FinishedWord.words(in: text)
+        // One word alone can be a password, as with the keys.
+        guard words.count > 1 else { return nil }
         var counts = memory.spoken
         let before = counts
         learner.endText()
-        for word in FinishedWord.words(in: text) {
+        for word in words {
             _ = learner.learn(word, in: &counts, yours: memory.yours, vocabulary: vocabulary)
         }
         learner.endText()
         guard counts != before else { return nil }
-        return counts.saved(after: before, yours: memory.yours, vocabulary: vocabulary)
+        return counts.saved(after: before.thousand, yours: memory.yours, vocabulary: vocabulary)
     }
 }
 
 extension MemoryCounts {
-    /// The file with what was counted since `old`. Tidies it once for each thousand words.
-    mutating func saved(after old: MemoryCounts, yours: YourWords, vocabulary: Vocabulary) -> Data {
+    /// The file with what was counted. Tidies it once for each thousand words.
+    ///
+    /// - Parameter old: the thousand that the file had before.
+    mutating func saved(after old: Int, yours: YourWords, vocabulary: Vocabulary) -> Data {
         if yours.hasForgotten { drop(where: yours.hides) }
-        if thousand > old.thousand {
+        if thousand > old {
             tidy { vocabulary.word($0) != nil || yours.contains($0) }
         }
         return data()

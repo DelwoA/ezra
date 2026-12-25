@@ -17,6 +17,18 @@ public struct Memory: Sendable {
         self.yours = try YourWords(yours)
     }
 
+    // MARK: Forgetting
+
+    /// What `spoken.txt` has to hold once the words that the user wants forgotten are gone from it. Nil if none of them is
+    /// in it. For `MemoryHost.removeForgotten`.
+    public static func spokenWithoutForgotten(_ spoken: Data?, yours: Data?) throws(MemoryError) -> Data? {
+        let memory = try Memory(spoken: spoken, yours: yours)
+        guard memory.spoken.has(where: memory.yours.hides) else { return nil }
+        var counts = memory.spoken
+        counts.drop(where: memory.yours.hides)
+        return counts.data()
+    }
+
     // MARK: Numbers
 
     public var typedWords: Int { typed.finished }

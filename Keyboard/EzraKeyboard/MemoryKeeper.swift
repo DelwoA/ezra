@@ -28,44 +28,48 @@ final class MemoryKeeper {
     /// Reads the files when the keyboard has appeared, and when the app has changed something.
     ///
     /// - Parameter newOptions: nil if the app has said nothing, or if it cannot be read now. Then nothing new is learned,
-    ///   and what was read before stays in use.
+    ///   and what is in use stays.
     func follow(_ newOptions: MemoryOptions?, mayWrite: Bool) {
         self.mayWrite = mayWrite
         guard let newOptions, newOptions != options else { return }
         options = newOptions
-        let folder = newOptions.isOn ? newOptions.generation : nil
-        let read = reading(folder)
-        inTurn({ await $0.open(folder?.name, read: read) }, then: { [weak self] in self?.onOpen?() })
+        let folder = newOptions.generation
+        let (read, write) = (reading(folder), writing(folder))
+        inTurn({ await $0.open(folder.name, isUsed: newOptions.isOn, read: read) }, then: onOpen)
+        // Whatever the switches say, a word that the user wants forgotten goes. The bar does not wait for it.
+        guard mayWrite else { return }
+        inTurn { await $0.saveIfDue(read: read, write: write) }
     }
 
     func learn(_ words: TypedWords) {
         guard !words.isEmpty, mayWrite, let options, options.learnsFromTyping else { return }
         let (read, write) = (reading(options.generation), writing(options.generation))
         inTurn {
-            let learned = await $0.learn(words)
-            return await $0.isSaveDue ? await $0.save(read: read, write: write) : learned
+            _ = await $0.learn(words)
+            return await $0.saveIfDue(read: read, write: write)
         }
     }
 
-    /// The keyboard goes. iOS may end it at any time from here on.
+    /// The keyboard goes. iOS may end it at any time from here on. The bar keeps nothing, because the user can erase
+    /// everything before it is seen again.
     func disappear() {
         defer { options = nil }
-        guard mayWrite, let options, options.isOn else { return }
+        guard mayWrite, let options else { return inTurn { _ in nil } }
         let (read, write) = (reading(options.generation), writing(options.generation))
-        inTurn { await $0.save(read: read, write: write) }
-    }
-
-    private func reading(_ generation: Stamp?) -> @Sendable () throws -> TypedMemory.Files? {
-        let store = store
-        return {
-            guard let generation else { return nil }
-            return try store.read(generation).map { ($0.typed, $0.spoken, $0.yours) }
+        inTurn {
+            _ = await $0.save(read: read, write: write)
+            return nil
         }
     }
 
-    private func writing(_ generation: Stamp) -> @Sendable (Data) throws -> Void {
+    private func reading(_ generation: Stamp) -> @Sendable () throws -> TypedMemory.Files? {
         let store = store
-        return { try store.write(typed: $0, in: generation) }
+        return { try store.read(generation).map { ($0.typed, $0.spoken, $0.yours) } }
+    }
+
+    private func writing(_ generation: Stamp) -> @Sendable (Data, Data?) throws -> Bool {
+        let store = store
+        return { try store.write(typed: $0, replacing: $1, in: generation) }
     }
 
     private func inTurn(

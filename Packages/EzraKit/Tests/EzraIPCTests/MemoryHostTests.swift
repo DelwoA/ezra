@@ -47,7 +47,22 @@ private final class MemoryWorld {
 
     /// The learned words in the generation that the keyboard knows of.
     func type(_ text: String) throws {
-        try keyboard.write(typed: Data(text.utf8), in: #require(published).generation)
+        let generation = try #require(published).generation
+        let old = try keyboard.read(generation)?.typed
+        #expect(try keyboard.write(typed: Data(text.utf8), replacing: old, in: generation))
+    }
+
+    /// The app takes a word out of its own file.
+    func removeForgotten(_ word: String, on disk: ProtectedDisk = ProtectedDisk()) throws -> Bool {
+        try host(on: disk).removeForgotten(after: saved!, save: save, publish: publish) { spoken, _ in
+            let words = spoken.map { String(decoding: $0, as: UTF8.self).split(separator: " ") } ?? []
+            guard words.contains(Substring(word)) else { return nil }
+            return Data(words.filter { $0 != word }.joined(separator: " ").utf8)
+        }
+    }
+
+    var spoken: String? {
+        saved.flatMap { try? host.read($0.generation)?.spoken }.map { String(decoding: $0, as: UTF8.self) }
     }
 
     /// What the keyboard finds there. Nil if it may use nothing.
@@ -151,7 +166,9 @@ private final class MemoryWorld {
         world.processes.losesSignals = true
         #expect(world.erase())
         #expect(!world.isOnDisk("one"))
-        #expect(throws: (any Error).self) { try world.keyboard.write(typed: Data("one".utf8), in: old) }
+        #expect(throws: (any Error).self) {
+            try world.keyboard.write(typed: Data("one".utf8), replacing: nil, in: old)
+        }
         #expect(!world.isOnDisk("one"))
         #expect(world.names == [try #require(world.published).generation.name])
         #expect(world.typed == "")
@@ -164,7 +181,9 @@ private final class MemoryWorld {
         let old = try #require(world.published).generation
         let disk = TestDisk()
         let keyboard = world.keyboard
-        disk.before(.move) { try? keyboard.write(typed: Data("two".utf8), in: old) }
+        disk.before(.move) {
+            _ = try? keyboard.write(typed: Data("two".utf8), replacing: Data("one".utf8), in: old)
+        }
         #expect(world.erase(on: disk.disk))
         #expect(!world.isOnDisk("two"))
     }
@@ -278,7 +297,8 @@ private final class MemoryWorld {
             let disk = TestDisk()
             disk.crash(after: step)
             let store = KeyboardMemoryStore(directory: world.directory, disk: disk.disk)
-            try? store.write(typed: Data("new".utf8), in: options.generation)
+            _ = try? store.write(
+                typed: Data("new".utf8), replacing: Data("old".utf8), in: options.generation)
             let typed = try #require(world.typed)
             #expect(["old", "new"].contains(typed))
             #expect(disk.hasCrashed == (typed == "old"))
@@ -331,10 +351,97 @@ private final class MemoryWorld {
     @Test func aHugeFileIsNotRead() throws {
         world.visit()
         let generation = try #require(world.published).generation
-        try world.keyboard.write(typed: Data(count: MemoryFolder.longestFile), in: generation)
+        let largest = Data(count: MemoryFolder.longestFile)
+        #expect(try world.keyboard.write(typed: largest, replacing: nil, in: generation))
         #expect(try world.keyboard.read(generation) != nil)
-        try world.keyboard.write(typed: Data(count: MemoryFolder.longestFile + 1), in: generation)
+        #expect(try world.keyboard.write(typed: largest + [0], replacing: largest, in: generation))
         #expect(throws: MemoryFileError.tooLarge) { try world.keyboard.read(generation) }
+    }
+
+    // MARK: Two keyboards
+
+    /// iOS pauses a keyboard in the middle of a save, and another one learns meanwhile. Catches a save that takes back
+    /// what the other one has counted, and one that leaves its unfinished file behind.
+    @Test(arguments: ["one", nil]) func aSaveThatComesTooLateChangesNothing(old: String?) throws {
+        world.visit()
+        if let old { try world.type(old) }
+        let generation = try #require(world.published).generation
+        let (disk, other, data) = (TestDisk(), world.keyboard, old.map { Data($0.utf8) })
+        disk.before(.write) {
+            _ = try? other.write(typed: Data("other".utf8), replacing: data, in: generation)
+        }
+        let paused = KeyboardMemoryStore(directory: world.directory, disk: disk.disk)
+        #expect(try !paused.write(typed: Data("late".utf8), replacing: data, in: generation))
+        #expect(world.typed == "other")
+        #expect(world.names(in: generation) == ["typed.txt"])
+        #expect(try paused.write(typed: Data("both".utf8), replacing: Data("other".utf8), in: generation))
+        #expect(world.typed == "both")
+    }
+
+    // MARK: Forgetting
+
+    private func say(_ text: String) throws {
+        #expect(
+            try world.host.write(
+                spoken: Data(text.utf8), after: #require(world.saved), save: world.save,
+                publish: world.publish))
+    }
+
+    /// Catches a word that stays in the app's file, a keyboard that does not hear of it, and one that has to read
+    /// everything again although nothing has changed.
+    @Test func aForgottenWordLeavesTheAppsFile() throws {
+        world.visit()
+        #expect(try world.removeForgotten("secret"), "no file yet")
+        try say("said secret")
+        let before = try #require(world.published)
+        #expect(try world.removeForgotten("secret"))
+        #expect(world.spoken == "said")
+        let after = try #require(world.published)
+        #expect(after.generation == before.generation && after.revision == before.revision + 1)
+        #expect(try world.removeForgotten("secret"))
+        #expect(world.published == after, "nothing to do")
+    }
+
+    /// The app dies at each step. Catches half a file, and a word that nobody takes out afterwards.
+    @Test func theAppDiesWhileItForgets() throws {
+        var reachedTheEnd = false
+        for step in 0..<10 where !reachedTheEnd {
+            let world = MemoryWorld()
+            world.visit()
+            #expect(
+                try world.host.write(
+                    spoken: Data("said secret".utf8), after: #require(world.saved), save: world.save,
+                    publish: world.publish))
+            let disk = TestDisk()
+            disk.crash(after: step)
+            reachedTheEnd = (try? world.removeForgotten("secret", on: disk.disk)) == true
+            #expect(reachedTheEnd == !disk.hasCrashed)
+            #expect(world.spoken == (reachedTheEnd ? "said" : "said secret"), "after \(step) steps")
+
+            world.processes.killHost()
+            world.processes.launchHost()
+            #expect(world.visit())
+            #expect(try world.removeForgotten("secret"))
+            #expect(world.spoken == "said")
+            #expect(world.names(in: try #require(world.published).generation) == ["spoken.txt"])
+        }
+        #expect(reachedTheEnd)
+    }
+
+    /// Catches an old file that is written into the folder after an erase, and a locked iPhone that counts as "done".
+    @Test func thereIsNothingToForgetWithoutAFolder() throws {
+        world.visit()
+        try say("said secret")
+        let generation = try #require(world.published).generation
+        let file = world.directory.appending(path: "\(generation.name)/spoken.txt").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file)
+        #expect(throws: (any Error).self) { try world.removeForgotten("secret") }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file)
+        #expect(world.spoken == "said secret")
+        try FileManager.default.removeItem(at: world.directory.appending(path: generation.name))
+        let before = world.published
+        #expect(try world.removeForgotten("secret"))
+        #expect(world.published == before && world.names.isEmpty)
     }
 
     // MARK: What the app says
