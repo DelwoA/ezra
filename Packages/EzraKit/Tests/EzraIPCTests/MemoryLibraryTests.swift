@@ -61,14 +61,13 @@ import Testing
         await library.refresh()
     }
 
-    /// From the tap on the microphone until the app has dealt with the text.
+    /// From the tap on the microphone until the app has dealt with the text. An open page has to show it by itself.
     func dictate(_ text: String) async {
         processes.startRecording()
         processes.finishRecording(text: text)
         processes.refresh()
         processes.runHost()
         await library.finish()
-        await library.refresh()
     }
 
     /// What the keyboard has learned from its keys.
@@ -321,6 +320,48 @@ import Testing
         await world.library.finish()
         #expect(world.library.state == .open)
         try world.library.add("machan")
+    }
+
+    /// Nobody writes such a file. Catches a page that waits for the iPhone to be unlocked, where only erasing helps.
+    @Test(arguments: ["typed.txt", "spoken.txt", "yours.json"]) func aHugeFileIsDamaged(name: String)
+        async throws
+    {
+        await world.visit()
+        try Data(count: MemoryFolder.longestFile + 1).write(to: world.url(name))
+        await world.library.refresh()
+        #expect(world.library.state == .damaged)
+    }
+
+    /// The user adds a word while the page still reads the files. Catches a page that then shows them as they were, so
+    /// that the next change writes the word away.
+    @Test func whatIsAddedWhileThePageReadsStays() async throws {
+        await world.visit()
+        world.library.hasRead = { [world] in
+            world.library.hasRead = {}
+            #expect(throws: Never.self) { try world.library.add("machan") }
+        }
+        await world.library.refresh()
+        try world.library.add("kohomada")
+        await world.library.finish()
+        #expect(Set(world.library.items.map(\.text)) == ["machan", "kohomada"])
+    }
+
+    /// The settings were lost, and a visit finds a later folder. Catches a change that takes the words of the old one,
+    /// which are erased by then, into the new one.
+    @Test func wordsOfAnOldFolderStayOutOfTheNextOne() async throws {
+        await world.visit()
+        try world.library.add("machan")
+        let next = Stamp(after: world.library.options?.generation, now: world.processes.now)
+        try FileManager.default.createDirectory(
+            at: world.directory.appending(path: next.name), withIntermediateDirectories: false)
+        world.library.visit(published: world.saved, now: world.processes.now, publish: world.publish)
+        #expect(world.library.options?.generation == next)
+        #expect(throws: MemoryLibrary.Problem.notSaved) { try world.library.add("kohomada") }
+        #expect(world.file("yours.json") == nil)
+        await world.library.refresh()
+        try world.library.add("kohomada")
+        await world.library.finish()
+        #expect(world.library.items.map(\.text) == ["kohomada"])
     }
 
     /// As while the iPhone is locked. Catches a page that says "nothing learned yet", and one that stays like that.

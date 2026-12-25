@@ -112,8 +112,10 @@ public final class MemoryLibrary {
     @ObservationIgnored private var waiting: [String] = []
     @ObservationIgnored private var lesson: Task<Void, Never>?
     @ObservationIgnored private var listing: Task<Void, Never>?
-    /// For the tests: what happens between counting a text and writing the file.
+    /// For the tests: what happens between counting a text and writing the file, and between reading the files and
+    /// showing them.
     @ObservationIgnored var hasCounted: () -> Void = {}
+    @ObservationIgnored var hasRead: () -> Void = {}
 
     /// - Parameter host: nil if this build cannot reach the App Group.
     public init(host: MemoryHost?, vocabulary: Vocabulary) {
@@ -190,6 +192,7 @@ public final class MemoryLibrary {
         while let options {
             let found = await Self.read(options.generation, from: host, with: vocabulary)
             guard !Task.isCancelled else { return }
+            hasRead()
             // The user has changed something meanwhile, so this is out of date.
             guard self.options == options else { continue }
             switch found {
