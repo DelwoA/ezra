@@ -128,7 +128,8 @@ ezra/
 │   │   ├── EzraFormatting         formatter, commands, glossary, insertion and undo planning, key layouts, suggested and learned words
 │   │   ├── EzraAudio              microphone, warm session and its limits, saved recordings, conversion, splitting at pauses
 │   │   ├── EzraInference          SpeechEngine, models (catalogue, download, storage), load guard, fake engine
-│   │   └── EzraSetup              pages of the first launch, what is still missing, the way through Settings
+│   │   ├── EzraSetup              pages of the first launch, what is still missing, the way through Settings
+│   │   └── EzraMemory             what was learned, for the app: learns from dictations, shows and changes the rest
 │   ├── EzraWhisper/               Whisper with little memory, for the keyboard. No dependencies
 │   └── EzraWhisperKit/            depends on EzraKit and WhisperKit 1.2.0
 ├── scripts/
@@ -530,16 +531,19 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | An older build that knows texts only is installed over this one, or still runs | Folders that end with `.image` | It shows none, counts them among the pinned ones, and erases them on time, with Clear all and with their generation. It keeps no pictures itself |
 | An older build without a clipboard is installed over this one | It knows nothing of the folder | The copies stay on the disk until a build with a clipboard runs again. Only deleting the app erases them before that |
 
-**What was learned.** `MemoryHostTests` stops the app and the keyboard before each single change to the disk, `LearnedDictationTests` holds what a dictation teaches, and `NoDuplicateTests` mixes that with everything else.
+**What was learned.** `MemoryHostTests` stops the app and the keyboard before each single change to the disk, `LearnedDictationTests` holds what a dictation teaches, and `NoDuplicateTests` mixes that with everything else. `MemoryLearningTests`, `MemoryPageStateTests` and `MemoryEditTests` do the same for the app, from the deleted text to the page.
 
 | What happens | What the next reader sees | Result |
 |---|---|---|
 | The keyboard dies before it saves | The old `typed.txt` | At most 50 words are missing |
 | A process dies before the rename | The old file, and an unfinished one | The writer of that file deletes the unfinished one at its next save. If nothing is saved any more, the keyboard does it when it next appears, and the app when it next looks for forgotten words, once the file is 10 minutes old, or if its date lies in the future: a younger one can belong to a save that is going on. A keyboard that iOS has paused for longer loses nothing by it. Its rename fails, and its words wait in memory for the next save |
 | The host dies after it has deleted a delivered result, before it has counted it | No result | The words of this dictation are not learned. Nothing on the disk can make them count later, or twice |
+| The user erases, switches off or changes something while the app counts a text | Other options than when it began | It counts again, from the files as they are now. If the generation is another one, or learning is off, it drops the text |
 | A delivered result cannot be deleted | The result, and its receipt | Nothing is learned yet. The next clean-up tries again |
 | The keyboard dies between the insertion and `deliveredAt` | An open receipt | Nobody knows whether the text went in, so nothing is learned |
 | The host dies after it has written `yours.json` or `spoken.txt`, before `status.json` | The old `revision` | The keyboard reads the files whenever it appears, so it has them then |
+| The host dies after it has written a correction to `yours.json`, before the glossary, or the glossary cannot be written | The new spelling, and the old glossary | The keyboard offers the new spelling, and a dictation still writes the old one. If the host lives, the page says so |
+| A dictation is counted between Forget and Undo | A `spoken.txt` without the word | Undo brings the word back, with what was typed of it. What was spoken of it starts again |
 | The host dies after it has published a new generation, before its folder is there | A generation without a folder | The keyboard uses nothing and learns nothing. The next visit of the app makes the folder |
 | The host dies before the old folders are gone | Folders that nobody reads | The next visit deletes them. Until then the page does not say "erased" |
 | A keyboard saves into a generation that was erased | No folder | The write fails, and nothing comes back. It never makes a folder |
@@ -573,6 +577,8 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | Pinned copies | When the user unpins them (then their time starts again) or deletes them. All of them by Clear all in the app, and by switching the history off. Clear all in the keyboard leaves them. At most 20 |
 | Words, pairs and phrases that were learned, with their counts | When the user erases all of them in the app. The least useful ones go when there are too many. Never the text they come from |
 | A word that the user forgets, and every pair and phrase with it, except inside what he has added or corrected himself (5.8) | Out of use at once. Out of `typed.txt` when a keyboard has next read the files: within a moment if it is on the screen, otherwise when it next appears, whatever the switches say. Out of `spoken.txt` when the page no longer offers Undo, or at the next launch or visit of the app. **Without Full Access no keyboard can write, so then only erasing everything takes it out of `typed.txt`**. Two rare leftovers can hold it longer: an unfinished file, until a keyboard or the app comes again 10 minutes later, and a damaged line or file, until the next save |
+| The text of a dictation that the app is counting | In memory only, until its words are counted. That takes moments, and it is dropped if the app dies, if learning is off, or if the user erases everything |
+| What the user had before the last change on the page, for Undo | After 8 seconds (20 with VoiceOver), with the next change, or when the user leaves the page. In memory only |
 | Marks of words and phrases that were used once | After 10,000 more words, or when they are used again |
 | The end of what the keys have typed, in the keyboard's memory (`TypedText`) | As further words come, so that two or three are left and never more than eight. All of it when the message ends, when something else changes the text, and in a private field |
 | The words since the last save, one after the other, with what each changes in the counts, in the keyboard's memory (`TypedMemory`) | At the next save: after 50 words, or when the keyboard goes away. If nothing can be saved, the last 200 words wait |
@@ -697,7 +703,7 @@ The keyboard learns which words the user writes and which follow each other, fro
 - `MemoryKeeper` in the keyboard says when, one step after the other and never on the main thread. If `status.json` cannot be read, it goes on using what it has and learns nothing. When the keyboard goes, the bar gives back what it had, so that erased words cannot show for a moment when it comes again.
 - The first tap on an emoji for a word leaves a mark, and the second one the line `e`.
 
-**Learning from a dictation.** `HostSession` gives a text to the app (`learn`) once its receipt shows delivery, `mayLearn` is true and **the file is deleted**. So learning never delays a deletion and never needs a mark of what was counted last: a text that is still on the disk was not counted, and one that was counted is gone. A text of one word teaches nothing, as with the keys. Then the app reads the files, counts (`DictationLearner`), writes `spoken.txt`, raises `revision` and posts the signal (`MemoryHost.write(spoken:)`). What was thrown away, has failed or has expired is never counted. Speech recognition invents spellings, so a word that is in no list, was never typed and was not confirmed is not offered. After three uses the page asks about it.
+**Learning from a dictation.** `HostSession` gives a text to the app (`learn`) once its receipt shows delivery, `mayLearn` is true and **the file is deleted**. So learning never delays a deletion and never needs a mark of what was counted last: a text that is still on the disk was not counted, and one that was counted is gone. A text of one word teaches nothing, as with the keys. Then the app reads the files, counts (`DictationLearner`), writes `spoken.txt`, raises `revision` and posts the signal (`MemoryHost.write(spoken:)`). `MemoryLibrary` does this away from the main thread, one text after the other, and only while the options are the ones it began with. What was thrown away, has failed or has expired is never counted. Speech recognition invents spellings, so a word that is in no list, was never typed and was not confirmed is not offered. After three uses the page asks about it.
 
 **What the bar makes of it** (`LearnedWords`, `WordSuggester`):
 

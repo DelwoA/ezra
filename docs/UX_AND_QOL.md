@@ -20,12 +20,13 @@ This document defines how Ezra behaves for the person using it. The [architectur
 
 ## The app and the keyboard
 
-The keyboard is the product. The app sets it up and holds the models, and has no recorder of its own. The first launch shows an [introduction](#onboarding), and after that there are three pages:
+The keyboard is the product. The app sets it up and holds the models, and has no recorder of its own. The first launch shows an [introduction](#onboarding), and after that there are four pages:
 
 | Page | What is there |
 |---|---|
 | Home (opens first) | One line that says whether dictation works. If something is missing, one row names the first thing and has a button for it. A dictation without a text has a [card](#when-ezra-is-closed-in-the-middle). Below, a field to try the keyboard, and four small ticks: Model, Mic, Keyboard, Full Access |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
+| Memory | [What the keyboard has learned](#memory), with a way to change, switch off and erase it |
 | Customize | Colours, live words, filler words, the glossary, the [clipboard history](#clipboard), switches for [graphite keys](#look), [split keys](#split-keys) and [curly quotes](#curly-quotes-and-dashes), haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the introduction once more, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
 
 Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the home page shows only the field with two lines, because the title and the keyboard leave less than 100 points between them.
@@ -394,7 +395,7 @@ All of this works the same without Full Access, except that nothing new is learn
 
 #### What the keyboard learns
 
-The keyboard counts which words the user writes, which follow each other, and which phrases come again and again. It keeps counts and no messages, on the iPhone only. [Section 5.8 of the architecture](../ARCHITECTURE_AND_PLAN.md#58-what-was-learned) says what is written down, and the [privacy page](PRIVACY.md) says it for the user.
+The keyboard counts which words the user writes, which follow each other, and which phrases come again and again. It keeps counts and no messages, on the iPhone only. [Section 5.8 of the architecture](../ARCHITECTURE_AND_PLAN.md#58-what-was-learned) says what is written down, and the [privacy page](PRIVACY.md) says it for the user. The user sees, changes and erases it on the page [Memory](#memory).
 
 - **A word counts** when the next one is finished too, or when the message ends: it was sent, or the user goes to another field or closes the keyboard. It has to stand in the text then. So a word that was deleted, corrected, or changed by the app does not count, and each counts once.
 - **Only what the keys and the bar have typed** counts here. Not a pasted text or a text replacement, and not a word of which a part was there before. A dictation counts too, by its own rule, once its text was inserted.
@@ -608,6 +609,34 @@ The user edits the glossary in the app: what Whisper writes, and what it should 
 - The same input always gives the same output.
 
 The list is one file in the App Group, written and read only by the app. Replacement runs in the app after transcription, so the keyboard gets text that is already corrected and never loads the glossary. Passing the terms to Whisper as a prompt is left for later: WhisperKit has had bugs where a prompt gave an empty result, and [one is still open](https://github.com/argmaxinc/argmax-oss-swift/issues/525).
+
+## Memory
+
+The keyboard learns which words and phrases the user writes, from typing and from dictations. The page "Memory" shows all of it. What may be written down is in [section 5.8 of the architecture](../ARCHITECTURE_AND_PLAN.md#58-what-was-learned).
+
+**The page**, from top to bottom:
+
+| Part | What it does |
+|---|---|
+| One line | What this is, and that it never leaves this iPhone |
+| Is "Carsun" right? | Speech recognition invents spellings, so a word that was only dictated is not offered. After three times the page asks about it: It is right, Fix it, or Forget. One question at a time. The app cannot see the names in the contacts, so it may ask about one that the keyboard knows |
+| Sentences | How much of what the user writes is English, their words, their phrases, what comes next, and their emoji. Each entry is underlined and opens its sheet. At most 25 of them. Below, a field to teach a word or phrase |
+| See all | A list in four sections, with how often each entry was used. What the user types is grey, and what the keyboard then offers is orange. The search also finds ordinary words, which the page otherwise leaves out. A swipe forgets an entry, and plus adds one |
+| Try it | A field with the keyboard's own bar above it: the same code and the same files, so a change shows at once. Only the names from the contacts are missing, which iOS gives to keyboards alone. Nothing is learned from this field |
+| Chart | In how many of 100 cases the keyboard had offered a word before it was finished, one bar for each 1,000 words. Before there are two bars, a sentence. There is no date, because none is stored |
+| Switches | Learn from me, From what I type, From what I dictate. Switching the first one off asks whether to keep or erase what is there. Kept words are not used until it is on again |
+| Erase everything learned | Asks once, and says "Erased" only when the files are gone. If something is left to do, it says that, and the app tries again at each visit |
+| Last lines | That all of it stays on this iPhone, what is never learned, and how to delete a password that was learned from a field that did not say what it is for |
+
+**The sheet** of an entry has its text, "Always offer it first", how often it was typed and spoken, and Forget. If the user corrects a word that was dictated, "Write it like this in dictations" adds the correction to the [glossary](#personal-glossary). It is on at first, and does not appear for other entries.
+
+**A change counts at once.** The app writes the file, tells the keyboard, and only then says "Saved". A message with Undo stands for 8 seconds after each change, and for 20 with VoiceOver, which also reads it out. Undo takes the glossary back too.
+
+**When there is nothing to show**, the page says why: nothing learned yet, the iPhone was locked, a newer version has written the files, or the user's own words are damaged. In the last two cases nothing is used, learned or written over, and the page says what helps: an update for the one, and for both to erase everything, which asks first. Without Full Access it says that typing teaches nothing.
+
+**It is on from the start.** The home page says so once, to everybody, with a button that opens the page. Whoever also has to read that recordings are saved reads that first.
+
+**Sizes.** Each underlined word reacts on at least 44 by 44 points, so its lines are 44 points apart. A phrase stays on one line if it fits. VoiceOver reads the beginning of a sentence and then goes from entry to entry. The words above the field stop growing where those of the keyboard do.
 
 ## Undo last insertion
 
