@@ -338,6 +338,20 @@ import Testing
         #expect(world.item("machan") != nil)
     }
 
+    /// Undo of the last change can still be on the screen. Catches one that writes the erased words into the new folder.
+    @Test func nothingComesBackAfterAnErase() async throws {
+        await world.visit()
+        for word in ["machan", "kohomada"] {
+            try world.library.add(word)
+            await world.library.finish()
+        }
+        #expect(world.library.erase(now: world.processes.now))
+        try world.library.undo()
+        await world.library.finish()
+        #expect(world.library.items.isEmpty)
+        #expect(world.file("yours.json") == nil)
+    }
+
     /// iOS ends the app at each step of the erase. Catches a page that says "erased" too early, and a next start that
     /// leaves something behind or shows it.
     @Test func anEraseThatIsCutOffIsFinishedLater() async throws {

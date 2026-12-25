@@ -39,7 +39,7 @@ struct MemoryView: View {
                         .foregroundStyle(EzraTheme.muted)
                         .padding(.horizontal, 4)
                         content
-                        MemorySwitches(services: services)
+                        MemorySwitches(services: services, editing: editing)
                     }
                     .padding(16)
                 }
@@ -241,6 +241,7 @@ struct MemoryView: View {
 /// Switches learning on and off, erases, and says what is never learned.
 private struct MemorySwitches: View {
     let services: AppServices
+    let editing: MemoryEditing
     @State private var asksToTurnOff = false
     @State private var asksToErase = false
     /// Only until the user leaves the page or the app, because the next word may be learned then.
@@ -353,7 +354,11 @@ private struct MemorySwitches: View {
     /// Says so only when it is true.
     private func erase(isOn: Bool? = nil) {
         var isDone = false
-        carryOut { isDone = library.erase(isOn: isOn, now: .now) }
+        carryOut {
+            // There is nothing left that Undo could bring back.
+            editing.endMessage()
+            isDone = library.erase(isOn: isOn, now: .now)
+        }
         guard isDone else { return }
         withAnimation { hasErased = true }
         announce("Erased")
