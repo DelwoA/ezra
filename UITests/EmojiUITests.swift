@@ -2,8 +2,9 @@ import XCTest
 
 /// The emoji in place of the keys. They work without Full Access, like all typing.
 ///
-/// The tests also run on an iPhone that somebody uses. So they do not count on an empty first row or on yellow hands,
-/// change nothing in Settings, and put back the skin tone they change. What they type does stay in the first row.
+/// The tests also run on an iPhone that somebody uses. So they do not count on an empty first page, on an order there or
+/// on yellow hands, change nothing in Settings, and put back the skin tone they change. What they type does count for the
+/// first page.
 @MainActor
 final class EmojiUITests: KeyboardTestCase {
     override func setUp() async throws {
@@ -26,8 +27,8 @@ final class EmojiUITests: KeyboardTestCase {
     /// In its group.
     private func emoji(_ text: String) -> XCUIElement { element("emoji-\(text)") }
 
-    /// In the row at the top.
-    private func recent(_ text: String) -> XCUIElement { element("recent-\(text)") }
+    /// On the first page, and in the row of a search without a word.
+    private func frequent(_ text: String) -> XCUIElement { element("frequent-\(text)") }
 
     private func group(_ name: String) -> XCUIElement { element("emoji-group-\(name)") }
 
@@ -39,6 +40,16 @@ final class EmojiUITests: KeyboardTestCase {
             key("a").waitForNonExistence(timeout: 5), "only one view exists", file: file, line: line)
     }
 
+    /// Slides the list sideways by this much. The finger rests at the end, so the list does not go on by itself.
+    private func scroll(by distance: CGFloat) {
+        // Beside the emoji that are at the left edge, and between the field and the symbols.
+        let start = point(app.frame.midX, search.frame.maxY + 80).withOffset(
+            CGVector(dx: -distance / 2, dy: 0))
+        start.press(
+            forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)),
+            withVelocity: .default, thenHoldForDuration: 0.1)
+    }
+
     private func closeEmoji(file: StaticString = #filePath, line: UInt = #line) {
         type("letters")
         XCTAssertTrue(key("a").waitForExistence(timeout: 5), "ABC leads back", file: file, line: line)
@@ -47,12 +58,14 @@ final class EmojiUITests: KeyboardTestCase {
     }
 
     /// Catches a panel that closes with the first emoji, that types one twice, that has no way back, or whose delete
-    /// leaves half an emoji. Also a first row that does not show what was used.
+    /// leaves half an emoji. Also one that opens somewhere else than where it was left, a first page that does not show
+    /// what was used, and one whose emoji change places under the finger.
     func testATapTypesAndTheEmojiStay() {
         let field = openSampleField()
         type("a")
         openEmoji()
         screenshot("emoji")
+        group("smileys").tap()
         emoji("😀").tap()
         emoji("😃").tap()
         waitForValue("A😀😃", of: field)
@@ -66,15 +79,49 @@ final class EmojiUITests: KeyboardTestCase {
         waitForValue("A😀b", of: field)
 
         openEmoji()
-        XCTAssertTrue(recent("😃").exists)
-        XCTAssertLessThan(recent("😃").frame.minX, recent("😀").frame.minX, "the last one is first")
-        screenshot("emoji-recent")
-        recent("😀").tap()
+        waitUntilHittable(emoji("😀"), "it opens where it was left")
+        group("frequent").tap()
+        XCTAssertTrue(frequent("😃").waitForExistence(timeout: 5))
+        screenshot("emoji-frequent")
+        let places = [frequent("😀").frame, frequent("😃").frame]
+        frequent("😀").tap()
         waitForValue("A😀b😀", of: field)
+        XCTAssertEqual(
+            [frequent("😀").frame, frequent("😃").frame], places, "the order is that of the opening")
         // Delete goes on while it is held, as on the keys.
         key("delete").press(forDuration: 2)
-        emoji("😀").tap()
+        frequent("😀").tap()
         waitForValue("😀", of: field)
+    }
+
+    /// Catches emoji that fill the rows first and not the columns, a fourth row that is missing or covered, symbols that
+    /// are too low for a finger, and ABC and delete that stand in another line than the symbols.
+    func testThePanelIsLaidOutAsPeopleKnowIt() {
+        openSampleField()
+        openEmoji()
+        group("smileys").tap()
+        XCTAssertTrue(emoji("😀").waitForExistence(timeout: 5))
+        let column = ["😀", "😃", "😄", "😁"].map { emoji($0).frame }
+        for (above, below) in zip(column, column.dropFirst()) {
+            XCTAssertEqual(above.minX, below.minX, accuracy: 0.5)
+            XCTAssertEqual(above.maxY, below.minY, accuracy: 0.5)
+        }
+        XCTAssertGreaterThan(emoji("😆").frame.minX, column[0].minX, "the fifth is beside the first")
+        XCTAssertGreaterThanOrEqual(column[0].minY, search.frame.maxY)
+        XCTAssertLessThanOrEqual(column[3].maxY, group("smileys").frame.minY)
+        for frame in column { XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44) }
+
+        for name in [
+            "frequent", "smileys", "nature", "food", "activity", "travel", "objects", "symbols", "flags",
+        ] {
+            XCTAssertGreaterThanOrEqual(group(name).frame.height, 44, name)
+        }
+        let symbols = group("smileys").frame
+        for name in ["letters", "delete"] {
+            XCTAssertEqual(key(name).frame.midY, symbols.midY, accuracy: 3, name)
+            XCTAssertFalse(key(name).frame.intersects(group("frequent").frame), name)
+            XCTAssertFalse(key(name).frame.intersects(group("flags").frame), name)
+        }
     }
 
     /// The field at the top, and what the keys have written into it.
@@ -124,8 +171,10 @@ final class EmojiUITests: KeyboardTestCase {
         XCTAssertTrue(key("a").waitForExistence(timeout: 5), "the letters come back after a space")
         key("delete").press(forDuration: 2)
         waitUntilEmpty(search)
+        let used = NSPredicate(format: "identifier BEGINSWITH 'frequent-'")
         XCTAssertTrue(
-            recent("🍕").waitForExistence(timeout: 5), "without a word, the last ones used are there")
+            app.descendants(matching: .any).matching(used).firstMatch.waitForExistence(timeout: 5),
+            "without a word, the ones that are used most are there")
 
         // Return leads back to the text.
         type("return")
@@ -179,18 +228,13 @@ final class EmojiUITests: KeyboardTestCase {
         type("v", "u", "l", "c")
         let hand = result("🖖")
         waitUntilHittable(hand, "the hand is not found")
-        // At the left edge, what a tap types is the first item of the bar, and the others are behind it.
-        func pick(_ tone: String) {
-            let others = ["🖖", "🖖🏻", "🖖🏼", "🖖🏽", "🖖🏾", "🖖🏿"].filter { $0 != hand.label }
-            slide(hand, by: CGFloat((others.firstIndex(of: tone) ?? 0) + 1))
-        }
         let before = hand.label
         let other = before == "🖖🏽" ? "🖖🏾" : "🖖🏽"
-        pick(other)
+        pick(other, for: hand)
         waitForValue("A" + other, of: field)
         XCTAssertEqual(hand.label, other, "a tap types the same tone from now on")
         // The one that somebody had chosen.
-        pick(before)
+        pick(before, for: hand)
         let typed = "A" + other + before
         waitForValue(typed, of: field)
 
@@ -243,15 +287,12 @@ final class EmojiUITests: KeyboardTestCase {
         XCTAssertTrue(group("flags").isSelected)
         screenshot("emoji-flags")
 
-        group("smileys").tap()
-        XCTAssertTrue(emoji("😀").waitForExistence(timeout: 5))
-        // The first emoji leaves the screen on the way, so the finger starts at a place and not at an emoji.
-        let first = emoji("😀").frame
-        let list = point(first.midX + 80, first.midY + 90)
-        for _ in 0..<15 where !group("people").isSelected {
-            list.press(forDuration: 0.05, thenDragTo: list.withOffset(CGVector(dx: 0, dy: -110)))
-        }
-        XCTAssertTrue(group("people").isSelected, "the symbol follows the scrolling")
+        // From the first emoji of a group, a little to the left is the end of the group before it.
+        group("nature").tap()
+        XCTAssertTrue(emoji("🐵").waitForExistence(timeout: 5))
+        for _ in 0..<5 where !group("smileys").isSelected { scroll(by: 200) }
+        XCTAssertTrue(group("smileys").isSelected, "the symbol follows the scrolling")
+        XCTAssertFalse(group("nature").isSelected)
         waitForValue("A", of: field)
     }
 
@@ -260,52 +301,59 @@ final class EmojiUITests: KeyboardTestCase {
         let field = openSampleField()
         type("a")
         openEmoji()
-        group("people").tap()
+        group("smileys").tap()
         let hand = emoji("🖖")
-        XCTAssertTrue(hand.waitForExistence(timeout: 5))
+        // The hands come after all faces.
+        for _ in 0..<20 where !hand.exists || hand.frame.maxX > app.frame.maxX { scroll(by: -250) }
+        waitUntilHittable(hand, "no hand")
         let before = hand.label
         var typed = "A"
 
-        // What a tap types is above the finger, with two others on its left. The first of those is yellow, unless the
-        // hand is yellow already.
-        if hand.label != "🖖" {
-            slide(hand, by: -2)
-            typed += "🖖"
+        func pickAndCheck(_ tone: String, for hand: XCUIElement) {
+            pick(tone, for: hand)
+            typed += tone
             waitForValue(typed, of: field)
+            XCTAssertEqual(hand.label, tone, "a tap types the same tone from now on")
         }
-        slide(hand, by: 1)
-        typed += "🖖🏽"
-        waitForValue(typed, of: field)
+        if before != "🖖" { pickAndCheck("🖖", for: hand) }
+        pickAndCheck("🖖🏽", for: hand)
         hand.tap()
         typed += "🖖🏽"
         waitForValue(typed, of: field)
         screenshot("emoji-tone")
 
-        // Also after the panel was closed, and in the row at the top.
+        // Also after the panel was closed, and on the first page.
         closeEmoji()
         openEmoji()
-        XCTAssertEqual(recent("🖖").label, "🖖🏽")
-        group("people").tap()
-        XCTAssertTrue(hand.waitForExistence(timeout: 5))
+        waitUntilHittable(hand, "the panel opens where it was left")
         XCTAssertEqual(hand.label, "🖖🏽")
-        slide(hand, by: -2)
-        typed += "🖖"
-        waitForValue(typed, of: field)
-        XCTAssertEqual(hand.label, "🖖", "yellow is a choice too")
-
-        // The tone that somebody had chosen. Around yellow, the others are in the order of Unicode.
-        let places: [String: CGFloat] = ["🖖🏻": -2, "🖖🏼": -1, "🖖🏽": 1, "🖖🏾": 2, "🖖🏿": 3]
-        if let place = places[before] {
-            slide(hand, by: place)
-            typed += before
-            waitForValue(typed, of: field)
-        }
+        group("frequent").tap()
+        let frequentHand = frequent("🖖")
+        waitUntilHittable(frequentHand, "the hand was used several times")
+        XCTAssertEqual(frequentHand.label, "🖖🏽")
+        // Yellow is a choice too.
+        pickAndCheck("🖖", for: frequentHand)
+        // The one that somebody had chosen.
+        if before != "🖖" { pickAndCheck(before, for: frequentHand) }
 
         // An emoji without tones is typed when the finger lifts, however long that takes.
         group("food").tap()
         XCTAssertTrue(emoji("🍇").waitForExistence(timeout: 5))
         emoji("🍇").press(forDuration: Self.hold)
         waitForValue(typed + "🍇", of: field)
+    }
+
+    /// Holds a hand and lets go on this tone. What a tap types is above the finger, the others are around it, and the
+    /// bar stays inside the keyboard. Only with the phone upright.
+    private func pick(_ tone: String, for hand: XCUIElement) {
+        let tones = ["🖖", "🖖🏻", "🖖🏼", "🖖🏽", "🖖🏾", "🖖🏿"]
+        let width = CGFloat(tones.count) * Self.toneWidth
+        let middle = hand.frame.midX
+        let left = max(5, min(middle - 2.5 * Self.toneWidth, app.frame.width - 5 - width))
+        let above = Int((middle - left) / Self.toneWidth)
+        var items = tones.filter { $0 != hand.label }
+        items.insert(hand.label, at: above)
+        slide(hand, by: CGFloat((items.firstIndex(of: tone) ?? above) - above))
     }
 
     /// Holds an emoji, slides by this many places in the bar above it, and lets go.
@@ -327,7 +375,8 @@ final class EmojiUITests: KeyboardTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         waitUntilHittable(emoji("🍇"), "the group is still there")
         XCTAssertTrue(group("food").isSelected)
-        XCTAssertLessThanOrEqual(emoji("🍇").frame.maxY, key("letters").frame.minY)
+        XCTAssertGreaterThanOrEqual(emoji("🍇").frame.minY, search.frame.maxY, "the field covers nothing")
+        XCTAssertLessThanOrEqual(emoji("🍇").frame.maxY, group("food").frame.minY)
         screenshot("emoji-landscape")
         emoji("🍇").tap()
         waitForValue("🍇", of: field)
