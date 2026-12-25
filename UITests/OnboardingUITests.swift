@@ -157,8 +157,12 @@ final class OnboardingUITests: KeyboardTestCase {
         let question = app.staticTexts.matching(identifier: "page-title").matching(
             NSPredicate(format: "label == %@", title)
         ).firstMatch
-        for _ in 0..<15 where !mic.exists && !question.waitForExistence(timeout: 1) {}
-        if !mic.exists {
+        // Where our keyboard was too slow to start, iOS shows its own instead, and the page takes the silence for a
+        // missing Full Access. It is put right as soon as ours is there.
+        let silence = app.staticTexts["Full Access is off"]
+        for _ in 0..<15
+        where !mic.exists && !silence.exists && !question.waitForExistence(timeout: 1) {}
+        if !mic.exists, !silence.exists {
             waitForPage(title)
             waitUntilHittable(side, "no way on without the globe")
         }

@@ -772,9 +772,14 @@ final class DictationUITests: KeyboardTestCase {
         settings.activate()
         // It stands for four seconds, and a slow machine can need longer for the way back. Then the same way again.
         let notice = settings.buttons["notice"]
+        let mic = settings.buttons["mic-button"]
         for _ in 0..<6 where !notice.waitForExistence(timeout: 2) {
-            settings.buttons["mic-button"].tap()
+            // While the keyboard still waits for the app, its sheet stands in the way.
+            XCTAssertTrue(mic.waitForExistence(timeout: 30))
+            mic.tap()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40))
+            // The app has to have answered, or the way back brings no message.
+            XCTAssertTrue(app.buttons["handoff-models"].waitForExistence(timeout: 30))
             settings.activate()
         }
         XCTAssertTrue(notice.exists)
@@ -822,7 +827,9 @@ final class DictationUITests: KeyboardTestCase {
         let page = app.navigationBars["Live words test"]
         if !page.waitForExistence(timeout: 2) {
             let row = app.buttons["live-words-test"]
-            for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp() }
+            // Behind the tab bar a row still counts as one that can be tapped.
+            let tabs = app.tabBars.firstMatch.frame.minY
+            for _ in 0..<5 where !(row.exists && row.isHittable && row.frame.maxY < tabs) { app.swipeUp() }
             row.tap()
         }
         XCTAssertTrue(page.waitForExistence(timeout: 5))
