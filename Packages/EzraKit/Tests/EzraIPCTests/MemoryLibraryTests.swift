@@ -71,6 +71,26 @@ import Testing
         await library.refresh()
     }
 
+    /// What the keyboard has learned from its keys.
+    func type(_ lines: String) throws {
+        let file = Data("memory 1 1f 900\n\(lines)".utf8)
+        let isWritten = try KeyboardMemoryStore(directory: directory).write(
+            typed: file, replacing: self.file("typed.txt"), in: #require(library.options).generation)
+        #expect(isWritten)
+    }
+
+    /// As in the keyboard, when it has heard of the change.
+    func letTheKeyboardForget() async {
+        guard let generation = library.options?.generation else { return }
+        let store = KeyboardMemoryStore(directory: directory)
+        let read: @Sendable () throws -> TypedMemory.Files? = {
+            try store.read(generation).map { ($0.typed, $0.spoken, $0.yours) }
+        }
+        let memory = TypedMemory(vocabulary: library.vocabulary)
+        _ = await memory.open(generation.name, isUsed: true, read: read)
+        _ = await memory.saveIfDue(read: read) { try store.write(typed: $0, replacing: $1, in: generation) }
+    }
+
     private var nextFiller = 0
     /// Other words that never come twice, so that the next use of a word counts.
     func fillers(_ count: Int = 40) -> String {
@@ -168,8 +188,8 @@ import Testing
             #expect(world.library.state == .open)
             #expect(world.spokenWords == words + (reachedTheEnd ? 3 : 0), "counted twice")
             #expect(world.item("kohomada")?.spoken == 2)
-            await world.dictate("hello")
-            #expect(world.spokenWords == words + (reachedTheEnd ? 4 : 1), "half a file is in the way")
+            await world.dictate("hello again")
+            #expect(world.spokenWords == words + (reachedTheEnd ? 5 : 2), "half a file is in the way")
         }
         #expect(reachedTheEnd)
     }
@@ -192,7 +212,7 @@ import Testing
         #expect(world.spokenFile == nil)
         #expect(!world.isAnywhere("kohomada"))
         // It has forgotten the first use too, so one more is not the second.
-        await world.dictate("kohomada")
+        await world.dictate("kohomada again")
         #expect(!world.isAnywhere("kohomada"))
     }
 
@@ -406,9 +426,133 @@ import Testing
         #expect(world.library.lastChange?.kind == .forgotten)
         await world.library.finish()
         #expect(world.item("kohomada") == nil)
+        // The user leaves the app and comes back while the button is still there.
+        await world.visit()
+        #expect(world.isAnywhere("kohomada"))
         try world.library.undo()
         await world.library.finish()
         #expect(world.item("kohomada") == item)
+        #expect(world.library.items.questions == [item], "Undo has not answered the question")
+    }
+
+    /// Catches a forgotten word that stays in the file until the next dictation, and one that goes while Undo is offered.
+    @Test func aForgottenWordLeavesTheFileWhenUndoEnds() async throws {
+        await world.visit()
+        for word in ["kohomada", "machan"] { await world.teach(word, times: 3) }
+        try world.library.forget(#require(world.item("kohomada")))
+        #expect(world.isAnywhere("kohomada"))
+        // The next Forget ends the Undo of the first one, and only that.
+        let second = try #require(world.item("machan"))
+        try world.library.forget(second)
+        #expect(!world.isAnywhere("kohomada"))
+        #expect(world.isAnywhere("machan"))
+        try world.library.undo()
+        await world.library.finish()
+        #expect(world.item("machan") == second)
+        #expect(world.item("kohomada") == nil)
+
+        try world.library.forget(second)
+        world.library.endUndo()
+        #expect(!world.isAnywhere("machan"))
+        // It comes back only by hand, and starts from nothing.
+        try world.library.add("machan")
+        await world.library.finish()
+        #expect(world.item("machan")?.spoken == 0)
+    }
+
+    /// iOS ends the app while Undo is offered. Catches a word that stays on the iPhone until the next dictation.
+    @Test(arguments: [false, true]) func theAppDiesBeforeUndoEnds(comesToTheScreen: Bool) async throws {
+        await world.visit()
+        await world.teach("kohomada", times: 3)
+        try world.library.forget(#require(world.item("kohomada")))
+        world.restart()
+        #expect(world.isAnywhere("kohomada"))
+        if comesToTheScreen { await world.visit() } else { world.library.removeForgotten() }
+        #expect(!world.isAnywhere("kohomada"))
+    }
+
+    /// iOS ends the app at each step in which the word leaves the file. Catches a file that is neither the old one nor the
+    /// new one, and a word that nobody takes out afterwards.
+    @Test func theAppDiesWhileAWordLeavesTheFile() async throws {
+        var reachedTheEnd = false
+        for step in 0..<10 where !reachedTheEnd {
+            let world = LibraryWorld()
+            await world.visit()
+            for word in ["kohomada", "machan"] { await world.teach(word) }
+            let words = world.spokenWords
+            let disk = TestDisk()
+            world.restart(on: disk.disk)
+            await world.visit()
+            try world.library.forget(#require(world.item("kohomada")))
+            disk.crash(after: step)
+            world.library.endUndo()
+            reachedTheEnd = !disk.hasCrashed
+            #expect(world.isAnywhere("kohomada") == !reachedTheEnd, "after \(step) steps")
+
+            world.restart()
+            await world.visit()
+            #expect(!world.isAnywhere("kohomada"), "after \(step) steps")
+            #expect(world.isAnywhere("machan"))
+            #expect(world.spokenWords == words)
+        }
+        #expect(reachedTheEnd)
+    }
+
+    /// Catches a full disk after which the word stays for good.
+    @Test func aFullDiskForgetsLater() async throws {
+        await world.visit()
+        await world.teach("kohomada", times: 3)
+        let disk = TestDisk()
+        world.restart(on: disk.disk)
+        await world.visit()
+        try world.library.forget(#require(world.item("kohomada")))
+        disk.fill()
+        world.library.endUndo()
+        #expect(world.isAnywhere("kohomada"))
+        disk.fill(false)
+        await world.visit()
+        #expect(!world.isAnywhere("kohomada"))
+    }
+
+    /// Catches a cleaning that writes an old choice, and one that waits until learning is on again.
+    @Test func whatIsSwitchedOffBeforeUndoEndsStaysOff() async throws {
+        await world.visit()
+        await world.teach("kohomada", times: 3)
+        try world.library.forget(#require(world.item("kohomada")))
+        world.library.change(isOn: false)
+        world.library.endUndo()
+        #expect(!world.isAnywhere("kohomada"))
+        #expect(world.saved?.isOn == false)
+        world.processes.refresh()
+        #expect(world.processes.client.memoryOptions == world.saved)
+    }
+
+    /// The keyboard is on the screen, for example in the page's own search, and takes the word out of its file at once.
+    /// Catches an Undo after which the page has lost the word.
+    @Test func undoKeepsAWordThatTheKeyboardHasDropped() async throws {
+        await world.visit()
+        try world.type("w kohomada 12 1\nw machan 9 1\nw hello 30 1\n")
+        await world.library.refresh()
+        let item = try #require(world.item("kohomada"))
+        try world.library.forget(item)
+        await world.letTheKeyboardForget()
+        #expect(!world.isAnywhere("kohomada"))
+        #expect(world.isAnywhere("machan"))
+        try world.library.undo()
+        await world.library.finish()
+        let after = try #require(world.item("kohomada"))
+        #expect(after.isShown && after.isOffered)
+        #expect((after.typed, after.spoken) == (0, 0))
+        #expect(world.library.lastChange == nil, "nothing is left to take back")
+
+        // An ordinary word is in the list that everybody has, and does not become the user's own.
+        let hello = try #require(world.item("hello"))
+        #expect(!hello.isShown)
+        try world.library.forget(hello)
+        await world.letTheKeyboardForget()
+        try world.library.undo()
+        await world.library.finish()
+        #expect(world.item("hello") == nil)
     }
 
     /// The keyboard has the word by then. Catches an error that hides this, and a "Saved" that hides the rest.

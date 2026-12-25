@@ -46,9 +46,11 @@ final class MemoryEditing {
     func forget(_ item: MemoryItem) { change { try library.forget(item) } }
 
     func undo() {
+        // The keyboard may have dropped its counts of a forgotten word already.
+        let isForgotten = library.lastChange?.kind == .forgotten
         do {
             try library.undo()
-            say(String(localized: "It is as it was before."))
+            say(isForgotten ? String(localized: "It is back.") : String(localized: "It is as it was before."))
         } catch {
             say(Self.words(for: error))
         }

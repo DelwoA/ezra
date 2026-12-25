@@ -37,6 +37,8 @@ final class AppServices {
     @ObservationIgnored private let preparedModels: PreparedModels
     /// False if iOS started the app while its files were still closed, as after a restart.
     @ObservationIgnored private var hasReadSavedData = UIApplication.shared.isProtectedDataAvailable
+    /// False until the app has come to the screen.
+    @ObservationIgnored private var hasVisited = false
     #if DEBUG
         /// See `Demo`.
         fileprivate static let isDemo = ProcessInfo.processInfo.arguments.contains("--demo")
@@ -109,15 +111,21 @@ final class AppServices {
             saved: { [settings] in settings.memory },
             published: { [weak keyboard] in keyboard?.publishedMemory },
             save: { [settings] in settings.save($0) },
-            publish: { [weak self] in self?.publishStatus() ?? false },
+            publish: { [weak self] in
+                // iOS can start the app in the background. It has not looked for its model then, so the keyboard would hear
+                // that there is none. The files are read when the keyboard next appears, and the next visit publishes.
+                guard let self, hasVisited else { return false }
+                return publishStatus()
+            },
             glossary: { [glossary] in glossary.isUnreadable ? nil : glossary.entries },
             saveGlossary: { [glossary] in try glossary.save($0) })
 
         let removed = RemovedLanguageModel(storage: storage, support: support, downloader: downloader)
         // After everything that the user waits for.
-        Task(priority: .background) { [library] in
+        Task(priority: .background) { [library, keyboardMemory] in
             // Its size was part of the figures on the Models page.
             if await removed.delete() { library.refresh() }
+            keyboardMemory.removeForgotten()
         }
     }
 
@@ -200,6 +208,7 @@ final class AppServices {
     /// Call when the app comes to the screen, instead of `publishStatus`. Also erases the copies that are over their
     /// time, and finishes what the app could not do before, there and with what was learned.
     func publishStatusAndErase() {
+        hasVisited = true
         guard let clipboard else {
             publishStatus()
             return

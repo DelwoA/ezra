@@ -77,6 +77,7 @@ public final class MemoryLibrary {
         fileprivate let yours: YourWords
         /// Nil if the change did not touch the glossary.
         fileprivate let glossary: [Glossary.Entry]?
+        fileprivate var forgotten: MemoryItem?
     }
 
     private struct Loaded {
@@ -137,6 +138,7 @@ public final class MemoryLibrary {
         isUnfinished = !host.visit(
             saved: connection.saved(), published: published, now: now, save: connection.save, publish: publish
         )
+        removeForgotten()
     }
 
     /// The user moves a switch. What was learned stays.
@@ -160,7 +162,6 @@ public final class MemoryLibrary {
         waiting = []
         learner = DictationLearner()
         lastChange = nil
-        listing?.cancel()
         items = []
         loaded = nil
         // The new folder is empty. Said at once, so that the page does not go and come back.
@@ -168,7 +169,7 @@ public final class MemoryLibrary {
             loaded = Loaded(generation: options.generation, memory: empty)
         }
         state = loaded == nil ? .unread : .open
-        listing = Task { await refresh() }
+        reload()
         return !isUnfinished
     }
 
@@ -258,6 +259,7 @@ public final class MemoryLibrary {
 
     public func forget(_ item: MemoryItem) throws(Problem) {
         try change(.forgotten) { yours throws(YourWords.Problem) in yours.forget(item) }
+        lastChange?.forgotten = item
         // A row that was swiped away has to be gone at once.
         items.removeAll { $0.id == item.id }
     }
@@ -265,22 +267,63 @@ public final class MemoryLibrary {
     /// Takes back the last change, also in the glossary.
     public func undo() throws(Problem) {
         guard let last = lastChange else { return }
-        try change(.saved) { yours throws(YourWords.Problem) in yours = last.yours }
+        try write(isUndo: true) { yours throws(YourWords.Problem) in yours = last.yours }
         if let glossary = last.glossary { try? connection?.saveGlossary(glossary) }
         lastChange = nil
+        guard let item = last.forgotten else { return }
+        reload { [weak self] in self?.keep(item) }
+    }
+
+    /// A keyboard that was on the screen has taken a forgotten word out of its file by now, and Undo cannot bring its
+    /// counts back. Without this, the word would not be on the page either.
+    private func keep(_ item: MemoryItem) {
+        guard item.isShown, !items.contains(where: { $0.id == item.id && $0.isShown }) else { return }
+        _ = try? write { yours throws(YourWords.Problem) in try yours.confirm(item) }
     }
 
     /// The change stays. Call it when the user can no longer see the button.
-    public func endUndo() { lastChange = nil }
+    public func endUndo() {
+        let isForgotten = lastChange?.kind == .forgotten
+        lastChange = nil
+        if isForgotten { removeForgotten() }
+    }
 
-    /// Writes first, and shows it only then.
+    /// Takes what the user wants forgotten out of the app's file. The keyboard does the same with its own.
+    ///
+    /// Call it at launch too, because the app can end while Undo is still offered. If it fails, the next visit does it.
+    public func removeForgotten() {
+        // Until then, Undo brings back what dictations have counted.
+        guard lastChange?.kind != .forgotten else { return }
+        let before = options
+        cleanFile()
+        if options != before, state == .open { reload() }
+    }
+
+    private func cleanFile() {
+        // Read here, because what the user has switched off must stay off.
+        guard let host, let connection, let options else { return }
+        _ = try? host.removeForgotten(
+            after: options, save: connection.save, publish: connection.publish,
+            clean: Memory.spokenWithoutForgotten)
+    }
+
     private func change(
         _ kind: Change.Kind, glossary: [Glossary.Entry]? = nil,
         _ edit: (inout YourWords) throws(YourWords.Problem) -> Void
     ) throws(Problem) {
+        let before = try write(edit)
+        lastChange = Change(kind: kind, yours: before, glossary: glossary)
+    }
+
+    /// Writes first, and shows it only then.
+    ///
+    /// - Returns: what the user had before.
+    @discardableResult
+    private func write(
+        isUndo: Bool = false, _ edit: (inout YourWords) throws(YourWords.Problem) -> Void
+    ) throws(Problem) -> YourWords {
         // Words of a generation that was erased must not get into the next one.
-        guard state == .open, var loaded, let host, let connection, let options,
-            options.generation == loaded.generation
+        guard state == .open, var loaded, let host, let connection, options?.generation == loaded.generation
         else { throw .notSaved }
         let before = loaded.memory.yours
         do throws(YourWords.Problem) {
@@ -292,6 +335,10 @@ public final class MemoryLibrary {
             case .full: .full
             }
         }
+        // This change ends the last Undo. Once it is written, the file also names what is forgotten only now, and that can
+        // still come back.
+        if !isUndo, lastChange?.kind == .forgotten { cleanFile() }
+        guard let options else { throw .notSaved }
         do {
             // If only the signal is lost, the keyboard reads the file when it next appears.
             _ = try host.write(
@@ -301,22 +348,18 @@ public final class MemoryLibrary {
             throw .notSaved
         }
         self.loaded = loaded
-        lastChange = Change(kind: kind, yours: before, glossary: glossary)
-        list(loaded.memory)
+        reload()
+        return before
     }
 
     /// Making the list takes a while, so it comes a moment after the change.
-    private func list(_ memory: Memory) {
+    private func reload(then step: @escaping @MainActor () -> Void = {}) {
         listing?.cancel()
-        listing = Task { [vocabulary] in
-            let items = await Self.items(of: memory, with: vocabulary)
-            if !Task.isCancelled { self.items = items }
+        listing = Task {
+            await refresh()
+            if !Task.isCancelled { step() }
         }
     }
-
-    @concurrent private nonisolated static func items(
-        of memory: Memory, with vocabulary: Vocabulary
-    ) async -> [MemoryItem] { memory.items(with: vocabulary) }
 
     private static func clean(_ text: String) -> String {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -385,6 +428,11 @@ public final class MemoryLibrary {
     /// For the tests: everything that was started is done.
     func finish() async {
         while let lesson { await lesson.value }
-        await listing?.value
+        // A step after reading can start the next one.
+        var last: Task<Void, Never>?
+        while let listing, listing != last {
+            last = listing
+            await listing.value
+        }
     }
 }
