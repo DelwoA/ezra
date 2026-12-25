@@ -20,7 +20,7 @@ struct MemoryEntryView: View {
         _isPinned = State(initialValue: draft.item?.isPinned ?? false)
     }
 
-    /// Only where the app has written the word itself, and the user has just corrected it.
+    /// Only where a dictation has written the word, and the user has just corrected it.
     private var asksAboutDictations: Bool {
         guard let item, item.spoken > 0, item.kind != .emoji, editing.library.canCorrectDictations else {
             return false

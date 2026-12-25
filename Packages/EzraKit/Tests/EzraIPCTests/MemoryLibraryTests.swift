@@ -577,6 +577,78 @@ import Testing
         #expect(world.item("hello") == nil)
     }
 
+    /// A correction with a slip in it, which the glossary writes from then on. Catches a word that the next dictation
+    /// writes again, an entry of the user that goes too, and an Undo that forgets the glossary.
+    @Test func aForgottenWordLeavesTheGlossary() async throws {
+        await world.visit()
+        let others = [
+            Glossary.Entry(spoken: "whisper kit", replacement: "WhisperKit"),
+            .init(spoken: "the boss", replacement: "Karstn Perera"),
+        ]
+        world.glossary = others
+        await world.teach("Carsun", times: 3)
+        try world.library.save(
+            #require(world.library.items.questions.first), as: "Karstn", isPinned: false, inDictations: true)
+        await world.library.finish()
+        // The user has written this one, with another capital.
+        world.glossary?.append(.init(spoken: "car stone", replacement: "karstn"))
+        let before = world.glossary
+        let item = try #require(world.item("Karstn"))
+        try world.library.forget(item)
+        #expect(world.library.lastChange?.kind == .forgottenInGlossary)
+        #expect(world.glossary == others)
+        #expect(try world.library.undo())
+        await world.library.finish()
+        #expect(world.glossary == before)
+        #expect(world.item("Karstn") == item)
+
+        try world.library.forget(item)
+        world.library.endUndo()
+        #expect(world.glossary == others)
+        #expect(!world.isAnywhere("carsun"), "it leaves the file as any other word")
+    }
+
+    /// Catches a message that says more than has happened.
+    @Test func aGlossaryThatKeepsAForgottenWordIsNamed() async throws {
+        await world.visit()
+        for word in ["machan", "kohomada"] { try world.library.add(word) }
+        await world.library.finish()
+        world.glossary = [.init(spoken: "much on", replacement: "machan")]
+        try world.library.forget(#require(world.item("kohomada")))
+        #expect(world.library.lastChange?.kind == .forgotten, "it is not in the glossary")
+
+        world.glossaryIsFull = true
+        let item = try #require(world.item("machan"))
+        try world.library.forget(item)
+        #expect(world.library.lastChange?.kind == .forgottenWithoutGlossary)
+        #expect(world.item("machan") == nil && world.glossary?.count == 1)
+        #expect(try world.library.undo(), "there was nothing to take back in the glossary")
+        await world.library.finish()
+
+        world.glossaryIsFull = false
+        try world.library.forget(item)
+        world.glossaryIsFull = true
+        #expect(try !world.library.undo())
+        await world.library.finish()
+        #expect(world.item("machan") != nil && world.glossary?.isEmpty == true)
+
+        // Nobody knows what is in it.
+        world.glossary = nil
+        try world.library.forget(#require(world.item("machan")))
+        #expect(world.library.lastChange?.kind == .forgotten)
+    }
+
+    /// "👍" no longer stands for the word. Catches a glossary that loses the word itself.
+    @Test func aForgottenEmojiLeavesTheGlossaryAlone() async throws {
+        await world.visit()
+        try world.type("w machan 9 1\ne 👍 machan 5 1\n")
+        await world.library.refresh()
+        world.glossary = [.init(spoken: "much on", replacement: "machan")]
+        try world.library.forget(#require(world.library.items.first { $0.kind == .emoji }))
+        #expect(world.library.lastChange?.kind == .forgotten)
+        #expect(world.glossary?.count == 1)
+    }
+
     /// The keyboard has the word by then. Catches an error that hides this, and a "Saved" that hides the rest.
     @Test func aGlossaryThatFailsIsNamed() async throws {
         await world.visit()

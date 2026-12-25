@@ -47,12 +47,18 @@ final class MemoryEditing {
 
     func undo() {
         // The keyboard may have dropped its counts of a forgotten word already.
-        let isForgotten = library.lastChange?.kind == .forgotten
+        let isForgotten = library.lastChange?.isForgotten == true
         do {
-            try library.undo()
-            say(isForgotten ? String(localized: "It is back.") : String(localized: "It is as it was before."))
+            if try !library.undo() {
+                say(String(localized: "Taken back, but not in the glossary."))
+            } else if isForgotten {
+                say(String(localized: "It is back."))
+            } else {
+                say(String(localized: "It is as it was before."))
+            }
         } catch {
-            say(Self.words(for: error))
+            // It can still be taken back.
+            say(Self.words(for: error), canUndo: true)
         }
     }
 
@@ -75,6 +81,9 @@ final class MemoryEditing {
         let text =
             switch library.lastChange?.kind {
             case .forgotten: String(localized: "Forgotten")
+            case .forgottenInGlossary: String(localized: "Forgotten, also in the glossary")
+            case .forgottenWithoutGlossary:
+                String(localized: "Forgotten for the keyboard. The glossary still writes it.")
             case .savedWithoutGlossary:
                 String(localized: "Saved for the keyboard. The glossary could not take it.")
             case .saved where library.options?.isOn == true:

@@ -69,15 +69,21 @@ public final class MemoryLibrary {
             /// The keyboard knows it, but the glossary could not take it.
             case savedWithoutGlossary
             case forgotten
+            /// The glossary wrote the word in dictations, and does so no longer.
+            case forgottenInGlossary
+            /// The glossary still writes it, because its file could not be changed.
+            case forgottenWithoutGlossary
         }
 
-        public let kind: Kind
+        public fileprivate(set) var kind: Kind
         /// Two changes of the same kind in a row are two changes.
         public let id = UUID()
         fileprivate let yours: YourWords
         /// Nil if the change did not touch the glossary.
-        fileprivate let glossary: [Glossary.Entry]?
-        fileprivate var forgotten: MemoryItem?
+        fileprivate var glossary: [Glossary.Entry]?
+        fileprivate let forgotten: MemoryItem?
+
+        public var isForgotten: Bool { forgotten != nil }
     }
 
     private struct Loaded {
@@ -252,28 +258,44 @@ public final class MemoryLibrary {
         // The keyboard knows the word by now, so a glossary that fails takes nothing back.
         let corrected = glossary?.correcting(item.text, to: Self.clean(text))
         guard let corrected, let connection, (try? connection.saveGlossary(corrected)) != nil else {
-            lastChange = lastChange.map {
-                Change(kind: .savedWithoutGlossary, yours: $0.yours, glossary: nil)
-            }
+            lastChange?.kind = .savedWithoutGlossary
+            lastChange?.glossary = nil
             return
         }
     }
 
+    /// Also takes the word out of the glossary, where it is all that an entry writes. Otherwise the next dictation would
+    /// write it again. An entry that writes more than this word stays.
     public func forget(_ item: MemoryItem) throws(Problem) {
-        try change(.forgotten) { memory throws(YourWords.Problem) in memory.yours.forget(item) }
-        lastChange?.forgotten = item
+        // An emoji only stops to stand for its word.
+        let glossary = item.emoji == nil ? connection?.glossary() ?? [] : []
+        let left = glossary.filter { !Self.isSame($0.replacement, item.text) }
+        let isInGlossary = left != glossary
+        try change(.forgotten, glossary: isInGlossary ? glossary : nil, forgotten: item) {
+            memory throws(YourWords.Problem) in memory.yours.forget(item)
+        }
         // A row that was swiped away has to be gone at once.
         items.removeAll { $0.id == item.id }
+        guard isInGlossary, let connection else { return }
+        if (try? connection.saveGlossary(left)) != nil {
+            lastChange?.kind = .forgottenInGlossary
+        } else {
+            lastChange?.kind = .forgottenWithoutGlossary
+            lastChange?.glossary = nil
+        }
     }
 
     /// Takes back the last change, also in the glossary.
-    public func undo() throws(Problem) {
-        guard let last = lastChange else { return }
+    ///
+    /// - Returns: false if the glossary could not be changed back. The rest is as it was.
+    @discardableResult
+    public func undo() throws(Problem) -> Bool {
+        guard let last = lastChange else { return true }
         try write(isUndo: true) { memory throws(YourWords.Problem) in memory.yours = last.yours }
-        if let glossary = last.glossary { try? connection?.saveGlossary(glossary) }
         lastChange = nil
-        guard let item = last.forgotten else { return }
-        reload { [weak self] in self?.keep(item) }
+        if let item = last.forgotten { reload { [weak self] in self?.keep(item) } }
+        guard let glossary = last.glossary else { return true }
+        return (try? connection?.saveGlossary(glossary)) != nil
     }
 
     /// A keyboard that was on the screen has taken a forgotten word out of its file by now, and Undo cannot bring its
@@ -285,7 +307,7 @@ public final class MemoryLibrary {
 
     /// The change stays. Call it when the user can no longer see the button.
     public func endUndo() {
-        let isForgotten = lastChange?.kind == .forgotten
+        let isForgotten = lastChange?.isForgotten == true
         lastChange = nil
         if isForgotten { removeForgotten() }
     }
@@ -295,7 +317,7 @@ public final class MemoryLibrary {
     /// Call it at launch too, because the app can end while Undo is still offered. If it fails, the next visit does it.
     public func removeForgotten() {
         // Until then, Undo brings back what dictations have counted.
-        guard lastChange?.kind != .forgotten else { return }
+        guard lastChange?.isForgotten != true else { return }
         let before = options
         cleanFile()
         if options != before, state == .open { reload() }
@@ -310,11 +332,11 @@ public final class MemoryLibrary {
     }
 
     private func change(
-        _ kind: Change.Kind, glossary: [Glossary.Entry]? = nil,
+        _ kind: Change.Kind, glossary: [Glossary.Entry]? = nil, forgotten: MemoryItem? = nil,
         _ edit: (inout Memory) throws(YourWords.Problem) -> Void
     ) throws(Problem) {
         let before = try write(edit)
-        lastChange = Change(kind: kind, yours: before, glossary: glossary)
+        lastChange = Change(kind: kind, yours: before, glossary: glossary, forgotten: forgotten)
     }
 
     /// Writes first, and shows it only then.
@@ -339,7 +361,7 @@ public final class MemoryLibrary {
         }
         // This change ends the last Undo. Once it is written, the file also names what is forgotten only now, and that can
         // still come back.
-        if !isUndo, lastChange?.kind == .forgotten { cleanFile() }
+        if !isUndo, lastChange?.isForgotten == true { cleanFile() }
         guard let options else { throw .notSaved }
         do {
             // If only the signal is lost, the keyboard reads the file when it next appears.
