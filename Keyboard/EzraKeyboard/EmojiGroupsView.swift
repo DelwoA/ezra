@@ -2,40 +2,48 @@ import EzraFormatting
 import EzraIPC
 import UIKit
 
-/// All emoji in their groups, and in the last row ABC and delete with the symbols of the groups between them.
+/// All emoji in one list, and below it ABC and delete with the symbols of the groups between them.
 ///
 /// The views are used again, so there are hardly more of them, and of their pictures, than fit on screen.
 final class EmojiGroupsView: UIView {
     /// ABC and delete, which work as on the keys.
     let keys: KeyGridView
+    /// What is on screen. Only scrolling changes it, and not a phone that turns: a column of three begins with another
+    /// emoji than a column of four, and turning back and forth would lead away from the place.
+    private(set) var place: EmojiGrid.Place
+
     private let picker: EmojiPicker
-    private let line = UIView()
     private let shelf: EmojiShelf
-    private let bar = EmojiGroupBar(groups: EmojiGroup.allCases)
-    private var metrics = KeyboardMetrics.upright
+    /// The first page keeps its order as long as this view is there, so that quick taps do not miss.
+    private let sections: [EmojiShelf.Section]
+    private let bar = EmojiGroupBar(pages: EmojiPage.all)
+    private var metrics: KeyboardMetrics
+    /// The height of the row with the keys and the symbols.
+    private var bottomHeight: CGFloat = 0
     private var laidOutSize = CGSize.zero
-    /// Where each group begins.
-    private var starts: [CGFloat] = []
+    private var isLayingOut = false
 
     /// - Parameters:
     ///   - keys: the row below the emoji.
-    ///   - group: the one that is on screen first.
-    init(picker: EmojiPicker, keys: KeyGridView, group: Int, metrics: KeyboardMetrics) {
+    ///   - place: what is on screen first.
+    init(picker: EmojiPicker, keys: KeyGridView, place: EmojiGrid.Place, metrics: KeyboardMetrics) {
         self.picker = picker
         self.keys = keys
+        self.place = place
         self.metrics = metrics
-        shelf = picker.makeShelf(scrolls: .vertical)
+        shelf = picker.makeShelf()
+        let groups = picker.list.groups.map {
+            EmojiShelf.Section(name: EmojiPage.group($0.group).name, identifier: "emoji", emoji: $0.emoji)
+        }
+        sections = [.frequent(of: picker)] + groups
         super.init(frame: .zero)
         // Without this, a fade would first draw all emoji into another layer.
         layer.allowsGroupOpacity = false
         keys.metrics = metrics
-        line.backgroundColor = Theme.tool
-        shelf.show(
-            picker.list.groups.map { .init(title: $0.group.name, emoji: $0.emoji) }, prefix: "emoji")
         shelf.onScroll = { [weak self] in self?.followScrolling() }
-        bar.show(group)
-        bar.onGroup = { [weak self] in self?.jump(to: $0) }
-        for view in [line, shelf, keys, bar] { addSubview(view) }
+        bar.show(place.group)
+        bar.onPage = { [weak self] in self?.jump(to: .init(group: $0)) }
+        for view in [shelf, keys, bar] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -46,16 +54,21 @@ final class EmojiGroupsView: UIView {
         bar.onFeel = feel
     }
 
-    /// The group on screen.
-    var group: Int { bar.current }
-
     func use(_ metrics: KeyboardMetrics) {
         self.metrics = metrics
         keys.metrics = metrics
         layOutAgain()
     }
 
-    func layOutAgain() {
+    /// - Parameter bottomHeight: of the row with the keys and the symbols.
+    func fill(_ frame: CGRect, bottomHeight: CGFloat) {
+        self.frame = frame
+        guard bottomHeight != self.bottomHeight else { return }
+        self.bottomHeight = bottomHeight
+        layOutAgain()
+    }
+
+    private func layOutAgain() {
         laidOutSize = .zero
         setNeedsLayout()
     }
@@ -64,47 +77,53 @@ final class EmojiGroupsView: UIView {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0, laidOutSize != bounds.size else { return }
         laidOutSize = bounds.size
-        // Before anything moves: a list that changes its size scrolls by itself, and the bar follows it.
-        let group = bar.current
         picker.closeRow()
 
-        line.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 1)
-        // The keys stand where the last row of the other keys is.
-        let bottom = (metrics.height - metrics.topBar) / 4
-        keys.frame = CGRect(x: 0, y: bounds.height - bottom, width: bounds.width, height: bottom)
-        // While the phone turns, the keyboard is too low for a moment.
-        let top = line.frame.maxY
-        shelf.frame = CGRect(
-            x: 0, y: top, width: bounds.width, height: max(EmojiShelf.rowHeight, keys.frame.minY - top))
+        let list = CGRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - bottomHeight))
+        keys.frame = CGRect(x: 0, y: list.maxY, width: bounds.width, height: bottomHeight)
         let slots = keys.layout.slots(in: keys.bounds.size, margin: metrics.margin)
         if let abc = slots.first?.touchFrame, let delete = slots.last?.touchFrame {
-            bar.frame = CGRect(x: abc.maxX, y: keys.frame.minY, width: delete.minX - abc.maxX, height: bottom)
+            bar.frame = CGRect(
+                x: abc.maxX, y: keys.frame.minY, width: delete.minX - abc.maxX, height: bottomHeight)
         }
 
-        shelf.fit(sideMargin: EmojiLayout.sideMargin, titleHeight: EmojiGroupTitle.height)
+        // A list that changes its size scrolls by itself, and that is not where the user went.
+        isLayingOut = true
+        shelf.frame = list
+        shelf.show(
+            sections,
+            in: .groups(
+                sections.map(\.emoji.count), rows: EmojiLayout.rows(isUpright: metrics.isUpright),
+                height: list.height))
         shelf.layoutIfNeeded()
-        starts = shelf.sections.indices.map {
-            shelf.layoutAttributesForSupplementaryElement(
-                ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: $0)
-            )?.frame.minY ?? 0
-        }
-        // The emoji are at other places now. The group stays.
-        jump(to: group)
+        scroll(to: place)
+        isLayingOut = false
     }
 
-    private var end: CGFloat { max(0, shelf.contentSize.height - shelf.bounds.height) }
-
     /// At once: on the way, iOS would draw every emoji between here and there.
-    private func jump(to group: Int) {
-        guard starts.indices.contains(group) else { return }
-        shelf.setContentOffset(CGPoint(x: 0, y: min(starts[group], end)), animated: false)
+    private func scroll(to place: EmojiGrid.Place) {
+        let offset = shelf.grid.offset(of: place, width: shelf.bounds.width)
+        shelf.setContentOffset(CGPoint(x: offset, y: 0), animated: false)
+    }
+
+    private func jump(to place: EmojiGrid.Place) {
+        scroll(to: place)
         followScrolling()
     }
 
     private func followScrolling() {
-        // The list scrolls to its start by itself before anybody knows where the groups are.
-        guard !starts.isEmpty else { return }
-        let offset = shelf.contentOffset.y
-        bar.show(EmojiLayout.group(at: offset, starts: starts, isAtEnd: offset >= end - 0.5))
+        // Before the first layout, the list has no places.
+        guard !isLayingOut, laidOutSize != .zero else { return }
+        place = shelf.grid.place(at: shelf.contentOffset.x)
+        bar.show(place.group)
+    }
+}
+
+extension EmojiShelf.Section {
+    /// The ones that are used most, as of now.
+    static func frequent(of picker: EmojiPicker) -> Self {
+        .init(
+            name: EmojiPage.frequent.name, identifier: "frequent",
+            emoji: picker.memory.frequent(in: picker.list))
     }
 }

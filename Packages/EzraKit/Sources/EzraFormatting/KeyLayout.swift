@@ -84,17 +84,26 @@ public struct KeyLayout: Sendable {
 
     /// Nil for the row below something else.
     public let layer: KeyLayer?
+    /// False for signs that stand on the ground of the keyboard.
+    public let hasShapes: Bool
     let money: MoneySign
     private let rows: [Row]
 
     /// The row below the copies, with room for a note after ABC.
-    public static let clipboard = belowPanel([.enter, .delete])
+    ///
+    /// As wide as the keys at both ends of the third row, and ABC a little wider.
+    public static let clipboard = belowPanel([
+        (.layer(.letters), 64 / 39), (.enter, 51 / 39), (.delete, 51 / 39),
+    ])
 
-    /// Below something that stands where the other keys were: ABC at the left, and these keys at the right.
-    private static func belowPanel(_ keys: [Key]) -> KeyLayout {
-        // As wide as the keys at both ends of the third row, and ABC a little wider.
-        let row: [(Key, CGFloat)] = [(.layer(.letters), 64 / 39)] + keys.map { ($0, 51 / 39) }
-        return KeyLayout(layer: nil, money: MoneySign(), rows: [Row(keys: row, fills: true)])
+    /// The row below the emoji. Its two keys are signs without a shape, in one line with the symbols of the groups, and
+    /// where Apple's keyboard has them.
+    public static let emoji = belowPanel([(.layer(.letters), 1.2), (.delete, 1)], hasShapes: false)
+
+    /// Below something that stands where the other keys were: the first key at the left, and the others at the right.
+    private static func belowPanel(_ keys: [(Key, CGFloat)], hasShapes: Bool = true) -> KeyLayout {
+        KeyLayout(
+            layer: nil, hasShapes: hasShapes, money: MoneySign(), rows: [Row(keys: keys, fills: true)])
     }
 
     /// The full keyboard: three rows of characters, and a row with the space bar. For the emoji, only the row below
@@ -112,7 +121,7 @@ public struct KeyLayout: Sendable {
             (characters, left) = (["1234567890", "-/:;()$&@\"", ".,?!'"], .layer(.symbols))
         case .symbols:
             (characters, left) = (["[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'"], .layer(.numbers))
-        case .emoji: return belowPanel([.delete])
+        case .emoji: return emoji
         }
         let third = characters[2]
         // Five punctuation keys share the space of seven letters.
@@ -127,7 +136,7 @@ public struct KeyLayout: Sendable {
                 hasEdgeGaps: true),
             Row(keys: bottom.map { ($0, bottomWidth) } + [(.space, 0), (.enter, enterWidth)], fills: true),
         ]
-        return KeyLayout(layer: layer, money: money, rows: rows)
+        return KeyLayout(layer: layer, hasShapes: true, money: money, rows: rows)
     }
 
     /// The same keyboard with other keys.

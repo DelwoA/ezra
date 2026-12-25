@@ -73,18 +73,24 @@ DRAWN_EVERYWHERE = 15.1
 # iOS does not draw this one in every region.
 ALSO_ASK = {"\U0001F1F9\U0001F1FC"}
 
-# In the order of the keyboard. "Component" holds the skin tones and hair, which are no emoji of their own.
+# In the order of the keyboard, with the groups of Unicode in each. "Component" holds the skin tones and hair, which are no emoji of their own.
 GROUPS = {
-    "smileys": "Smileys & Emotion",
-    "people": "People & Body",
-    "nature": "Animals & Nature",
-    "food": "Food & Drink",
-    "activity": "Activities",
-    "travel": "Travel & Places",
-    "objects": "Objects",
-    "symbols": "Symbols",
-    "flags": "Flags",
+    "smileys": ["Smileys & Emotion", "People & Body"],
+    "nature": ["Animals & Nature"],
+    "food": ["Food & Drink"],
+    "activity": ["Activities"],
+    "travel": ["Travel & Places"],
+    "objects": ["Objects"],
+    "symbols": ["Symbols"],
+    "flags": ["Flags"],
 }
+
+# Where people know these from Apple's keyboard. Unicode has the hearts among the smileys, but the symbol of the group
+# "Symbols" is a heart. Each entry: the emoji in their new order, the group of Unicode, and the emoji they come after.
+MOVED = [
+    ("❤️ 🩷 🧡 💛 💚 🩵 💙 💜 🖤 🩶 🤍 🤎 💔 ❤️‍🔥 ❤️‍🩹 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 💌", "Symbols", None),
+    ("🙈 🙉 🙊", "Animals & Nature", "🐵"),
+]
 
 TONES = [chr(tone) for tone in range(0x1F3FB, 0x1F400)]
 PICTURE_MARK = "\uFE0F"
@@ -100,6 +106,19 @@ def read(text):
         entry = re.match(r"([0-9A-F ]+?) *; fully-qualified +# \S+ E(\d+\.\d+) ", line)
         if entry:
             yield group, "".join(chr(int(code, 16)) for code in entry[1].split()), float(entry[2])
+
+
+def moved(rows):
+    """The rows with what `MOVED` says."""
+    for text, group, before in MOVED:
+        emoji = text.split()
+        versions = {row[1]: row[2] for row in rows}
+        rows = [row for row in rows if row[1] not in emoji]
+        # The first of the group, or the one after `before`.
+        place = next(at for at, row in enumerate(rows) if row[0] == group) if before is None else (
+            next(at for at, row in enumerate(rows) if row[1] == before) + 1)
+        rows[place:place] = [(group, one, versions[one]) for one in emoji]
+    return rows
 
 
 def with_tone(emoji, tone):
@@ -163,10 +182,11 @@ def write_words(language, emoji):
 
 
 def main():
-    rows = list(read(fetch(SOURCE)))
+    rows = moved(list(read(fetch(SOURCE))))
     versions = {emoji: version for _, emoji, version in rows}
     plain = [row for row in rows if not any(tone in row[1] for tone in TONES)]
-    assert {group for group, _, _ in plain} == set(GROUPS.values()), "Unicode has other groups now"
+    order = [group for groups in GROUPS.values() for group in groups]
+    assert {group for group, _, _ in plain} == set(order), "Unicode has other groups now"
 
     # Every emoji with one and the same tone has to be one that the rule makes. Two people with two tones are left out.
     made = {with_tone(emoji, tone) for _, emoji, _ in plain for tone in TONES}
@@ -189,8 +209,9 @@ def main():
         "    var data: String {",
         "        switch self {",
     ]
-    for name, group in GROUPS.items():
-        tokens = " ".join(token(emoji, version) for owner, emoji, version in plain if owner == group)
+    for name, groups in GROUPS.items():
+        tokens = " ".join(
+            token(emoji, version) for group in groups for owner, emoji, version in plain if owner == group)
         lines += [f"        case .{name}:", '            """']
         # An emoji is about two columns wide, so this many characters fill a line.
         lines += [f"            {line}" for line in textwrap.wrap(tokens, 60, break_on_hyphens=False)]
@@ -199,7 +220,7 @@ def main():
     TARGET.write_text("\n".join(lines))
     print(f"Wrote {len(plain)} emoji to {TARGET.name}")
     for language in LANGUAGES:
-        write_words(language, [emoji for group in GROUPS.values() for owner, emoji, _ in plain if owner == group])
+        write_words(language, [emoji for group in order for owner, emoji, _ in plain if owner == group])
 
 
 if __name__ == "__main__":

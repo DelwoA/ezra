@@ -145,13 +145,16 @@ final class KeyGridView: UIView {
 
     // MARK: Drawing
 
+    /// Graphite. Signs without a shape look the same on both surfaces.
+    private var hasDepth: Bool { metrics.hasDepth && layout.hasShapes }
+
     /// How far the shadow of a key goes.
     private static let shadowReach: CGFloat = 10
 
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
         let slots = slots.filter { reach(of: $0).intersects(rect) }
-        if metrics.hasDepth { drawShadows(of: slots, in: context) }
+        if hasDepth { drawShadows(of: slots, in: context) }
         for slot in slots { draw(slot, in: context) }
     }
 
@@ -164,6 +167,12 @@ final class KeyGridView: UIView {
     private func setNeedsDisplay(_ place: KeyLayout.Place) {
         guard let slot = slot(at: place) else { return }
         setNeedsDisplay(reach(of: slot))
+    }
+
+    /// Behind a sign without a shape, while a finger is on it: as high as the mark of the group beside it.
+    private func ground(of slot: KeyLayout.Slot) -> CGRect {
+        guard !layout.hasShapes else { return slot.frame }
+        return slot.frame.insetBy(dx: 0, dy: max(0, (slot.frame.height - EmojiLayout.mark) / 2))
     }
 
     private func path(_ frames: [CGRect]) -> UIBezierPath {
@@ -194,9 +203,9 @@ final class KeyGridView: UIView {
     private func draw(_ slot: KeyLayout.Slot, in context: CGContext) {
         let isPressed = pressedPlaces.contains(slot.place)
         let look =
-            metrics.hasDepth
+            hasDepth
             ? look(of: slot.key, isPressed: isPressed) : flatLook(of: slot.key, isPressed: isPressed)
-        if metrics.hasDepth {
+        if hasDepth {
             context.saveGState()
             path([slot.frame]).addClip()
             let colors = look.fill.colors(for: traitCollection)
@@ -210,7 +219,7 @@ final class KeyGridView: UIView {
             UIBezierPath.topEdge(of: slot.frame, cornerRadius: metrics.cornerRadius, thickness: 0.75).fill()
         } else {
             look.fill.top.setFill()
-            path([slot.frame]).fill()
+            path([ground(of: slot)]).fill()
         }
 
         let prints = metrics.prints
@@ -223,8 +232,9 @@ final class KeyGridView: UIView {
         case .layer(.emoji): drawFace(color: look.ink, in: slot.frame)
         case .shift, .delete:
             drawSymbol(
-                symbolName(for: slot.key, isPressed: isPressed), prints.symbol, color: look.ink,
-                in: slot.frame)
+                symbolName(for: slot.key, isPressed: isPressed),
+                layout.hasShapes ? prints.symbol : KeyPrints.deleteBelowEmoji, color: look.ink, in: slot.frame
+            )
         case .enter:
             let print = returnKey.hasArrowBack ? prints.returnArrow : prints.returnSymbol
             drawSymbol(returnKey.symbolName, print, color: look.ink, in: slot.frame)
@@ -246,6 +256,7 @@ final class KeyGridView: UIView {
         guard case .layer(let target) = key else {
             return title.first?.isLowercase == true ? prints.smallLetter : prints.other(title)
         }
+        guard layout.hasShapes else { return KeyPrints.abcBelowEmoji }
         return switch target {
         case .symbols: prints.toSymbols
         // It stands in the third row where the letters are two steps away.
@@ -285,6 +296,10 @@ final class KeyGridView: UIView {
 
     /// Nearly every key has one colour, and shift differs only by its symbol.
     private func flatLook(of key: Key, isPressed: Bool) -> Look {
+        // Like the buttons of the bar at the top, it has a ground only under a finger.
+        guard layout.hasShapes else {
+            return (.init(isPressed ? Theme.tool : .clear), .clear, Theme.flatSign)
+        }
         let isResting = fingers.trackpad != nil
         if isAccented(key) {
             let color = isPressed ? Theme.accentPressed : Theme.accent
@@ -384,7 +399,8 @@ final class KeyGridView: UIView {
 
     private func slots(of layout: KeyLayout) -> [KeyLayout.Slot] {
         layout.slots(
-            in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin, lift: metrics.lift,
+            in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin,
+            lift: layout.hasShapes ? metrics.lift : -EmojiLayout.signDrop,
             isSplit: metrics.isSplit)
     }
 
@@ -499,7 +515,7 @@ final class KeyGridView: UIView {
 
     /// A key that was let go is a little brighter for a moment. One plain layer, gone right after. Not on flat keys.
     private func showRelease(at place: KeyLayout.Place) {
-        guard metrics.hasDepth, window != nil, !Motion.isReduced, let slot = slot(at: place) else { return }
+        guard hasDepth, window != nil, !Motion.isReduced, let slot = slot(at: place) else { return }
         let light = CALayer()
         light.frame = slot.frame
         light.cornerRadius = metrics.cornerRadius

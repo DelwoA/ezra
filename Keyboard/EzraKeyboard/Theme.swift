@@ -40,6 +40,8 @@ enum Theme {
     static let flatKeyResting = Fill(UIColor(Palette.flatKeyResting))
     static let flatPopup = Fill(UIColor(Palette.flatPopup))
     static let flatText = UIColor(Palette.flatText)
+    /// ABC and delete below the emoji: quieter than the symbols between them, as on Apple's keyboard.
+    static let flatSign = UIColor(Palette.flatText, opacity: 0.83, inLight: 0.83)
     static let flatTextDisabled = UIColor(Palette.flatText, opacity: 0.09, inLight: 0.09)
     /// In light there is nothing on the keys then. As a colour like that of the key, it would leave its edges.
     static let flatTextResting = UIColor(Palette.flatTextResting, opacity: 1, inLight: 0)
@@ -66,6 +68,10 @@ enum Theme {
     static let tool = UIColor(Palette.ink, opacity: 0.07, inLight: 0.07)
     static let toolPressed = UIColor(Palette.ink, opacity: 0.16, inLight: 0.16)
     static let toolEdge = UIColor(Palette.ink, opacity: 0.12, inLight: 0.12)
+    /// Behind the symbol of the emoji group on screen.
+    static let groupMark = UIColor(Palette.ink, opacity: 0.13, inLight: 0.13)
+    /// The cross at the end of a search field.
+    static let fieldCross = UIColor(Palette.ink, opacity: 0.26, inLight: 0.36)
     /// The same on the sheet of a stopped dictation, where they are all there is to see. In light, they are nearly white.
     static let sheetTool = UIColor(Palette.edgeLight, opacity: 0.1, inLight: 0.6)
     static let sheetToolPressed = UIColor(Palette.ink, opacity: 0.2, inLight: 0.16)
@@ -134,6 +140,10 @@ struct KeyPrints: Equatable {
     /// The other symbols of Return, such as the magnifier.
     let returnSymbol: KeyPrint
     let face: KeyPrint
+
+    /// ABC and delete below the emoji, which are signs without a shape beside the symbols of the groups.
+    static let abcBelowEmoji = KeyPrint(size: 15, max: 19, drop: 5.4)
+    static let deleteBelowEmoji = KeyPrint(size: 20.6, max: 24, drop: 0)
 
     static let upright = KeyPrints(
         smallLetter: .init(size: 25, max: 30, drop: 8.2), other: .init(size: 22, max: 27, drop: 8.2),
@@ -290,8 +300,9 @@ extension UIScrollView {
     /// iOS blurs what is near an edge, for the bars of an app. In a keyboard that is a whole row.
     func hideEdgeEffects() {
         guard #available(iOS 26, *) else { return }
-        topEdgeEffect.isHidden = true
-        bottomEdgeEffect.isHidden = true
+        for effect in [topEdgeEffect, bottomEdgeEffect, leftEdgeEffect, rightEdgeEffect] {
+            effect.isHidden = true
+        }
     }
 }
 
