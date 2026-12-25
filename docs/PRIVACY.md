@@ -23,7 +23,7 @@ Last updated: 25 December 2026. It covers the Ezra app, its keyboard and its Liv
 | Passwords that you copy | Ezra never reads what an app marks as secret or temporary. But most apps on iPhone do not mark passwords, and that includes password apps and Apple's Passwords. Ezra keeps such a password like any other text, and it can join by itself, also if you have pasted it into a hidden password field, where iOS shows its own keyboard. After you copy one, hold it in the clipboard of the keyboard and delete it, or clear the history. |
 | Which keyboards are switched on | Ezra looks whether its own keyboard is among them, to show what is left to set up. It keeps only the time when its own was missing or did not answer. |
 | Glossary and settings | Kept until you change them or delete the app. They can be part of your own iPhone backup. |
-| Models | Speech models are kept until you delete them in Models. The one you use is also in the private folder that the app shares with its keyboard, without taking space twice. iOS keeps a prepared form of it for the keyboard. Deleting the app deletes them all. They are not backed up. |
+| Models | Speech models are kept until you delete them in Models. A multilingual one from an older version is no longer listed there and goes with the app. The one you use is also in the private folder that the app shares with its keyboard, without taking space twice. iOS keeps a prepared form of it for the keyboard. Deleting the app deletes them all. They are not backed up. |
 
 ## When Ezra uses the internet
 

@@ -20,7 +20,7 @@
 				<string>CA92.1</string>
 			</array>
 		</dict>
-		<!-- The age of the microphone level file in the App Group container. -->
+		<!-- The age of the microphone level file and of a saved recording, both our own. -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>

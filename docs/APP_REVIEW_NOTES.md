@@ -75,7 +75,7 @@ Copy this section into "Notes" in App Store Connect.
 |---|---|---|---|
 | User defaults | `CA92.1`: settings, see below | `CA92.1`: the emoji that are used often, the chosen skin tones, whether the listening sheet opens with room for words, whether the keys are split, whether they are graphite, whether they type curly quotes, which speech model is prepared, and how often loading it has not ended | Not used |
 | Active keyboards | `3EC4.1`: whether our own keyboard is switched on, for the setup | Not used | Not used |
-| File timestamps | `C617.1`: our own files | `C617.1`: age of the level file | Not used |
+| File timestamps | `C617.1`: our own files | `C617.1`: age of the level file and of a saved recording | Not used |
 | Disk space | `E174.1`, `85F4.1`: check and show space before a download | Not used | Not used |
 | System boot time | Not used | `35F9.1`: double tap on Shift | Not used |
 

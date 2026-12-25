@@ -844,7 +844,7 @@ Speech model, microphone, keyboard with Full Access, first dictation. The model 
 2. **The user taps the microphone.** The page asks for the microphone and gets it without a question, because the user has allowed it in the app. The model is loaded at the same time, in about half a second. The sheet says that it listens when the first sound is there that is not silence.
 3. **The page sends its sound,** 16 kHz and a tenth of a second at a time. Each piece is written to the file, then its loudness, and then it goes to the model. The model writes complete chunks and drafts while the user speaks, as in 6.1.
 4. **The user taps the check mark.** The page sends what it still has and lets go of the microphone. The keyboard writes the rest, formats the text, deletes the recording and types the text.
-5. **Afterwards** the model stays for 20 seconds, for the next dictation, and then goes. It also goes in a pause of 20 seconds in a dictation, and the next words bring it back. The page goes when the keyboard does, or when the emoji need the memory.
+5. **Afterwards** the model stays for 20 seconds, for the next dictation, and then goes. It also goes in a pause of 20 seconds in a dictation. The next live words bring it back within half a second, and without live words the next piece of speech does. The page goes when the keyboard does, or when the emoji need the memory.
 
 There is no session: the microphone is on from the tap to the check mark, and at no other time. So the first word can be lost if the user speaks before the sheet says that it listens. On an iPhone 12 Pro Max that takes 0.4 to 0.7 seconds.
 

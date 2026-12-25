@@ -71,7 +71,7 @@ final class WebMicrophone: NSObject {
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.websiteDataStore = .nonPersistent()
-        configuration.userContentController.add(Messages(to: self), name: "ezra")
+        configuration.userContentController.add(Messages(to: self), name: "keyboard")
         // WebKit gives the microphone only to a page that can be seen, and this one is a dot that nobody notices.
         let page = WKWebView(frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: configuration)
         page.alpha = 0.01
@@ -262,7 +262,7 @@ extension WebMicrophone {
         <!doctype html><meta charset=utf-8>
         <meta http-equiv=Content-Security-Policy content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:">
         <script>
-        const say = message => webkit.messageHandlers.ezra.postMessage(message)
+        const say = message => webkit.messageHandlers.keyboard.postMessage(message)
         const code = `registerProcessor('ear', class extends AudioWorkletProcessor {
           constructor() {
             super()

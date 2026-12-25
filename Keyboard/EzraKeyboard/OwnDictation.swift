@@ -12,6 +12,8 @@ final class OwnDictation {
     private let model: SpeechModel
     /// iOS can make a second keyboard in the same process while the first one still writes.
     private static var sharedModel: SpeechModel?
+    /// The last one that came on the screen.
+    private static weak var front: OwnDictation?
     #if DEBUG
         /// See `DemoDictation`.
         private let demo: DemoTools
@@ -82,6 +84,7 @@ final class OwnDictation {
     /// Call before the client's `appear`.
     func appear() {
         isOnScreen = true
+        Self.front = self
         // The app shows whether the keyboard works.
         try? app.writeSeen(at: .now)
         host?.appear()
@@ -118,6 +121,8 @@ final class OwnDictation {
     func makeRoom() {
         guard host?.isBusy != true else { return }
         microphone.unload()
+        // Another keyboard in this process may be writing with it.
+        if let front = Self.front, front !== self, front.isOnScreen { return }
         Task { [model] in await model.letGo() }
     }
 

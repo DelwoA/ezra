@@ -118,6 +118,7 @@ import Testing
             var isHeld = false
             var isGone = false
             var isPreparing = false
+            var loads = 0
             var mayLoadByItself = true
             var error: (any Error)?
             var writingError: (any Error)?
@@ -143,12 +144,14 @@ import Testing
         func hearNothing() { state.withLock { $0.isSilent = true } }
         var seconds: [Double] { state.withLock { $0.seconds } }
         var isReady: Bool { state.withLock { $0.isReady } }
+        var loads: Int { state.withLock { $0.loads } }
 
         func has(_ model: String) -> Bool { model == "small" }
         func mayLoadByItself(_: String) -> Bool { state.withLock { $0.mayLoadByItself } }
 
         func load(_ model: String) async throws {
             #expect(has(model))
+            state.withLock { $0.loads += 1 }
             while state.withLock({ $0.isGone }) { try await Task.sleep(for: .seconds(60)) }
             while state.withLock({ $0.isPreparing }) {
                 await Task { try? await Task.sleep(for: .milliseconds(2)) }.value
@@ -349,7 +352,7 @@ import Testing
         let second = Keyboard(on: phone)
         second.engine.prepare(true)
         second.appear()
-        #expect(second.host.isBusy)
+        await until { second.engine.loads == 1 }
         #expect(second.client.throwAway(now: .now))
         await until { !second.host.isBusy }
         await second.dictate(seconds: 1)
