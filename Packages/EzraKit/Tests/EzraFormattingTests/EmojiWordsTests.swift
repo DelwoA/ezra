@@ -109,7 +109,7 @@ private func made(_ lines: String...) -> Data { Data(("# A remark.\n" + lines.jo
 
     /// Catches a well known emoji that is missing on the panel, or there twice.
     @Test func theWellKnownOnesExist() {
-        let texts = EmojiWords.wellKnown.split(whereSeparator: \.isWhitespace).map(String.init)
+        let texts = EmojiWords.wellKnownOnes
         #expect(everything.emoji(for: texts).map(\.text) == texts)
         #expect(Set(texts).count == texts.count)
     }

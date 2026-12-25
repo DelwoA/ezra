@@ -107,7 +107,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 - [ ] In fast typing with both thumbs across the gap, no letter is lost. A tap in the gap, or at the outer edge beside A or L, types the letter next to it.
 - [ ] Turning the phone back and forth, also with the emoji or the listening sheet open, moves the keys once and without a stutter.
 - [ ] "Split keys when the phone is on its side" in Customize works in both directions. With Full Access turned off afterwards, the keys stay as they were.
-- [ ] The emoji are sharp, scroll without a stutter, and none is an empty box: look through all nine groups, also on the oldest iOS that a tester has. The bar with the skin tones is right above the finger, also for the first and last emoji of a row.
+- [ ] The emoji are sharp, scroll without a stutter, and none is an empty box: look through all nine groups, also on the oldest iOS that a tester has. The bar with the skin tones is right above the finger, also for the first row and for the emoji that the right edge cuts. ABC, the nine symbols and delete stand in one line, in light and dark mode and with graphite keys.
 - [ ] Opening the emoji makes the keyboard higher without a jump: the keys stay where they are, nothing is cut off at the top, and it is as high as before after ABC. Also in Messages, and after turning the phone.
 - [ ] [Searching emoji](UX_AND_QOL.md#searching-emoji): the results keep up with fast typing. Nothing of the search ends up in the app, also when delete is held while the cross is tapped.
 

@@ -10,7 +10,7 @@
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
-		<!-- In the keyboard's own defaults: the last emoji and the chosen skin tones, and whether the listening sheet opens
+		<!-- In the keyboard's own defaults: the emoji that are used often, the chosen skin tones, and whether the listening sheet opens
 		     with room for words. -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>

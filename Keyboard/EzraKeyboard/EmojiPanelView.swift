@@ -2,10 +2,10 @@ import EzraFormatting
 import EzraIPC
 import UIKit
 
-/// The emoji, in place of the keys: a search field and one row at the top, and all emoji in their groups below them.
+/// The emoji, in place of the keys: a search field at the top, and all emoji in their groups below it.
 ///
-/// While the search is open, the letters stand where the groups were, so only one of the two exists. The field and the
-/// row stay where they are.
+/// While the search is open, there is one row with what was found below the field, and the letters stand below that. So
+/// the groups are gone then.
 final class EmojiPanelView: UIView {
     /// The text to type, with its skin tone.
     var onEmoji: ((String) -> Void)?
@@ -20,23 +20,24 @@ final class EmojiPanelView: UIView {
     /// VoiceOver's gesture for going back.
     var onClose: (() -> Void)?
 
-    /// The last emoji and the skin tones, with what was typed here.
+    /// The emoji that are used most and the skin tones, with what was typed here.
     var memory: EmojiMemory { picker.memory }
     /// ABC and delete below the groups. Nil during a search.
     var keys: KeyGridView? { groups?.keys }
+    /// What is on screen, or was before the search.
+    var place: EmojiGrid.Place { groups?.place ?? placeBeforeSearch }
     /// Where VoiceOver starts when the search opens.
     var fieldElement: Any { field.element }
 
     private let picker: EmojiPicker
     private let field = SearchFieldView(name: String(localized: "Search Emoji"), identifier: "emoji-search")
-    private let clock = UIImageView(image: .symbol("clock", size: 15, weight: .regular))
-    private let row: EmojiShelf
+    /// Only during a search.
+    private var row: EmojiShelf?
     private let nothingFound = UILabel()
     private var groups: EmojiGroupsView?
-    /// The one to go back to after a search.
-    private var lastGroup = 0
+    private var placeBeforeSearch: EmojiGrid.Place
 
-    /// Nil without a word to search for. The row then has the last ones used.
+    /// Nil without a word to search for. The row then has the ones that are used most.
     private var found: [Emoji]?
     /// Only during a search.
     private var words: EmojiWords?
@@ -44,28 +45,24 @@ final class EmojiPanelView: UIView {
     private var announcement: Task<Void, Never>?
 
     private var metrics = KeyboardMetrics.upright
-    private var laidOutSize = CGSize.zero
+    private var laidOutWidth: CGFloat = 0
     private lazy var height = heightAnchor.constraint(equalToConstant: 0)
 
-    private static let clockWidth: CGFloat = 24
     /// Typing has paused.
     private static let pause: TimeInterval = 1
 
     /// - Parameters:
     ///   - keys: the row below the emoji.
     ///   - holdRow: where a held hand or person shows its skin tones.
-    init(memory: EmojiMemory, keys: KeyGridView, holdRow: HoldRowView) {
+    ///   - place: where the user has left the emoji. Nil if that was not since the keyboard came.
+    init(memory: EmojiMemory, keys: KeyGridView, holdRow: HoldRowView, place: EmojiGrid.Place?) {
         picker = EmojiPicker(memory: memory, holdRow: holdRow)
-        row = picker.makeShelf(scrolls: .horizontal)
+        // Before the first use, the first page has nothing of the user's.
+        placeBeforeSearch = place ?? .init(group: memory.isEmpty ? 1 : 0)
         super.init(frame: .zero)
         // Without this, a fade would first draw the whole panel into another layer.
         layer.allowsGroupOpacity = false
 
-        clock.tintColor = Theme.mutedText
-        clock.contentMode = .center
-        clock.isAccessibilityElement = true
-        clock.accessibilityTraits = .header
-        clock.accessibilityLabel = String(localized: "Recently used")
         nothingFound.text = String(localized: "No emoji found")
         nothingFound.font = .label(.systemFont(ofSize: 15), max: 20)
         nothingFound.adjustsFontForContentSizeCategory = true
@@ -73,7 +70,7 @@ final class EmojiPanelView: UIView {
         nothingFound.textAlignment = .center
         nothingFound.accessibilityIdentifier = "emoji-nothing-found"
         nothingFound.isHidden = true
-        for view in [field, clock, row, nothingFound] { addSubview(view) }
+        for view in [field, nothingFound] { addSubview(view) }
 
         picker.onEmoji = { [weak self] in self?.onEmoji?($0) }
         picker.onTouchDown = { [weak self] in self?.onTouchDown?($0) }
@@ -82,11 +79,6 @@ final class EmojiPanelView: UIView {
         field.onCross = { [weak self] in self?.onCross?() }
         addGroups(keys: keys)
 
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self]) {
-            (view: EmojiPanelView, _) in
-            view.layOutAgain()
-            view.groups?.layOutAgain()
-        }
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: EmojiPanelView, _) in
             view.picker.colorsChanged()
         }
@@ -98,70 +90,64 @@ final class EmojiPanelView: UIView {
         self.metrics = metrics
         picker.metrics = metrics
         groups?.use(metrics)
-        // Its own height and not that of the keyboard: iOS may need a moment until the keyboard is as high.
-        height.constant = metrics.height + metrics.searchField
-        height.isActive = true
-        layOutAgain()
+        updateHeight()
+        laidOutWidth = 0
+        setNeedsLayout()
     }
 
-    private func layOutAgain() {
-        laidOutSize = .zero
-        setNeedsLayout()
+    /// How high the keyboard has to be. During a search a little higher than with all emoji, because the letters stay
+    /// where they always are.
+    var neededHeight: CGFloat {
+        groups == nil
+            ? metrics.height + EmojiLayout.searchField : EmojiLayout.height(isUpright: metrics.isUpright)
+    }
+
+    /// Its own height and not that of the keyboard: iOS may need a moment until the keyboard is as high. Call when a
+    /// search has started or ended, where the change is to be animated.
+    func updateHeight() {
+        height.constant = neededHeight
+        height.isActive = true
     }
 
     // MARK: Layout
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard bounds.width > 0, bounds.height > 0, laidOutSize != bounds.size else { return }
-        laidOutSize = bounds.size
+        guard bounds.width > 0, laidOutWidth != bounds.width else { return }
+        laidOutWidth = bounds.width
         picker.closeRow()
-        // The bar that is here above the keys, and the field.
-        let headHeight = metrics.searchField + metrics.topBar
-        let head = EmojiLayout.head(
-            in: CGSize(width: bounds.width, height: headHeight), fieldHeight: metrics.searchField,
-            rowHeight: EmojiShelf.rowHeight)
-        field.frame = head.field
-        nothingFound.frame = head.row
-        clock.frame = CGRect(
-            x: head.row.minX, y: head.row.minY, width: Self.clockWidth, height: head.row.height)
-        layoutGroups()
-        fillRow()
+        placeViews()
     }
 
-    private func layoutGroups() {
-        // The line below the row is the first of their points.
-        let top = metrics.searchField + metrics.topBar - 4
-        groups?.frame = CGRect(x: 0, y: top, width: bounds.width, height: max(0, bounds.height - top))
-    }
-
-    /// The results, or the last ones used with the clock in front of them.
-    private func fillRow() {
-        let place = nothingFound.frame
-        clock.isHidden = found != nil
-        nothingFound.isHidden = found?.isEmpty != true
-        // Results scroll. With the phone on its side they would go on over the cross of the field, which is beside them.
-        row.clipsToBounds = found != nil && metrics.searchField == 0
-        // Before the size, because the cells of the last search have other sizes.
-        row.setContentOffset(.zero, animated: false)
-        if let found {
-            row.frame = place
-            row.fitWithMore()
-            row.show([.init(emoji: found)], prefix: "result")
-        } else {
-            row.frame = CGRect(
-                x: clock.frame.maxX, y: place.minY, width: max(0, place.maxX - clock.frame.maxX),
-                height: place.height)
-            // They keep their places until the row is filled again, so that quick taps do not miss.
-            let recent = picker.memory.firstRow(of: picker.list, count: row.fit())
-            row.show([.init(emoji: recent)], prefix: "recent")
+    /// From the top, for the height that the panel has or is about to get.
+    private func placeViews() {
+        guard let groups else {
+            let head = EmojiLayout.search(
+                in: CGSize(width: bounds.width, height: EmojiLayout.searchField + metrics.topBar))
+            field.frame = head.field
+            nothingFound.frame = head.row
+            row?.frame = head.row
+            return fillRow()
         }
+        let parts = EmojiLayout.panel(in: CGSize(width: bounds.width, height: neededHeight))
+        field.frame = parts.field
+        groups.fill(parts.list.union(parts.bottom), bottomHeight: parts.bottom.height)
+    }
+
+    /// The results, or the ones that are used most.
+    private func fillRow() {
+        nothingFound.isHidden = found?.isEmpty != true
+        guard let row else { return }
+        let section = found.map { EmojiShelf.Section(name: nil, identifier: "result", emoji: $0) }
+        let shown = section ?? .frequent(of: picker)
+        row.show([shown], in: .row(of: shown.emoji.count, in: row.bounds.size))
+        row.setContentOffset(.zero, animated: false)
     }
 
     // MARK: Groups
 
     private func addGroups(keys: KeyGridView) {
-        let groups = EmojiGroupsView(picker: picker, keys: keys, group: lastGroup, metrics: metrics)
+        let groups = EmojiGroupsView(picker: picker, keys: keys, place: placeBeforeSearch, metrics: metrics)
         groups.onBar(
             touchDown: { [weak self] in self?.onTouchDown?($0) }, feel: { [weak self] in self?.onFeel?($0) })
         self.groups = groups
@@ -170,10 +156,10 @@ final class EmojiPanelView: UIView {
 
     // MARK: Search
 
-    /// The groups make room for the letters, which the keyboard puts in their place.
+    /// The groups make room for the row and the letters, which the keyboard puts in their place.
     func startSearch() {
         guard let groups else { return }
-        lastGroup = groups.group
+        placeBeforeSearch = groups.place
         self.groups = nil
         groups.keys.releaseAll()
         groups.isUserInteractionEnabled = false
@@ -181,6 +167,11 @@ final class EmojiPanelView: UIView {
         Motion.stepBack(groups).addCompletion { _ in groups.removeFromSuperview() }
         words = .bundled(language: "en")
         field.isOpen = true
+        let row = picker.makeShelf()
+        self.row = row
+        insertSubview(row, belowSubview: nothingFound)
+        placeViews()
+        Motion.fadeIn(row)
     }
 
     /// - Parameter text: what the keys have written so far.
@@ -201,10 +192,14 @@ final class EmojiPanelView: UIView {
     func endSearch(keys: KeyGridView) {
         announcement?.cancel()
         words = nil
-        search(for: "")
+        found = nil
+        field.text = ""
         field.isOpen = false
+        nothingFound.isHidden = true
+        row?.removeFromSuperview()
+        row = nil
         addGroups(keys: keys)
-        layoutGroups()
+        placeViews()
         guard let groups else { return }
         groups.layoutIfNeeded()
         Motion.comeUp(groups)
@@ -235,12 +230,6 @@ final class EmojiPanelView: UIView {
         onClose?()
         return true
     }
-}
-
-extension KeyboardMetrics {
-    /// How much higher the keyboard is while the emoji are open, for the search field at the top. With the phone on its
-    /// side the field stands beside the row of emoji, because the app needs what is left of the height.
-    var searchField: CGFloat { isUpright ? 46 : 0 }
 }
 
 extension EmojiWords {
