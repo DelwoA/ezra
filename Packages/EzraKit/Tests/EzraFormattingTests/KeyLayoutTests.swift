@@ -139,7 +139,18 @@ import Testing
         #expect(slots[0].touchFrame.minX == 0 && slots[1].touchFrame.maxX == width)
         // Nine symbols. A finger that slides along them is not bound to one.
         #expect(slots[1].touchFrame.minX - slots[0].touchFrame.maxX >= 9 * 24)
+        #expect(!layout.hasShapes && KeyLayout.clipboard.hasShapes)
         #expect(layout.keys.allSatisfy { layout.menu(for: $0) == nil })
+    }
+
+    /// Catches symbols that are not where Apple's keyboard has them, as measured on an iPhone 12 Pro Max with iOS 27.3:
+    /// the clock 72.3 points from the left edge, the flag at 356, and the others evenly between them.
+    @Test func theGroupsAreWhereApplesKeyboardHasThem() {
+        let slots = KeyLayout.emoji.slots(in: CGSize(width: 428, height: 56), margin: 3.7)
+        let left = slots[0].touchFrame.maxX
+        let step = (slots[1].touchFrame.minX - left) / 9
+        #expect(abs(left + step / 2 - 72.3) < 1 && abs(left + step * 8.5 - 356) < 1)
+        #expect(abs(slots[0].frame.midX - 28.3) < 1)
     }
 
     /// Catches a row below the copies without a way back, and a note that has no room for its words.

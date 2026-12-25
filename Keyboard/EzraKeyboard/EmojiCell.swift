@@ -1,35 +1,46 @@
 import EzraFormatting
 import UIKit
 
-/// Draws the emoji.
+/// Draws the emoji, and keeps none: each cell has its own picture, and drops it for the next one.
 final class EmojiPainter {
-    private static let font = UIFont.systemFont(ofSize: 28)
-    private static let size = width(of: "😀")
+    // A face is then 35 points wide, as on Apple's keyboard. With the phone on its side, the rows are lower.
+    private static let uprightSize: CGFloat = 38
+    private static let sizeOnItsSide: CGFloat = 32
+    private let font: UIFont
     private let renderer: UIGraphicsImageRenderer
 
-    init() {
+    init(isUpright: Bool) {
+        font = .systemFont(ofSize: isUpright ? Self.uprightSize : Self.sizeOnItsSide)
         let format = UIGraphicsImageRendererFormat()
-        // iOS keeps every emoji it has drawn, also after the panel has closed. At two pixels for each point, it takes
-        // its picture of 64 pixels and not the one of 96, which needs twice the memory and more than three times as
-        // long. The difference is hard to see at this size.
+        // At three pixels for each point, a picture needs more than twice the memory and takes longer to draw. The
+        // difference is hard to see at this size.
         format.scale = 2
         format.preferredRange = .standard
-        let size = CGSize(width: Self.size.rounded(.up), height: Self.font.lineHeight.rounded(.up))
+        let size = CGSize(
+            width: Self.width(of: Self.sample, in: font).rounded(.up), height: font.lineHeight.rounded(.up))
         renderer = UIGraphicsImageRenderer(size: size, format: format)
     }
 
     func picture(of text: String, for traits: UITraitCollection) -> UIImage {
         let color = Theme.text.resolvedColor(with: traits)
         return renderer.image { _ in
-            text.draw(at: .zero, withAttributes: [.font: Self.font, .foregroundColor: color])
+            text.draw(at: .zero, withAttributes: [.font: font, .foregroundColor: color])
         }
     }
 
+    // MARK: What iOS can draw
+
+    private static let sample = "😀"
+    private static let sampleFont = UIFont.systemFont(ofSize: 28)
+    private static let sampleWidth = width(of: sample, in: sampleFont)
+
     /// Whether iOS has one picture for this text. It draws an unknown emoji as a box, and an unknown combination as its
     /// parts side by side. Neither is as wide as an emoji.
-    static func canDraw(_ text: String) -> Bool { abs(width(of: text) - size) < 0.5 }
+    static func canDraw(_ text: String) -> Bool { abs(width(of: text, in: sampleFont) - sampleWidth) < 0.5 }
 
-    private static func width(of text: String) -> CGFloat { text.size(withAttributes: [.font: font]).width }
+    private static func width(of text: String, in font: UIFont) -> CGFloat {
+        text.size(withAttributes: [.font: font]).width
+    }
 }
 
 final class EmojiCell: UICollectionViewCell {
@@ -91,33 +102,16 @@ final class EmojiCell: UICollectionViewCell {
     }
 }
 
-final class EmojiGroupTitle: UICollectionReusableView {
-    static let name = "title"
-
-    private static let above: CGFloat = 7
-    private static let below: CGFloat = 2
-    private static var font: UIFont { .label(.systemFont(ofSize: 11.5, weight: .semibold), max: 16) }
-    static var height: CGFloat { (above + font.lineHeight + below).rounded(.up) }
-
-    private let label = UILabel()
+/// The name of a group, in the empty strip in front of it. Nobody sees it: VoiceOver reads it as a heading.
+final class EmojiGroupName: UICollectionReusableView {
+    static let name = "name"
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        label.font = Self.font
-        label.adjustsFontForContentSizeCategory = true
-        label.textColor = Theme.mutedText
-        label.accessibilityTraits = .header
-        addSubview(label)
+        isUserInteractionEnabled = false
+        isAccessibilityElement = true
+        accessibilityTraits = .header
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        label.frame = CGRect(
-            x: 11, y: Self.above, width: bounds.width - 22,
-            height: max(0, bounds.height - Self.above - Self.below))
-    }
-
-    func show(_ name: String) { label.text = name }
 }

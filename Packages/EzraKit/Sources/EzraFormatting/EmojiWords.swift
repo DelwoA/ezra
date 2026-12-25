@@ -18,8 +18,8 @@ public struct EmojiWords: Sendable {
     public func find(_ typed: String, in list: EmojiList, memory: EmojiMemory) -> [Emoji]? {
         let wanted = Self.words(of: typed).map { Array($0.utf8) }
         guard !wanted.isEmpty else { return nil }
-        let recent = Self.places(of: memory.recent)
-        let wellKnown = Self.places(of: Self.wellKnown.split(whereSeparator: \.isWhitespace).map(String.init))
+        let used = Self.places(of: memory.used)
+        let wellKnown = Self.places(of: Self.wellKnownOnes)
         var matches: [Match] = []
         lines.forEachLine(startingWith: "") { line in
             guard let end = line.firstIndex(of: SortedLines.space),
@@ -28,7 +28,7 @@ public struct EmojiWords: Sendable {
             let text = String(decoding: line[..<end], as: UTF8.self)
             matches.append(
                 Match(
-                    text: text, fit: fit, recent: recent[text] ?? .max, wellKnown: wellKnown[text] ?? .max,
+                    text: text, fit: fit, used: used[text] ?? .max, wellKnown: wellKnown[text] ?? .max,
                     order: matches.count))
         }
         return list.emoji(for: matches.sorted { $0.rank < $1.rank }.map(\.text))
@@ -67,19 +67,19 @@ public struct EmojiWords: Sendable {
 private struct Match {
     let text: String
     let fit: Fit
-    /// The places among the last ones used and the well known ones. The last possible number for an emoji without one.
-    let recent: Int
+    /// The places among the ones used most and the well known ones. The last possible number for an emoji without one.
+    let used: Int
     let wellKnown: Int
     /// In the file.
     let order: Int
 
-    private var isKnown: Bool { min(recent, wellKnown) < .max }
+    private var isKnown: Bool { min(used, wellKnown) < .max }
 
     /// A whole word is better than the beginning of one. Then come the emoji that the user or everybody uses: without
     /// this, "love" would begin with a love letter, and "sad" with a face that is relieved. Then a word of the name is
-    /// better than another word, and the rest is the order of the last use, of the well known ones, and of the panel.
+    /// better than another word, and the rest is the order of the use, of the well known ones, and of the panel.
     var rank: (Int, Int, Int, Int, Int, Int) {
-        (fit.begun, isKnown ? 0 : 1, fit.besides, recent, wellKnown, order)
+        (fit.begun, isKnown ? 0 : 1, fit.besides, used, wellKnown, order)
     }
 }
 
@@ -120,7 +120,9 @@ private struct Fit {
 extension EmojiWords {
     /// The emoji that people mean most often, best known first. Written by hand for this project: Unicode does not say
     /// how often an emoji is used.
-    static let wellKnown = """
+    static let wellKnownOnes = wellKnown.split(whereSeparator: \.isWhitespace).map(String.init)
+
+    private static let wellKnown = """
         ❤️ 😂 👍 🙏 😭 😊 🔥 😍 🎉 🥰 😘 😁 👀 😅 🤣 💯 ✨ 🥳 😎 👏 😢 🤔 💪 👌 🙌 🎂 💀 👎 🤦 🤷 👋
         ✅ ❌ ⭐ 😉 🙂 😀 😃 😄 😆 😋 🤩 😱 😡 😴 🤗 🙄 😏 😔 😳 🥺 🤯 😇 🤪 🤤 😜 🤢 🤮 🤒 🤧 🥵 🥶
         😬 🤫 😷 🤓 😈 👻 🤡 💩 🤖 👽 💔 💕 💖 💙 💚 💛 🧡 💜 🖤 🤍 🤎 💋 ✌️ 🤞 🤝 👊 ✊ 🤘 👇

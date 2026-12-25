@@ -73,17 +73,16 @@ DRAWN_EVERYWHERE = 15.1
 # iOS does not draw this one in every region.
 ALSO_ASK = {"\U0001F1F9\U0001F1FC"}
 
-# In the order of the keyboard. "Component" holds the skin tones and hair, which are no emoji of their own.
+# In the order of the keyboard, with the groups of Unicode in each. "Component" holds the skin tones and hair, which are no emoji of their own.
 GROUPS = {
-    "smileys": "Smileys & Emotion",
-    "people": "People & Body",
-    "nature": "Animals & Nature",
-    "food": "Food & Drink",
-    "activity": "Activities",
-    "travel": "Travel & Places",
-    "objects": "Objects",
-    "symbols": "Symbols",
-    "flags": "Flags",
+    "smileys": ["Smileys & Emotion", "People & Body"],
+    "nature": ["Animals & Nature"],
+    "food": ["Food & Drink"],
+    "activity": ["Activities"],
+    "travel": ["Travel & Places"],
+    "objects": ["Objects"],
+    "symbols": ["Symbols"],
+    "flags": ["Flags"],
 }
 
 TONES = [chr(tone) for tone in range(0x1F3FB, 0x1F400)]
@@ -166,7 +165,8 @@ def main():
     rows = list(read(fetch(SOURCE)))
     versions = {emoji: version for _, emoji, version in rows}
     plain = [row for row in rows if not any(tone in row[1] for tone in TONES)]
-    assert {group for group, _, _ in plain} == set(GROUPS.values()), "Unicode has other groups now"
+    order = [group for groups in GROUPS.values() for group in groups]
+    assert {group for group, _, _ in plain} == set(order), "Unicode has other groups now"
 
     # Every emoji with one and the same tone has to be one that the rule makes. Two people with two tones are left out.
     made = {with_tone(emoji, tone) for _, emoji, _ in plain for tone in TONES}
@@ -189,8 +189,9 @@ def main():
         "    var data: String {",
         "        switch self {",
     ]
-    for name, group in GROUPS.items():
-        tokens = " ".join(token(emoji, version) for owner, emoji, version in plain if owner == group)
+    for name, groups in GROUPS.items():
+        tokens = " ".join(
+            token(emoji, version) for group in groups for owner, emoji, version in plain if owner == group)
         lines += [f"        case .{name}:", '            """']
         # An emoji is about two columns wide, so this many characters fill a line.
         lines += [f"            {line}" for line in textwrap.wrap(tokens, 60, break_on_hyphens=False)]
@@ -199,7 +200,7 @@ def main():
     TARGET.write_text("\n".join(lines))
     print(f"Wrote {len(plain)} emoji to {TARGET.name}")
     for language in LANGUAGES:
-        write_words(language, [emoji for group in GROUPS.values() for owner, emoji, _ in plain if owner == group])
+        write_words(language, [emoji for group in order for owner, emoji, _ in plain if owner == group])
 
 
 if __name__ == "__main__":

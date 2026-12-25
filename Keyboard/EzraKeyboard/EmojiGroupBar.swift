@@ -2,45 +2,60 @@ import EzraFormatting
 import EzraIPC
 import UIKit
 
-/// One symbol for each group of emoji. A tap goes there, and a finger can also slide along: nine of them are narrower
+/// One symbol for each page of the emoji. A tap goes there, and a finger can also slide along: nine of them are narrower
 /// than a finger, and each step is felt.
 final class EmojiGroupBar: UIControl {
     var onTouchDown: ((KeyboardFeedback.Event) -> Void)?
     var onFeel: ((KeyboardFeedback.Event) -> Void)?
-    var onGroup: ((Int) -> Void)?
+    var onPage: ((Int) -> Void)?
 
-    /// The group on screen.
-    private(set) var current = 0
+    /// How far the symbols are above the middle.
+    var lift: CGFloat = 0 { didSet { if lift != oldValue { setNeedsLayout() } } }
+
+    /// The page on screen.
+    private var current = 0
     /// The one under the finger, while there is one.
     private var underFinger: Int?
 
     private let mark = UIView()
+    private let pages: [EmojiPage]
     private let icons: [UIImageView]
     private var elements: [KeyElement] = []
 
-    private static let markHeight: CGFloat = 32
+    private static let markSize: CGFloat = 30
+    private static let symbolSize: CGFloat = 16.5
+    /// With the largest text size. It still fits in the mark.
+    private static let largestSymbol: CGFloat = 20
 
-    init(groups: [EmojiGroup]) {
-        icons = groups.map { UIImageView(image: .symbol($0.symbolName, size: 17, weight: .regular)) }
+    init(pages: [EmojiPage]) {
+        self.pages = pages
+        icons = pages.map { _ in UIImageView() }
         super.init(frame: .zero)
-        mark.backgroundColor = Theme.accentSoft
-        mark.layer.cornerRadius = 10
+        mark.backgroundColor = Theme.groupMark
+        mark.layer.cornerRadius = Self.markSize / 2
         // The touches are for the whole bar.
         for view in [mark] + icons { view.isUserInteractionEnabled = false }
         for view in [mark] + icons { addSubview(view) }
-        for icon in icons { icon.contentMode = .center }
-        elements = groups.enumerated().map { index, group in
+        for icon in icons {
+            icon.contentMode = .center
+            icon.tintColor = Theme.flatText
+        }
+        elements = pages.enumerated().map { index, page in
             let element = KeyElement(accessibilityContainer: self)
-            element.accessibilityLabel = group.name
-            element.accessibilityIdentifier = "emoji-group-\(group.rawValue)"
+            element.accessibilityLabel = page.name
+            element.accessibilityIdentifier = "emoji-group-\(page.identifier)"
             element.activate = { [weak self] in
                 self?.onTouchDown?(.functionKey)
-                self?.onGroup?(index)
+                self?.onPage?(index)
             }
             return element
         }
         accessibilityElements = elements
-        updateLook()
+        drawSymbols()
+        markCurrent()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self]) {
+            (view: EmojiGroupBar, _) in view.drawSymbols()
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -51,89 +66,119 @@ final class EmojiGroupBar: UIControl {
     }
 
     private var markFrame: CGRect {
-        frame(of: current).insetBy(dx: 1, dy: max(0, (bounds.height - Self.markHeight) / 2))
+        let place = frame(of: current)
+        return CGRect(
+            x: place.midX - Self.markSize / 2, y: place.midY - lift - Self.markSize / 2, width: Self.markSize,
+            height: Self.markSize)
+    }
+
+    private func drawSymbols() {
+        let size = UIFont.keyboard(Self.symbolSize, max: Self.largestSymbol, for: traitCollection).pointSize
+        let weight: UIImage.SymbolWeight = traitCollection.legibilityWeight == .bold ? .semibold : .regular
+        for (page, icon) in zip(pages, icons) { icon.image = page.symbol(size: size, weight: weight) }
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         for (index, icon) in icons.enumerated() {
-            icon.frame = frame(of: index)
-            elements[index].accessibilityFrameInContainerSpace = icon.frame
+            let place = frame(of: index)
+            icon.frame = place.offsetBy(dx: 0, dy: -lift)
+            elements[index].accessibilityFrameInContainerSpace = place
         }
         mark.frame = markFrame
     }
 
-    /// The emoji have scrolled to this group.
-    func show(_ group: Int) {
-        guard group != current else { return }
-        current = group
-        updateLook()
-        if Motion.isReduced {
+    /// The emoji have scrolled to this page.
+    func show(_ page: Int) {
+        guard page != current else { return }
+        current = page
+        markCurrent()
+        if Motion.isReduced || window == nil {
             mark.frame = markFrame
         } else {
             Motion.spring(0.3) { self.mark.frame = self.markFrame }
         }
     }
 
-    private func updateLook() {
-        for (index, icon) in icons.enumerated() {
-            let isCurrent = index == current
-            icon.tintColor = isCurrent ? Theme.accentText : Theme.mutedText
-            elements[index].accessibilityTraits = isCurrent ? [.button, .selected] : .button
+    private func markCurrent() {
+        for (index, element) in elements.enumerated() {
+            element.accessibilityTraits = index == current ? [.button, .selected] : .button
         }
     }
 
     // MARK: Touches
 
-    private func group(under touch: UITouch) -> Int {
+    private func page(under touch: UITouch) -> Int {
         let index = Int(touch.location(in: self).x / bounds.width * CGFloat(icons.count))
         return min(max(index, 0), icons.count - 1)
     }
 
     override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
-        let group = group(under: touch)
-        underFinger = group
+        let page = page(under: touch)
+        underFinger = page
         onTouchDown?(.functionKey)
-        onGroup?(group)
+        onPage?(page)
         return true
     }
 
     override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
-        let group = group(under: touch)
-        guard group != underFinger else { return true }
-        underFinger = group
+        let page = page(under: touch)
+        guard page != underFinger else { return true }
+        underFinger = page
         onFeel?(.menuItem)
-        onGroup?(group)
+        onPage?(page)
         return true
     }
 }
 
-extension EmojiGroup {
+extension EmojiPage {
     var name: String {
         switch self {
-        case .smileys: String(localized: "Smileys")
-        case .people: String(localized: "People")
-        case .nature: String(localized: "Nature")
-        case .food: String(localized: "Food")
-        case .activity: String(localized: "Activity")
-        case .travel: String(localized: "Travel")
-        case .objects: String(localized: "Objects")
-        case .symbols: String(localized: "Symbols")
-        case .flags: String(localized: "Flags")
+        case .frequent: String(localized: "Frequently used")
+        case .group(.smileys): String(localized: "Smileys and People")
+        case .group(.nature): String(localized: "Animals and Nature")
+        case .group(.food): String(localized: "Food")
+        case .group(.activity): String(localized: "Activity")
+        case .group(.travel): String(localized: "Travel")
+        case .group(.objects): String(localized: "Objects")
+        case .group(.symbols): String(localized: "Symbols")
+        case .group(.flags): String(localized: "Flags")
         }
     }
 
-    fileprivate var symbolName: String {
+    fileprivate var identifier: String {
         switch self {
-        case .smileys: "face.smiling"
-        case .people: "person"
-        case .nature: "leaf"
-        case .food: "cup.and.saucer"
-        case .activity: "soccerball"
-        case .travel: "car"
-        case .objects: "lightbulb"
-        case .symbols: "heart"
-        case .flags: "flag"
+        case .frequent: "frequent"
+        case .group(let group): group.rawValue
         }
+    }
+
+    /// Solid, in one colour.
+    fileprivate func symbol(size: CGFloat, weight: UIImage.SymbolWeight) -> UIImage? {
+        let name =
+            switch self {
+            case .frequent: "clock.fill"
+            // iOS has no symbol for it that an app may use.
+            case .group(.smileys): String?.none
+            case .group(.nature): "dog.fill"
+            case .group(.food): "carrot.fill"
+            case .group(.activity): "soccerball"
+            case .group(.travel): "car.fill"
+            case .group(.objects): "lightbulb.fill"
+            case .group(.symbols): "heart.fill"
+            case .group(.flags): "flag.fill"
+            }
+        return name.map { .symbol($0, size: size, weight: weight) } ?? .face(diameter: size)
+    }
+}
+
+extension UIImage {
+    fileprivate static func face(diameter: CGFloat) -> UIImage {
+        let size = CGSize(width: diameter, height: diameter)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            UIBezierPath.face(
+                center: CGPoint(x: diameter / 2, y: diameter / 2), diameter: diameter, isSolid: true
+            ).fill()
+        }.withRenderingMode(.alwaysTemplate)
     }
 }

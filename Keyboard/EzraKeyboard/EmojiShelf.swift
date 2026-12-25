@@ -2,27 +2,24 @@ import EzraFormatting
 import EzraIPC
 import UIKit
 
-/// A list of emoji: the row at the top, or the groups below it. Its `EmojiPicker` fills it.
+/// A list of emoji that scrolls sideways: all groups, or the row of a search. Its `EmojiPicker` fills it.
 final class EmojiShelf: UICollectionView {
     struct Section: Equatable {
-        /// The name of a group. The row has none.
-        var title: String?
+        /// What VoiceOver says before the first emoji. Results have no name.
+        var name: String?
+        /// In front of each emoji in its identifier, because the same one can be in two sections.
+        let identifier: String
         let emoji: [Emoji]
     }
 
     private(set) var sections: [Section] = []
-    /// In front of the emoji in its identifier, because the same one can be on two shelves.
-    private(set) var prefix = ""
     var onScroll: (() -> Void)?
 
-    static let rowHeight: CGFloat = 41
+    private let gridLayout = EmojiGridLayout()
+    var grid: EmojiGrid { gridLayout.grid }
 
-    fileprivate init(scrolls direction: UICollectionView.ScrollDirection) {
-        let layout = UICollectionViewFlowLayout()
-        layout.scrollDirection = direction
-        layout.minimumInteritemSpacing = 0
-        layout.minimumLineSpacing = 0
-        super.init(frame: .zero, collectionViewLayout: layout)
+    fileprivate init() {
+        super.init(frame: .zero, collectionViewLayout: gridLayout)
         backgroundColor = .clear
         contentInsetAdjustmentBehavior = .never
         showsVerticalScrollIndicator = false
@@ -32,40 +29,63 @@ final class EmojiShelf: UICollectionView {
         isPrefetchingEnabled = false
         register(EmojiCell.self, forCellWithReuseIdentifier: EmojiCell.name)
         register(
-            EmojiGroupTitle.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader,
-            withReuseIdentifier: EmojiGroupTitle.name)
+            EmojiGroupName.self, forSupplementaryViewOfKind: EmojiGridLayout.nameKind,
+            withReuseIdentifier: EmojiGroupName.name)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    func show(_ sections: [Section], prefix: String) {
-        guard sections != self.sections || prefix != self.prefix else { return }
+    /// - Parameter grid: where the emoji of these sections are.
+    func show(_ sections: [Section], in grid: EmojiGrid) {
+        let isNew = sections != self.sections
+        guard isNew || grid != gridLayout.grid else { return }
         self.sections = sections
-        self.prefix = prefix
-        reloadData()
+        gridLayout.grid = grid
+        gridLayout.hasNames = sections.map { $0.name != nil }
+        gridLayout.invalidateLayout()
+        if isNew { reloadData() }
     }
 
-    /// Gives every emoji a whole number of points, so that a row holds as many as it should. What is left goes to both
-    /// sides. Returns how many are in a row.
-    @discardableResult
-    func fit(sideMargin: CGFloat = 0, titleHeight: CGFloat = 0) -> Int {
-        let width = bounds.width - 2 * sideMargin
-        let columns = EmojiLayout.columns(in: width)
-        let itemWidth = max(1, (width / CGFloat(columns)).rounded(.down))
-        let rest = max(0, bounds.width - itemWidth * CGFloat(columns))
-        let left = (rest / 2).rounded(.down)
-        place(itemWidth: itemWidth, left: left, right: rest - left, titleHeight: titleHeight)
-        return columns
+    /// The group that is in front.
+    fileprivate var nameInFront: String? {
+        let group = grid.group(at: contentOffset.x)
+        return sections.indices.contains(group) ? sections[group].name : nil
+    }
+}
+
+/// Puts the emoji where `EmojiGrid` says. It keeps nothing for each of them, and there are 1,900.
+private final class EmojiGridLayout: UICollectionViewLayout {
+    static let nameKind = "name"
+
+    var grid = EmojiGrid()
+    var hasNames: [Bool] = []
+
+    override var collectionViewContentSize: CGSize { grid.size }
+
+    override func layoutAttributesForItem(at path: IndexPath) -> UICollectionViewLayoutAttributes? {
+        let attributes = UICollectionViewLayoutAttributes(forCellWith: path)
+        attributes.frame = grid.frame(of: .init(group: path.section, item: path.item))
+        return attributes
     }
 
-    /// For a row that goes on beyond the edge. The last emoji on the screen is cut in half, which says so.
-    func fitWithMore() { place(itemWidth: EmojiLayout.widthWithMore(in: bounds.width)) }
+    override func layoutAttributesForSupplementaryView(
+        ofKind kind: String, at path: IndexPath
+    ) -> UICollectionViewLayoutAttributes? {
+        let attributes = UICollectionViewLayoutAttributes(forSupplementaryViewOfKind: kind, with: path)
+        attributes.frame = grid.strip(before: path.section)
+        return attributes
+    }
 
-    private func place(itemWidth: CGFloat, left: CGFloat = 0, right: CGFloat = 0, titleHeight: CGFloat = 0) {
-        guard let layout = collectionViewLayout as? UICollectionViewFlowLayout else { return }
-        layout.itemSize = CGSize(width: itemWidth, height: min(Self.rowHeight, bounds.height))
-        layout.sectionInset = UIEdgeInsets(top: 0, left: left, bottom: 0, right: right)
-        layout.headerReferenceSize = CGSize(width: 0, height: titleHeight)
+    override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
+        grid.visible(from: rect.minX, to: rect.maxX).flatMap { group, items in
+            let name =
+                hasNames[group]
+                ? layoutAttributesForSupplementaryView(
+                    ofKind: Self.nameKind, at: IndexPath(item: 0, section: group))
+                : nil
+            return [name].compactMap(\.self)
+                + items.compactMap { layoutAttributesForItem(at: IndexPath(item: $0, section: group)) }
+        }
     }
 }
 
@@ -78,11 +98,17 @@ final class EmojiPicker: NSObject {
     var onTouchDown: ((KeyboardFeedback.Event) -> Void)?
 
     let list = EmojiList { EmojiPainter.canDraw($0) }
-    /// The last emoji and the skin tones, with what was typed here.
+    /// The emoji that are used most and the skin tones, with what was typed here.
     private(set) var memory: EmojiMemory
-    var metrics = KeyboardMetrics.upright
+    var metrics = KeyboardMetrics.upright {
+        didSet {
+            guard metrics.isUpright != oldValue.isUpright else { return }
+            painter = EmojiPainter(isUpright: metrics.isUpright)
+            for shelf in shelves.allObjects { shelf.reloadData() }
+        }
+    }
 
-    private let painter = EmojiPainter()
+    private var painter = EmojiPainter(isUpright: true)
     private let holdRow: HoldRowView
     private let shelves = NSHashTable<EmojiShelf>.weakObjects()
 
@@ -92,8 +118,8 @@ final class EmojiPicker: NSObject {
         self.holdRow = holdRow
     }
 
-    func makeShelf(scrolls direction: UICollectionView.ScrollDirection) -> EmojiShelf {
-        let shelf = EmojiShelf(scrolls: direction)
+    func makeShelf() -> EmojiShelf {
+        let shelf = EmojiShelf()
         shelf.dataSource = self
         shelf.delegate = self
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(hold(_:)))
@@ -173,7 +199,8 @@ extension EmojiPicker: UIGestureRecognizerDelegate {
     }
 }
 
-extension EmojiPicker: UICollectionViewDataSource, UICollectionViewDelegate {
+extension EmojiPicker: UICollectionViewDataSource, UICollectionViewDelegate, UIScrollViewAccessibilityDelegate
+{
     private func sections(of collection: UICollectionView) -> [EmojiShelf.Section] {
         (collection as? EmojiShelf)?.sections ?? []
     }
@@ -193,9 +220,10 @@ extension EmojiPicker: UICollectionViewDataSource, UICollectionViewDelegate {
     ) -> UICollectionViewCell {
         let cell = collection.dequeueReusableCell(withReuseIdentifier: EmojiCell.name, for: path)
         if let cell = cell as? EmojiCell, let shelf = collection as? EmojiShelf {
-            let emoji = emoji(at: path, on: shelf)
+            let section = shelf.sections[path.section]
+            let emoji = section.emoji[path.item]
             show(emoji, in: cell)
-            cell.accessibilityIdentifier = "\(shelf.prefix)-\(emoji.text)"
+            cell.accessibilityIdentifier = "\(section.identifier)-\(emoji.text)"
         }
         return cell
     }
@@ -203,10 +231,10 @@ extension EmojiPicker: UICollectionViewDataSource, UICollectionViewDelegate {
     func collectionView(
         _ collection: UICollectionView, viewForSupplementaryElementOfKind kind: String, at path: IndexPath
     ) -> UICollectionReusableView {
-        let title = collection.dequeueReusableSupplementaryView(
-            ofKind: kind, withReuseIdentifier: EmojiGroupTitle.name, for: path)
-        (title as? EmojiGroupTitle)?.show(sections(of: collection)[path.section].title ?? "")
-        return title
+        let name = collection.dequeueReusableSupplementaryView(
+            ofKind: kind, withReuseIdentifier: EmojiGroupName.name, for: path)
+        name.accessibilityLabel = sections(of: collection)[path.section].name
+        return name
     }
 
     /// A finger that starts to scroll does not get here.
@@ -221,4 +249,9 @@ extension EmojiPicker: UICollectionViewDataSource, UICollectionViewDelegate {
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) { (scrollView as? EmojiShelf)?.onScroll?() }
+
+    /// What VoiceOver says after its gesture for scrolling, instead of a page number.
+    func accessibilityScrollStatus(for scrollView: UIScrollView) -> String? {
+        (scrollView as? EmojiShelf)?.nameInFront
+    }
 }

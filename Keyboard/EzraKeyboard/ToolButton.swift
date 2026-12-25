@@ -10,13 +10,18 @@ final class ToolButton: UIButton {
 
     /// The name of an SF Symbol.
     var symbol: String { didSet { if symbol != oldValue { showSymbol() } } }
+    private let symbolSize: CGFloat
 
-    init(_ symbol: String, label: String, identifier: String) {
+    init(
+        _ symbol: String, label: String, identifier: String, symbolSize: CGFloat = 18,
+        color: UIColor = Theme.secondaryText
+    ) {
         self.symbol = symbol
+        self.symbolSize = symbolSize
         super.init(frame: .zero)
         configuration = .plain()
         showSymbol()
-        configuration?.baseForegroundColor = Theme.secondaryText
+        configuration?.baseForegroundColor = color
         setFill(.clear, pressed: Theme.tool)
         accessibilityLabel = label
         accessibilityIdentifier = identifier
@@ -29,7 +34,7 @@ final class ToolButton: UIButton {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    private func showSymbol() { configuration?.image = .symbol(symbol, size: 18, weight: .medium) }
+    private func showSymbol() { configuration?.image = .symbol(symbol, size: symbolSize, weight: .medium) }
 
     /// - Parameter height: of the row.
     func use(height: CGFloat) {

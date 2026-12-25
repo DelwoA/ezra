@@ -7,7 +7,7 @@ final class KeyboardViewController: UIInputViewController {
     private enum DefaultsKey {
         /// Written by earlier builds, and read by nobody now.
         static let unused = ["dictationMode", "appDefaultMode", "appearance"]
-        /// The last emoji and the skin tones. They stay in the keyboard, so they need no Full Access.
+        /// The emoji that are used most and the skin tones. They stay in the keyboard, so they need no Full Access.
         static let emoji = "emoji"
         /// True if the keys stay in one piece with the phone on its side.
         static let keepsKeysTogether = "keepsKeysTogether"
@@ -28,6 +28,8 @@ final class KeyboardViewController: UIInputViewController {
     /// Only the one in front exists, apart from the moment when one replaces the other.
     private var grid: KeyGridView?
     private var emojiPanel: EmojiPanelView?
+    /// Where the user has left the emoji. Until the keyboard goes.
+    private var emojiPlace: EmojiGrid.Place?
     private var clipboardView: ClipboardView?
     private var sheet: ListeningSheetView?
     private var stoppedView: StoppedSheetView?
@@ -187,6 +189,7 @@ final class KeyboardViewController: UIInputViewController {
         endHold()
         holdRow.close(animated: false)
         closeEmoji()
+        emojiPlace = nil
         closeClipboard()
         clipboard?.disappear()
         closeTest()
@@ -1321,7 +1324,7 @@ extension KeyboardViewController {
         grid?.stopWaiting()
         let panel = EmojiPanelView(
             memory: EmojiMemory(data: UserDefaults.standard.data(forKey: DefaultsKey.emoji)),
-            keys: makeGrid(.qwerty(.emoji, showsGlobe: false)), holdRow: holdRow)
+            keys: makeGrid(.emoji), holdRow: holdRow, place: emojiPlace)
         panel.onTouchDown = { [weak self] in self?.haptics.press($0) }
         panel.onFeel = { [weak self] in self?.haptics.play($0) }
         panel.onEmoji = { [weak self, weak panel] in
@@ -1352,6 +1355,7 @@ extension KeyboardViewController {
     /// Nothing of the panel stays, apart from what it remembers, and nothing of a search.
     private func closeEmoji() {
         guard let panel = emojiPanel else { return }
+        emojiPlace = panel.place
         emojiPanel = nil
         if search != nil {
             grid?.releaseAll()
@@ -1368,7 +1372,7 @@ extension KeyboardViewController {
         bringKeysBack(from: panel)
     }
 
-    /// The letters come back below the field and the row of emoji.
+    /// The letters come back below the field, with a row of emoji between them.
     private func openSearch() {
         guard let panel = emojiPanel, search == nil else { return }
         holdRow.close()
@@ -1395,7 +1399,7 @@ extension KeyboardViewController {
             grid.accessibilityElementsHidden = true
             Motion.stepBack(grid).addCompletion { _ in grid.removeFromSuperview() }
         }
-        panel.endSearch(keys: makeGrid(.qwerty(.emoji, showsGlobe: false)))
+        panel.endSearch(keys: makeGrid(.emoji))
         UIAccessibility.post(notification: .screenChanged, argument: panel.fieldElement)
     }
 
