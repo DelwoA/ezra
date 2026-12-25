@@ -20,12 +20,19 @@ public struct Memory: Sendable {
     // MARK: Correcting and forgetting
 
     /// Changes how something is written, and whether it comes first. What was counted for the old spelling counts for the
-    /// new one from now on, and nothing disappears that could be seen until then.
+    /// new one from now on. Nothing disappears that could be seen until then, unless it was forgotten in the new spelling,
+    /// and nothing that was forgotten comes back.
     public mutating func save(_ item: MemoryItem, as text: String, isPinned: Bool) throws(YourWords.Problem) {
         var new = yours
         try new.save(item, as: text, isPinned: isPinned)
-        // Something with the old spelling can be forgotten, and the same with the new one is not.
-        for key in typed.keys + spoken.keys where new.hides(key) && !yours.hides(key) { new.show(key) }
+        // Something with the old spelling can be forgotten, and the same with the new one is not. An emoji has no
+        // spellings: it just leaves its old word.
+        if item.emoji == nil {
+            for key in typed.keys + spoken.keys
+            where new.hides(key) && !yours.hides(key) && !new.hasPart(of: key, forgottenIn: yours) {
+                new.show(key)
+            }
+        }
         yours = new
     }
 
@@ -254,7 +261,7 @@ public struct MemoryItem: Equatable, Identifiable, Sendable {
 }
 
 extension [MemoryItem] {
-    /// What the app asks about, most used first. Answer with `confirm`, `save` or `forget` of `YourWords`.
+    /// What the app asks about, most used first. Answer with `save`, or with `confirm` or `forget` of `yours`.
     public var questions: [MemoryItem] { Array(lazy.filter(\.isQuestion).prefix(20)) }
 
     /// All items with a word that starts like this, also those that are not shown. The best ones first.

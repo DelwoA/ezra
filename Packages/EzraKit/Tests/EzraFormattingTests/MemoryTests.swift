@@ -741,6 +741,46 @@ struct MemoryWriter {
         #expect(writer.lines(with: "call nethmy", in: writer.typed).isEmpty)
     }
 
+    /// The right one was forgotten and the wrong one kept. Catches a correction that brings it back, also when its file
+    /// no longer has it, and through a longer name of the user that still has the wrong spelling in it.
+    @Test(arguments: [false, true], [nil, "Nethmy Perera"])
+    mutating func aCorrectionBringsNothingBack(isCleaned: Bool, name: String?) throws {
+        try writer.type("call nethmi", times: 8)
+        try writer.type("call nethmy perera", times: 6)
+        if let name { try writer.yours.add(name) }
+        writer.yours.forget(try #require(try writer.item("call nethmi")))
+        if isCleaned { try writer.wait() }
+        try writer.correct("nethmy", to: "Nethmi")
+        #expect(try writer.item("call Nethmi") == nil)
+        try writer.type("call nethmi", times: 4)
+        #expect(writer.lines(with: "call nethmi", in: writer.typed).isEmpty)
+        #expect(try writer.memory.likelihoods(of: "", after: "call", with: vocabulary)["nethmi"] == nil)
+    }
+
+    /// Catches an emoji that shows its old word next to the new one.
+    @Test func anEmojiLeavesItsOldWord() throws {
+        var memory = try Memory()
+        for _ in 0..<4 { memory.typed.apply(.emoji("🎉 machan")) }
+        let item = try #require(memory.items(with: vocabulary).first)
+        try memory.save(item, as: "birthday", isPinned: false)
+        #expect(memory.items(with: vocabulary).map(\.name) == ["🎉 birthday"])
+    }
+
+    /// Catches a forgotten word that is learned again, because an emoji that stood for it gets another one.
+    @Test mutating func anEmojiBringsNoWordBack() throws {
+        try writer.type("oya machan", times: 6)
+        try writer.yours.add("machan", emoji: "😡")
+        var memory = try writer.memory
+        for _ in 0..<3 { memory.typed.apply(.emoji("😡 machan")) }
+        memory.yours.forget(try #require(try writer.item("machan")))
+        let item = try #require(memory.items(with: vocabulary).first { $0.kind == .emoji })
+        try memory.save(item, as: "monday", isPinned: false)
+        (writer.typed, writer.yours) = (memory.typed.data(), memory.yours)
+        try writer.type("oya machan", times: 6)
+        #expect(writer.lines(with: "w machan", in: writer.typed).isEmpty)
+        #expect(writer.lines(with: "oya machan", in: writer.typed).isEmpty)
+    }
+
     /// Catches a pin that is gone because of something else that becomes the same, and one that nobody can take away.
     @Test mutating func onlyItsOwnSwitchTakesAPinAway() throws {
         try writer.type("oya nethmi", times: 5)

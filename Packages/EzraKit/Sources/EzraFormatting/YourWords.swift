@@ -363,6 +363,18 @@ public struct YourWords: Equatable, Sendable {
         return hasPart(String(decoding: key, as: UTF8.self), where: hidden.contains)
     }
 
+    /// Whether the user had already forgotten some words of this in the old one, once they are written as they are here.
+    func hasPart(of key: String, forgottenIn old: YourWords) -> Bool {
+        [key, corrected(key)].contains { text in
+            let words = MemoryKey.words(of: text)
+            return words.indices.contains { first in
+                words[first...].indices.contains { last in
+                    old.hides(corrected(words[first...last].joined(separator: " ")))
+                }
+            }
+        }
+    }
+
     /// Takes away the marks that hide this.
     mutating func show(_ key: String) {
         var found: Set<UInt64> = []
@@ -388,7 +400,9 @@ public struct YourWords: Equatable, Sendable {
         let ofUser = words.indices.map { Array(texts(at: $0, in: words)) }
         // How the text can go on from each word.
         let ways = words.indices.map { first in
-            [(end: first + 1, spellings: [words[first]])]
+            // A word of the user is one of its spellings already.
+            let hasWord = ofUser[first].last?.end == first + 1
+            return (hasWord ? [] : [(end: first + 1, spellings: [words[first]])])
                 + ofUser[first].map { (end: $0.end, spellings: spellings[$0.place]) }
         }
         // Where the last one ends of all that the user has added and that has begun by then.

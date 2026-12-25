@@ -48,6 +48,8 @@ private struct MemoryWalk {
     /// The words from before the last change, and what Undo has to leave alone. After forgetting, that is nothing: a
     /// keyboard may have cleaned its file by then.
     private var before: (yours: YourWords, seen: Set<String>)?
+    /// All that the user has ever forgotten. It can come back when no file has it any more.
+    private var forgotten: Set<String> = []
     /// How to get to a problem again.
     private(set) var steps: [String] = []
     private(set) var problems: [String] = []
@@ -63,7 +65,9 @@ private struct MemoryWalk {
         switch (Int.random(in: 0..<14, using: &numbers), items.randomElement(using: &numbers)) {
         case (5..<8, let item?): try correct(item, to: text)
         case (8..<10, let item?): forget(item)
-        case (10, _): try change("add \(text)") { try $0.yours.add(text) }
+        case (10, _):
+            let emoji = Bool.random(using: &numbers) ? "🎉" : nil
+            try change("add \(emoji ?? "") \(text)") { try $0.yours.add(text, emoji: emoji) }
         // A correction can make a phrase longer than what the user may add.
         case (11, let item?) where MemoryKey.words(of: item.key).count <= YourWords.mostWords:
             try change("confirm \(item.name)") { try $0.yours.confirm(item) }
@@ -106,18 +110,30 @@ private struct MemoryWalk {
     // MARK: What the user does
 
     private mutating func correct(_ item: MemoryItem, to text: String) throws {
-        let (old, seen, lines) = (memory.yours, seen, lines)
-        try change("correct \(item.name) to \(text)") { try $0.save(item, as: text, isPinned: false) }
-        // A mark can go, so that nothing disappears. Or the text has counted for another one before, and no longer does.
-        // Otherwise, only the user's own words can stand above a mark.
-        let isTaken = old.entries.contains { $0.was?.contains(MemoryKey.key(text)) == true }
-        if !isTaken, memory.yours.forgotten == old.forgotten {
-            let back = self.seen.intersection(lines).subtracting(seen)
-            report("it comes back", back.filter { memory.yours.user(in: $0) == old.user(in: $0) })
+        let (old, lines) = (memory.yours, lines)
+        let isOther = MemoryKey.key(text) != item.key
+        // An emoji leaves its old word. That line goes, with what begins with it, and no other.
+        let left = item.emoji != nil && isOther ? item.name : nil
+        try change("correct \(item.name) to \(text)", leaving: left) {
+            try $0.save(item, as: text, isPinned: false)
         }
-        guard item.emoji == nil else { return }
+        let new = memory.yours
+        // What was forgotten can only come back as another spelling of something that could be seen, or in a text that
+        // the user has just written. Or it has counted for another one before, and no longer does.
+        let isTaken = old.entries.contains { $0.was?.contains(MemoryKey.key(text)) == true }
+        // Where a mark goes, all goes with it that had this in it.
+        let hidden = (new.forgotten == old.forgotten ? lines.union(forgotten) : forgotten).filter(old.hides)
+        let back = hidden.filter { !new.hides($0) && old.hides(new.corrected($0)) }
+        if !isTaken { report("it comes back", back.filter { new.user(in: $0) == old.user(in: $0) }) }
+        guard item.emoji == nil else {
+            if let left {
+                forgotten.insert(left)
+                report("it still stands for it", items(of: memory).filter { $0 == left })
+            }
+            return
+        }
         let wrong = lines.filter { $0 == item.name || item.was.contains($0) }
-        report("not corrected", wrong.filter { memory.yours.corrected($0) != MemoryKey.key(text) })
+        report("not corrected", wrong.filter { new.corrected($0) != MemoryKey.key(text) })
     }
 
     private mutating func forget(_ item: MemoryItem) {
@@ -125,19 +141,27 @@ private struct MemoryWalk {
         let same = lines.filter { memory.yours.corrected($0) == item.name }
         before = (memory.yours, [])
         memory.yours.forget(item)
+        forgotten.formUnion([item.name] + item.was)
         // It can still count for something else that the user has corrected.
         report(
             "still counted",
             same.intersection(seen).filter { !memory.yours.contains(memory.yours.corrected($0)) })
-        report("still shown", memory.items(with: Self.list).map(\.name).filter { $0 == item.name })
+        report("still shown", items(of: memory).filter { $0 == item.name })
     }
 
-    private mutating func change(_ step: String, _ edit: (inout Memory) throws -> Void) throws {
+    /// - Parameter left: what the user no longer wants after this, and nothing that begins with it.
+    private mutating func change(
+        _ step: String, leaving left: String? = nil, _ edit: (inout Memory) throws -> Void
+    ) throws {
         steps.append(step)
         let (old, seen) = (memory.yours, seen)
         try edit(&memory)
-        before = (old, seen)
-        report("it takes away", seen.subtracting(self.seen))
+        before = (old, seen.intersection(self.seen))
+        // Something can only go with what was forgotten before, if it is another spelling of that now.
+        let gone = seen.subtracting(self.seen).filter { line in
+            !(left.map { "\(old.corrected(line)) ".hasPrefix("\($0) ") } ?? false)
+        }
+        report("it takes away", gone.filter { !old.hasForgottenPart(of: $0, asIn: memory.yours) })
     }
 
     private mutating func undo() {
@@ -147,6 +171,8 @@ private struct MemoryWalk {
         report("Undo has lost", before.seen.subtracting(seen))
         self.before = nil
     }
+
+    private func items(of memory: Memory) -> [String] { memory.items(with: Self.list).map(\.name) }
 
     // MARK: What has to be right after each step
 
@@ -185,5 +211,17 @@ extension YourWords {
     /// The texts of the user in this one.
     fileprivate func user(in text: String) -> Set<String> {
         Set(pieces(of: text).filter(\.isOfUser).map(\.name))
+    }
+
+    /// Whether some words of a text are forgotten here, once they are written as in the new one.
+    fileprivate func hasForgottenPart(of text: String, asIn new: YourWords) -> Bool {
+        [text, new.corrected(text)].contains { text in
+            let words = MemoryKey.words(of: text)
+            return words.indices.contains { first in
+                words[first...].indices.contains { last in
+                    hides(new.corrected(words[first...last].joined(separator: " ")))
+                }
+            }
+        }
     }
 }
