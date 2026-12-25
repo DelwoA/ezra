@@ -893,14 +893,13 @@ struct ClipboardKeeperTests {
     @Test func aTappedPictureEndsAnOffer() async throws {
         let desk = Desk()
         await desk.appear()
-        desk.pasteboard.asks = true
+        // iOS has asked, so the keyboard only offers the next copy.
+        desk.world.secondsToRead = 2
         desk.world.copyPicture("a photo")
         await desk.open()
-        desk.pasteboard.answer()
-        await desk.settle()
         desk.world.copy("two")
         await desk.pass()
-        #expect(desk.keeper.note == .lastCopy(.refused) || desk.keeper.note == .lastCopy(.newCopy))
+        #expect(desk.keeper.note == .lastCopy(.newCopy))
         #expect(await desk.keeper.makeReady(desk.items[0].id))
         #expect(desk.keeper.note == .pictureReady)
         await desk.settle()

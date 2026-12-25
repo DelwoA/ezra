@@ -268,7 +268,7 @@ import Testing
         while true {
             let disk = TestDisk()
             disk.crash(after: crashes)
-            try? save("aaa", with: ClipboardStore(directory: directory, disk: disk.disk))
+            _ = try? save("aaa", with: ClipboardStore(directory: directory, disk: disk.disk))
             guard disk.hasCrashed else { break }
             #expect(Set(try cards()) == ["aaa", "bbb"], "crash \(crashes)")
             now += 600

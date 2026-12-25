@@ -1281,7 +1281,7 @@ private typealias Occasion = ClipboardClient.Occasion
         var total = ClipboardWalk.Totals()
         for seed in (batch * 10)..<(batch * 10 + 10) {
             let walk = await ClipboardWalk(seed: seed)
-            for _ in 0..<120 { try await walk.step() }
+            for _ in 0..<200 { try await walk.step() }
             total.add(walk.totals)
         }
         #expect(total.kept > 20, "a walk that keeps nothing proves nothing")
