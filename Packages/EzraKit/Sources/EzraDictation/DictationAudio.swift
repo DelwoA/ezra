@@ -43,6 +43,8 @@ struct DictationAudio: Sendable {
     private var chunksToDo = 0
     /// The user has tapped the tick or X.
     private(set) var isOver = false
+    /// Nothing is transcribed any more, for example because the model has failed.
+    private var isAbandoned = false
 
     /// Nil without drafts, and when there are no more of them.
     private var pieces: Pieces?
@@ -86,12 +88,17 @@ struct DictationAudio: Sendable {
 
     mutating func cancel() { isOver = true }
 
+    mutating func abandon() { isAbandoned = true }
+
     /// - Parameter words: empty if nobody spoke.
     mutating func chunkIsDone(_ words: String) {
         chunksToDo -= 1
         followsChunk = true
         liveText.chunkIsDone(words)
     }
+
+    /// More than one chunk waits for the model, so more audio would only fill the memory.
+    var isFull: Bool { chunksToDo > 1 && !isOver && !isAbandoned }
 
     // MARK: Drafts
 

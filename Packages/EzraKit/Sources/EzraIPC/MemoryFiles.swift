@@ -3,7 +3,8 @@ import Foundation
 // Where the words that were learned rest. Section 5.8 of ARCHITECTURE_AND_PLAN.md is the contract.
 //
 //     <App Group>/memory/<generation>/typed.txt     keyboard
-//     <App Group>/memory/<generation>/spoken.txt    app
+//     <App Group>/memory/<generation>/spoken.txt    whoever writes the dictations: the keyboard, or the app if
+//                                                   EzraFeatureFlags.dictatesInKeyboard is false
 //     <App Group>/memory/<generation>/yours.json    app
 //
 // This package never looks into a file. What is in them is decided in EzraFormatting, by `Memory`.
@@ -133,20 +134,28 @@ struct MemoryFolder: Sendable {
     }
 }
 
-/// The keyboard's side of what was learned. The keyboard is the only writer of `typed.txt`.
+/// The keyboard's side of what was learned. The keyboard is the only writer of `typed.txt`, and of `spoken.txt` if it
+/// writes the dictations.
 public struct KeyboardMemoryStore: Sendable {
+    /// Whether `spoken.txt` belongs to the keyboard. `MemoryHost` leaves it alone then.
+    public let ownsSpoken: Bool
     private let folder: MemoryFolder
 
-    public init(directory: URL) { self.init(directory: directory, disk: ProtectedDisk()) }
+    public init(directory: URL, ownsSpoken: Bool = EzraFeatureFlags.dictatesInKeyboard) {
+        self.init(directory: directory, ownsSpoken: ownsSpoken, disk: ProtectedDisk())
+    }
 
-    init(directory: URL, disk: ProtectedDisk) { folder = MemoryFolder(directory: directory, disk: disk) }
+    init(directory: URL, ownsSpoken: Bool = false, disk: ProtectedDisk) {
+        self.ownsSpoken = ownsSpoken
+        folder = MemoryFolder(directory: directory, disk: disk)
+    }
 
     /// Nil if the generation has no folder. The keyboard then uses nothing and learns nothing. Works without Full Access.
     public func read(_ generation: Stamp) throws -> MemoryFiles? { try folder.read(generation) }
 
     /// Deletes what a keyboard has left that iOS ended in the middle of a save. Never what another one is writing now.
     public func deleteUnfinished(in generation: Stamp, now: Date) {
-        folder.deleteUnfinished([.typed], in: generation, now: now)
+        folder.deleteUnfinished(ownsSpoken ? [.typed, .spoken] : [.typed], in: generation, now: now)
     }
 
     /// Fails if the app has erased the generation in the meantime, and without Full Access.
@@ -158,5 +167,11 @@ public struct KeyboardMemoryStore: Sendable {
     /// - Returns: false if there is another one by now. Nothing has changed then: read it, and start over.
     public func write(typed: Data, replacing old: Data?, in generation: Stamp) throws -> Bool {
         try folder.save(typed, as: .typed, in: generation) { $0 == old }
+    }
+
+    /// The same for what was dictated in the keyboard.
+    public func write(spoken: Data, replacing old: Data?, in generation: Stamp) throws -> Bool {
+        guard ownsSpoken else { return false }
+        return try folder.save(spoken, as: .spoken, in: generation) { $0 == old }
     }
 }

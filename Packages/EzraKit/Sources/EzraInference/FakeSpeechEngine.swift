@@ -1,4 +1,5 @@
 import EzraAudio
+import EzraDictation
 
 /// Gives scripted answers, for tests and for the Simulator, where no model runs.
 public actor FakeSpeechEngine: SpeechEngine {

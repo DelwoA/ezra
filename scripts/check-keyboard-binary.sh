@@ -16,11 +16,11 @@ report() {
 
 [ -f "$binary" ] || { echo "error: no keyboard at $binary" >&2; exit 1; }
 
-# Frameworks are linked dynamically and show in `otool`. AVFAudio is allowed for the hidden keyboard test only, and
-# check-boundaries.sh keeps it in that one file.
+# Frameworks are linked dynamically and show in `otool`. check-boundaries.sh keeps WebKit in the one file that records,
+# and AVFAudio in the hidden keyboard test.
 frameworks=$(otool -L "$binary" | tail -n +2)
 found=$(echo "$frameworks" |
-    grep -E '/(CoreML|AVFoundation|Speech|SwiftUI|SwiftUICore|WebKit|Network|CFNetwork)\.framework/' || true)
+    grep -E '/(Speech|SwiftUI|SwiftUICore|Network|CFNetwork)\.framework/' || true)
 [ -z "$found" ] || report "the keyboard links a framework it must not use" "$found"
 found=$(echo "$frameworks" | grep -E '@rpath|@executable_path|@loader_path' || true)
 [ -z "$found" ] || report "the keyboard links a bundled library" "$found"
@@ -31,12 +31,14 @@ found=$(find "$keyboard" \( -name '*.dylib' -o -name '*.framework' -o -name '*.m
 for list in words.txt next-words.txt emoji-en.txt emoji-names-en.txt; do
     [ -s "$keyboard/$list" ] || report "the keyboard does not contain $list"
 done
+# Without this one it cannot turn into text what the speech model returns.
+[ -s "$keyboard/EzraWhisper_EzraWhisper.bundle/english.words" ] || report "the keyboard does not contain english.words"
 
 # Swift packages are linked statically and show only as symbols.
 symbols=$(nm "$binary" 2>/dev/null || true)
 # Without this, a stripped binary would pass every check below.
 grep -q 'EzraIPC' <<<"$symbols" || report "no EzraIPC symbols; the binary is stripped or is not the keyboard"
-for module in WhisperKit ArgmaxCore EzraInference EzraAudio EzraMemory; do
+for module in WhisperKit ArgmaxCore EzraInference EzraMemory; do
     found=$(grep -m 3 "$module" <<<"$symbols" || true)
     [ -z "$found" ] || report "the keyboard contains code from $module" "$found"
 done

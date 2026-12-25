@@ -10,8 +10,8 @@
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
-		<!-- In the keyboard's own defaults: the emoji that are used often, the chosen skin tones, and whether the listening sheet opens
-		     with room for words. -->
+		<!-- In the keyboard's own defaults: the emoji that are used often, the chosen skin tones, whether the listening sheet opens with
+		     room for words, which speech model is prepared, and how often loading it has not ended. -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>

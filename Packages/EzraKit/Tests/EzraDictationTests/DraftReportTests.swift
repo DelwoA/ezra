@@ -1,6 +1,6 @@
 import Testing
 
-@testable import EzraInference
+@testable import EzraDictation
 
 @Suite struct DraftReportTests {
     private func draft(

@@ -4,7 +4,7 @@ import Foundation
 import os
 
 /// Tries once whether iOS lets the keyboard record by itself. The hidden keyboard test uses it, and dictation does
-/// not: the app records. This is the only file in the keyboard that may touch the microphone.
+/// not: its sound comes from `WebMicrophone`. This is the only file in the keyboard that may use AVFAudio.
 ///
 /// Each buffer is measured where it arrives and then dropped, so only a count and the loudest sample leave the audio
 /// thread. Opening the microphone can take a while, so none of this runs on the main thread.

@@ -102,7 +102,44 @@ public final class HostSession {
         // Nil is no choice. iOS answers like that when the app starts before the first unlock.
         if let clipboard = options.clipboard { status.clipboard = clipboard }
         if let memory = options.memory { status.memory = memory }
+        // Nil here is news: the model is gone.
+        status.dictation = options.dictation
         return save(at: now)
+    }
+
+    /// For the host in the keyboard: passes on what the app has said, so that the keyboard reads all of it in one place.
+    ///
+    /// - Parameters:
+    ///   - app: the status of the app. Nil if it has never run, or cannot be read.
+    ///   - setup: what is missing before the keyboard can dictate, as the keyboard itself sees it.
+    public func follow(_ app: StatusRecord?, setup: StatusRecord.Setup, now: Date) {
+        readOldStatus(at: now)
+        var next = status
+        next.setup = setup
+        next.canRecord = true
+        if let app {
+            next.hapticsEnabled = app.hapticsEnabled
+            next.hapticStrength = app.hapticStrength
+            next.showsKeyboardTest = app.showsKeyboardTest
+            next.splitsKeys = app.splitsKeys
+            next.hasGraphiteKeys = app.hasGraphiteKeys
+            next.hasSmartPunctuation = app.hasSmartPunctuation
+            next.clipboard = app.clipboard
+            next.ownCopy = app.ownCopy
+            next.memory = app.memory
+            next.dictation = app.dictation
+        }
+        guard next != status else { return }
+        status = next
+        save(at: now)
+    }
+
+    /// False once another process has started to be the host. iOS can keep one keyboard for each app, and only the latest
+    /// may write. This one then has to stop without a word: its recording is on the disk, where the other one finds it.
+    public var isInCharge: Bool {
+        // A file that cannot be read says nothing about anybody else.
+        guard let latest = (try? store.readStatus()) ?? nil else { return true }
+        return latest.hostLaunchId == status.hostLaunchId
     }
 
     /// The app came to the screen or left it, or its session started, was used or ended. The keyboard learns
@@ -216,11 +253,15 @@ public final class HostSession {
     }
 
     /// Whether the text of a dictation that did not end as usual waits in the keyboard, and no keyboard has touched it.
-    public func isTextWaiting(now: Date) -> Bool {
+    public func isTextWaiting(now: Date) -> Bool { waitingText(now: now) != nil }
+
+    /// That text.
+    public func waitingText(now: Date) -> String? {
         guard status.phase == .ready, let id = status.requestId,
-            let result = (try? store.readResult(id)) ?? nil, result.keepUntil != nil
-        else { return false }
-        return !result.isExpired(at: now) && ((try? store.readReceipt(id)) ?? nil) == nil
+            let result = (try? store.readResult(id)) ?? nil, result.keepUntil != nil,
+            !result.isExpired(at: now), ((try? store.readReceipt(id)) ?? nil) == nil
+        else { return nil }
+        return result.text
     }
 
     private func recover(_ sound: SavedSound, now: Date) -> Command {

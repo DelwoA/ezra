@@ -168,6 +168,16 @@ public struct MeterReading: Equatable, Sendable {
     public let writtenAt: Date
 }
 
+/// The folder inside the App Group with the speech models that the keyboard uses. The app writes it, and the keyboard only
+/// reads.
+public enum ModelLocation {
+    /// Returns nil when this build cannot reach the App Group.
+    public static func directory(appGroupID: String) -> URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)?
+            .appending(path: "models", directoryHint: .isDirectory)
+    }
+}
+
 /// The folder inside the App Group that holds the IPC files.
 public enum IPCLocation {
     /// Returns nil when this build cannot reach the App Group, as in an unsigned Simulator build.

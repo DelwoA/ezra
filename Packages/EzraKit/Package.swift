@@ -10,6 +10,7 @@ let package = Package(
         .library(name: "EzraIPC", targets: ["EzraIPC"]),
         .library(name: "EzraFormatting", targets: ["EzraFormatting"]),
         .library(name: "EzraAudio", targets: ["EzraAudio"]),
+        .library(name: "EzraDictation", targets: ["EzraDictation"]),
         .library(name: "EzraInference", targets: ["EzraInference"]),
         .library(name: "EzraSetup", targets: ["EzraSetup"]),
         .library(name: "EzraMemory", targets: ["EzraMemory"]),
@@ -18,8 +19,10 @@ let package = Package(
         .target(name: "EzraIPC"),
         .target(name: "EzraFormatting"),
         .target(name: "EzraAudio"),
+        // From sound to text, for the app and the keyboard. It has no model files, no downloads and no network.
+        .target(name: "EzraDictation", dependencies: ["EzraAudio", "EzraFormatting", "EzraIPC"]),
         .target(
-            name: "EzraInference", dependencies: ["EzraAudio", "EzraFormatting"],
+            name: "EzraInference", dependencies: ["EzraAudio", "EzraDictation", "EzraFormatting"],
             resources: [.process("Resources")]),
         .target(name: "EzraSetup"),
         // Only the app links it. It joins the two packages of the keyboard, which know nothing of each other.
@@ -28,8 +31,13 @@ let package = Package(
         .testTarget(name: "EzraIPCTests", dependencies: ["EzraFormatting", "EzraIPC", "EzraMemory"]),
         .testTarget(name: "EzraFormattingTests", dependencies: ["EzraFormatting"]),
         .testTarget(name: "EzraAudioTests", dependencies: ["EzraAudio"]),
+        // EzraInference has the made-up engine.
         .testTarget(
-            name: "EzraInferenceTests", dependencies: ["EzraInference", "EzraAudio", "EzraFormatting"]),
+            name: "EzraDictationTests",
+            dependencies: ["EzraAudio", "EzraDictation", "EzraFormatting", "EzraInference", "EzraIPC"]),
+        .testTarget(
+            name: "EzraInferenceTests",
+            dependencies: ["EzraAudio", "EzraDictation", "EzraFormatting", "EzraInference"]),
         .testTarget(name: "EzraSetupTests", dependencies: ["EzraSetup"]),
         .testTarget(name: "EzraMemoryTests", dependencies: ["EzraFormatting", "EzraIPC", "EzraMemory"]),
     ],

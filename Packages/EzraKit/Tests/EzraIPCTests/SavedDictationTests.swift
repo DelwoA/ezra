@@ -187,6 +187,7 @@ import Testing
         #expect(world.host?.isTextWaiting(now: world.now) == false)
         world.host?.complete(id, text: "Hello", now: world.now)
         #expect(world.host?.isTextWaiting(now: world.now) == true)
+        #expect(world.host?.waitingText(now: world.now)?.isEmpty == false)
         #expect(world.host?.isTextWaiting(now: world.now + Self.day) == false)
         world.showKeyboard()
         #expect(world.document == ["Hello"])

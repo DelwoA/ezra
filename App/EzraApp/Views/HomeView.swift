@@ -1,3 +1,4 @@
+import EzraIPC
 import EzraSetup
 import SwiftUI
 
@@ -55,7 +56,7 @@ struct HomeView: View {
             field.id("field")
             if !showsOnlyField {
                 ticks.padding(.top, 20).padding(.horizontal, 4)
-                if facts.gap == nil {
+                if facts.gap == nil, !EzraFeatureFlags.dictatesInKeyboard {
                     Text("In another app, the first tap may open \(name). Swipe back and speak.")
                         .font(.subheadline)
                         .foregroundStyle(EzraTheme.muted)

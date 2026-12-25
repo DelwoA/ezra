@@ -1,6 +1,6 @@
 import Testing
 
-@testable import EzraInference
+@testable import EzraDictation
 
 /// The rules for the words on screen one by one. `DictationAudioTests` plays whole dictations.
 @Suite struct LiveTextTests {

@@ -4,7 +4,7 @@ import Foundation
 import Synchronization
 import Testing
 
-@testable import EzraInference
+@testable import EzraDictation
 
 /// Different in every sample, so that lost, repeated or changed audio shows.
 private func speech(seconds: Int) -> [Float] {

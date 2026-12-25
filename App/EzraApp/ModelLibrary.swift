@@ -240,6 +240,10 @@ final class ModelLibrary {
         case .blocked(let id, let suggestion):
             crashNotice = CrashNotice(modelID: id, suggestionID: suggestion)
             engineState = .idle
+        case .replace(let id):
+            settings.activeModelID = id
+            engineState = .idle
+            if let id { load(id) }
         case .chooseModel:
             engineState = .idle
         }

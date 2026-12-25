@@ -104,6 +104,7 @@ public final class DictationClient {
     private let memory: RequestMemory
     private let urlScheme: String
     private let isHandoffEnabled: Bool
+    private let isHostHere: Bool
     private let post: (DarwinNotification.Kind) -> Void
 
     private var intent: IntentRecord?
@@ -126,16 +127,19 @@ public final class DictationClient {
     /// More than the sheet can show.
     private static let longestWaitingText = 400
 
-    /// - Parameter privateDirectory: a folder that only the keyboard can read.
+    /// - Parameters:
+    ///   - privateDirectory: a folder that only the keyboard can read.
+    ///   - isHostHere: the host is in this process, so it can always be asked for a text.
     public init(
         store: KeyboardStore, privateDirectory: URL, urlScheme: String,
-        isHandoffEnabled: Bool = EzraFeatureFlags.coldHandoffEnabled,
+        isHandoffEnabled: Bool = EzraFeatureFlags.coldHandoffEnabled, isHostHere: Bool = false,
         post: @escaping (DarwinNotification.Kind) -> Void
     ) {
         self.store = store
         memory = RequestMemory(file: privateDirectory.appending(path: "request.json"))
         self.urlScheme = urlScheme
         self.isHandoffEnabled = isHandoffEnabled
+        self.isHostHere = isHostHere
         self.post = post
     }
 
@@ -150,6 +154,8 @@ public final class DictationClient {
         // iOS may allow it this time.
         refusedRequestId = nil
         probe(now: now)
+        // Before the first `refresh`, which may type a text that the keyboard then learns from.
+        if let status = (try? store.readStatus()) ?? nil { memoryOptions = status.memory }
     }
 
     /// Call when the keyboard leaves the screen. The same process can come back much later, in another app.
@@ -581,12 +587,14 @@ public final class DictationClient {
     }
 
     private var waysToText: StoppedDictation.WayToText {
+        if isHostHere, status?.setup == .needsModel { return .needsModel }
         if canAskSilently { return .ask }
         return isHandoffEnabled && refusedRequestId != intent?.requestId ? .openApp : .onlyByHand
     }
 
     /// Whether the app will write the text without coming to the screen.
     private var canAskSilently: Bool {
+        if isHostHere { return true }
         if state == .stopped { return hasAnsweredSinceLastSound }
         // After any other failure the app would most likely fail again. Its page says why, and what helps.
         return isHostAnswering && status?.error == .hostRestarted

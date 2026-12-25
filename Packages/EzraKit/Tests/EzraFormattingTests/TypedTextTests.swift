@@ -351,6 +351,16 @@ private final class Folder: Sendable {
         if isLocked { throw Refused() }
         return files
     }
+    func writeSpoken(_ data: Data, replacing old: Data?) throws -> Bool {
+        if isLocked || isFull || files == nil { throw Refused() }
+        return state.withLock {
+            if !$0.rivals.isEmpty { $0.files?.spoken = $0.rivals.removeFirst() }
+            guard $0.files?.spoken == old else { return false }
+            $0.files?.spoken = data
+            $0.writes += 1
+            return true
+        }
+    }
     func write(_ data: Data, replacing old: Data?) throws -> Bool {
         if isLocked || isFull || files == nil { throw Refused() }
         return state.withLock {
@@ -362,6 +372,7 @@ private final class Folder: Sendable {
         }
     }
     var typed: String { String(decoding: files?.typed ?? Data(), as: UTF8.self) }
+    var spoken: String { String(decoding: files?.spoken ?? Data(), as: UTF8.self) }
 }
 
 @Suite struct TypedMemoryTests {
@@ -638,5 +649,80 @@ private final class Folder: Sendable {
         await save()
         #expect(folder.typed.contains("e ☑️ check 2 0"))
         #expect(try MemoryCounts(folder.files?.typed).finished == 0, "it is no word")
+    }
+
+    // MARK: Dictations that the keyboard writes
+
+    @discardableResult private func dictate(_ text: String) async -> Memory? {
+        await keys.learn(spoken: text, read: folder.read, write: folder.writeSpoken)
+    }
+    private func dictateOthers() async {
+        await dictate(MemoryWriter.fillers.prefix(30).joined(separator: ". ") + ".")
+    }
+
+    /// Catches a dictation that the bar only knows after the next start, one that is lost with the keyboard, and one that
+    /// takes the typed words with it.
+    @Test func aDictationCountsAtOnceAndIsSaved() async throws {
+        await open()
+        await type("oya")
+        await dictate("oya kohomada")
+        await dictateOthers()
+        let memory = try #require(await dictate("oya kohomada"))
+        #expect(memory.spoken.words["kohomada"]?.use.uses == 2)
+        #expect(memory.typed.finished == 1)
+        #expect(folder.spoken.contains("w kohomada 2 0"))
+        #expect(folder.files?.typed == nil, "the typed words wait for their own save")
+    }
+
+    /// Catches a password that is dictated alone, or a text that is written while nothing may be learned.
+    @Test func aSingleWordAndAnErasedFolderTeachNothing() async throws {
+        await open()
+        #expect(await dictate("kohomada") != nil)
+        #expect(folder.writes == 0)
+        folder.files = nil
+        #expect(await dictate("oya kohomada") == nil)
+        #expect(folder.writes == 0)
+    }
+
+    /// Two keyboards dictate one after the other. Catches the words of either being lost.
+    @Test func aDictationStartsOverWhenAnotherKeyboardWasFaster() async throws {
+        await open()
+        var other = MemoryWriter()
+        try other.say("saffron tea", times: 3)
+        folder.rivals = [try #require(other.spoken)]
+        #expect(try #require(await dictate("oya kohomada")).spoken.words["saffron"]?.use.uses == 3)
+        #expect(folder.writes == 1)
+        #expect(try MemoryCounts(folder.files?.spoken).hasSeen("oya"))
+        #expect(try MemoryCounts(folder.files?.spoken).finished == MemoryCounts(other.spoken).finished + 2)
+    }
+
+    /// The user forgets a word that was only dictated, and has turned learning off or not. Catches a word that stays in
+    /// the file for good, and one that is written again at each appearance.
+    @Test(arguments: [true, false]) func aForgottenWordLeavesTheDictationsToo(isUsed: Bool) async throws {
+        var writer = MemoryWriter()
+        try writer.say("oya kohomada", times: 3)
+        writer.yours.forget(try #require(try writer.item("kohomada")))
+        folder.files = (nil, writer.spoken, try writer.yours.data)
+        for _ in 0..<2 {
+            await open(isUsed: isUsed)
+            let memory = await keys.forgetSpoken(read: folder.read, write: folder.writeSpoken)
+            #expect((memory != nil) == isUsed)
+        }
+        #expect(folder.writes == 1)
+        #expect(!folder.spoken.contains("kohomada") && folder.spoken.contains("w oya 3 0"))
+    }
+
+    /// The iPhone is locked or full. Catches a bar that loses what it knew, and a file of a later build that is replaced.
+    @Test func whatCannotBeWrittenChangesNothing() async throws {
+        var writer = MemoryWriter()
+        try writer.say("oya kohomada", times: 3)
+        folder.files = (nil, writer.spoken, nil)
+        await open()
+        folder.isFull = true
+        #expect(await dictate("saffron tea")?.spoken.words["kohomada"]?.use.uses == 3)
+        folder.isFull = false
+        folder.files?.spoken = Data("memory 2 a1 5".utf8)
+        #expect(await dictate("saffron tea") == nil)
+        #expect(folder.spoken == "memory 2 a1 5")
     }
 }

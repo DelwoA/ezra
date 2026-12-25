@@ -18,6 +18,7 @@ let package = Package(
             name: "EzraWhisperKit",
             dependencies: [
                 .product(name: "EzraAudio", package: "EzraKit"),
+                .product(name: "EzraDictation", package: "EzraKit"),
                 .product(name: "EzraInference", package: "EzraKit"),
                 .product(name: "WhisperKit", package: "argmax-oss-swift"),
             ]),

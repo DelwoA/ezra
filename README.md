@@ -6,8 +6,8 @@ Ezra is an open-source iOS keyboard for dictation. It runs a Whisper speech mode
 
 ## What it does
 
-- Transcribes on the phone with [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift). The network is used only to download models.
-- Keeps the microphone ready for a limited time, so you can dictate again without leaving the app you are typing in.
+- Transcribes on the phone, in the keyboard itself. You never leave the app you are typing in, and the Ezra app can be closed. The network is used only to download models.
+- Loses nothing: if a call or iOS ends a dictation in the middle, the keyboard writes what you have said until then.
 - Is a full QWERTY keyboard first, which also works without Full Access. The orange microphone turns it into a listening view that shows your words while you speak, and the final text goes where your cursor is.
 - Removes "um" and "uh", unless you turn that off.
 - Fixes names and technical terms with a personal glossary.
@@ -21,23 +21,20 @@ Planned support is iOS 18.0 or later. iPhone 12 is the oldest phone we design an
 
 ## How it works
 
-An iOS keyboard gets too little memory for a Whisper model and cannot reliably record audio. Ezra splits the work between two processes:
+The keyboard does a whole dictation alone:
 
 ```
- Keyboard extension                         Ezra app
- ------------------                         --------
- mic button, QWERTY, haptics                microphone, Whisper, models, session
-        |                                          |
-        |-- intent file: "record", "finish" ------>|
-        |                                          | records, transcribes, formats
-        |<------------- status and result files ---|
-        |
- inserts the text
+ Keyboard extension                                             Ezra app
+ ------------------                                             --------
+ mic button -> hidden web page records -> file on the iPhone    downloads the model
+            -> Whisper on the Neural Engine -> your text        settings, glossary, memory
+        ^                                                          |
+        |<------------- model, settings (App Group files) ---------|
 ```
 
-The files live in a shared App Group folder, and each file has exactly one writer. Darwin notifications only tell the other side to look again. The first dictation of a session has to open the Ezra app, because iOS does not let an app start the microphone from the background. You then swipe back to where you were typing.
+iOS gives a keyboard no microphone and little memory. A web page inside the keyboard does get the microphone, so a hidden one records. It is a few lines of text in the keyboard, and may not reach any address. For the memory, Ezra has a small Whisper engine of its own (`Packages/EzraWhisper`), which uses the model files of [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift) and stays below the 77 MB that iOS allows.
 
-While a session is active, the microphone stays on and iOS shows its orange indicator. Ezra discards the audio unless you are dictating. A session ends 1 minute after its last use by default, and never lasts longer than 60 minutes. A Live Activity shows the time that is left and has a Stop button.
+The microphone is on only from your tap to the check mark. An older way, in which the app records for the keyboard, is still in the code and switched off.
 
 Read the [architecture document](ARCHITECTURE_AND_PLAN.md) for the full design and the evidence behind it.
 

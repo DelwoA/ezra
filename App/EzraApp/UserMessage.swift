@@ -1,4 +1,5 @@
 import EzraAudio
+import EzraDictation
 import EzraIPC
 import EzraInference
 import Foundation

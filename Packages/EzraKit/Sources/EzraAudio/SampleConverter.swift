@@ -6,6 +6,12 @@ public enum AudioError: Error, Equatable {
     case unsupportedFormat
     /// A call, Siri or another app took the microphone, or the microphone was disconnected.
     case interrupted
+    /// Only in the keyboard: the user has not allowed the microphone.
+    case microphoneDenied
+    /// The same: a call or another app has it.
+    case microphoneInUse
+    /// The same: iOS gives a keyboard none at all, as in Lockdown Mode.
+    case microphoneBlocked
 }
 
 /// Converts audio of any rate and channel count to 16 kHz mono. It keeps state between calls, so pieces of

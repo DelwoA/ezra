@@ -63,13 +63,31 @@ public struct SoundFolder: Sendable {
 
     /// Reads the whole recording, so not on the main actor. The last byte of a write that never ended is left out.
     public func samples(of requestId: UUID) throws -> PCM16kMono {
-        try Data(contentsOf: file(of: requestId)).withUnsafeBytes { bytes in
-            PCM16kMono(
-                samples: (0..<bytes.count / Self.sampleSize).map { index in
-                    let sample = bytes.loadUnaligned(
-                        fromByteOffset: index * Self.sampleSize, as: Int16.self)
-                    return Float(Int16(littleEndian: sample)) / Self.loudest
-                })
+        PCM16kMono(samples: Self.samples(in: try Data(contentsOf: file(of: requestId))))
+    }
+
+    /// The same, a part at a time, for a process that has no room for a long recording. Fewer at the end, and none after it.
+    public func samples(of requestId: UUID, from first: Int, count: Int) throws -> [Float] {
+        let handle = try FileHandle(forReadingFrom: file(of: requestId))
+        defer { try? handle.close() }
+        try handle.seek(toOffset: UInt64(first * Self.sampleSize))
+        return Self.samples(in: try handle.read(upToCount: count * Self.sampleSize) ?? Data())
+    }
+
+    /// Whether a part of it was written less than so long ago. Another process may still be recording it.
+    public func hasGrown(_ requestId: UUID, within time: Duration) throws -> Bool {
+        let facts = try FileManager.default.attributesOfItem(atPath: file(of: requestId).path)
+        guard let changedAt = facts[.modificationDate] as? Date else { throw CocoaError(.fileReadUnknown) }
+        // Not negative, or a clock that was set back would make somebody wait for hours.
+        return abs(changedAt.timeIntervalSinceNow) < time / .seconds(1)
+    }
+
+    private static func samples(in data: Data) -> [Float] {
+        data.withUnsafeBytes { bytes in
+            (0..<bytes.count / sampleSize).map { index in
+                let sample = bytes.loadUnaligned(fromByteOffset: index * sampleSize, as: Int16.self)
+                return Float(Int16(littleEndian: sample)) / loudest
+            }
         }
     }
 
@@ -85,8 +103,12 @@ public struct SoundFolder: Sendable {
             [.modificationDate: date], ofItemAtPath: file(of: requestId).path)
     }
 
-    /// Call before its text is written. If that ends the app, the next launch does not try again by itself.
+    /// Call before its text is written. If that ends the app, the next launch does not try again by itself. Fails if the
+    /// recording is gone, so that no mark is ever left alone.
     public func markAsTried(_ requestId: UUID) throws {
+        guard FileManager.default.fileExists(atPath: file(of: requestId).path) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
         try Data().write(to: mark(of: requestId))
     }
 

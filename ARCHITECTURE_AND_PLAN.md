@@ -2,31 +2,34 @@
 
 Ezra is an offline dictation keyboard for iOS that runs Whisper on the phone. This document records the design, the evidence behind it and the decisions taken.
 
-- **Status:** M0 (scaffold) is done. M1 (Whisper in the app), M2 (keyboard and IPC), M3 (warm session) and most of M4 (release quality) are built and checked without an iPhone. M0.5 (hardware validation) and all measurements on iPhones are still open.
-- **Last updated:** 24 December 2026.
+- **Status:** the keyboard records and writes a dictation by itself (sections 5.9 and 6.4). The way through the app, which milestones M1 to M3 describe, is still in the code and switched off.
+- **Last updated:** 25 December 2026.
 - **Related:** [UX](docs/UX_AND_QOL.md), [milestones](docs/MILESTONES.md), [feature map](docs/FEATURE_MAP.md).
 
 Statements marked **(unproven)** need a physical iPhone. Milestone M0.5 tests them before we build on them.
 
 ## 1. Summary
 
-A keyboard extension cannot hold a Whisper model in memory and cannot reliably record audio. Ezra uses two processes:
+The keyboard does a whole dictation alone: it records, turns the sound into text and types it. The app does not have to run, and it may have been closed by the user. It is there for everything that is not a dictation: the setup, the models, the settings, the glossary, and what was learned.
 
 | Process | Owns | Must never |
 |---|---|---|
-| Host app (`EzraApp`) | Microphone, Whisper, models, formatting, session, settings | Insert text or assume the keyboard is running |
-| Keyboard (`EzraKeyboard`) | UIKit interface, haptics, text insertion, commands | Load a model, record a dictation or use the network |
+| Keyboard (`EzraKeyboard`) | UIKit interface, haptics, text insertion. During a dictation also the microphone, the recording and the speech model | Use the network, record without a tap, or open the app for a dictation |
+| Host app (`EzraApp`) | Downloads, models, settings, the glossary, the page with what was learned | Insert text or assume the keyboard is running |
 
 They exchange small files in an App Group container. Darwin notifications only say "look at the files again".
 
-There are two ways to dictate:
+iOS stands in the way twice, and each time there is one way around it:
 
-1. **Warm session (main route).** The user starts a session in the host. The microphone stays on, and the keyboard can record and insert without leaving the current app.
-2. **Handoff (first use, or after a session ends).** The keyboard opens the host, which starts recording. The user swipes back. This also starts a session.
+- **The microphone.** iOS gives none to a keyboard. It gives one to a web page inside the keyboard, because WebKit records in a process of its own. So a hidden page records and passes the sound on (`WebMicrophone`). It uses public interfaces only, loads nothing, and may not reach any address.
+- **The memory.** iOS ends a keyboard that uses more than about 77 MB. `EzraWhisper` runs the model on the Neural Engine, whose memory does not count, and stays below that ([measured](docs/device-runs/2026-12-25-whisper-in-the-keyboard.md), section 7.6).
 
-Capturing audio inside the keyboard through a hidden web view works in some apps on iOS 26 and later. Ezra does not use it: the audio would still have to reach a running host for Whisper, which the warm session already provides.
+**What can end this:** Apple describes the web page's microphone, but not its use in a keyboard. A new version of iOS or a reviewer can object. So the way of the earlier builds is still in the code and tested. `EzraFeatureFlags.dictatesInKeyboard` switches between the two:
 
-Whether a keyboard with Full Access can record through `AVAudioEngine` is **(unproven)**. A hidden [keyboard test](docs/UX_AND_QOL.md#keyboard-test) asks a real iPhone, and also reads the memory the keyboard has left. It keeps no audio and dictation does not use it. The web view route is not part of the test.
+1. **Warm session.** The app keeps the microphone on for a while, and the keyboard dictates through it (section 6.1).
+2. **Handoff.** Without a session the keyboard opens the app, which starts recording, and the user swipes back (section 6.2).
+
+Whether a keyboard with Full Access can record through `AVAudioEngine` is asked by a hidden [keyboard test](docs/UX_AND_QOL.md#keyboard-test). Dictation does not use it.
 
 ## 2. Requirements
 
@@ -51,15 +54,15 @@ An Android version is out of scope. Keeping the formatter and engine protocol fr
 
 | Finding | Effect on Ezra | Source |
 |---|---|---|
-| iOS 27 blocks the Neural Engine in the background unless the app has `com.apple.developer.background-tasks.continued-processing.inference`. It also counts Neural Engine memory against the app. | Warm-session transcription happens in the background, so the host needs this entitlement. Memory must be measured on iOS 27. | [iOS 27 release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-27-release-notes), [entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.background-tasks.continued-processing.inference) |
+| iOS 27 blocks the Neural Engine in the background unless the app has `com.apple.developer.background-tasks.continued-processing.inference`. It also counts Neural Engine memory against the app. | The keyboard is on the screen while it writes, so it needs no entitlement. The app needs it for a warm session. On an iPhone 12 Pro Max with iOS 27.3.1 the memory of the Neural Engine did not count for the keyboard ([measured](docs/device-runs/2026-12-25-whisper-in-the-keyboard.md)). | [iOS 27 release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-27-release-notes), [entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.background-tasks.continued-processing.inference) |
 | One developer reports that adding the entitlement restored background Whisper on iOS 27. Another measured background Neural Engine work at close to foreground speed while recording. | The design is plausible but **(unproven)** on an iPhone 12. | [whisper.cpp #3914](https://github.com/ggml-org/whisper.cpp/issues/3914), [Liner Notes](https://linernotes.aves.ltd/en/blog/background-neural-engine/) |
 | An app cannot start the microphone from the background, but can continue a recording started in the foreground. | The session starts in the foreground, and the microphone runs until it ends. | [Ara](https://github.com/sebastiendb/Ara) |
-| Guideline 4.4.1: keyboards must work without Full Access, must offer the next keyboard, and must not "launch other apps besides Settings". | QWERTY is required, not optional. The handoff has review risk, so it sits behind a flag. | [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) |
-| Guideline 2.5.4 limits background modes to their purpose, and 2.5.14 requires a clear sign of recording. | Real recording, a visible Live Activity and a time limit. | [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) |
+| Guideline 4.4.1: keyboards must work without Full Access, must offer the next keyboard, and must not "launch other apps besides Settings". | QWERTY is required, not optional. The keyboard does not open the app. The handoff would, so it sits behind a flag that is off. | [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) |
+| Guideline 2.5.4 limits background modes to their purpose, and 2.5.14 requires a clear sign of recording. | The keyboard records only after a tap and while it is on the screen, and shows that it listens. A session has a Live Activity and a time limit. | [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) |
 | Since iOS 26.4, apps can no longer return the user to the previous app automatically. | Ezra teaches the swipe back. Reports differ on whether iOS shows a back arrow. | [Superwhisper](https://superwhisper.com/docs/common-issues/ios-26-keyboard-changes), [KeyboardKit](https://keyboardkit.com/blog/2026/03/02/ios-26-4-host-application-bundle-id-bug) |
 | Opening URLs from a keyboard needs Full Access on iOS 26 and later. | The handoff is offered only with Full Access. | [KeyboardKit](https://docs.keyboardkit.com/documentation/keyboardkit/navigation-article/) |
-| A keyboard without Full Access can only read the App Group. | It cannot send commands, so dictation needs Full Access. | [Apple](https://developer.apple.com/documentation/uikit/configuring-open-access-for-a-custom-keyboard) |
-| The keyboard memory limit is not published. Reports range from about 30 to 90 MB. | Budget: under 30 MB steady, under 45 MB peak. | [KeyboardKit](https://docs.keyboardkit.com/documentation/keyboardkit/developer-memory-management/), [Hex](https://github.com/anomalyco/hex/blob/dev/ios/docs/dictation.md) |
+| A keyboard without Full Access can only read the App Group. | It cannot send commands, keep a recording that outlives it or read iOS's clipboard, so dictation needs Full Access. | [Apple](https://developer.apple.com/documentation/uikit/configuring-open-access-for-a-custom-keyboard) |
+| The keyboard memory limit is not published. Reports range from about 30 to 90 MB, and an iPhone 12 Pro Max gives 77 MB. | The budgets in section 7.4. | [KeyboardKit](https://docs.keyboardkit.com/documentation/keyboardkit/developer-memory-management/), [Hex](https://github.com/anomalyco/hex/blob/dev/ios/docs/dictation.md) |
 | iOS mutes haptics during recording unless the recording app allows them. | The host calls `setAllowHapticsAndSystemSoundsDuringRecording(true)`. Its effect on another process is **(unproven)**. | `AVAudioSession.h`, iOS 27.2 SDK |
 
 ### 3.2 WhisperKit facts (version 1.2.0)
@@ -103,7 +106,7 @@ We found no published figures for Whisper `small` on an iPhone 12.
 | Target | Kind | Added in | Links |
 |---|---|---|---|
 | `EzraApp` | App, SwiftUI | M0 | All packages |
-| `EzraKeyboard` | Keyboard extension, UIKit only | M0 | `EzraIPC`, `EzraFormatting` |
+| `EzraKeyboard` | Keyboard extension, UIKit only | M0 | `EzraIPC`, `EzraFormatting`, `EzraAudio`, `EzraDictation`, `EzraWhisper` |
 | `EzraLiveActivity` | WidgetKit extension | M3 | No package. It compiles `Widgets/Shared` together with the app, and the colours in `Design` like every target. |
 
 The Stop button of the Live Activity uses `LiveActivityIntent`, which runs in the host process. The extension therefore needs no IPC and has no App Group entitlement.
@@ -127,6 +130,7 @@ ezra/
 │   │   ├── EzraIPC                contract, file store, both sides' decisions, identity reader, feature flags
 │   │   ├── EzraFormatting         formatter, commands, glossary, insertion and undo planning, key layouts, suggested and learned words
 │   │   ├── EzraAudio              microphone, warm session and its limits, saved recordings, conversion, splitting at pauses
+│   │   ├── EzraDictation          one dictation from sound to text: chunks, live words, their cost; the host in the keyboard; knows no engine
 │   │   ├── EzraInference          SpeechEngine, models (catalogue, download, storage), load guard, fake engine
 │   │   ├── EzraSetup              pages of the first launch, what is still missing, the way through Settings
 │   │   └── EzraMemory             what was learned, for the app: learns from dictations, shows and changes the rest
@@ -136,7 +140,7 @@ ezra/
 └── docs/
 ```
 
-`EzraKit` declares no external packages, so nothing in it can bring an engine into the keyboard. Only `EzraWhisperKit` imports WhisperKit. Tests for `EzraKit` run on a Mac with `swift test`, without a Simulator.
+`EzraKit` declares no external packages, so nothing in it can bring WhisperKit into the keyboard. Only `EzraWhisperKit` imports that. The keyboard may not link `EzraInference` either: it needs neither the catalogue nor the downloader, which uses the network. One file each in the keyboard knows WebKit (`WebMicrophone.swift`) and `EzraWhisper` (`SpeechModel.swift`), and `OwnDictation.swift` joins them. Tests for `EzraKit` run on a Mac with `swift test`, without a Simulator.
 
 Because `.xcodeproj` is not committed, neither is its `Package.resolved`. External packages are therefore pinned with `exact:`.
 
@@ -168,6 +172,8 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 
 ## 5. IPC contract
 
+**Who is the host?** Sections 5.2 to 5.6 speak of a keyboard and a host. The host is whoever records and writes. With `dictatesInKeyboard`, that is a part of the keyboard itself, and section 5.9 says what is different then. The contract is the same, because the problem is the same: iOS can end a keyboard between any two lines, and it can keep one keyboard process for each app. The next one has to find what the last one left undone.
+
 ### 5.1 Rules
 
 1. Each file has one writer. Only the writer changes or deletes it. Copies in `clipboard/` are the exception for deleting: the keyboard writes each one once and never changes it. It can only move one to the pinned copies and back. A copied picture is a folder with two files, and it counts as one file here: it gets its name when it is complete, and moves and goes as a whole. Once the time of a copy that is not pinned is over, or once its generation is retired, it has no writer any more, and either process may delete it. What was learned is the other exception: the app makes and deletes the folder of a generation, with the keyboard's file in it.
@@ -184,7 +190,7 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
   intent.json              keyboard
   receipts/<id>.json       keyboard
   keyboard-seen.json       keyboard
-  status.json              host
+  status.json              host. In the App Group always the app
   .status.tmp              host, the next status while it is being written
   results/<id>.json        host
   meter.bin                host
@@ -195,7 +201,7 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 | `intent.json` | `v`, `requestId` (UUID), `seq`, `desired` (`record`, `finish`, `cancel`), `createdAt`, `expiresAt` |
 | `receipts/<id>.json` | `v`, `requestId`, `claimedAt`, `deliveredAt` (optional), `mayLearn` (optional) |
 | `keyboard-seen.json` | `v`, `lastSeenAt` |
-| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `splitsKeys` (optional), `hasGraphiteKeys` (optional), `hasSmartPunctuation` (optional), `error`, `words` (optional), `wasCutOff` (optional), `savesSound` (optional), `savedUntil` (optional), `ownCopy` (optional), `clipboard` (optional): `isOn`, `generation`, `cleared`, `layout`, `hoursKept`, `revision` (the last four optional), `memory` (optional): `isOn`, `fromTyping`, `fromDictation`, `generation`, `revision` |
+| `status.json` | `v`, `hostLaunchId`, `updatedAt`, `requestId`, `ackedSeq`, `phase`, `recordingStartedAt` (optional), `setup`, `canRecord` (optional), `sessionExpiresAt` (optional), `hapticsEnabled`, `hapticStrength` (optional), `showsKeyboardTest` (optional), `splitsKeys` (optional), `hasGraphiteKeys` (optional), `hasSmartPunctuation` (optional), `error`, `words` (optional), `wasCutOff` (optional), `savesSound` (optional), `savedUntil` (optional), `ownCopy` (optional), `clipboard` (optional): `isOn`, `generation`, `cleared`, `layout`, `hoursKept`, `revision` (the last four optional), `memory` (optional): `isOn`, `fromTyping`, `fromDictation`, `generation`, `revision`, `dictation` (optional): `model`, `removesFillers`, `showsWords` |
 | `results/<id>.json` | `v`, `requestId`, `text`, `completedAt`, `keepUntil` (optional) |
 | `meter.bin` | One 32-bit level, overwritten in place about 10 times a second while recording. A torn read shows one wrong frame. The file's modification time is the host's sign of life, see below. |
 
@@ -222,6 +228,8 @@ Two classes hold the decisions: `HostSession` for the host and `DictationClient`
 `memory` is what the app says about learning, see section 5.8. Nil means that it has not said anything: the keyboard then uses nothing, learns nothing and deletes nothing. The host keeps the last value it knows when the app passes nil. A switch that is missing, or that holds something only a later build knows, counts as off.
 
 `mayLearn` in a receipt says whether the app may count the words of this text. The keyboard asks its field right before the text goes in, because an app can send it at once and show another field. Only `true` is a yes: nil comes from a private field, from one that wants no suggested words, and from a keyboard of an older build.
+
+`dictation` is what the keyboard needs to write a dictation itself: the folder of the model below `models/`, and the choices for filler words and live words. Nil means that the app has no model that the keyboard can use, or has not said so yet. Then the keyboard says that a model is missing.
 
 `words` is the text of a dictation while it is being recorded, for the listening sheet only. Nobody ever inserts it, and no other file keeps it.
 
@@ -279,7 +287,7 @@ The folder of a generation and the folder of `state.json` are left out of backup
 
 ```
 <App Group>/memory/<generation>/typed.txt     keyboard, counts of what was typed on its keys
-<App Group>/memory/<generation>/spoken.txt    host, counts of what was dictated
+<App Group>/memory/<generation>/spoken.txt    host, counts of what was dictated. Not the app, but the keyboard, if it dictates itself
 <App Group>/memory/<generation>/yours.json    host, what the user has changed, added and wants forgotten
 <App Group>/memory/<generation>/.<file>.<UUID>.tmp    a file that is being written
 <App Group>/memory/.<UUID>/                   a retired generation that is being deleted
@@ -322,7 +330,14 @@ Three rules hold everywhere:
 - **A result never goes before its recording.** Without the result, the receipt would go next, and the host would write the same text again.
 - **Every failure keeps the recording.** Only its text, "no speech", the user and its age delete it. The date of a file that comes from the future is set to now, so its day begins now.
 
-Models are not in the App Group either, because the keyboard does not need them. In the host's container, Core ML prepares the model again after the app was installed over itself, which took a minute on an iPhone 12 Pro Max. From the App Group it took as long, so the models stay where they are.
+**The model for the keyboard** is in the App Group:
+
+```
+<App Group>/models/<model>/        app, the chosen model
+<App Group>/models/.unfinished/    app, a copy that is being made
+```
+
+The app keeps its models in its own container and copies the chosen one here (`KeyboardModels`). On the iPhone's file system a copy takes no space of its own. It gets its name when it is complete, so the keyboard sees all of it or nothing. Then the app deletes the one before, and then it names the new one in `status.json`. In the moment between the two, the keyboard finds no model. It says so, or keeps the recording and writes its text when the new one is there. If the app dies in between, its next launch goes on from there. Core ML prepares the model for each process on its own and keeps the result in the process's own container. It does that again after each installation, which takes about a minute.
 
 ### 5.3 Requests
 
@@ -566,6 +581,7 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | Glossary | When the user deletes an entry, forgets the word that it writes, or deletes the app |
 | Audio of a dictation, in memory | Chunk by chunk, once each is transcribed. All of it when the dictation is cancelled or fails. After a cut it is transcribed like any other |
 | Audio of a dictation, in its file | Once the text is written, when nothing was said, or when the user throws the dictation away. If there is no text yet, because the host died or something failed: at most one day after the last word, together with its text, at the next run of the host |
+| Audio in the hidden page of the keyboard | A tenth of a second at a time, as soon as it is passed on. All of it with the page |
 | Audio of the keyboard test | Each buffer is measured where it arrives and dropped. Only a count and the loudest sample remain, until the panel closes |
 | Audio outside a dictation | Never written to disk; only the last 0.4 seconds are in memory |
 | Words of a draft | When the dictation ends. Until then they are in the app's memory. They are also in `status.json`, see the next row. Times, numbers and the names of errors remain in memory until the app closes |
@@ -577,8 +593,8 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | Copied text, links and pictures | 24 hours after they were added, or the 1 hour or 7 days that the user has chosen, each on its own. At most 50, and at most 100 MB of pictures: the oldest one that is not pinned goes first. All of them at once by Clear all, and by switching the history off |
 | Pinned copies | When the user unpins them (then their time starts again) or deletes them. All of them by Clear all in the app, and by switching the history off. Clear all in the keyboard leaves them. At most 20 |
 | Words, pairs and phrases that were learned, with their counts | When the user erases all of them in the app. The least useful ones go when there are too many. Never the text they come from |
-| A word that the user forgets, and every pair and phrase with it, except inside what he has added or corrected himself (5.8) | Out of use at once. Out of `typed.txt` when a keyboard has next read the files: within a moment if it is on the screen, otherwise when it next appears, whatever the switches say. Out of `spoken.txt` when the page no longer offers Undo, or at the next launch or visit of the app. **Without Full Access no keyboard can write, so then only erasing everything takes it out of `typed.txt`**. Two rare leftovers can hold it longer: an unfinished file, until a keyboard or the app comes again 10 minutes later, and a damaged line or file, until the next save |
-| The text of a dictation that the app is counting | In memory only, until its words are counted. That takes moments, and it is dropped if the app dies, if learning is off, or if the user erases everything |
+| A word that the user forgets, and every pair and phrase with it, except inside what he has added or corrected himself (5.8) | Out of use at once. Out of `typed.txt` when a keyboard has next read the files: within a moment if it is on the screen, otherwise when it next appears, whatever the switches say. Out of `spoken.txt` when the page no longer offers Undo, or at the next launch or visit of the app. If the keyboard dictates itself, out of both together. **Without Full Access no keyboard can write, so then only erasing everything takes it out of `typed.txt`**. Two rare leftovers can hold it longer: an unfinished file, until a keyboard or the app comes again 10 minutes later, and a damaged line or file, until the next save |
+| The text of a dictation whose words are being counted | In memory only, until they are. That takes moments, and it is dropped if the process dies, if learning is off, or if the user erases everything |
 | What the user had before the last change on the page, for Undo | After 8 seconds (20 with VoiceOver), with the next change, or when the user leaves the page. In memory only |
 | Marks of words and phrases that were used once | After 10,000 more words, or when they are used again |
 | The end of what the keys have typed, in the keyboard's memory (`TypedText`) | As further words come, so that two or three are left and never more than eight. All of it when the message ends, when something else changes the text, and in a private field |
@@ -590,7 +606,7 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 
 A copy goes when it is due if the keyboard is on the screen then. Otherwise it goes as soon as the keyboard or the app is next opened, whichever comes first, and whatever the app has said about the history. Neither runs in between, so until then the file is there and nobody shows it. Without Full Access only the app can erase, so then the copy waits until the app is opened.
 
-The host deletes results and recordings, so if iOS kills it first, they stay until its next launch. The keyboard treats it as expired when its time is over. The same is true for the words of a dictation that iOS killed in the middle: they stay in `status.json` until the host is next launched. The keyboard shows them on the sheet of that dictation, for a day at most. If iOS launches the host before the first unlock after a restart, its files are still closed, and the words go when the host comes to the screen. Transcripts, words of drafts, audio and copies are never logged.
+The host deletes results and recordings, so if iOS kills it first, they stay until its next launch. If the keyboard is the host, that is the next time it appears, in any app. The keyboard treats it as expired when its time is over. The same is true for the words of a dictation that iOS killed in the middle: they stay in `status.json` until the host is next launched. The keyboard shows them on the sheet of that dictation, for a day at most. If iOS launches the host before the first unlock after a restart, its files are still closed, and the words go when the host comes to the screen. Transcripts, words of drafts, audio and copies are never logged.
 
 ### 5.7 The clipboard history
 
@@ -705,7 +721,7 @@ The keyboard learns which words the user writes and which follow each other, fro
 - `MemoryKeeper` in the keyboard says when, one step after the other and never on the main thread. If `status.json` cannot be read, it goes on using what it has and learns nothing. When the keyboard goes, the bar gives back what it had, so that erased words cannot show for a moment when it comes again.
 - The first tap on an emoji for a word leaves a mark, and the second one the line `e`.
 
-**Learning from a dictation.** `HostSession` gives a text to the app (`learn`) once its receipt shows delivery, `mayLearn` is true and **the file is deleted**. So learning never delays a deletion and never needs a mark of what was counted last: a text that is still on the disk was not counted, and one that was counted is gone. A text of one word teaches nothing, as with the keys. Then the app reads the files, counts (`DictationLearner`), writes `spoken.txt`, raises `revision` and posts the signal (`MemoryHost.write(spoken:)`). `MemoryLibrary` does this away from the main thread, one text after the other, and only while the options are the ones it began with. What was thrown away, has failed or has expired is never counted. Speech recognition invents spellings, so a word that is in no list, was never typed and was not confirmed is not offered. After three uses the page asks about it.
+**Learning from a dictation.** If the keyboard dictates itself, `spoken.txt` is a file of the keyboard like `typed.txt`. `HostSession` gives the text to `MemoryKeeper`, `TypedMemory.learn(spoken:)` counts it, and the words are saved together with those from the keys. The app only reads the file, and takes nothing out of it. The rest of this paragraph is about the app as host, but what may be counted, and when, is the same. `HostSession` gives a text to the app (`learn`) once its receipt shows delivery, `mayLearn` is true and **the file is deleted**. So learning never delays a deletion and never needs a mark of what was counted last: a text that is still on the disk was not counted, and one that was counted is gone. A text of one word teaches nothing, as with the keys. Then the app reads the files, counts (`DictationLearner`), writes `spoken.txt`, raises `revision` and posts the signal (`MemoryHost.write(spoken:)`). `MemoryLibrary` does this away from the main thread, one text after the other, and only while the options are the ones it began with. What was thrown away, has failed or has expired is never counted. Speech recognition invents spellings, so a word that is in no list, was never typed and was not confirmed is not offered. After three uses the page asks about it.
 
 **What the bar makes of it** (`LearnedWords`, `WordSuggester`):
 
@@ -722,7 +738,46 @@ The keyboard learns which words the user writes and which follow each other, fro
 - **`revision`** goes up with each switch and each file that the app writes. The keyboard reads again when it changes, and whenever it appears.
 - **Each visit of the app** carries out the last choice again: it publishes, makes the folder, marks it as left out of backups and deletes what is retired. Two visits in a row change nothing. If nobody has chosen, it is on. Demo mode (Debug builds only) tells the keyboard "off" with the revision of the choice, so the next visit without it goes back to the choice.
 
+### 5.9 When the keyboard is the host
+
+`DictationHost` (in `EzraDictation`) does for the keyboard what `AppServices` does for the app: `HostSession` says what is true, and it carries that out. `DictationClient` follows it as it follows the app. Its files are in the keyboard's own container, where the app cannot look:
+
+```
+<keyboard's own folder>/dictation/intent.json, receipts/, meter.bin, status.json, results/    as in 5.2
+<keyboard's own folder>/dictation/request.json                                               what `DictationClient` remembers
+<keyboard's own folder>/dictation/sounds/<requestId>.pcm and .tried                          the saved recording, as in 5.2
+```
+
+Only these things are different:
+
+| | With the app as host | With the keyboard as host |
+|---|---|---|
+| Signals | Darwin notifications, which can be lost | Two calls in the same process. The client posts and the host hears it at once (`receive`). The host's news come back a moment later, never in the middle of what the client does |
+| Choices | The app writes them into `status.json` | The host reads the app's `status.json` when the keyboard appears and at each signal, and copies them into its own (`HostSession.follow`). If the file cannot be read, the last choices stay |
+| Two keyboards | One host, and any number of clients | Each process has a host. The last one that appeared is in charge: its `hostLaunchId` is in the status. The others see that before they write (`isInCharge`), and stop without a word. Their recording is on the disk, and the one in charge finds it. One that still records writes what it has heard and ends, within a tenth of a second. The one in charge reads the file until it has not grown for a second (`stillness`). Only the one in charge follows what the app says |
+| A saved recording | Its text is written when the user taps "Get the text", or opens the app | Its text is written as soon as a keyboard appears and a model is there. Nobody has to ask. If writing it has ended a keyboard once (`.tried`), or loading the model twice in a row (`ModelRecord`), only a tap starts it again |
+| The keyboard leaves the screen in a recording | The app goes on recording | After 2 seconds the recording ends as if it had been cut off, because nobody can see any more that the microphone is on. iOS gives the keyboard some seconds more (`ExtraTime`), in which the text is written if they suffice. If not, the next keyboard writes it |
+| No microphone | The app shows why | `failed` with `microphoneDenied`, `microphoneInUse`, `microphoneBlocked` or `microphoneSilent`. The sheet says the reason in one sentence and offers "Try again". Nothing opens |
+
+What the next keyboard finds, on top of the table in 5.5. The tests are `DictationHostTests`:
+
+| What happens | What is there | Result |
+|---|---|---|
+| iOS ends the keyboard while it records | The recording up to the last tenth of a second, and `recording` in the status of a process that is gone | The next keyboard writes the text and offers it: by itself into the same field, and otherwise as "Insert" |
+| iOS ends the keyboard while it writes | The recording, and `transcribing` | The same. If that was already the second try, "Get the text" |
+| iOS ends the keyboard after the result, before the receipt | The result | Inserted or offered, once |
+| iOS keeps a keyboard paused in another app, and it wakes up later | A status with another `hostLaunchId` | It writes nothing any more. The next time it appears, it is in charge again |
+| The model is gone or cannot be loaded | The recording | It stays, for a day after the last word. The sheet says that the app has to download a model, and the text is written as soon as one is there |
+| The user goes to another app while a keyboard writes, and comes back | The recording, and a run that has been cancelled | When that run has ended, the same keyboard starts anew |
+| iOS pauses a keyboard between its look at who is in charge and its write | Two writers for one moment | The one hole that is left. Without a lock across processes, a text could then be offered a second time. The time between the two is far below a millisecond |
+| The page of the microphone dies, or gives nothing for 3 seconds | What was recorded until then | The end of the recording, as with a call. What was said is written |
+| The microphone gives nothing but zeros at the start | Nothing | The sheet never says that it listens. After 4 seconds it says that the microphone gives no sound |
+
+A text or recording that still waits in the App Group from a build that dictated through the app is written by the app, which shows the text on its home page with a button that copies it.
+
 ## 6. Flows
+
+A dictation is section 6.4. Sections 6.1 and 6.2 are the way through the app, which is switched off (section 1). What they say about cuts, chunks and live words is true for both, because both use `DictationRecorder` and `DictationProcessor`.
 
 ### 6.1 Warm session
 
@@ -782,6 +837,18 @@ The microphone stays on until transcription ends. If it stopped earlier, iOS cou
 ### 6.3 Setup
 
 Speech model, microphone, keyboard with Full Access, first dictation. The model downloads and is prepared while the user does the rest. `EzraSetup` holds the order of the pages, what counts as done, and the way through Settings for each iOS version, so that all of it is tested without a phone. It changes nothing between the app and the keyboard: the app reads `keyboard-seen.json`, which the keyboard writes each time it opens. See [onboarding](docs/UX_AND_QOL.md#onboarding).
+
+### 6.4 A dictation in the keyboard
+
+1. **The keyboard appears.** After 0.6 seconds it loads the hidden page of the microphone, so that the keys come first. The microphone stays off. If Core ML has not prepared the model since the last installation, the keyboard does that now. It takes about a minute, and the user can type meanwhile.
+2. **The user taps the microphone.** The page asks for the microphone and gets it without a question, because the user has allowed it in the app. The model is loaded at the same time, in about half a second. The sheet says that it listens when the first sound is there that is not silence.
+3. **The page sends its sound,** 16 kHz and a tenth of a second at a time. Each piece is written to the file, then its loudness, and then it goes to the model. The model writes complete chunks and drafts while the user speaks, as in 6.1.
+4. **The user taps the check mark.** The page sends what it still has and lets go of the microphone. The keyboard writes the rest, formats the text, deletes the recording and types the text.
+5. **Afterwards** the model stays for 20 seconds, for the next dictation, and then goes. It also goes in a pause of 20 seconds in a dictation, and the next words bring it back. The page goes when the keyboard does, or when the emoji need the memory.
+
+There is no session: the microphone is on from the tap to the check mark, and at no other time. So the first word can be lost if the user speaks before the sheet says that it listens. On an iPhone 12 Pro Max that takes 0.4 to 0.7 seconds.
+
+If the model is still being prepared when the user taps, the recording starts all the same, and the text comes when the model is ready.
 
 ## 7. Models
 
@@ -860,7 +927,7 @@ At run time:
 
 | Process | Budget |
 |---|---|
-| Keyboard | Under 30 MB steady, under 45 MB peak. Rules are in [UX](docs/UX_AND_QOL.md#keyboard-memory-rules). |
+| Keyboard | Under 30 MB steady, under 45 MB peak, without a dictation. Under 60 MB with one, and under 70 for a moment, of the 77 MB that iOS allows. Rules are in [UX](docs/UX_AND_QOL.md#keyboard-memory-rules). |
 | Host, first load | Under 75% of the memory available at launch |
 | Host, session | Measured in M1. On a memory warning, unload the model unless a dictation is running. |
 
@@ -888,7 +955,7 @@ whisper.cpp comes last because its Metal path [cannot run in the background](htt
 
 ### 7.6 An engine for the keyboard
 
-`EzraWhisper` runs the same model files as WhisperKit in a fraction of the memory. It is there so that the keyboard can write a dictation itself. **Nothing uses it yet:** the keyboard links it in a later change, which also changes the rules above.
+`EzraWhisper` runs the same model files as WhisperKit in a fraction of the memory. `SpeechModel` in the keyboard owns it.
 
 iOS ends a keyboard that uses more than 77 MB on an iPhone 12 to 15. The weights do not count, because they belong to the Neural Engine. What counts with WhisperKit is the rest: a word table of 10 MB, a third model for the sound with 11 MB, and memory that grows with every token, because Core ML's answers are read outside a release pool. On an iPhone 12 Pro Max, iOS ended the keyboard at the second sentence. `EzraWhisper` stayed at [44 to 52 MB](docs/device-runs/2026-12-25-whisper-in-the-keyboard.md), and reached 66 MB for a moment after the emoji page had been open.
 
@@ -896,8 +963,9 @@ iOS ends a keyboard that uses more than 77 MB on an iPhone 12 to 15. The weights
 - **Words:** `english.words` is read from the disk, a few bytes at a time. `scripts/update-whisper-words.py` makes it from the tokenizer.
 - **Decoder:** all of its memory is made once, and each token has a release pool of its own.
 - **Rules:** those of WhisperKit for times, silence, repeated text and the next window, in `Writer` and `Cut`. There are two differences: a part never ends before it began, and scores that are not numbers are an error instead of a text. The tests put a script in the place of the model.
-- **English only.** Another model is refused when it is loaded.
-- **One thread at a time.** Whoever owns it has to see to that.
+- **English only.** Another model is refused when it is loaded. So the app offers only English models while the keyboard dictates itself.
+- **One thread at a time, and one model.** `SpeechModel` is an actor with a queue of its own, and does one thing after the other. There is one for the whole process, because iOS can make a second keyboard in it while the first one still writes.
+- **The first preparation** is done one half of the model at a time (`Whisper.prepare`), which needs less memory than to load it. `ModelRecord` remembers for which installation and which iOS it is done, and how often in a row loading a model has begun and not ended. After two, only a tap of the user starts the next one: perhaps the model is what ends the keyboard. If the keyboard leaves the screen in the middle, that does not count.
 
 ## 8. Concurrency and audio
 
@@ -923,7 +991,7 @@ Trust is built in four layers: architecture, static checks, real verification, t
 |---|---|
 | `swift format lint --strict` | Code is not formatted. The tool comes with Xcode 27.2; nothing to install. |
 | `swift test` in `EzraKit`, `EzraWhisper` and `EzraWhisperKit` | A unit test fails |
-| `check-boundaries.sh` | `EzraKit` or `EzraWhisper` declares an external package. `EzraWhisper` imports anything but `Accelerate`, `CoreML` and `Foundation`, writes a file or logs. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting` (and `AVFAudio` in `MicrophoneTest.swift` only, which may not store or log anything, `ImageIO` in `ClipboardThumbnail.swift` only, and `CoreHaptics` in `KeyTaps.swift` only), opens a link outside `HostLauncher.swift`, chooses its own light or dark mode, uses the glossary or formatter, names `UIPasteboard` outside `Pasteboard.swift`, or asks iOS for the field anywhere but in the one place that waits for it. The app names a type that can read the clipboard history, or reads iOS's clipboard. A file of the clipboard writes to a log, or writes to the disk without complete file protection. The file that saves recordings writes to a log, or loses its protection or its mark against backups, or the app puts recordings into another folder. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
+| `check-boundaries.sh` | `EzraKit` or `EzraWhisper` declares an external package. `EzraWhisper` imports anything but `Accelerate`, `CoreML` and `Foundation`, writes a file or logs. The keyboard imports anything except `UIKit`, `Foundation`, `Synchronization`, `os`, `EzraIPC` and `EzraFormatting` (and `AVFAudio` in `MicrophoneTest.swift` only, `ImageIO` in `ClipboardThumbnail.swift` only, `CoreHaptics` in `KeyTaps.swift` only, WebKit in `WebMicrophone.swift` only, `EzraWhisper` in `SpeechModel.swift` only, and `EzraAudio` and `EzraDictation` where a dictation needs them). What hears stores or logs something, or a dictation logs something. The page of the microphone may reach an address or show anything but its own text. The keyboard opens a link outside `HostLauncher.swift`, chooses its own light or dark mode, uses the glossary or formatter outside `OwnDictation.swift`, names `UIPasteboard` outside `Pasteboard.swift`, or asks iOS for the field anywhere but in the one place that waits for it. The app names a type that can read the clipboard history, or reads iOS's clipboard. A file of the clipboard writes to a log, or writes to the disk without complete file protection. The file that saves recordings writes to a log, or loses its protection or its mark against backups, or the app puts recordings into another folder. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
 | `check-promises.sh` | A text says again that a recording is never in a file. That was the promise before recordings were saved |
 | `check-colors.sh` | A colour of the keyboard's `Theme`, or a way of making a colour in `Design`, crashes when iOS asks for it off the main thread. A way of making a colour gives the same one in light and dark mode. Code outside `PaletteColors.swift` makes a colour that follows light and dark mode |
 | `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |
@@ -933,7 +1001,7 @@ Trust is built in four layers: architecture, static checks, real verification, t
 | `check-privacy.sh` | The app or an extension has no privacy manifest, the manifest declares tracking or collected data, or it does not match the required-reason APIs in the binary. A framework inside the app would count as the app |
 | `check-iphone-only.sh` | The app or an extension also claims to run on iPad |
 | `update-strings.sh --check` | A text in the code is missing from its `Localizable.xcstrings`. Run it without `--check` to update them |
-| `check-keyboard-binary.sh` | The keyboard links Core ML, AVFoundation, Speech, SwiftUI or WebKit, or contains WhisperKit symbols |
+| `check-keyboard-binary.sh` | The keyboard links Speech, SwiftUI or a network framework, or contains code of WhisperKit, `EzraInference` or `EzraMemory` |
 
 The binary check uses a Release build, because Debug builds move code into a separate library. It uses both `otool -L` for frameworks and `nm` for symbols, because Swift packages are linked statically and do not show in `otool`.
 
@@ -978,6 +1046,9 @@ M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IP
 
 | Risk | Response |
 |---|---|
+| iOS or App Review closes the way of the hidden web page | `dictatesInKeyboard` off: the way through the app is in the code and tested. Then 4.4.1 and the background microphone count again, see below |
+| The keyboard needs more memory than iOS allows, on a phone that nobody has measured | The recording is on the disk before the model hears it, and the next keyboard writes it. If that ends the keyboard too, only a tap tries again, and the user can choose a smaller model in the app |
+| The first dictation after each update waits for a minute | The preparation starts when the keyboard appears. A tap records at once, and the text comes later |
 | Background Neural Engine work fails or is refused | M0.5 question 1; CPU fallback; redesign before M1 if that is too slow |
 | First load is killed on 4 GB phones | Loading guard, smaller model, M0.5 question 3 |
 | App Review rejects the handoff under 4.4.1 | `coldHandoffEnabled` off; the warm session still works from the app |
@@ -1016,3 +1087,7 @@ M0 scaffold, M0.5 hardware validation, M1 Whisper in the app, M2 keyboard and IP
 | 19 | One file for each copy, with its time in its name, and no list or database | Nothing is ever rewritten, so no process can wipe or revive what another one did, and the app can erase on time without opening a copy |
 | 20 | A generation of the clipboard history has an order, and not only a UUID | iOS can pause a keyboard at any point. One that goes on with old news must not erase a newer history |
 | 21 | The recording of a running dictation is in a protected file, and for at most one day if there is no text yet | iOS can end the app at any moment, and the user goes on speaking. The recording keeps all but the last tenth of a second. The words on the screen are guesses, and always a little behind |
+| 22 | Since 25 December 2026 the keyboard dictates by itself. The way through the app stays in the code, switched off. This replaces 7 and 8 | Going to the app and back confused people, and the app could be closed at any time. iOS did not let a keyboard do this before WebKit's microphone worked in one |
+| 23 | Without a microphone the keyboard says why, and never opens the app | It is one sentence instead of a journey, and guideline 4.4.1 wants no keyboard that opens apps |
+| 24 | An own engine for the keyboard, and WhisperKit in the app only | WhisperKit needs more memory than a keyboard has. The two read the same model files |
+| 25 | One contract for both hosts, in a folder of the keyboard's own | The rules that keep a text from being lost or typed twice are tested, and the keyboard has the same crashes to survive |

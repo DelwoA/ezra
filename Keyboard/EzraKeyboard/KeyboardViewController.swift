@@ -70,6 +70,8 @@ final class KeyboardViewController: UIInputViewController {
     private var search: OwnField?
 
     private var client: DictationClient?
+    /// Records and writes the dictations. Nil if the app does it.
+    private var dictation: OwnDictation?
     /// Whether the sheet of a stopped dictation is open, and what it says.
     private var stoppedSheet = StoppedSheet()
     /// The text that has just gone into the field by itself, while the sheet says so.
@@ -163,6 +165,7 @@ final class KeyboardViewController: UIInputViewController {
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         grid?.releasePopup()
+        dictation?.makeRoom()
     }
 
     override func viewWillLayoutSubviews() {
@@ -191,14 +194,16 @@ final class KeyboardViewController: UIInputViewController {
         followField(cursor)
         updateKeyLooks()
         connect()
+        dictation?.appear()
         client?.appear(now: .now)
         tripCheck?.cancel()
         notice.comeBack(now: .now)
         let hasWaited = notice.reason != nil
         sheet?.appear()
         stoppedSheet.appear()
-        refresh()
+        // First, because the next step may type a text that waits, and learn from it.
         followMemory()
+        refresh()
         // After the status, because it may say that the history is off or was cleared.
         clipboard?.appear()
         // It was announced while the app came to the front, if at all.
@@ -229,6 +234,7 @@ final class KeyboardViewController: UIInputViewController {
         hostSignals?.cancel()
         hostSignals = nil
         client?.disappear()
+        dictation?.leave()
         sheet?.forgetWords()
         stopAlarm()
         insertedText = nil
@@ -242,17 +248,23 @@ final class KeyboardViewController: UIInputViewController {
         isOpeningRefused = false
         connectMemory()
         guard hasFullAccess, let identity else {
-            (client, clipboard) = (nil, nil)
+            disconnect()
             status = .noFullAccess
             return
         }
         guard let directory = IPCLocation.directory(appGroupID: identity.appGroupID) else {
-            (client, clipboard) = (nil, nil)
+            disconnect()
             status = .noSharedFolder
             return
         }
         let groupID = identity.appGroupID
-        if client == nil {
+        if client == nil, EzraFeatureFlags.dictatesInKeyboard {
+            dictation = OwnDictation(
+                identity: identity, in: { [weak self] in self?.view },
+                learn: { [weak self] in self?.memory?.learn(dictation: $0) },
+                hasNews: { [weak self] in self?.refresh() })
+            client = dictation?.client
+        } else if client == nil {
             client = DictationClient(
                 store: KeyboardStore(directory: directory),
                 privateDirectory: .applicationSupportDirectory, urlScheme: identity.urlScheme,
@@ -273,8 +285,16 @@ final class KeyboardViewController: UIInputViewController {
         }
         hostSignals?.cancel()
         hostSignals = Task { [weak self] in
-            for await _ in signals { self?.refresh() }
+            for await _ in signals {
+                self?.dictation?.follow()
+                self?.refresh()
+            }
         }
+    }
+
+    private func disconnect() {
+        dictation?.close()
+        (dictation, client, clipboard) = (nil, nil, nil)
     }
 
     // MARK: What was learned
@@ -471,11 +491,13 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Hold to talk
 
-    /// Only while the microphone is on. Anything else first opens the app, and the finger would lose its touch. And only
-    /// if a tap would start a dictation.
+    /// Only if a tap would start a dictation. If the app does the work, only while its microphone is on: anything else first
+    /// opens the app, and the finger would lose its touch.
     private var canHoldToTalk: Bool {
-        guard let client, client.isSessionLive(now: .now), !client.holdsDictation else { return false }
-        return !status.isInProgress
+        guard let client, !client.holdsDictation, !status.isInProgress else { return false }
+        guard dictation != nil else { return client.isSessionLive(now: .now) }
+        if case .needsSetup = client.state { return false }
+        return true
     }
 
     private func follow(_ step: TopBar.Hold) {
@@ -1564,7 +1586,8 @@ final class KeyboardViewController: UIInputViewController {
         case .explanation, .failure, nil:
             status.message(
                 appName: identity?.displayName ?? "",
-                canOpenApp: EzraFeatureFlags.coldHandoffEnabled && !isOpeningRefused)
+                canOpenApp: EzraFeatureFlags.coldHandoffEnabled && !isOpeningRefused,
+                isGettingReady: dictation?.isGettingReady ?? false)
         }
     }
 
@@ -1589,6 +1612,8 @@ extension KeyboardViewController {
         // A finger can still lift from a key that fades out below a sheet.
         guard emojiPanel == nil, !isSheetOpen else { return }
         grid?.stopWaiting()
+        // The emoji need the most memory of all.
+        dictation?.makeRoom()
         let panel = EmojiPanelView(
             memory: emojiMemory, keys: makeGrid(.emoji), holdRow: holdRow, place: emojiPlace,
             canHaveFocus: hasFullAccess)

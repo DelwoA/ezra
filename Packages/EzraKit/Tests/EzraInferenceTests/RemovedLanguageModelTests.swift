@@ -1,3 +1,4 @@
+import EzraDictation
 import Foundation
 import Testing
 

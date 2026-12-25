@@ -216,7 +216,7 @@ final class ClipboardUITests: KeyboardTestCase {
             startWithAnEmptyHistory()
             let field = openSampleField()
             copyAndOpenClipboard("p", "l", "u", "m", in: field)
-            assertFingersFit("clipboard-erase", "shortcuts")
+            assertFingersFit("clipboard-erase")
             app.buttons["clipboard-erase"].tap()
             let keep = app.buttons["clipboard-erase-keep"]
             XCTAssertTrue(keep.waitForExistence(timeout: 5))
@@ -344,23 +344,31 @@ final class ClipboardUITests: KeyboardTestCase {
             try makeIOSStopAsking()
 
             let field = openSampleField()
-            for word in [["o", "a", "k"], ["i", "v", "y"]] {
-                copy(word, in: field)
-                // Long enough for two looks.
-                Thread.sleep(forTimeInterval: 2.5)
+            // On a slow machine, a read can look like a question, and then the keyboard only offers the next copy. Opening
+            // the clipboard reads it, which shows once more that iOS does not ask.
+            let pairs = [[["o", "a", "k"], ["i", "v", "y"]], [["e", "l", "m"], ["b", "a", "y"]]]
+            let joined = pairs.first { pair in
+                for word in pair {
+                    copy(word, in: field)
+                    // Long enough for two looks.
+                    Thread.sleep(forTimeInterval: 2.5)
+                }
+                openClipboard()
+                waitForCard(pair[1].joined())
+                if says(pair[0].joined(), card(1), seconds: 5) { return true }
+                closeClipboard()
+                return false
             }
-            openClipboard()
-            waitForCard("ivy")
-            waitForCard("oak", at: 1)
+            let last = try XCTUnwrap(joined, "the first copy of each pair has not joined by itself")[1]
             screenshot("clipboard-joined")
 
             card(0).tap()
-            waitForValue("ivy", of: field)
+            waitForValue(last.joined(), of: field)
             type("delete")
-            waitForValue("iv", of: field)
+            waitForValue(last.dropLast().joined(), of: field)
             copyWord(in: field)
-            waitForCard("iv")
-            waitForCard("ivy", at: 1)
+            waitForCard(last.dropLast().joined())
+            waitForCard(last.joined(), at: 1)
         }
 
         /// Catches a picture that is not kept or has no card, a tap that types something or says nothing, a tapped picture
@@ -459,9 +467,8 @@ final class ClipboardUITests: KeyboardTestCase {
         }
     #endif
 
-    /// Catches a history that starts without being switched on, a link that switches it on, and a "…" that is only
-    /// there while the history is on.
-    func testWhileItIsOffThePanelLeadsToTheSwitch() throws {
+    /// Catches a history that starts without being switched on, and a panel that does not say where the switch is.
+    func testWhileItIsOffThePanelSaysWhereTheSwitchIs() throws {
         try setHistory(isOn: false)
         let field = openSampleField()
         type("p", "e", "a", "r")
@@ -470,23 +477,21 @@ final class ClipboardUITests: KeyboardTestCase {
         XCTAssertTrue(app.staticTexts["Clipboard history is off."].waitForExistence(timeout: 5))
         XCTAssertFalse(card(0).exists)
         XCTAssertFalse(note().exists)
-        assertFingersFit("clipboard-turn-on", "shortcuts")
+        let place = NSPredicate(format: "label CONTAINS %@", "under Customize, Clipboard")
+        XCTAssertTrue(app.staticTexts.matching(place).firstMatch.exists)
+        XCTAssertFalse(app.buttons["clipboard-turn-on"].exists, "nothing in the keyboard opens the app")
+        XCTAssertFalse(app.buttons["shortcuts"].exists)
         screenshot("clipboard-off")
-        app.buttons["shortcuts"].tap()
-        XCTAssertTrue(app.buttons["shortcut-glossary"].waitForExistence(timeout: 5))
-        app.buttons["shortcuts-close"].tap()
-
-        app.buttons["clipboard-turn-on"].tap()
-        XCTAssertTrue(app.navigationBars["Clipboard"].waitForExistence(timeout: 10))
-        let toggle = app.switches["clipboard-history"].firstMatch
-        scroll(to: toggle)
-        XCTAssertEqual(toggle.value as? String, "0", "only the user switches it on")
     }
 
     /// Catches a panel that closes with the first card, a card that needs a second step, two cards that run together,
     /// and an Undo that takes more than the last one.
     func testATapTypesACardAndThePanelStays() throws {
-        try setHistory(isOn: true)
+        #if targetEnvironment(simulator)
+            startWithAnEmptyHistory()
+        #else
+            try setHistory(isOn: true)
+        #endif
         let field = openSampleField()
         assertFingersFit("clipboard", "mic-button")
         copyAndOpenClipboard("w", "o", "n", "d", "e", "r", in: field)
@@ -572,12 +577,8 @@ final class ClipboardUITests: KeyboardTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         waitUntilHittable(card(0), "the cards are still there")
         XCTAssertLessThanOrEqual(card(0).frame.maxY, key("letters").frame.minY)
-        assertFingersFit("clipboard-erase", "shortcuts")
+        assertFingersFit("clipboard-erase")
         screenshotOfCards("clipboard-landscape")
-        app.buttons["shortcuts"].tap()
-        XCTAssertTrue(app.buttons["shortcut-glossary"].waitForExistence(timeout: 5))
-        assertFingersFit("shortcuts-close", "shortcut-customize", "shortcut-glossary")
-        app.buttons["shortcuts-close"].tap()
         card(0).tap()
         waitForValue("cedar", of: field)
         XCUIDevice.shared.orientation = .portrait

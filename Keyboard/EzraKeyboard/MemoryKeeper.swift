@@ -43,6 +43,9 @@ final class MemoryKeeper {
         // Whatever the switches say, a word that the user wants forgotten goes. The bar does not wait for it.
         guard mayWrite else { return }
         inTurn { await $0.saveIfDue(read: read, write: write) }
+        guard store.ownsSpoken else { return }
+        let writeSpoken = writingSpoken(folder)
+        inTurn { await $0.forgetSpoken(read: read, write: writeSpoken) }
     }
 
     func learn(_ words: TypedWords) {
@@ -52,6 +55,13 @@ final class MemoryKeeper {
             _ = await $0.learn(words)
             return await $0.saveIfDue(read: read, write: write)
         }
+    }
+
+    /// The text of a dictation that the keyboard has written and inserted, once its file is deleted.
+    func learn(dictation text: String) {
+        guard mayWrite, store.ownsSpoken, let options, options.learnsFromDictation else { return }
+        let (read, write) = (reading(options.generation), writingSpoken(options.generation))
+        inTurn { await $0.learn(spoken: text, read: read, write: write) }
     }
 
     /// The keyboard goes. iOS may end it at any time from here on. The bar keeps nothing, because the user can erase
@@ -74,6 +84,11 @@ final class MemoryKeeper {
     private func writing(_ generation: Stamp) -> @Sendable (Data, Data?) throws -> Bool {
         let store = store
         return { try store.write(typed: $0, replacing: $1, in: generation) }
+    }
+
+    private func writingSpoken(_ generation: Stamp) -> @Sendable (Data, Data?) throws -> Bool {
+        let store = store
+        return { try store.write(spoken: $0, replacing: $1, in: generation) }
     }
 
     private func inTurn(

@@ -1,4 +1,5 @@
 import EzraAudio
+import EzraDictation
 import EzraFormatting
 import EzraIPC
 import EzraInference
@@ -31,6 +32,8 @@ final class AppServices {
     private(set) var isClipboardUnfinished = false
     /// Nil if this build cannot reach the App Group.
     @ObservationIgnored private let clipboard: ClipboardHost?
+    /// The speech models as the keyboard sees them. Nil if the app writes the dictations.
+    @ObservationIgnored private let keyboardModels: KeyboardModels?
     /// What the keyboard uses. The same as `memory`, except in demo mode.
     @ObservationIgnored private let keyboardMemory: MemoryLibrary
 
@@ -41,7 +44,8 @@ final class AppServices {
     @ObservationIgnored private var hasVisited = false
     #if DEBUG
         /// See `Demo`.
-        fileprivate static let isDemo = ProcessInfo.processInfo.arguments.contains("--demo")
+        private static let demo = DemoDictation(arguments: ProcessInfo.processInfo.arguments)
+        private static var isDemo: Bool { demo != nil }
     #endif
 
     init() throws {
@@ -63,12 +67,21 @@ final class AppServices {
         let loadGuard = try ModelLoadGuard(
             directory: support.appending(path: "LoadGuard"), appBuild: AppVersion.build)
         try loadGuard.recoverAtLaunch()
-        let engine = WhisperKitSpeechEngine()
+        keyboardModels =
+            EzraFeatureFlags.dictatesInKeyboard
+            ? ModelLocation.directory(appGroupID: identity.appGroupID).map(KeyboardModels.init) : nil
+        let engine: any SpeechEngine =
+            if let keyboardModels {
+                KeyboardSpeechEngine(copies: keyboardModels, engine: WhisperKitSpeechEngine())
+            } else {
+                WhisperKitSpeechEngine()
+            }
+        let catalog = try ModelCatalog.bundled()
         let downloader = ModelDownloader.background(
             root: storage.root, identifier: "\(identity.bundleIDBase).models")
         library = ModelLibrary(
-            catalog: try ModelCatalog.bundled(), device: .current, storage: storage, downloader: downloader,
-            loadGuard: loadGuard, engine: engine, settings: settings)
+            catalog: keyboardModels == nil ? catalog : catalog.english, device: .current, storage: storage,
+            downloader: downloader, loadGuard: loadGuard, engine: engine, settings: settings)
 
         var source: any AudioSource = MicrophoneSource()
         var speech: any SpeechEngine = engine
@@ -90,7 +103,7 @@ final class AppServices {
         let vocabulary = try Vocabulary.bundled()
         keyboardMemory = MemoryLibrary(
             host: MemoryLocation.directory(appGroupID: identity.appGroupID).map(MemoryHost.init),
-            vocabulary: vocabulary)
+            vocabulary: vocabulary, leavesSpoken: EzraFeatureFlags.dictatesInKeyboard)
         #if DEBUG
             memory =
                 Self.isDemo
@@ -238,17 +251,39 @@ final class AppServices {
         let setup: StatusRecord.Setup =
             if microphone != .granted {
                 .needsMicrophone
-            } else if dictation.needsModel, !library.hasUsableModel {
+            } else if dictation.needsModel, !hasModelForDictation {
                 .needsModel
             } else {
                 .ready
             }
         var options = settings.keyboardOptions
+        options.dictation = keyboardModel.map {
+            DictationOptions(
+                model: $0.id, removesFillers: settings.removesFillers, showsWords: settings.showsLiveWords)
+        }
         #if DEBUG
             // The keyboard would learn the words of one UI test and offer them in the next.
             if Self.isDemo { options.memory = options.memory?.paused }
+            if let demo = Self.demo {
+                options.dictation = DictationOptions(
+                    model: demo.model, removesFillers: settings.removesFillers,
+                    showsWords: settings.showsLiveWords)
+            }
         #endif
         return keyboard.publish(setup: setup, options: options)
+    }
+
+    /// The chosen model, if the keyboard can read it. Not whether the app has looked at it yet: the keyboard goes on with
+    /// it meanwhile, and iOS may end the app before it has.
+    private var keyboardModel: ModelCatalog.Model? {
+        guard let keyboardModels, let id = settings.activeModelID, let model = library.catalog.model(id: id),
+            keyboardModels.has(model)
+        else { return nil }
+        return model
+    }
+
+    private var hasModelForDictation: Bool {
+        keyboardModels == nil ? library.hasUsableModel : keyboardModel != nil
     }
 }
 
@@ -256,51 +291,22 @@ final class AppServices {
     /// Replaces the microphone, for the Simulator and for screenshots.
     ///
     /// `--demo` uses made-up audio, a made-up transcript and made-up learned words, and needs no model. The keyboard then
-    /// learns nothing. Next to it,
-    /// - `--onboarding` starts the app like the first time, with a made-up download and the real question for the
-    ///   microphone.
-    /// - `--late-voice` begins with eight seconds of a quiet room, and no draft finds words in what follows.
-    /// - `--drafts-end` lets every draft after the fifth one fail, so that live words end during the dictation.
-    /// - `--cut-off` takes the microphone away after ten seconds, like a call.
-    /// - `--goes-silent` sends only zeros after eight seconds, like a headset that is muted.
+    /// learns nothing. `DemoDictation.Event` names what else can be asked for, and `--onboarding` starts the app like the
+    /// first time, with a made-up download and the real question for the microphone.
     ///
     /// `--audio <file>` plays a recording to the real engine.
     private struct Demo {
-        let source: FixtureAudioSource
+        let source: any AudioSource
         /// Nil means the real engine.
         let engine: FakeSpeechEngine?
 
         init?(arguments: [String]) throws {
-            if AppServices.isDemo {
-                let isVoiceLate = arguments.contains("--late-voice")
-                let doDraftsEnd = arguments.contains("--drafts-end")
-                let isCutOff = arguments.contains("--cut-off")
-                let goesSilent = arguments.contains("--goes-silent")
-                let seconds = isCutOff ? 10 : goesSilent ? 8 : 60
-                // Loudness that rises and falls like speech.
-                let samples = (0..<PCM16kMono.sampleRate * seconds).map { index in
-                    let time = Double(index) / Double(PCM16kMono.sampleRate)
-                    // Not zeros, or nobody would believe that the microphone hears anything.
-                    if isVoiceLate, time < 8 { return Float(0.000_1 * sin(time * 1_400)) }
-                    return Float(0.3 * sin(time * 1_400) * abs(sin(time * 2.3) * sin(time * 7.1)))
-                }
-                source = FixtureAudioSource(
-                    PCM16kMono(samples: samples), isRealTime: true, repeats: !isCutOff && !goesSilent,
-                    failure: isCutOff ? AudioError.interrupted : nil)
+            if let demo = DemoDictation(arguments: arguments) {
+                source = demo.makeSource()
                 engine = FakeSpeechEngine(
-                    responses: Array(
-                        repeating: .text(
-                            " Um, write a function that parses the date, uh, and add a test for it."),
-                        count: 100),
-                    draft: { audio, earlier in
-                        if isVoiceLate { return "" }
-                        if doDraftsEnd, earlier > 4 { throw CocoaError(.featureUnsupported) }
-                        // Three words a second. A later draft corrects "passes", and only the final text "data".
-                        let count = Int(audio.duration / .seconds(1) * 3)
-                        let verb = count > 7 ? "parses" : "passes"
-                        return "Write a function that \(verb) the data and add a test for it"
-                            .split(separator: " ").prefix(count).joined(separator: " ")
-                    }, delay: .milliseconds(600), isPrepared: true)
+                    responses: Array(repeating: .text(DemoDictation.text), count: 100),
+                    draft: { try demo.draft(of: $0, after: $1) }, delay: DemoDictation.delay, isPrepared: true
+                )
             } else if let index = arguments.firstIndex(of: "--audio"), index + 1 < arguments.count {
                 let audio = try FixtureAudioSource.samples(contentsOf: URL(filePath: arguments[index + 1]))
                 source = FixtureAudioSource(audio, isRealTime: true)

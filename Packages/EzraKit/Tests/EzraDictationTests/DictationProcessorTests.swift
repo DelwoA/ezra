@@ -1,4 +1,5 @@
 import EzraAudio
+import EzraDictation
 import EzraFormatting
 import EzraInference
 import Foundation
@@ -22,8 +23,7 @@ import Testing
 
     @Test func recordsTranscribesAndFormats() async throws {
         let raw = " Um, ask whisper kit to write a test. "
-        let engine = FakeSpeechEngine(responses: [.text(raw), .text(raw)])
-        await engine.prepare(TestModel.installed())
+        let engine = FakeSpeechEngine(responses: [.text(raw), .text(raw)], isPrepared: true)
         let glossary = try Glossary(entries: [.init(spoken: "whisper kit", replacement: "WhisperKit")])
 
         let clean = try await dictate(
@@ -43,8 +43,7 @@ import Testing
         "", "  \n", "[BLANK_AUDIO]", " [BLANK_AUDIO] [BLANK_AUDIO]", "(wind blowing)", "*sighs*", "Um.",
     ])
     func reportsWhenNothingWasSaid(raw: String) async throws {
-        let engine = FakeSpeechEngine(responses: [.text(raw)])
-        await engine.prepare(TestModel.installed())
+        let engine = FakeSpeechEngine(responses: [.text(raw)], isPrepared: true)
         await #expect(throws: DictationError.noSpeech) {
             try await dictate(speech, engine: engine, formatter: TranscriptFormatter(removesFillers: true))
         }
@@ -55,8 +54,7 @@ import Testing
         ("(See the appendix) for details.", "(See the appendix) for details."),
     ])
     func keepsBracketsThatBelongToSpeech(raw: String, expected: String) async throws {
-        let engine = FakeSpeechEngine(responses: [.text(raw)])
-        await engine.prepare(TestModel.installed())
+        let engine = FakeSpeechEngine(responses: [.text(raw)], isPrepared: true)
         let result = try await dictate(
             speech, engine: engine, formatter: TranscriptFormatter(removesFillers: false))
         #expect(result.text == expected)
@@ -64,8 +62,7 @@ import Testing
 
     /// Whisper invents sentences for pure silence, so it must not see it.
     @Test(arguments: [0, 16_000]) func aDeadMicrophoneNeverReachesTheEngine(samples: Int) async throws {
-        let engine = FakeSpeechEngine(responses: [.text("Thank you for watching.")])
-        await engine.prepare(TestModel.installed())
+        let engine = FakeSpeechEngine(responses: [.text("Thank you for watching.")], isPrepared: true)
         await #expect(throws: DictationError.noSpeech) {
             try await dictate(
                 PCM16kMono(samples: Array(repeating: 0, count: samples)), engine: engine,
@@ -75,8 +72,7 @@ import Testing
     }
 
     @Test func passesOnEngineErrors() async throws {
-        let engine = FakeSpeechEngine(responses: [.failure(EngineBroke())])
-        await engine.prepare(TestModel.installed())
+        let engine = FakeSpeechEngine(responses: [.failure(EngineBroke())], isPrepared: true)
         await #expect(throws: EngineBroke.self) {
             try await dictate(speech, engine: engine, formatter: TranscriptFormatter(removesFillers: false))
         }

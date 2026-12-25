@@ -103,6 +103,7 @@ public final class MemoryLibrary {
     private var loaded: Loaded?
 
     @ObservationIgnored private let host: MemoryHost?
+    @ObservationIgnored private let leavesSpoken: Bool
     @ObservationIgnored public let vocabulary: Vocabulary
     /// Nil only while the app starts.
     @ObservationIgnored public var connection: Connection?
@@ -117,9 +118,12 @@ public final class MemoryLibrary {
     @ObservationIgnored var hasCounted: () -> Void = {}
     @ObservationIgnored var hasRead: () -> Void = {}
 
-    /// - Parameter host: nil if this build cannot reach the App Group.
-    public init(host: MemoryHost?, vocabulary: Vocabulary) {
+    /// - Parameters:
+    ///   - host: nil if this build cannot reach the App Group.
+    ///   - leavesSpoken: whether `spoken.txt` belongs to the keyboard, as it does if that writes the dictations.
+    public init(host: MemoryHost?, vocabulary: Vocabulary, leavesSpoken: Bool = false) {
         self.host = host
+        self.leavesSpoken = leavesSpoken
         self.vocabulary = vocabulary
     }
 
@@ -328,7 +332,7 @@ public final class MemoryLibrary {
 
     private func cleanFile() {
         // Read here, because what the user has switched off must stay off.
-        guard let host, let connection, let options else { return }
+        guard !leavesSpoken, let host, let connection, let options else { return }
         _ = try? host.removeForgotten(
             after: options, save: connection.save, publish: connection.publish,
             clean: Memory.spokenWithoutForgotten)
@@ -404,6 +408,7 @@ public final class MemoryLibrary {
     /// Takes the text of a dictation that a keyboard has inserted, once its file is deleted. Returns at once. If anything
     /// goes wrong from here on, the words are not learned, and nobody hears of it.
     public func learn(_ text: String) {
+        guard !leavesSpoken else { return }
         waiting.append(text)
         guard lesson == nil else { return }
         lesson = Task {

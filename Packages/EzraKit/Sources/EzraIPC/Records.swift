@@ -78,6 +78,20 @@ public struct StatusRecord: IPCRecord {
         case outOfMemory
         case engineFailed
         case hostRestarted
+        /// Only from the host in the keyboard. A call or another app has the microphone.
+        case microphoneInUse
+        /// The same. iOS gives a keyboard no microphone at all, as in Lockdown Mode.
+        case microphoneBlocked
+        /// The same. The microphone started, or seemed to, and gave no sound.
+        case microphoneSilent
+
+        /// Nothing could be recorded, so the user has said nothing that could be lost.
+        public var isOfMicrophone: Bool {
+            switch self {
+            case .microphoneDenied, .microphoneInUse, .microphoneBlocked, .microphoneSilent: true
+            case .modelMissing, .interrupted, .noSpeech, .outOfMemory, .engineFailed, .hostRestarted: false
+            }
+        }
     }
 
     public let v: Int
@@ -130,6 +144,9 @@ public struct StatusRecord: IPCRecord {
     /// Nil from a host without this field, and from one that could not read the user's choice yet. The keyboard then uses
     /// nothing that was learned, and learns nothing.
     public var memory: MemoryOptions?
+    /// What the keyboard needs to write a dictation itself. Nil from a host without this field, and as long as no model
+    /// is there that the keyboard can use.
+    public var dictation: DictationOptions?
 
     public init(
         hostLaunchId: UUID, updatedAt: Date, requestId: UUID? = nil, ackedSeq: Int? = nil,

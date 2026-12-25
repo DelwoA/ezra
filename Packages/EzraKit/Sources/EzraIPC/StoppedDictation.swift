@@ -20,6 +20,8 @@ public struct StoppedDictation: Equatable, Sendable {
         case openApp
         /// iOS or the settings of this build do not let the keyboard open the app.
         case onlyByHand
+        /// The keyboard writes the text by itself as soon as the app has a speech model.
+        case needsModel
     }
 
     public enum Saved: Equatable, Sendable {

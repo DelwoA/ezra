@@ -157,7 +157,7 @@ struct MemoryLearner: Sendable {
     }
 }
 
-/// Learns from the texts that the app has delivered. Keep one for as long as the app lives: a pair of words has to come
+/// Learns from the dictations that were delivered. Keep one for as long as the process lives: a pair of words has to come
 /// twice before it is written down, and only this knows of the first time.
 public struct DictationLearner: Sendable {
     private var learner = MemoryLearner()

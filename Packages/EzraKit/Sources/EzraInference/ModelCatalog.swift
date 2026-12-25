@@ -95,6 +95,11 @@ public struct ModelCatalog: Equatable, Sendable, Decodable {
         return try JSONDecoder().decode(ModelCatalog.self, from: Data(contentsOf: url))
     }
 
+    /// Only the models that know English alone.
+    public var english: ModelCatalog { ModelCatalog(models: models.filter { $0.languages == .english }) }
+
+    private init(models: [Model]) { self.models = models }
+
     public func model(id: String) -> Model? {
         models.first { $0.id == id }
     }

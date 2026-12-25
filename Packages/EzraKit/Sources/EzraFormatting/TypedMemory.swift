@@ -1,6 +1,7 @@
 import Foundation
 
-/// What was learned, for the keyboard: it adds what was typed at once, and saves it now and then. One for each process.
+/// What was learned, for the keyboard: it adds what was typed at once, and saves it now and then. What was dictated in the
+/// keyboard is saved at once. One for each process.
 ///
 /// It never sees a file. The keyboard reads and writes them, and all of it runs away from the main thread.
 public actor TypedMemory {
@@ -15,6 +16,7 @@ public actor TypedMemory {
 
     private let vocabulary: Vocabulary
     private var learner = MemoryLearner()
+    private var dictations = DictationLearner()
     /// Nil if nothing may be used, or nothing can be read.
     private var memory: Memory?
     private var folder: String?
@@ -120,9 +122,58 @@ public actor TypedMemory {
         isSaveDue ? save(read: read, write: write) : memory
     }
 
+    // MARK: Dictations
+
+    /// Counts the words of a dictation that the keyboard has written itself.
+    ///
+    /// - Parameter write: as in `save`, for the file of what was spoken.
+    /// - Returns: what the bar may use from now on.
+    public func learn(
+        spoken text: String, read: @Sendable () throws -> Files?,
+        write: @Sendable (_ new: Data, _ old: Data?) throws -> Bool
+    ) -> Memory? {
+        changeSpoken(read: read, write: write) { files, learner in
+            learner.learn(text, in: try Memory(files), with: vocabulary)
+        }
+    }
+
+    /// Takes out of the file of what was spoken what the user wants forgotten. Writes nothing if none of it is there.
+    public func forgetSpoken(
+        read: @Sendable () throws -> Files?, write: @Sendable (_ new: Data, _ old: Data?) throws -> Bool
+    ) -> Memory? {
+        changeSpoken(read: read, write: write) { files, _ in
+            try Memory.spokenWithoutForgotten(files.spoken, yours: files.yours)
+        }
+    }
+
+    /// - Parameter change: gets the files as they are now. Nil if the file may stay as it is.
+    private func changeSpoken(
+        read: () throws -> Files?, write: (_ new: Data, _ old: Data?) throws -> Bool,
+        _ change: (Files, inout DictationLearner) throws -> Data?
+    ) -> Memory? {
+        do {
+            for _ in 0..<Self.mostTries {
+                guard let files = try read() else { return forget() }
+                // Only a text that is in the file was seen.
+                var learner = dictations
+                guard let data = try change(files, &learner) else { break }
+                guard try write(data, files.spoken) else { continue }
+                dictations = learner
+                memory?.spoken = try MemoryCounts(data)
+                break
+            }
+        } catch is MemoryError {
+            return forget()
+        } catch {
+            // These words are not learned. The text itself is where the user wanted it.
+        }
+        return memory
+    }
+
     @discardableResult
     private func forget() -> Memory? {
         learner = MemoryLearner()
+        dictations = DictationLearner()
         (waiting, wordsSinceSave, hasToForget) = ([], 0, false)
         memory = nil
         return nil

@@ -47,7 +47,10 @@ public final class DictationProcessor: Sendable {
         let work = Task {
             // However it ends. Without this, the task that shows the words would keep them and the audio until the app
             // closes. And when a chunk fails while the user still speaks, nothing more is transcribed.
-            defer { runner?.end() }
+            defer {
+                runner?.end()
+                audio.state.withLock { $0.abandon() }
+            }
             var parts: [Transcript] = []
             var drafting = runner?.start()
             for await chunk in stream {
@@ -91,7 +94,16 @@ public final class DictationProcessor: Sendable {
         }
     }
 
-    /// Transcribes what is left and returns the whole text. Call once.
+    /// For audio that comes faster than somebody speaks, as from a file. Returns once the model has nearly caught up, or
+    /// takes nothing more.
+    public func waitForRoom() async {
+        while audio.state.withLock({ $0.isFull }), !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    /// Transcribes what is left and returns the whole text. Call once. Cancelled, it throws at once, also while a step of
+    /// the model goes on (see `modelIsFree`).
     public func finish(formatter: TranscriptFormatter) async throws -> Dictation {
         let clock = ContinuousClock()
         let start = clock.now
@@ -101,7 +113,7 @@ public final class DictationProcessor: Sendable {
         }
         chunks.finish()
         let transcript = try await withTaskCancellationHandler {
-            try await work.value
+            try await work.valueUnlessCancelled()
         } onCancel: {
             work.cancel()
         }
@@ -152,5 +164,23 @@ public final class DictationProcessor: Sendable {
         let text = text.replacingOccurrences(of: "[BLANK_AUDIO]", with: "")
         let isOnlyLabels = text.wholeMatch(of: /(\s*(\[[^\]]*\]|\([^)]*\)|\*[^*]*\*))*\s*/) != nil
         return isOnlyLabels ? "" : text
+    }
+}
+
+extension Task where Success: Sendable {
+    /// Its value, or an error as soon as whoever waits here is cancelled. This task may go on then: Core ML cannot stop a
+    /// load, which takes a minute the first time.
+    func valueUnlessCancelled() async throws -> Success {
+        let (values, continuation) = AsyncThrowingStream.makeStream(of: Success.self)
+        Task<Void, Never> {
+            switch await self.result {
+            case .success(let value):
+                continuation.yield(value)
+                continuation.finish()
+            case .failure(let error): continuation.finish(throwing: error)
+            }
+        }
+        for try await value in values { return value }
+        throw _Concurrency.CancellationError()
     }
 }

@@ -1,3 +1,4 @@
+import EzraIPC
 import EzraInference
 import EzraSetup
 import SwiftUI
@@ -246,6 +247,11 @@ struct PageWriter {
 
     private var done: PageContent {
         guard let gap = facts.gap else {
+            guard !EzraFeatureFlags.dictatesInKeyboard else {
+                return PageContent(
+                    art: .allSet, title: "All set", body: "Tap the orange mic in any app, and speak.",
+                    more: "\(name) can stay closed. The keyboard does everything itself.", main: next("Done"))
+            }
             return PageContent(
                 art: .allSet, title: "All set",
                 body: "Tap the orange mic in any app. If \(name) opens first, swipe back and speak.",

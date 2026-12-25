@@ -158,6 +158,18 @@ struct SavedSoundTests {
         #expect(try found()?.duration == .milliseconds(200))
     }
 
+    /// A keyboard that iOS had paused may come too late. Catches a mark that nobody would ever delete.
+    @Test func aRecordingThatIsGoneGetsNoMark() throws {
+        let place = FileManager.default.temporaryDirectory.appending(path: "gone-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: place) }
+        let folder = SoundFolder(place)
+        let id = UUID()
+        folder.writer(for: id).append([0.5])
+        try folder.delete(id)
+        #expect(throws: (any Error).self) { try folder.markAsTried(id) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: place.path).isEmpty)
+    }
+
     // Bug: a mark that stays after its recording, or a deletion that fails because there never was a mark.
     @Test func theMarkOfAnAttemptComesAndGoes() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -182,6 +194,17 @@ struct SavedSoundTests {
         let date = Date(timeIntervalSince1970: 1_800_000_000)
         try folder.setDate(date, of: id)
         #expect(try folder.sounds().map(\.changedAt) == [date])
+    }
+
+    // Bug: after a clock was set back, a keyboard waits for an hour until the recording is complete.
+    @Test func aRecordingGrowsOnlyForAMoment() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        folder.writer(for: id).append(tone(1_600))
+        #expect(try folder.hasGrown(id, within: .seconds(60)))
+        for hour in [-3_600.0, 3_600] {
+            try folder.setDate(.now + hour, of: id)
+            #expect(try !folder.hasGrown(id, within: .seconds(60)))
+        }
     }
 
     // Bug: a private recording ends up in a backup of the iPhone.

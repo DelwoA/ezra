@@ -13,7 +13,21 @@ final class SplitKeysUITests: KeyboardTestCase {
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
         let field = openSampleField()
         XCUIDevice.shared.orientation = .landscapeLeft
+        waitUntilTurned()
         return field
+    }
+
+    /// On a slow machine the phone still turns when the first key is tapped, and the tap lands beside it.
+    private func waitUntilTurned() {
+        let hasTurned = NSPredicate { [self] _, _ in
+            MainActor.assumeIsolated {
+                // Upright, no key is further to the right than the phone is wide.
+                app.frame.width > app.frame.height && key("p").frame.maxX > app.frame.height
+            }
+        }
+        let turned = XCTNSPredicateExpectation(predicate: hasTurned, object: nil)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [turned], timeout: 10), .completed, "\(app.frame), \(key("p").frame)")
     }
 
     private func waitForTwoHalves() {
@@ -100,8 +114,6 @@ final class SplitKeysUITests: KeyboardTestCase {
         let field = openOnItsSide()
         type("g", "space", "h")
         waitForValue("G h", of: field)
-        // By now the phone has turned.
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
         XCTAssertFalse(key("space-right").exists, "the keys are still in two halves")
         XCTAssertLessThan(gap, 20)
         screenshot("landscape-together")

@@ -33,6 +33,8 @@ packages:
     path: Packages/EzraKit
   EzraWhisperKit:
     path: Packages/EzraWhisperKit
+  EzraWhisper:
+    path: Packages/EzraWhisper
 
 # Each target's folder also holds its PrivacyInfo.xcprivacy and Localizable.xcstrings. XcodeGen adds both to the
 # bundle by their file type, and scripts/check-privacy.sh fails if a manifest is missing.
@@ -72,6 +74,8 @@ targets:
       - package: EzraKit
         product: EzraAudio
       - package: EzraKit
+        product: EzraDictation
+      - package: EzraKit
         product: EzraInference
       - package: EzraKit
         product: EzraSetup
@@ -80,7 +84,8 @@ targets:
       - package: EzraWhisperKit
         product: EzraWhisperKit
 
-  # The keyboard may link EzraIPC and EzraFormatting only. scripts/check-boundaries.sh enforces it.
+  # The keyboard may link only what a dictation needs, and no code that uses a network. scripts/check-boundaries.sh
+  # enforces it.
   EzraKeyboard:
     type: app-extension
     platform: iOS
@@ -96,6 +101,12 @@ targets:
         product: EzraIPC
       - package: EzraKit
         product: EzraFormatting
+      - package: EzraKit
+        product: EzraAudio
+      - package: EzraKit
+        product: EzraDictation
+      - package: EzraWhisper
+        product: EzraWhisper
 
   # Shows the session. It links no package and has no App Group, because its Stop button runs in the app.
   EzraLiveActivity:

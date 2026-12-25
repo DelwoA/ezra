@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import EzraInference
+@testable import EzraDictation
 
 @Suite struct DictationCostTests {
     private var meter = CostMeter(

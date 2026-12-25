@@ -1,4 +1,5 @@
 import EzraAudio
+import EzraDictation
 import EzraInference
 import Foundation
 // WhisperKit is built in Swift 5 mode, and its main class is not Sendable. This actor is its only owner.
@@ -20,7 +21,7 @@ public actor WhisperKitSpeechEngine: SpeechEngine {
         self.whisper = whisper
     }
 
-    public func transcribe(_ audio: PCM16kMono, options: EzraInference.TranscriptionOptions) async throws
+    public func transcribe(_ audio: PCM16kMono, options: EzraDictation.TranscriptionOptions) async throws
         -> Transcript
     {
         guard let whisper else { throw SpeechEngineError.notPrepared }
