@@ -1,20 +1,43 @@
 #!/usr/bin/env python3
-"""Writes the list of emoji for the keyboard, from Unicode's own data.
+"""Writes the list of emoji for the keyboard, and the words that find them, from Unicode's own data.
 
-Run it only to move to a newer version of Unicode, then review the diff, and change the version in
-THIRD_PARTY_NOTICES.md too. The names and the skin tones of Unicode's file stay out: iOS speaks the names, and
-`Emoji.variants` makes the tones. This script stops if Unicode writes a tone in a way that `Emoji.variants` does not.
+Run it only to move to a newer version of Unicode, then review the diff, and change the versions in
+THIRD_PARTY_NOTICES.md too. The names and the skin tones of Unicode's file stay out of the list: iOS speaks the names,
+and `Emoji.variants` makes the tones. This script stops if Unicode writes a tone in a way that `Emoji.variants` does
+not, and if an emoji has no words.
+
+The words are Unicode's too, from CLDR. `EmojiWords` searches them, and its tests look words up in the file.
 Usage: scripts/update-emoji-list.py
 """
 
+import json
 import pathlib
 import re
 import textwrap
+import unicodedata
 import urllib.request
 
 VERSION = "18.0"
 SOURCE = f"https://www.unicode.org/Public/{VERSION}.0/emoji/emoji-test.txt"
-TARGET = pathlib.Path(__file__).parent.parent / "Packages/EzraKit/Sources/EzraFormatting/EmojiData.swift"
+ROOT = pathlib.Path(__file__).parent.parent
+TARGET = ROOT / "Packages/EzraKit/Sources/EzraFormatting/EmojiData.swift"
+
+# The words that came out together with this version of the emoji.
+CLDR = "49.0.0"
+WORDS_SOURCE = f"https://raw.githubusercontent.com/unicode-org/cldr-json/{CLDR}/cldr-json"
+# One file for each language, emoji-<language>.txt.
+LANGUAGES = ["en"]
+WORDS_TARGET = ROOT / "Keyboard/EzraKeyboard/Words"
+# What people type and Unicode does not have.
+OWN_WORDS = {
+    "en": {
+        "\U0001F1FA\U0001F1F8": "usa america",
+        "\U0001F1EC\U0001F1E7": "great britain",
+        "\U0001F1F3\U0001F1F1": "holland",
+        "\U0001F389": "congrats congratulations",
+        "\U0001F914": "think",
+    }
+}
 
 # iOS 18.0 is the oldest that the app runs on, and draws everything up to this version. The keyboard asks iOS about
 # the rest.
@@ -57,9 +80,61 @@ def with_tone(emoji, tone):
     return emoji[0] + tone + rest + (tone if rest and rest[-1] in PEOPLE else "")
 
 
+def fetch(url):
+    with urllib.request.urlopen(url) as response:
+        return response.read().decode()
+
+
+def words(*texts):
+    """The words of these texts in small letters, without accents and signs, each once. `EmojiWords` does the same to
+    what is typed."""
+    text = unicodedata.normalize("NFD", " ".join(texts).lower())
+    # Only the accents of Latin letters. In Sinhala, the signs above and below a letter are its vowels.
+    text = re.sub("[\u0300-\u036F'\u2019]", "", text)
+    text = unicodedata.normalize("NFC", text)
+    kept = "".join(sign if unicodedata.category(sign)[0] in "LNM" else " " for sign in text)
+    return list(dict.fromkeys(kept.split()))
+
+
+def country_names(language):
+    """The flag of each country, and all names that Unicode has for it, such as Türkiye and Turkey."""
+    names = json.loads(fetch(f"{WORDS_SOURCE}/cldr-localenames-full/main/{language}/territories.json"))
+    names = names["main"][language]["localeDisplayNames"]["territories"]
+    flags = {}
+    for code, name in names.items():
+        letters = code.split("-")[0]
+        if re.fullmatch("[A-Z]{2}", letters):
+            flag = "".join(chr(0x1F1E6 + ord(letter) - ord("A")) for letter in letters)
+            flags.setdefault(flag, []).append(name)
+    return flags
+
+
+def write_words(language, emoji):
+    entries = {}
+    for folder, key in [("annotations-full/annotations", "annotations"),
+                        ("annotations-derived-full/annotationsDerived", "annotationsDerived")]:
+        entries |= json.loads(fetch(f"{WORDS_SOURCE}/cldr-{folder}/{language}/annotations.json"))[key]["annotations"]
+    countries = country_names(language)
+    lines = [
+        "# The words that find each emoji: those of its name, and behind the bar others that fit.",
+        "# Made by scripts/update-emoji-list.py. Do not edit.",
+        f"# Unicode CLDR {CLDR}. Copyright © 1991-2026 Unicode, Inc. See THIRD_PARTY_NOTICES.md.",
+        "# In the order of the panel.",
+    ]
+    for text in emoji:
+        entry = entries.get(text) or entries[text.replace(PICTURE_MARK, "")]
+        name = words(*entry["tts"], *countries.get(text, []))
+        assert name, f"{text} has no name in {language}"
+        others = words(*entry.get("default", []), OWN_WORDS.get(language, {}).get(text, ""))
+        others = [word for word in others if word not in name]
+        lines.append(" ".join([text, *name, "|", *others]))
+    target = WORDS_TARGET / f"emoji-{language}.txt"
+    target.write_text("\n".join(lines) + "\n")
+    print(f"Wrote {target.stat().st_size // 1000} KB to {target.name}")
+
+
 def main():
-    with urllib.request.urlopen(SOURCE) as response:
-        rows = list(read(response.read().decode()))
+    rows = list(read(fetch(SOURCE)))
     versions = {emoji: version for _, emoji, version in rows}
     plain = [row for row in rows if not any(tone in row[1] for tone in TONES)]
     assert {group for group, _, _ in plain} == set(GROUPS.values()), "Unicode has other groups now"
@@ -94,6 +169,8 @@ def main():
     lines += ["        }", "    }", "}", ""]
     TARGET.write_text("\n".join(lines))
     print(f"Wrote {len(plain)} emoji to {TARGET.name}")
+    for language in LANGUAGES:
+        write_words(language, [emoji for group in GROUPS.values() for owner, emoji, _ in plain if owner == group])
 
 
 if __name__ == "__main__":
