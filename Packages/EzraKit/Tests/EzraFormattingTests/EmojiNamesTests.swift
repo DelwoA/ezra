@@ -64,6 +64,7 @@ private func tapped(
             "a", "i", "on", "in", "up", "new", "back", "free", "top", "id", "end", "soon", "cool", "right",
             "left", "down", "one", "ten", "monday", "blue", "man", "mate", "cancer", "rose", "his", "times",
             "we'll", "she'll", "chec", "checke", "thumbs", "ape", "mage", "mama", "un",
+            "bangs", "colds", "slows", "waters",
         ])
     func mostWordsHaveNone(typed: String) {
         #expect(texts("so " + typed) == [])
@@ -187,6 +188,15 @@ private func tapped(
         #expect(tapped("see thumbs up") == "see 👍 |")
         #expect(tapped("see Thumbs Up ") == "see Thumbs Up 👍 |")
         #expect(tapped("a four leaf clover") == "a 🍀 |")
+    }
+
+    /// Catches a small word that goes too, although the emoji does not stand for it.
+    @Test(arguments: [
+        ("I'm in love", "I'm in ❤️ |"), ("the house is on fire", "the house is on 🔥 |"),
+        ("I'm all done", "I'm all ✅ |"),
+    ])
+    func onlyTheWordOfTheEmojiGoes(typed: String, after: String) {
+        #expect(tapped(typed) == after)
     }
 
     /// Catches a change to the text after the cursor, and two spaces.
