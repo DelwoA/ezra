@@ -217,12 +217,12 @@ private func tapped(
     @Test func theTextOfTheLastKeyCounts() {
         var shift = ShiftState()
         shift.textChanged(from: "so heart", inserting: "s", capitals: .sentences, at: 10)
-        #expect(shift.textBefore("so heart", at: 10.1) == "so hearts")
-        #expect(shift.textBefore("elsewhere", at: 11) == "elsewhere", "the cursor may have moved since")
+        #expect(shift.known("so heart", at: 10.1) == "so hearts")
+        #expect(shift.known("elsewhere", at: 11) == "elsewhere", "the cursor may have moved since")
         shift.textChanged(from: "so check", deleting: 5, inserting: "✅ ", capitals: .sentences, at: 20)
-        let now = shift.textBefore("so check", at: 20.1)
+        let now = shift.known("so check", at: 20.1)
         #expect(tapped("so check", butNow: now) == nil)
-        #expect(ShiftState().textBefore("so", at: 0) == "so")
+        #expect(ShiftState().known("so", at: 0) == "so")
     }
 
     /// Catches "✅ ." and a gap between two emoji, and a word that is glued to the emoji after it.
@@ -272,6 +272,13 @@ private func tapped(
         }
         #expect(try await places("so check").usual[1] != nil, "otherwise this shows nothing")
         #expect(try await places("so check").usual[2] != nil)
+    }
+
+    /// Catches an emoji that is gone in every field where the keys type curly quotes.
+    @Test func theEmojiStaysBesideCurlyApostrophes() {
+        let emoji = offered("check")
+        #expect(emoji.count == 2)
+        #expect(Suggestions(words: [], emoji: emoji).withCurlyApostrophes.emoji == emoji)
     }
 
     /// Catches a correction that makes room for an emoji.

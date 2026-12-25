@@ -92,6 +92,7 @@ public final class HostSession {
         status.showsKeyboardTest = options.showsKeyboardTest
         status.splitsKeys = options.splitsKeys
         status.hasGraphiteKeys = options.hasGraphiteKeys
+        status.hasSmartPunctuation = options.hasSmartPunctuation
         // Nil is no choice. iOS answers like that when the app starts before the first unlock.
         if let clipboard = options.clipboard { status.clipboard = clipboard }
         return save(at: now)

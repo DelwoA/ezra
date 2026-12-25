@@ -273,6 +273,30 @@ struct NextWordTests {
         }
     }
 
+    /// Catches a word with a curly apostrophe that is called a mistake, or "corrected" to the same word with a straight one.
+    @Test(arguments: ["I’m", "don’t", "hipster’s"])
+    func aCurlyApostropheIsNoMistake(word: String) async throws {
+        let words = try await suggestions(context("so \(word)")).words
+        #expect(words.contains { $0.text == word && $0.kind == .typed(isKnown: true) })
+        #expect(words.allSatisfy { $0.kind != .correction })
+        #expect(words.count { $0.text.replacing("’", with: "'") == word.replacing("’", with: "'") } == 1)
+    }
+
+    /// Catches a straight apostrophe between curly ones, a changed address, and what was typed in another form.
+    @Test func suggestedWordsHaveTheApostrophesOfTheKeys() async throws {
+        let words = try await suggestions(context("so dont")).withCurlyApostrophes.words
+        #expect(words[0].text == "don’t")
+        let begun = Suggestions(words: [SuggestedWord(text: "don't", kind: .word, atCursor: "don’")])
+        let edit = begun.withCurlyApostrophes.words[0].edit(
+            at: CursorContext(before: "so don’", after: "", field: nil))
+        #expect(edit?.deletions == 0 && edit?.insertion == "t ")
+        let others = Suggestions(words: [
+            SuggestedWord(text: "o'b@example.org", kind: .word, atCursor: "ob"),
+            SuggestedWord(text: "o'b", kind: .typed(isKnown: false), atCursor: "o'b"),
+        ])
+        #expect(others.withCurlyApostrophes == others)
+    }
+
     /// Catches a word that would have to change text after the cursor, or that would replace a selection.
     @Test func nothingIsOfferedInsideAWordOrWithASelection() {
         #expect(context("wo", after: "rld") == nil)

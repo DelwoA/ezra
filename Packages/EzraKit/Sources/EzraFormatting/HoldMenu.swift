@@ -3,12 +3,23 @@ import Foundation
 
 /// What holding a key offers besides what a tap does.
 public struct KeyMenu: Equatable, Sendable {
-    /// What a tap types. It is chosen from the start. Nil for 123, where a tap types nothing.
+    /// Chosen from the start: what a tap types, or ".com" above the full stop of a mail field. Nil for 123, where a tap
+    /// types nothing.
     public let plain: String?
     /// Always lowercase for letters, like the keys.
     public let others: [String]
 
     public var count: Int { others.count + (plain == nil ? 0 : 1) }
+
+    /// Some items are more than one character, and need wider places.
+    public var hasWords: Bool { ([plain].compactMap(\.self) + others).contains { $0.count > 1 } }
+
+    /// What a held key offers to somebody who cannot hold it.
+    ///
+    /// - Parameter tapped: what the key types anyway.
+    public func items(besides tapped: String?) -> [String] {
+        ([plain].compactMap(\.self) + others).filter { $0 != tapped }
+    }
 
     /// From left to right. The plain one takes the place above the finger, and the others keep their order.
     public func items(plainAt index: Int) -> [String] {
@@ -59,7 +70,12 @@ public struct KeyMenu: Equatable, Sendable {
 extension KeyLayout {
     /// Nil for a key that does nothing else when it is held.
     public func menu(for key: Key) -> KeyMenu? {
-        switch (layer, key) {
+        // Apple's pad has all three on one key, and more behind it.
+        if isPad { return key == .character("+") ? KeyMenu(plain: "+", others: ["*", "#"]) : nil }
+        return switch (layer, key) {
+        case (.letters, .character(WebEndings.com)): KeyMenu(plain: WebEndings.com, others: endings.others)
+        case (.letters, .character(".")) where field == .mail:
+            KeyMenu(plain: WebEndings.com, others: endings.others)
         case (.letters, .character(let letter)):
             KeyMenu.accents[letter].map { KeyMenu(plain: letter, others: $0) }
         case (.letters, .layer(.numbers)): KeyMenu(plain: nil, others: KeyMenu.quickSymbols)

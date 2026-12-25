@@ -41,6 +41,14 @@ public struct SuggestedWord: Equatable, Sendable {
         }
     }
 
+    /// The same word with curly apostrophes, as the keys type them. What was typed stays as it is, and so does everything
+    /// that is more than a word, such as an address.
+    fileprivate var withCurlyApostrophes: SuggestedWord {
+        if case .typed = kind { return self }
+        guard text.allSatisfy(WordContext.isInWord) else { return self }
+        return SuggestedWord(text: text.replacing("'", with: "’"), kind: kind, atCursor: atCursor)
+    }
+
     /// Nil if the text has changed so much that the word no longer fits. Words are looked up a moment after a key, so
     /// one more or one fewer letter is still the same word.
     public func edit(at cursor: CursorContext) -> Edit? {
@@ -81,6 +89,11 @@ public struct Suggestions: Equatable, Sendable {
 
     /// Nobody could say whether what was typed is a word. Worth asking again a little later.
     public var isUnsure: Bool { words.contains { $0.kind == .typed(isKnown: nil) } }
+
+    /// For a field where the keys type curly quotes.
+    public var withCurlyApostrophes: Suggestions {
+        Suggestions(words: words.map(\.withCurlyApostrophes), emoji: emoji)
+    }
 
     /// The words from left to right. The best guess is in the middle. With an emoji, the right place has no word.
     ///
