@@ -28,6 +28,7 @@ final class KeyboardViewController: UIInputViewController {
     private let topBar = TopBar()
     private lazy var words = WordLookup(
         emojiMemory: { [weak self] in self?.emojiMemory ?? EmojiMemory() },
+        settle: { [weak self] in await self?.settleField() },
         read: { [weak self] in self?.wordContext })
     /// Only the one in front exists, apart from the moment when one replaces the other.
     private var grid: KeyGridView?
@@ -90,6 +91,9 @@ final class KeyboardViewController: UIInputViewController {
     private var tickCount = 0
     private var lastLevelAt = Date.distantPast
     private var isOnScreen = false
+    private var fieldArrival = FieldArrival()
+    /// As iOS last said. The clipboard asks at any time, also while iOS replaces the field.
+    private var isFieldPrivate = true
     /// False until the keyboard has caught up with what happened while it was away.
     private var animatesChanges = false
 
@@ -265,7 +269,11 @@ final class KeyboardViewController: UIInputViewController {
         }
         hostSignals?.cancel()
         hostSignals = Task { [weak self] in
-            for await _ in signals { self?.refresh() }
+            for await _ in signals {
+                await self?.settleField()
+                guard !Task.isCancelled else { return }
+                self?.refresh()
+            }
         }
     }
 
@@ -351,6 +359,7 @@ final class KeyboardViewController: UIInputViewController {
         tripCheck?.cancel()
         Task {
             guard await !HostLauncher.open(link, from: self) else { return stayIfAppIsHere() }
+            await settleField()
             isOpeningRefused = true
             client?.handoffFailed(now: .now)
             // Before the message, which the finger feels too. Otherwise it would feel the end of the dictation as well.
@@ -364,6 +373,7 @@ final class KeyboardViewController: UIInputViewController {
         tripCheck?.cancel()
         tripCheck = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
+            await self?.settleField()
             guard !Task.isCancelled, let self, isOnScreen, notice.isWaitingForUser else { return }
             notice.comeBack(now: .now)
             updateStatus()
@@ -532,7 +542,7 @@ final class KeyboardViewController: UIInputViewController {
             lastLevelAt = reading.writtenAt
             sheet?.hear(reading.level)
         }
-        if tickCount.isMultiple(of: Self.ticksPerRefresh) { refresh() }
+        if tickCount.isMultiple(of: Self.ticksPerRefresh), !isFieldArriving { refresh() }
     }
 
     /// Runs only while there is something to follow.
@@ -616,6 +626,7 @@ final class KeyboardViewController: UIInputViewController {
         undoCheck = Task { [weak self] in
             // The field needs a moment before it shows the new text. Without proof, there is no undo.
             try? await Task.sleep(for: .milliseconds(200))
+            await self?.settleField()
             guard !Task.isCancelled, let self, !lastInsertion.isEmpty,
                 lastInsertion.deletionCount(in: cursor) == nil
             else { return }
@@ -655,6 +666,7 @@ final class KeyboardViewController: UIInputViewController {
         returnCheck?.cancel()
         returnCheck = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
+            await self?.settleField()
             guard !Task.isCancelled else { return }
             self?.updateKeyLooks()
         }
@@ -787,6 +799,8 @@ final class KeyboardViewController: UIInputViewController {
 
     private func repeatDelete(tick: Int) {
         guard search == nil else { return repeatDeleteInSearch(tick: tick) }
+        // The next tick comes at once.
+        guard !isFieldArriving else { return }
         let before = textDocumentProxy.documentContextBeforeInput
         let count = DeleteRepeat.count(tick: tick, before: before)
         guard count > 0 else { return }
@@ -882,7 +896,23 @@ final class KeyboardViewController: UIInputViewController {
         textDocumentProxy.adjustTextPosition(byCharacterOffset: offset)
     }
 
+    /// iOS replaces the field after this, on another thread, and then calls `textDidChange`.
+    override func textWillChange(_ textInput: (any UITextInput)?) {
+        super.textWillChange(textInput)
+        fieldArrival.begin(at: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private var isFieldArriving: Bool {
+        fieldArrival.isUnderWay(at: ProcessInfo.processInfo.systemUptime)
+    }
+
+    /// Everything that is not a key press calls this before it asks for the field.
+    private func settleField() async {
+        while isFieldArriving, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
+    }
+
     override func textDidChange(_ textInput: (any UITextInput)?) {
+        fieldArrival.end()
         super.textDidChange(textInput)
         contextChanged()
     }
@@ -920,6 +950,7 @@ final class KeyboardViewController: UIInputViewController {
 
     /// Other fields have other keys. A finger that is still down then types nothing, because its key may be gone.
     private func followKind() {
+        isFieldPrivate = textDocumentProxy.isPrivate
         let kind = textDocumentProxy.fieldKind
         guard kind != fieldKind else { return }
         fieldKind = kind
@@ -1451,6 +1482,7 @@ final class KeyboardViewController: UIInputViewController {
         noticeExpiry?.cancel()
         noticeExpiry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(KeyboardNotice.duration))
+            await self?.settleField()
             guard !Task.isCancelled, let self else { return }
             noticeExpiry = nil
             if notice.expire(now: .now) == .failure { client?.dismissFailure(now: .now) }
@@ -1673,7 +1705,7 @@ extension KeyboardViewController {
 
     /// What decides whether a new copy may join by itself.
     private var surroundings: ClipboardSurroundings {
-        ClipboardSurroundings(ownCopy: client?.ownCopy, isFieldPrivate: textDocumentProxy.isPrivate)
+        ClipboardSurroundings(ownCopy: client?.ownCopy, isFieldPrivate: isFieldPrivate)
     }
 
     /// A copy has joined the history by itself, and the user has to see that. In an open panel, the new card is the sign.

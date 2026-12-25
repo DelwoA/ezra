@@ -9,6 +9,7 @@ final class WordLookup {
     /// Nil where no words are offered. The bar is then quiet.
     var onWords: ((Suggestions?) -> Void)?
 
+    private let settle: () async -> Void
     /// Reads what stands at the cursor. Nil where no words are wanted.
     private let read: () -> WordContext?
     private var turn = LookupTurn()
@@ -27,9 +28,14 @@ final class WordLookup {
 
     /// - Parameters:
     ///   - emojiMemory: which emoji the user types often, and in which skin tone.
+    ///   - settle: waits while iOS replaces the field.
     ///   - read: what stands at the cursor, or nil where no words are wanted.
-    init(emojiMemory: @escaping () -> EmojiMemory, read: @escaping () -> WordContext?) {
+    init(
+        emojiMemory: @escaping () -> EmojiMemory, settle: @escaping () async -> Void,
+        read: @escaping () -> WordContext?
+    ) {
         self.emojiMemory = emojiMemory
+        self.settle = settle
         self.read = read
     }
 
@@ -84,6 +90,7 @@ final class WordLookup {
     private func lookUp() async -> LookupTurn.Result? {
         // The key press is drawn first. This also turns the reports about one key into one lookup.
         try? await Task.sleep(for: .seconds(LookupTurn.pause))
+        await settle()
         guard !Task.isCancelled, let suggester else { return nil }
         defer { checker.forgetWord() }
         turn.willRead()

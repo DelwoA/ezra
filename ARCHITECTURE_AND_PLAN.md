@@ -768,6 +768,7 @@ whisper.cpp comes last because its Metal path [cannot run in the background](htt
 - The recording is written to its file on the task that records. The audio tap only hands over a copy, and nothing slow runs on the main actor.
 - The capture flag and pre-roll buffer sit behind a `Mutex` from the `Synchronization` module, held for a short copy only.
 - Darwin callbacks go into an `AsyncStream<Void>` that keeps only the newest value.
+- iOS replaces what `textDocumentProxy` knows on a thread of its own, between `textWillChange` and `textDidChange`. Reading the proxy in that gap ended the keyboard once on an iPhone (iOS 27.3.1). Work that waited for the main thread runs exactly there. So everything that is not a key press or a call from iOS waits for `settleField()` first, or skips its turn while `isFieldArriving`. `FieldArrival` gives up after 0.1 seconds, in case the second call never comes.
 - Audio is converted to 16 kHz mono Float32.
 - An interruption, a change of the audio hardware or 3 seconds without a buffer end the session. A recording that runs keeps what it has (section 6.1). The user starts the next session, because iOS may not allow the microphone to start in the background.
 
