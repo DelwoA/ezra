@@ -2,8 +2,8 @@ import EzraFormatting
 import EzraIPC
 import UIKit
 
-/// The row above the keys: the clipboard, three suggested words, and the microphone. A message or an action takes the
-/// place of words.
+/// The row above the keys: the clipboard, three suggested words or two and an emoji, and the microphone. A message or an
+/// action takes the place of words.
 final class TopBar: UIView, UIGestureRecognizerDelegate {
     /// What stands in the middle instead of words. Nothing most of the time.
     enum Middle: Equatable {
@@ -37,6 +37,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
     var onMic: (() -> Void)?
     var onMiddle: ((Middle) -> Void)?
     var onWord: ((SuggestedWord) -> Void)?
+    var onEmoji: ((SuggestedEmoji) -> Void)?
     /// Whether holding the microphone would record at once. If not, the touch stays a tap.
     var canHold: (() -> Bool)?
     var onHold: ((Hold) -> Void)?
@@ -81,6 +82,7 @@ final class TopBar: UIView, UIGestureRecognizerDelegate {
 
         words.onTouchDown = { [weak self] in self?.onTouchDown?(.functionKey) }
         words.onWord = { [weak self] in self?.onWord?($0) }
+        words.onEmoji = { [weak self] in self?.onEmoji?($0) }
         middle.configuration?.titleLineBreakMode = .byTruncatingTail
         middle.isHidden = true
         middle.onTouchDown { [weak self] in self?.onTouchDown?(self?.shown == .undo ? .undo : .functionKey) }

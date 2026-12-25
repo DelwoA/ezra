@@ -29,7 +29,7 @@ found=$(find "$keyboard" \( -name '*.dylib' -o -name '*.framework' -o -name '*.m
 [ -z "$found" ] || report "the keyboard contains a library or model" "$found"
 
 # Without its lists the keyboard shows no words and finds no emoji, and says nothing about it.
-for list in words.txt next-words.txt emoji-en.txt; do
+for list in words.txt next-words.txt emoji-en.txt emoji-names-en.txt; do
     [ -s "$keyboard/$list" ] || report "the keyboard does not contain $list"
 done
 

@@ -26,7 +26,9 @@ final class KeyboardViewController: UIInputViewController {
     private let surface = SurfaceView()
     private let identity = try? AppIdentity()
     private let topBar = TopBar()
-    private lazy var words = WordLookup { [weak self] in self?.wordContext }
+    private lazy var words = WordLookup(
+        emojiMemory: { [weak self] in self?.emojiMemory ?? EmojiMemory() },
+        read: { [weak self] in self?.wordContext })
     /// Only the one in front exists, apart from the moment when one replaces the other.
     private var grid: KeyGridView?
     private var emojiPanel: EmojiPanelView?
@@ -109,6 +111,7 @@ final class KeyboardViewController: UIInputViewController {
         topBar.onMic = { [weak self] in self?.tapMic() }
         topBar.onMiddle = { [weak self] in self?.perform($0) }
         topBar.onWord = { [weak self] in self?.type($0) }
+        topBar.onEmoji = { [weak self] in self?.type($0) }
         words.onWords = { [weak self] in
             guard let self else { return }
             // As the keys would type them.
@@ -815,6 +818,20 @@ final class KeyboardViewController: UIInputViewController {
         let cursor = cursor
         // The cursor has just moved somewhere else. The words follow it.
         guard let edit = word.edit(at: cursor) else { return updateWords() }
+        carryOut(edit, at: cursor)
+    }
+
+    /// A suggested emoji. It takes the place of a whole word, so a text that is a letter late would leave a piece of it.
+    private func type(_ emoji: SuggestedEmoji) {
+        var cursor = cursor
+        let time = ProcessInfo.processInfo.systemUptime
+        cursor.before = shift.known(textDocumentProxy.documentContextBeforeInput, at: time) ?? ""
+        guard let edit = emoji.edit(at: cursor) else { return updateWords() }
+        emojiMemory.use(emoji.text, of: emoji.emoji)
+        carryOut(edit, at: cursor)
+    }
+
+    private func carryOut(_ edit: SuggestedWord.Edit, at cursor: CursorContext) {
         lastInsertion.clear()
         automaticChange.forget()
         dismissNotice()
@@ -829,6 +846,11 @@ final class KeyboardViewController: UIInputViewController {
         // As after the space bar.
         leaveNumbers()
         updateStatus()
+    }
+
+    private var emojiMemory: EmojiMemory {
+        get { EmojiMemory(data: UserDefaults.standard.data(forKey: DefaultsKey.emoji)) }
+        set { UserDefaults.standard.set(newValue.data, forKey: DefaultsKey.emoji) }
     }
 
     private var wordContext: WordContext? {
@@ -1475,14 +1497,13 @@ extension KeyboardViewController {
         guard emojiPanel == nil, !isSheetOpen else { return }
         grid?.stopWaiting()
         let panel = EmojiPanelView(
-            memory: EmojiMemory(data: UserDefaults.standard.data(forKey: DefaultsKey.emoji)),
-            keys: makeGrid(.emoji), holdRow: holdRow, place: emojiPlace)
+            memory: emojiMemory, keys: makeGrid(.emoji), holdRow: holdRow, place: emojiPlace)
         panel.onTouchDown = { [weak self] in self?.haptics.press($0) }
         panel.onFeel = { [weak self] in self?.haptics.play($0) }
         panel.onEmoji = { [weak self, weak panel] in
             // Also from a search.
             self?.pressInApp(.character($0))
-            UserDefaults.standard.set(panel?.memory.data, forKey: DefaultsKey.emoji)
+            if let panel { self?.emojiMemory = panel.memory }
         }
         panel.onSearch = { [weak self] in self?.openSearch() }
         panel.onCross = { [weak self] in self?.tapCross() }

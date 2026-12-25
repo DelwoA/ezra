@@ -233,10 +233,7 @@ final class EmojiPanelView: UIView {
 }
 
 extension EmojiWords {
-    /// The words stay in their file, and iOS can drop its pages again.
     fileprivate static func bundled(language: String) -> EmojiWords? {
-        Bundle.main.url(forResource: fileName(for: language), withExtension: "txt")
-            .flatMap { try? Data(contentsOf: $0, options: .alwaysMapped) }
-            .map(EmojiWords.init)
+        Data.mappedList(fileName(for: language)).map(EmojiWords.init)
     }
 }

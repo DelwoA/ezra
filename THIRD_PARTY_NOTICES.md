@@ -29,7 +29,7 @@ Unicode Emoji, version 18.0: which emoji there are, their groups and their order
 
 Unicode License V3. Copyright © 1991-2026 Unicode, Inc.
 
-Unicode CLDR, version 49.0.0: the English words that find an emoji, and the names of the countries for their flags. Changed: small letters without accents and signs, each word once, and a few words added. https://github.com/unicode-org/cldr-json
+Unicode CLDR, version 49.0.0: the English words that find an emoji, the names that bring one up while typing, and the names of the countries for their flags. Changed: small letters without accents and signs, each word once, and words added and left out. https://github.com/unicode-org/cldr-json
 
 Unicode License V3. Copyright © 1991-2026 Unicode, Inc.
 

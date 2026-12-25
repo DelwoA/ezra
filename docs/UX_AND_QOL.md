@@ -13,7 +13,7 @@ This document defines how Ezra behaves for the person using it. The [architectur
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
 | QWERTY | Three layers, a last row and a pad of digits that [follow the field](#keys-that-follow-the-field), curly quotes and dashes, shift, capitals that come by themselves, repeat delete, globe, two halves with the phone on its side, the user's text replacements, "I" for "i" | Autocorrect, swipe typing |
-| Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one. Quiet while the user writes another language | Learning from the user, words of other languages |
+| Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one. Quiet while the user writes another language. An emoji at the right for a word that has one | Learning from the user, words of other languages |
 | Emoji | All that this iOS can draw, the ones used most, skin tones, search in English | Search in other languages, two people with two skin tones |
 | Clipboard | What was copied, kept for 24 hours, as cards or as a list. A tap types one, and holding one pins or deletes it. New copies join by themselves once iOS does not ask. Off until the user turns it on | Pictures, search |
 | Session | 1 minute since last use, 60-minute cap, Live Activity | Action Button shortcut |
@@ -322,6 +322,27 @@ The middle of the bar has three places, always equally wide, with a thin line be
 - **Fields that ask for no help** get none, and the bar is empty as before: autocorrection or spell checking off, web and e-mail addresses, numbers, user names, passwords and codes. Undo then stands alone in the middle.
 - **Priority:** a message covers all three places for its four seconds. Undo and a waiting dictation need only the first, with one word: "Undo", "Insert", or "Again?" if the text may already be there.
 - **Capitals** follow shift, caps lock, what was typed, and the start of a sentence, unless the field switches capitals off or the user has just taken the capital back. "Monday", "iPhone" and "I'm" keep their form.
+
+#### The emoji of a word
+
+A word or a name that stands for an emoji brings it along, at the right of the bar: "check", "birthday", "thumbs up".
+
+| Text | A tap on the emoji gives |
+|---|---|
+| `check` | The emoji in place of the word |
+| `check ` or `check! ` | The emoji after it |
+| `thumbs up` | The emoji in place of both words, because they are one name |
+
+- **The right place** is the only one it takes, also beside Undo and in the quiet bar. Two emoji stand there if each has 44 points, and one if not. Beside "Recording saved" on a small iPhone there is no right place, and so no emoji.
+- **Whole words only.** "chec" and "checke" have none, so nothing flickers while a longer word is typed. Capitals and accents make no difference, but a country needs its capital: "Turkey" is the flag and "turkey" the bird. The longest name wins: "broken heart" before "heart".
+- **It goes** with the next letter, a comma, or a second space. A word behind "@", "#", "/" or "-" has none, because it is a part of something else.
+- **The space** after it is that of a suggested word: a full stop, a comma or another emoji takes its place. One delete removes the space, and the next one the emoji.
+- **The user's own:** an emoji that the user types often comes first, in the skin tone they chose. A tap counts for the ones used most.
+- **A dictated word stays,** and the emoji comes after it, until the next key. Shift and 123 count as keys, as for the suggested words.
+- **If the text has changed** since the emoji was found, so that its word is no longer there, a tap changes nothing. For 0.2 seconds after a key, the keyboard goes by what it has typed itself, because iOS may still show the text from before.
+- **None** where there are no suggested words. There is no switch.
+
+`scripts/update-emoji-list.py` writes the list, `emoji-names-en.txt`, one for each language. It has the names that Unicode gives the emoji, and a list made by hand in the script for what people mean: "tick", "lol", "congrats". A wrong emoji beside every second word is worse than none. So a word that people also type without meaning a picture is left out, and one of the 1,500 most common words gets in only by hand. `EmojiNames` in `EzraFormatting` looks a name up, and `SuggestedEmoji` says what a tap does.
 
 #### The quiet bar
 
@@ -771,7 +792,7 @@ The rest is the same in both. The keyboard has one grey surface. It lies over th
 - VoiceOver reads each emoji by the name that iOS has for it. The skin tones are actions on the emoji, the names of the groups are headings that only VoiceOver has, and it also says the name after its gesture for scrolling. The symbols are buttons with the name of their group, the one on screen is selected, and the escape gesture leads back to the keys.
 - The search field says what it is and what is in it. Once typing pauses for a second, VoiceOver says how many emoji were found. The escape gesture leads from the search to all emoji.
 - A card of the clipboard reads its text, how old it is or that it is pinned, whether it is a link, and its number after a tap. Pin, Unpin and Delete are actions on the card, and VoiceOver says when one is done or why it did not work. A copy that joins by itself is announced as "Added to the clipboard", without its text and without interrupting. The title says how many copies there are, and the escape gesture leads back to the keys. The keyboard never reads out a copy by itself.
-- Each suggested word is a button that says its word and what a tap does. New words are not announced, because they change with every key.
+- Each suggested word is a button that says its word and what a tap does. An emoji beside them says its name, that it is a suggestion, and what a tap does. New words are not announced, because they change with every key.
 - Text follows the chosen text size. A suggested word grows to 19 points, then gets smaller to fit its place, and ends in "…" if it is still too long. In the keyboard it stops growing where it would no longer fit (letters at 30 points, function keys at 22), and keys never move or shrink. The full message goes to VoiceOver.
 - In the app, rows become columns and screens scroll at the largest sizes. In the introduction the buttons then scroll with the text.
 - Reduce Motion replaces the waveform with a level bar, holds the light behind it still, and stops the ring, the arc and the arrows on the handoff page, and everything that moves in the introduction. [Motion](#motion) lists the rest of the keyboard.
@@ -799,7 +820,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 |---|---|
 | Surface | One gradient layer. Once the phone was on its side, one picture of about 90 KB, and a second one for graphite keys |
 | Top bar | Two buttons, plus the last inserted text |
-| Suggested words | Three labels and two lines. The two lists, 520 KB together, are mapped from their files, so iOS loads only the pages that a search touches and can drop them again. At most 4,000 names and replacements from iOS. What iOS's spelling checker needs has not been measured on an iPhone |
+| Suggested words | Five labels and two lines, of which two labels are for emoji. The three lists, 570 KB together, are mapped from their files, so iOS loads only the pages that a search touches and can drop them again. At most 4,000 names and replacements from iOS. What iOS's spelling checker needs has not been measured on an iPhone |
 | Listening sheet | A few labels, two buttons and one gradient layer for the light, in place of the keys |
 | Sheet of a stopped dictation | Seven labels, three buttons and 40 small layers for the bars, in place of the keys and the listening sheet. At most 400 characters of a text that waits. Gone with the sheet |
 | Waveform | One layer and 32 numbers |

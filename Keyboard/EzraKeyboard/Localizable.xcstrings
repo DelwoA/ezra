@@ -217,6 +217,9 @@
     "No emoji found" : {
 
     },
+    "Replaces the word you are typing, or follows a finished one" : {
+
+    },
     "Search Emoji" : {
 
     },
@@ -410,6 +413,9 @@
 
     },
     "Stops recording and inserts the text" : {
+
+    },
+    "Suggested emoji" : {
 
     },
     "Swipe left to cancel" : {

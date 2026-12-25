@@ -17,6 +17,10 @@ public struct WordContext: Equatable, Sendable {
     /// The first letter becomes a capital: at the start of a sentence, or because of shift.
     let isCapitalised: Bool
     let isAllCapitals: Bool
+    /// What stands before the cursor was dictated.
+    let isDictated: Bool
+    /// For an emoji. Nil if no word stands there.
+    let ending: WordEnding?
 
     /// Nil where no word can be offered: with a selection, or in the middle of a word. A tap would then have to
     /// change something after the cursor.
@@ -36,6 +40,8 @@ public struct WordContext: Equatable, Sendable {
         guard word.isEmpty || !Self.isInsideWord(cursor.after) else { return nil }
         // The end of an address, a file name or a number is no word that can be completed.
         let isPlain = rest.last.map { !Self.marksInNames.contains($0) && !$0.isNumber } ?? true
+        isDictated = isFinished
+        ending = WordEnding(cursor.before)
         let isNext = isFinished || !isPlain || word.count > Self.longestWord
         atCursor = String(word)
         typed = isNext ? "" : atCursor
