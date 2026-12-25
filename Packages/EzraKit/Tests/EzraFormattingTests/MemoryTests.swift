@@ -139,11 +139,13 @@ struct MemoryWriter {
         func readable() throws -> Set<String> {
             try Set(MemoryCounts(writer.typed).phrases.keys)
         }
-        // First the words as codes, then the words and the pairs, and then one word more for each time.
-        try writer.type("velvet thunder over mountains", times: 1)
-        #expect(try MemoryCounts(writer.typed).phraseCodes.isEmpty)
-        try writer.type("velvet thunder over mountains", times: 1)
+        // First the words as codes, then the words and the pairs.
+        try writer.type("velvet thunder over mountains", times: 2)
         #expect(writer.lines(with: "velvet thunder", in: writer.typed).count == 1)
+        #expect(try MemoryCounts(writer.typed).phraseCodes.isEmpty)
+        // A pair has to come three times before anything says how it goes on, and then it is one word more each time.
+        try writer.type("velvet thunder over mountains", times: 1)
+        #expect(try MemoryCounts(writer.typed).phraseCodes.count == 2)
         #expect(try readable().isEmpty)
         try writer.type("velvet thunder over mountains", times: 1)
         #expect(try readable() == ["velvet thunder over", "thunder over mountains"])
@@ -187,7 +189,7 @@ struct MemoryWriter {
 
     /// Catches a file whose order tells which words were written together.
     @Test mutating func theOrderOfTheLinesSaysNothing() throws {
-        try writer.type("velvet thunder copper saffron meadow anchor", times: 3)
+        try writer.type("velvet thunder copper saffron meadow anchor", times: 4)
         try writer.type("one more thing about anchors and other words which came once")
         let lines = String(decoding: try #require(writer.typed), as: UTF8.self).split(separator: "\n")
         for kind in ["w", "p", "g"] {
@@ -263,6 +265,36 @@ struct MemoryWriter {
         #expect(counts.offered == [0])
     }
 
+    /// Catches a number that nobody can have written, and that stops the keyboard each time it adds something to it.
+    @Test func damagedNumbersStopNothing() async throws {
+        let most = "\(Int.max)"
+        for finished in ["0", "5000", most] {
+            let data = Data(
+                """
+                memory 1 a1b2 \(finished)
+                n \(most) \(most)
+                w kasun \(most) \(most)
+                w oya \(most) 0
+                p oya kasun \(most) \(most)
+                g oya kasun kasun \(most) \(most)
+                f \(most) a1b2c3d4
+                """.utf8)
+            var writer = MemoryWriter(typed: data, spoken: data)
+            try writer.type("oya kasun", times: 2)
+            try writer.say("oya kasun", times: 2)
+            let memory = try writer.memory
+            #expect(!memory.items(with: vocabulary).isEmpty)
+            var suggester = WordSuggester(vocabulary: vocabulary)
+            suggester.memory = memory
+            for text in ["oya ", "oya k"] {
+                let context = try #require(
+                    WordContext(CursorContext(before: text, after: "", field: nil)))
+                let words = await suggester.suggestions(for: context, asking: StrictChecker()).words
+                #expect(!words.isEmpty)
+            }
+        }
+    }
+
     /// Without the first line nobody knows the salt. A file of a later build is left alone.
     @Test func theFirstLineDecides() throws {
         for text in ["", "w good 4 2\n", "memory 1 salt 5\nw good 4 2", "memory 1 a1\nw good 4 2"] {
@@ -330,8 +362,12 @@ struct MemoryWriter {
         write("kohomana", times: 3)
         write("mata", times: 100)
         write("mat", times: 2)
+        // A name that is only close to it.
+        for _ in 0..<3 { counts.apply(.word("matta", written: "Matta", isChosen: false)) }
         counts.tidy { $0 == "kohomana" }
-        #expect(Set(counts.words.keys) == ["kohomada", "kihomada", "kohomads", "kohomana", "mata", "mat"])
+        #expect(
+            Set(counts.words.keys)
+                == ["kohomada", "kihomada", "kohomads", "kohomana", "mata", "mat", "matta"])
     }
 
     /// The numbers for the chart. Catches a thousand that is still counting and looks like a bad one.

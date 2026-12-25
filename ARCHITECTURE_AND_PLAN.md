@@ -664,7 +664,7 @@ The keyboard learns which words the user writes and which follow each other, fro
 
 - A word at its second use, if at least 30 finished words lie between the two. So what is typed twice to confirm it stays a mark. A new process cannot know how long ago the first use was, so it waits for 30 words of its own, unless the thousands show it.
 - A pair at its second use, 30 words later, and only while the same process lives. The first use of a pair is never on the disk, also not as a mark.
-- A phrase one word at a time: its beginning has to be there already, and each use counts only 30 words after the last.
+- A phrase one word at a time: the two words that it begins with have to have come three times, each longer beginning has to be there already, and each use counts only 30 words after the last. With two times instead of three, somebody who tries every word against the marks could put half as many sentences more together.
 - Only letters and apostrophes, 2 to 24, and not three equal ones in a row. Single letters only inside a pair or a phrase, and never two in a row. Nothing with a digit, no address, and none of the words that the keyboard never offers. A pair or a phrase never crosses the end of a sentence.
 
 **`yours.json`** has a version of its own, `v`, like the glossary: `salt`, `words` and `forgotten`. An entry of `words` has `text`, and optionally `was` (spellings whose counts now count for it), `emoji` (if the text stands for one), `pinned` and `addedByUser`. One with none of them means that the user has said that a word is right. `forgotten` holds salted marks of 64 bits and not the words, because nobody wants to find here what he wanted forgotten. Both together have at most 1,000 entries, of at most 60 characters and six words. When it is full, the oldest marks make room, and a new word is refused.
@@ -673,6 +673,14 @@ The keyboard learns which words the user writes and which follow each other, fro
 - Undo saves the value from before (`YourWords`).
 
 **Learning from a dictation.** `HostSession` gives a text to the app (`learn`) once its receipt shows delivery, `mayLearn` is true and **the file is deleted**. So learning never delays a deletion and never needs a mark of what was counted last: a text that is still on the disk was not counted, and one that was counted is gone. Then the app reads the files, counts (`DictationLearner`), writes `spoken.txt`, raises `revision` and posts the signal (`MemoryHost.write(spoken:)`). What was thrown away, has failed or has expired is never counted. Speech recognition invents spellings, so a word that is in no list, was never typed and was not confirmed is not offered. After three uses the page asks about it.
+
+**What the bar makes of it** (`LearnedWords`, `WordSuggester`):
+
+- The word list and what was learned each say how likely a word is, and both are added. What was learned has a share of 0.5 x N / (N + 400) after N words, so it says little at first and never more than the list. What usually follows the last word counts three times as much as how often a word is used. A use is worth half after 30,000 more words. A dictated word counts like a typed one.
+- A learned word is never called a mistake, and its correction stands at the side. A slip can be learned too: for each thousand words, those go that are one letter away from a word used 20 times as often, unless a list knows them, the user took them from the bar, or they are written with a capital.
+- While the bar is quiet, because the user writes another language, the learned words are the only help. They still count as strangers: the question there is only whether this is English.
+- The rest of a phrase takes the right place, after two of its words, or after one if the user has added it. It has to have come three times, and in half of the cases. An emoji keeps the place.
+- **Nothing that was learned is ever written by itself.**
 
 **On, off and erase.** `MemoryHost` decides for the app.
 

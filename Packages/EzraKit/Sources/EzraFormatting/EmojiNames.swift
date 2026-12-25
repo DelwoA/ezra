@@ -15,30 +15,45 @@ public struct EmojiNames: Sendable {
     /// The name of the file, without its extension.
     public static func fileName(for language: String) -> String { "emoji-names-\(language)" }
 
-    /// One or two emoji for what stands in front of the cursor, the better one first. One that the user types often
-    /// comes before the others. Empty for most words.
+    /// One or two emoji for what stands in front of the cursor, the better one first. What the user has added for it
+    /// comes first, then what he took for it before, and then what he types often. Empty for most words.
     ///
     /// - Parameters:
     ///   - memory: read only if there is an emoji.
+    ///   - learned: what was learned, or nil.
     ///   - canDraw: whether iOS has a picture for this text. It is asked only about what an older iOS may not have.
     public func suggestions(
-        for context: WordContext, memory: () -> EmojiMemory, canDraw: (String) -> Bool
+        for context: WordContext, memory: () -> EmojiMemory, learned: Memory? = nil,
+        canDraw: (String) -> Bool
     ) -> [SuggestedEmoji] {
-        guard let names = context.ending?.names,
-            let (name, value) = names.lazy.compactMap({ name in value(for: name).map { (name, $0) } }).first
-        else { return [] }
-        let emoji = value.utf8.split(separator: UInt8(ascii: " ")).compactMap {
-            Emoji(token: $0, canDraw: canDraw)
+        for name in context.ending?.names ?? [] {
+            let added = learned?.addedEmoji(for: name) ?? []
+            let value = value(for: name)
+            guard value != nil || !added.isEmpty else { continue }
+            var emoji = (value ?? "").utf8.split(separator: UInt8(ascii: " ")).compactMap {
+                Emoji(token: $0, canDraw: canDraw)
+            }
+            .filter { learned?.hides("\($0.text) \(name)") != true }
+            for text in added where !emoji.contains(where: { $0.text == text }) && canDraw(text) {
+                emoji.append(Emoji(text: text, takesTone: false))
+            }
+            guard !emoji.isEmpty else { return [] }
+            let memory = memory()
+            let used = memory.used
+            func rank(_ index: Int) -> (Int, Int, Int, Int) {
+                let text = emoji[index].text
+                return (
+                    added.firstIndex(of: text) ?? .max, -(learned?.uses(of: text, for: name) ?? 0),
+                    used.firstIndex(of: text) ?? .max, index
+                )
+            }
+            return emoji.indices.sorted { rank($0) < rank($1) }.prefix(2).map {
+                SuggestedEmoji(
+                    emoji: emoji[$0], text: memory.text(of: emoji[$0]), name: name,
+                    isDictated: context.isDictated)
+            }
         }
-        guard !emoji.isEmpty else { return [] }
-        let memory = memory()
-        let used = memory.used
-        let places = emoji.enumerated().map { (used.firstIndex(of: $1.text) ?? .max, $0) }
-        return emoji.indices.sorted { places[$0] < places[$1] }.map {
-            SuggestedEmoji(
-                emoji: emoji[$0], text: memory.text(of: emoji[$0]), name: name,
-                isDictated: context.isDictated)
-        }
+        return []
     }
 
     private func value(for name: String) -> String? {

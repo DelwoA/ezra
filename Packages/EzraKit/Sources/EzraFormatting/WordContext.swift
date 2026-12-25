@@ -9,6 +9,9 @@ public struct WordContext: Equatable, Sendable {
     let before: [String]
     /// The last finished words in front of the cursor, as they were typed, also those of other sentences.
     let words: [String]
+    /// The last ones of them that a phrase can go on with, in lowercase: nothing but one space lies between them, and
+    /// between them and the next word.
+    let phrase: [String]
     /// Nothing can be seen before or after the cursor. iOS also says so for a moment while there is text.
     let showsNothing: Bool
     let isFieldEmpty: Bool
@@ -47,6 +50,7 @@ public struct WordContext: Equatable, Sendable {
         typed = isNext ? "" : atCursor
         let front = isNext ? cursor.before : String(rest)
         words = Self.lastWords(of: front)
+        phrase = FinishedWord.lastJoined(in: front)
         showsNothing = cursor.before.isEmpty && cursor.after.isEmpty
         isFieldEmpty = showsNothing && !hasText
         startsWithCapital = capitals.shift(after: front) == .nextLetter
@@ -109,8 +113,10 @@ public struct WordContext: Equatable, Sendable {
         word.lowercased().withStraightApostrophes
     }
 
-    static func hasOnlyEnglishLetters(_ key: String) -> Bool {
-        key.utf8.allSatisfy { UInt8(ascii: "a")...UInt8(ascii: "z") ~= $0 || $0 == UInt8(ascii: "'") }
+    static func hasOnlyEnglishLetters(_ key: String) -> Bool { key.utf8.allSatisfy(isEnglish) }
+
+    static func isEnglish(_ letter: UInt8) -> Bool {
+        UInt8(ascii: "a")...UInt8(ascii: "z") ~= letter || letter == UInt8(ascii: "'")
     }
 
     var typedKey: String { Self.key(typed) }

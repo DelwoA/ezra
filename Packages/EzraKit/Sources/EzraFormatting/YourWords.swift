@@ -206,6 +206,12 @@ public struct YourWords: Equatable, Sendable {
 
     func contains(_ key: String) -> Bool { entry(key) != nil }
 
+    /// The words and phrases that go on after these letters, the oldest first.
+    func entries(after start: String) -> [Entry] {
+        // The name of an emoji's entry starts with the emoji.
+        places.filter { $0.key.hasPrefix(start) && $0.key != start }.values.sorted().map { entries[$0] }
+    }
+
     /// Whether the user wants to see none of this, or of any words in it.
     func hides(_ key: String) -> Bool {
         guard hasForgotten else { return false }

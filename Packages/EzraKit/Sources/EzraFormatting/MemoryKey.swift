@@ -13,6 +13,8 @@ enum MemoryKey {
 
     /// Letters and apostrophes only, so no number and no address. "sooo" is none, because it has no spelling.
     static func isWord(_ key: some StringProtocol) -> Bool {
+        // A full file has thousands, and most need no look at what Unicode says about a letter.
+        if let isWord = isEnglishWord(key.utf8) { return isWord }
         guard 2...longestWord ~= key.count else { return false }
         var run = 0
         var last: Character?
@@ -23,6 +25,20 @@ enum MemoryKey {
             last = character
         }
         return true
+    }
+
+    /// Nil if there are other letters, or capitals.
+    private static func isEnglishWord(_ letters: some Collection<UInt8>) -> Bool? {
+        var run = 0
+        var last: UInt8?
+        var isWord = true
+        for letter in letters {
+            guard WordContext.isEnglish(letter) else { return nil }
+            run = letter == last ? run + 1 : 1
+            if run == 3 { isWord = false }
+            last = letter
+        }
+        return isWord && 2...longestWord ~= letters.count
     }
 
     static func words(of key: String) -> [String] { key.split(separator: " ").map(String.init) }
@@ -89,5 +105,26 @@ struct FinishedWord: Equatable, Sendable {
             if text[gap..<index] != " " { isOpen = false }
         }
         return words
+    }
+
+    /// Room for four long words, and what comes before them.
+    private static let reach = 120
+
+    /// The last words that a phrase can go on with, in small letters. None if the next word does not belong to them.
+    static func lastJoined(in text: String) -> [String] {
+        guard text.last == " " else { return [] }
+        // An "x" shows whether the next word is joined.
+        let end = text.suffix(reach)
+        var words = words(in: end + "x", startsSentence: false)
+        // The first word may have lost its beginning.
+        if end.startIndex != text.startIndex { words.removeFirst() }
+        var last: [String] = []
+        // Each word says whether the one before it belongs to it.
+        while words.popLast()?.isJoined == true, let word = words.last,
+            last.count < MemoryKey.wordsInPhrase.upperBound - 1
+        {
+            last.insert(MemoryKey.key(word.text), at: 0)
+        }
+        return last
     }
 }

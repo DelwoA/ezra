@@ -8,6 +8,9 @@ import Foundation
 /// Two words together have to come again while this process lives. And a phrase grows from what can be read already.
 struct MemoryLearner: Sendable {
     static let leastDistance = 30
+    /// How often two words have to come before it is noted how they go on. With 2, somebody who has the file and tries
+    /// every word could put half as many sentences more together.
+    static let leastBeginning = 3
     /// Of the pairs that came once. Each takes some 50 bytes.
     private static let mostPairs = 8_000
 
@@ -109,7 +112,9 @@ struct MemoryLearner: Sendable {
         ofPhrase key: String, from beginning: ArraySlice<String>, in counts: MemoryCounts
     ) -> MemoryCounts.Change? {
         let start = beginning.joined(separator: " ")
-        guard counts.pairs[start] != nil || counts.phrases[start] != nil else { return nil }
+        guard counts.phrases[start] != nil || (counts.pairs[start]?.uses ?? 0) >= Self.leastBeginning else {
+            return nil
+        }
         let last = counts.phrases[key]?.last ?? counts.phraseCodes[counts.code(key)]
         // Every use of a phrase has to stand alone, and not only the second.
         if let last, !isLongAgo(key, last: last, in: counts) { return nil }

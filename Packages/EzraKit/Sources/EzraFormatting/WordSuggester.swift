@@ -75,6 +75,8 @@ public struct WordSuggester: Sendable {
         let score: Int
         /// The next space writes it by itself.
         var isAutomatic = false
+        /// Never the best one: what the user has typed is a word of his own.
+        var isAside = false
     }
 
     // Scores for what the list of words cannot tell.
@@ -95,6 +97,12 @@ public struct WordSuggester: Sendable {
     private static let apostropheLead = 15
     /// A word that has a common completion is not finished yet, and no mistake.
     private static let commonCompletion = 90
+    /// The user wants this word always first, or has added it. The second needs two letters, because one fits too many.
+    private static let pinned = 500
+    private static let added = 300
+    /// How likely the words of the list are that usually come next. It has only their order.
+    private static let next = 215
+    private static let nextStep = 5
     /// How much rarer than the finished word a longer one may be, in the middle and on the right.
     private static let rarestBest = 50
     private static let rarestOther = 40
@@ -106,19 +114,33 @@ public struct WordSuggester: Sendable {
     public func suggestions(
         for context: WordContext, isQuiet: Bool = false, asking checker: some SpellingChecker
     ) async -> Suggestions {
+        var suggestions = Suggestions(words: await words(for: context, isQuiet: isQuiet, asking: checker))
+        suggestions.phrase = phrase(for: context)
+        return suggestions
+    }
+
+    private func words(
+        for context: WordContext, isQuiet: Bool, asking checker: some SpellingChecker
+    ) async -> [SuggestedWord] {
         guard !context.typed.isEmpty else {
-            let words = isQuiet ? [] : next(after: context.before, in: context)
-            return Suggestions(words: Array(words.prefix(3)))
+            return Array(next(after: context.before, in: context, isQuiet: isQuiet).prefix(3))
         }
         let key = context.typedKey
         let own = vocabulary.word(key)
-        var candidates = ownCandidates(for: key, own: own, in: context)
+        let isLearned = own == nil && memory?.isLearned(key, with: vocabulary) == true
+        var candidates = learnedCandidates(for: key, own: own, in: context)
+        candidates = mixed(ownCandidates(for: key, own: own, in: context), with: candidates)
         let isKnown: Bool?
         if let text = own?.text ?? personal.text(for: key) {
             // "monday" is not how it is written, and "MONDAY" is.
             isKnown = [text, context.written(text), text.uppercased()].contains(where: context.isTyped)
         } else if key.count == 1 {
             isKnown = false
+        } else if isLearned {
+            isKnown = true
+            // It can still be a slip that came more than once.
+            candidates += vocabulary.corrections(of: key, atMost: 1)
+                .map { Candidate(text: $0.text, score: $0.level, isAside: true) }
         } else {
             isKnown = await checker.isWord(context.typed.withStraightApostrophes)
             candidates += await otherCandidates(
@@ -128,11 +150,12 @@ public struct WordSuggester: Sendable {
         var seen: Set<String> = [context.typed.withStraightApostrophes]
         candidates = candidates.sorted { $0.score > $1.score }.filter {
             seen.insert(context.written($0.text).withStraightApostrophes).inserted
+                && memory?.hides($0.text) != true
         }
         // After a finished word, a rare longer one is less likely than whatever comes next.
         let level = own?.level ?? 0
-        let best = candidates.first.flatMap { $0.score >= level - Self.rarestBest ? $0 : nil }
-        let others = candidates.dropFirst(best == nil ? 0 : 1).filter { $0.score >= level - Self.rarestOther }
+        let best = candidates.first { !$0.isAside }.flatMap { $0.score >= level - Self.rarestBest ? $0 : nil }
+        let others = candidates.filter { $0.text != best?.text && $0.score >= level - Self.rarestOther }
         let typed = SuggestedWord(
             text: context.typed, kind: .typed(isKnown: isKnown), atCursor: context.atCursor)
         func suggested(_ candidate: Candidate) -> SuggestedWord {
@@ -143,16 +166,15 @@ public struct WordSuggester: Sendable {
         }
         let guesses = others.map(suggested)
         // The first one stands in the middle. In another language, that is what was typed, unless the next space would
-        // write something else. English next words say nothing there, so places can stay empty: they are for the
-        // words that the keyboard will learn.
+        // write something else. English next words say nothing there, so places can stay empty.
         let words =
             switch best {
             case let best? where !isQuiet || best.isAutomatic: [suggested(best), typed] + guesses
             case let best: [typed] + [best].compactMap(\.self).map(suggested) + guesses
             }
-        let following =
-            isQuiet ? [] : next(after: context.before.suffix(1) + [key], in: context, isAfterTyped: true)
-        return Suggestions(words: Array((words + following).prefix(3)))
+        let following = next(
+            after: context.before.suffix(1) + [key], in: context, isAfterTyped: true, isQuiet: isQuiet)
+        return Array((words + following).prefix(3))
     }
 
     /// Whether a finished word belongs to another language: nobody knows it as English. Nil if the checker gives no
@@ -279,17 +301,109 @@ public struct WordSuggester: Sendable {
     /// False for a word that the list has only so that it is not called wrong.
     private func isOffered(_ word: String) -> Bool { vocabulary.word(WordContext.key(word))?.level != 0 }
 
-    /// Always three, so that no place is empty.
+    /// Three, so that no place is empty. In another language only what was learned, because English says nothing there.
     private func next(
-        after before: [String], in context: WordContext, isAfterTyped: Bool = false
+        after before: [String], in context: WordContext, isAfterTyped: Bool = false, isQuiet: Bool
     ) -> [SuggestedWord] {
+        var candidates: [Candidate] = []
+        if !isQuiet {
+            candidates = vocabulary.followers(of: before).enumerated()
+                .map { Candidate(text: $1, score: Self.next - $0 * Self.nextStep) }
+        }
+        var words = mixed(candidates, with: learnedCandidates(after: before.last)).sorted {
+            $0.score > $1.score
+        }
+        .map(\.text)
+        if !isQuiet {
+            words += vocabulary.followers(of: [WordContext.anywhere])
+        } else if !isAfterTyped, let memory {
+            words += memory.favourites(6, with: vocabulary).map { memory.written($0, with: vocabulary) }
+        }
         var seen: Set<String> = []
-        let words = vocabulary.followers(of: before) + vocabulary.followers(of: [WordContext.anywhere])
-        return words.filter { seen.insert($0).inserted }.map {
+        return words.filter { memory?.hides($0) != true && seen.insert($0).inserted }.map {
             // A capital belongs to the word that is being typed, and not to the one after it.
             SuggestedWord(
                 text: isAfterTyped && !context.isAllCapitals ? $0 : context.written($0), kind: .next,
                 atCursor: context.atCursor)
         }
+    }
+
+    // MARK: What was learned
+
+    /// The words of the user that start like this, and those that he has added.
+    private func learnedCandidates(for key: String, own: Vocabulary.Word?, in context: WordContext)
+        -> [Candidate]
+    {
+        guard let memory else { return [] }
+        var candidates = candidates(
+            from: memory.likelihoods(of: key, after: context.before.last, with: vocabulary), but: key)
+        // "kasun" is not how it is written.
+        let same = [memory.yours.entry(key)].compactMap(\.self).filter {
+            !context.isTyped(context.written($0.text))
+        }
+        for entry in same + memory.yours.entries(after: key) where !entry.key.contains(" ") {
+            if entry.isPinned || entry.isAddedByUser && key.count > 1 {
+                candidates.append(
+                    Candidate(text: entry.text, score: entry.isPinned ? Self.pinned : Self.added))
+            }
+        }
+        // "nethmi" is written "Nethmi".
+        let text = memory.written(key, with: vocabulary)
+        if own == nil, memory.isLearned(key, with: vocabulary), !context.isTyped(context.written(text)) {
+            candidates.append(Candidate(text: text, score: Self.name + Self.sameLetters))
+        }
+        return candidates
+    }
+
+    /// The words that have followed the last one before.
+    private func learnedCandidates(after previous: String?) -> [Candidate] {
+        guard let memory, let previous else { return [] }
+        return candidates(from: memory.likelihoods(of: "", after: previous, with: vocabulary))
+    }
+
+    private func candidates(from likelihoods: [String: Double], but key: String = "") -> [Candidate] {
+        // A damaged file can have words and say that none was ever finished.
+        guard let memory, memory.share > 0 else { return [] }
+        return likelihoods.compactMap { word, likelihood in
+            guard word != key, likelihood > 0 else { return nil }
+            let level = Memory.topLevel + 10 * log2(memory.share * likelihood)
+            return Candidate(text: memory.written(word, with: vocabulary), score: Int(level))
+        }
+    }
+
+    /// Both lists as one. A word that is in both is as likely as both say together.
+    private func mixed(_ listed: [Candidate], with learned: [Candidate]) -> [Candidate] {
+        guard let memory, !learned.isEmpty else { return listed }
+        var others = Dictionary(learned.map { ($0.text, $0.score) }, uniquingKeysWith: max)
+        let loss = 10 * log2(1 - memory.share)
+        let all = listed.map { candidate in
+            // What the user or the letters say stays as it is.
+            guard candidate.kind == .word, candidate.score < Self.replacement else { return candidate }
+            var score = Double(candidate.score) + loss
+            if let other = others.removeValue(forKey: candidate.text) {
+                score = 10 * log2(exp2(score / 10) + exp2(Double(other) / 10))
+            }
+            return Candidate(text: candidate.text, score: Int(score))
+        }
+        return all + others.map { Candidate(text: $0, score: $1) }
+    }
+
+    /// The rest of a phrase, for the right place.
+    private func phrase(for context: WordContext) -> SuggestedWord? {
+        guard let memory else { return nil }
+        let words = context.phrase
+        let key = context.typedKey
+        if !key.isEmpty, !words.isEmpty,
+            let rest = memory.rest(ofPhraseAfter: words, letters: key, with: vocabulary),
+            WordContext.key(rest) != key
+        {
+            return SuggestedWord(text: context.written(rest), kind: .word, atCursor: context.atCursor)
+        }
+        guard let rest = memory.rest(ofPhraseAfter: words + (key.isEmpty ? [] : [key]), with: vocabulary)
+        else {
+            return nil
+        }
+        return SuggestedWord(
+            text: context.isAllCapitals ? rest.uppercased() : rest, kind: .next, atCursor: context.atCursor)
     }
 }

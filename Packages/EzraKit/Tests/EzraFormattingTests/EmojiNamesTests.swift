@@ -21,11 +21,13 @@ private func memory(after used: [String]) -> EmojiMemory {
 /// The emoji at the right of the words.
 private func offered(
     _ before: String, _ after: String = "", isDictated: Bool = false, names: Data = shipped,
-    memory: EmojiMemory = EmojiMemory(), canDraw: (String) -> Bool = { _ in true }
+    memory: EmojiMemory = EmojiMemory(), learned: Memory? = nil,
+    canDraw: (String) -> Bool = { _ in true }
 ) -> [SuggestedEmoji] {
     let cursor = CursorContext(before: before, after: after, field: nil)
     guard let context = WordContext(cursor, isFinished: isDictated) else { return [] }
-    return EmojiNames(names).suggestions(for: context, memory: { memory }, canDraw: canDraw)
+    return EmojiNames(names).suggestions(
+        for: context, memory: { memory }, learned: learned, canDraw: canDraw)
 }
 
 private func texts(_ before: String, _ after: String = "") -> [String] {
@@ -301,5 +303,39 @@ private func tapped(
     /// Catches two emoji that are too narrow for a finger, and three.
     @Test func howManyFit() {
         #expect([0, 60, 87.9, 88, 133, 400].map(SuggestedEmoji.count) == [1, 1, 1, 2, 2, 2])
+    }
+}
+
+/// What the user takes for a word, and what he has added.
+@Suite struct LearnedEmojiTests {
+    /// Catches an emoji that the user never takes and that stays the first one, and a favourite that wins over the one he
+    /// takes for this very word.
+    @Test func whatHeTakesForAWordComesFirst() throws {
+        var learned = try Memory()
+        let often = memory(after: ["✅"])
+        #expect(offered("check", memory: often, learned: learned).map(\.text) == ["✅", "☑️"])
+        learned.typed.apply(.emoji("☑️ check"))
+        #expect(offered("Check ", memory: often, learned: learned).map(\.text) == ["☑️", "✅"])
+        #expect(offered("tick", memory: often, learned: learned).map(\.text) == ["✅", "☑️"])
+    }
+
+    /// Catches an added emoji that does not come, that comes twice or without its tone, and a forgotten one that stays.
+    @Test func whatHeAddsAndForgets() throws {
+        var learned = try Memory()
+        try learned.yours.add("kottu", emoji: "🍛")
+        try learned.yours.add("check", emoji: "☑️")
+        try learned.yours.add("done", emoji: "👍🏽")
+        #expect(offered("one kottu", learned: learned).map(\.text) == ["🍛"])
+        #expect(offered("check", learned: learned).map(\.text) == ["☑️", "✅"])
+        #expect(offered("done", learned: learned).map(\.text) == ["👍🏽", "✅"])
+        #expect(offered("kottu", learned: learned) { _ in false } == [], "from a newer iOS")
+        let item = try #require(learned.items(with: vocabulary).first { $0.emoji == "👍🏽" })
+        learned.yours.forget(item)
+        #expect(offered("done", learned: learned).map(\.text) == ["✅"])
+        // One that everybody has.
+        learned.typed.apply(.emoji("✅ done"))
+        learned.yours.forget(try #require(learned.items(with: vocabulary).first { $0.emoji == "✅" }))
+        #expect(offered("done", learned: learned) == [])
+        #expect(offered("check", learned: learned).map(\.text) == ["☑️", "✅"], "for this word only")
     }
 }

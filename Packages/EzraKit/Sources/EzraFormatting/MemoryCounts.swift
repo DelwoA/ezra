@@ -97,6 +97,9 @@ struct MemoryCounts: Equatable, Sendable {
         words.allSatisfy { self.words[$0] != nil || MemoryKey.isLetter($0) }
     }
 
+    /// The words in the shape of the other tables.
+    var wordUses: some Sequence<(key: String, value: Use)> { words.lazy.map { ($0, $1.use) } }
+
     /// How much the uses count by now.
     func worth(_ use: Use) -> Double {
         Double(use.uses) * pow(0.5, Double(thousand - use.last) / Self.halfLife)
@@ -180,7 +183,9 @@ struct MemoryCounts: Equatable, Sendable {
             .map { (letters: Array($0.key.utf8), uses: $0.value.use.uses) }
         guard !common.isEmpty else { return }
         words = words.filter { key, word in
-            guard !word.isChosen, key.count >= Self.shortestSlip, WordContext.hasOnlyEnglishLetters(key)
+            // "Andy" is close to "and", but nobody writes a slip with a capital.
+            guard !word.isChosen, word.capitals == nil, key.count >= Self.shortestSlip,
+                WordContext.hasOnlyEnglishLetters(key)
             else {
                 return true
             }
@@ -226,7 +231,7 @@ struct MemoryCounts: Equatable, Sendable {
             unknown = min(numbers[0], finished)
             offered = numbers.dropFirst().suffix(Self.mostThousands + 1).map { min($0, 1000) }
         case "w":
-            guard fields.count >= 4, MemoryKey.isWord(fields[1]), let use = Self.use(fields[2...3]) else {
+            guard fields.count >= 4, MemoryKey.isWord(fields[1]), let use = use(fields[2...3]) else {
                 return
             }
             let rest = fields[4...]
@@ -236,9 +241,14 @@ struct MemoryCounts: Equatable, Sendable {
             words[key] = Word(use: use, capitals: capitals, isChosen: rest.contains(Substring(Self.chosen)))
         case "p", "g", "e":
             let names = fields[1..<max(1, fields.count - 2)]
-            guard let use = Self.use(fields.suffix(2)) else { return }
+            guard let use = use(fields.suffix(2)) else { return }
             let words = kind == "e" ? names.dropFirst() : names
-            guard words.allSatisfy({ MemoryKey.isWord($0) || MemoryKey.isLetter($0) }) else { return }
+            // Most of them have a line before this one, and looking there is far quicker.
+            guard
+                words.allSatisfy({
+                    self.words[String($0)] != nil || MemoryKey.isWord($0) || MemoryKey.isLetter($0)
+                })
+            else { return }
             let key = names.joined(separator: " ")
             switch (kind, words.count) {
             case ("p", 2): pairs[key] = use
@@ -249,19 +259,30 @@ struct MemoryCounts: Equatable, Sendable {
         case "f", "c":
             guard let last = Self.count(fields[1]) else { return }
             for code in fields[2...].lazy.compactMap({ UInt32($0, radix: 16) }) {
-                if kind == "f" { wordCodes[code] = last } else { phraseCodes[code] = last }
+                if kind == "f" {
+                    wordCodes[code] = min(last, thousand)
+                } else {
+                    phraseCodes[code] = min(last, thousand)
+                }
             }
         default: break
         }
     }
 
-    private static func count(_ field: Substring) -> Int? { Int(field).flatMap { $0 >= 0 ? $0 : nil } }
+    /// Nobody writes more words than this. A damaged number must not become one that cannot be counted on.
+    private static let mostUses = 1_000_000_000
 
-    private static func use(_ fields: ArraySlice<Substring>) -> Use? {
-        guard let uses = fields.first.flatMap(count), let last = fields.last.flatMap(count), uses > 0 else {
+    private static func count(_ field: Substring) -> Int? {
+        Int(field).flatMap { $0 >= 0 ? min($0, mostUses) : nil }
+    }
+
+    private func use(_ fields: ArraySlice<Substring>) -> Use? {
+        guard let uses = fields.first.flatMap(Self.count), let last = fields.last.flatMap(Self.count),
+            uses > 0
+        else {
             return nil
         }
-        return Use(uses: uses, last: last)
+        return Use(uses: uses, last: min(last, thousand))
     }
 
     /// The whole file. Never one that is too large to be read: the least useful goes until it fits.

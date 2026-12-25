@@ -32,10 +32,10 @@ public struct Memory: Sendable {
     /// Everything that was learned or added, most used first. Takes a while with full files, so call it away from the
     /// main thread.
     public func items(with vocabulary: Vocabulary) -> [MemoryItem] {
-        let words = uses(\.words.mapped)
-        let pairs = uses(\.pairs)
-        let phrases = uses(\.phrases)
-        let emoji = uses(\.emoji)
+        let words = uses(of: \.wordUses)
+        let pairs = uses(of: \.pairs)
+        let phrases = uses(of: \.phrases)
+        let emoji = uses(of: \.emoji)
         let longest = Self.longestUses(of: phrases)
 
         var items: [MemoryItem] = []
@@ -97,10 +97,17 @@ public struct Memory: Sendable {
         var all: Int { typed + spoken }
     }
 
-    private func uses(_ table: (MemoryCounts) -> [String: MemoryCounts.Use]) -> [String: Uses] {
+    func uses(
+        of table: (MemoryCounts) -> some Sequence<(key: String, value: MemoryCounts.Use)>,
+        where isWanted: (String) -> Bool = { _ in true }
+    ) -> [String: Uses] {
         var uses: [String: Uses] = [:]
-        for (key, use) in table(typed) { uses[yours.corrected(key), default: Uses()].typed += use.uses }
-        for (key, use) in table(spoken) { uses[yours.corrected(key), default: Uses()].spoken += use.uses }
+        for (counts, side) in [(typed, \Uses.typed), (spoken, \Uses.spoken)] {
+            for (key, use) in table(counts) {
+                let key = yours.corrected(key)
+                if isWanted(key) { uses[key, default: Uses()][keyPath: side] += use.uses }
+            }
+        }
         return uses
     }
 
@@ -127,6 +134,16 @@ public struct Memory: Sendable {
         MemoryKey.isLetter(key) || vocabulary.word(key) != nil || yours.contains(key) || typed.hasSeen(key)
     }
 
+    /// Whether the word is the user's own: he has used it more than once, or has added it.
+    func isLearned(_ key: String, with vocabulary: Vocabulary) -> Bool {
+        guard !yours.hides(key) else { return false }
+        return yours.contains(key)
+            || (typed.words[key] != nil || spoken.words[key] != nil) && isOffered(key, with: vocabulary)
+    }
+
+    /// Whether the user wants to see none of this.
+    func hides(_ text: String) -> Bool { yours.hides(MemoryKey.key(text)) }
+
     /// As the user writes it, or as a list does.
     func written(_ key: String, with vocabulary: Vocabulary) -> String {
         if key.contains(" ") {
@@ -136,10 +153,6 @@ public struct Memory: Sendable {
         // Speech recognition takes many words for names, so the keys decide where there are any.
         return (typed.words[key] ?? spoken.words[key])?.capitals ?? vocabulary.word(key)?.text ?? key
     }
-}
-
-extension [String: MemoryCounts.Word] {
-    fileprivate var mapped: [String: MemoryCounts.Use] { mapValues(\.use) }
 }
 
 /// One thing that was learned, as the app shows it.

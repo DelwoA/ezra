@@ -45,7 +45,7 @@ public struct SuggestedWord: Equatable, Sendable {
     /// that is more than a word, such as an address.
     fileprivate var withCurlyApostrophes: SuggestedWord {
         if case .typed = kind { return self }
-        guard text.allSatisfy(WordContext.isInWord) else { return self }
+        guard text.allSatisfy({ WordContext.isInWord($0) || $0 == " " }) else { return self }
         return SuggestedWord(text: text.replacing("'", with: "’"), kind: kind, atCursor: atCursor)
     }
 
@@ -86,13 +86,16 @@ public struct Suggestions: Equatable, Sendable {
     public let words: [SuggestedWord]
     /// Up to two emoji for the word in front of the cursor. They take the right place, and nothing else changes.
     public var emoji: [SuggestedEmoji] = []
+    /// The rest of a phrase that the user often writes. It takes the right place, unless an emoji has it.
+    public var phrase: SuggestedWord?
 
     /// Nobody could say whether what was typed is a word. Worth asking again a little later.
     public var isUnsure: Bool { words.contains { $0.kind == .typed(isKnown: nil) } }
 
     /// For a field where the keys type curly quotes.
     public var withCurlyApostrophes: Suggestions {
-        Suggestions(words: words.map(\.withCurlyApostrophes), emoji: emoji)
+        Suggestions(
+            words: words.map(\.withCurlyApostrophes), emoji: emoji, phrase: phrase?.withCurlyApostrophes)
     }
 
     /// The words from left to right. The best guess is in the middle. With an emoji, the right place has no word.
@@ -100,7 +103,7 @@ public struct Suggestions: Equatable, Sendable {
     /// - Parameter hasOffer: Undo, or a dictation that waits, takes the first place. The best guess stays where it is.
     public func places(hasOffer: Bool) -> [SuggestedWord?] {
         func word(_ index: Int) -> SuggestedWord? { index < words.count ? words[index] : nil }
-        let right = emoji.isEmpty ? word(hasOffer ? 1 : 2) : nil
+        let right = emoji.isEmpty ? phrase ?? word(hasOffer ? 1 : 2) : nil
         return [hasOffer ? nil : word(1), word(0), right]
     }
 }
