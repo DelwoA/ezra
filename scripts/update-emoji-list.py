@@ -75,7 +75,7 @@ OWN_WORDS = {
 OWN_NAMES = {
     "en": """
 ✅ ☑️: check, checked, check mark, checkmark, tick, ticked, tick mark
-✅: done, all done, finished, completed, correct, approved, confirmed, solved
+✅: done, finished, completed, correct, approved, confirmed, solved
 ❌: wrong, incorrect, cancel, cancelled, canceled, rejected
 👍 ✅: yes, yep, yup, yeah
 👎 ❌: no, nope
@@ -300,7 +300,7 @@ OWN_NAMES = {
 ⭐ 🌟: star
 🪐: planet
 🌍: world, earth, environment, climate
-🔥: fire, on fire, lit, flame, flames
+🔥: fire, lit, flame, flames
 💧: water
 🌊: sea, ocean, waves, flood
 🏖️ 🌊: beach

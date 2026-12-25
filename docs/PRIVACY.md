@@ -22,13 +22,12 @@ Last updated: 25 December 2026. It covers the Ezra app, its keyboard and its Liv
 | Passwords that you copy | Ezra never reads what an app marks as secret or temporary. But most apps on iPhone do not mark passwords, and that includes password apps and Apple's Passwords. Ezra keeps such a password like any other text, and it can join by itself, also if you have pasted it into a hidden password field, where iOS shows its own keyboard. After you copy one, hold it in the clipboard of the keyboard and delete it, or clear the history. |
 | Which keyboards are switched on | Ezra looks whether its own keyboard is among them, to show what is left to set up. It keeps only the time when its own was missing or did not answer. |
 | Glossary and settings | Kept until you change them or delete the app. They can be part of your own iPhone backup. |
-| Models | Speech models are kept until you delete them in Models, and the language model until you delete it on its test page. Deleting the app deletes them all. They are not backed up. |
-| The language model test | Runs only when you tap Test here in Customize. It uses six sentences that are part of the app, and nothing that you dictated or typed. The last result stays in the app until the next test. It goes nowhere unless you copy it. |
+| Models | Speech models are kept until you delete them in Models. Deleting the app deletes them all. They are not backed up. |
 | The live words test | A page in Customize that shows how long the last ten dictations took, the memory and the heat, with live words and without them. No words are shown there. The list is gone when the app closes. The numbers of the last dictation alone (its start, its length, processor time, memory and the longest gap in the sound) stay in a file in the app until the next dictation, so that they can still be read if iOS closes the app in the middle. Nothing goes anywhere unless you copy it. |
 
 ## When Ezra uses the internet
 
-Only to download the models that you choose: speech models, and the language model of the test page if you ask for it. The files come from [Hugging Face](https://huggingface.co/privacy). As with any download, that server sees your IP address and which file was asked for. Ezra sends no name, identifier or dictated content. After the download, dictation works in airplane mode.
+Only to download the speech models that you choose. The files come from [Hugging Face](https://huggingface.co/privacy). As with any download, that server sees your IP address and which file was asked for. Ezra sends no name, identifier or dictated content. After the download, dictation works in airplane mode.
 
 The keyboard makes no network requests.
 

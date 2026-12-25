@@ -17,7 +17,7 @@ settings:
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_TREAT_WARNINGS_AS_ERRORS: true
     MARKETING_VERSION: 0.1.0
-    CURRENT_PROJECT_VERSION: 6
+    CURRENT_PROJECT_VERSION: 7
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: true
     # Lets scripts/update-strings.sh find every text the user sees.
@@ -33,8 +33,6 @@ packages:
     path: Packages/EzraKit
   EzraWhisperKit:
     path: Packages/EzraWhisperKit
-  EzraLlama:
-    path: Packages/EzraLlama
 
 # Each target's folder also holds its PrivacyInfo.xcprivacy and Localizable.xcstrings. XcodeGen adds both to the
 # bundle by their file type, and scripts/check-privacy.sh fails if a manifest is missing.
@@ -72,8 +70,6 @@ targets:
         product: EzraSetup
       - package: EzraWhisperKit
         product: EzraWhisperKit
-      - package: EzraLlama
-        product: EzraLlama
 
   # The keyboard may link EzraIPC and EzraFormatting only. scripts/check-boundaries.sh enforces it.
   EzraKeyboard:

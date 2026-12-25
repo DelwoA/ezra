@@ -649,18 +649,6 @@ Each key and button also plays the click of iOS when the finger lands, and so do
 - A phone call, Siri or a change of the microphone, such as a headset being connected, ends the session. A dictation that is running keeps what was said, see [Recording](#recording). iOS may not let the app restart the microphone from the background, so the next dictation opens Ezra again. For a call that shows only as a banner, Ezra asks iOS to leave the microphone alone until the user accepts it. Apple's header says that iOS silences system audio then, and Ezra asks for the whole session, so the iPhone may not ring for such a call until the session ends **(unproven)**.
 - Music in other apps goes on during a session.
 
-## Language model test
-
-A diagnostic for TestFlight, not a feature. It is in Customize, under "For testing", and answers one question on a real iPhone: can a language model run beside the speech model, with enough memory and speed to be useful? Dictation does not use it.
-
-- The page shows the model with its size, and asks before each download. Pause, Resume, Repair and Delete work as on the Models page.
-- "Test here" lets the model clean up six built-in sentences, first on the processor and then on Metal. Two of the words are names from a small glossary. The page shows which sentence is running.
-- The test runs beside the loaded speech model, because that is how it would be used. If none is loaded, the page says that the result will show too little memory. While a speech model loads or a dictation runs, the test cannot start.
-- Stop, leaving the app, a dictation and a speech model that has to load all end the test. What was measured stays. The engine finishes reading its prompt first, which can take a few seconds. A speech model waits for that before it loads, and Ezra asks iOS for the time if the user has left. The iPhone does not lock itself during the test.
-- If too little memory is free, the test does not load anything, and the message says how much it needs and how much is left.
-- If the app closed during the last test, the page says so and does not try again by itself.
-- The last result stays on the page, and "Copy result" copies it as text. It is in English on every phone, like the keyboard test. It holds the time of the start, the iPhone model, versions, memory, heat, times and the six answers.
-
 ## Live words test
 
 A diagnostic for TestFlight, not a feature. It is in Customize, under "For testing", and answers one question on a real iPhone: is the speech model fast enough for [live words](#live-words), and what do they cost?

@@ -17,7 +17,7 @@ build_lane() {
     local app
     scripts/build-release.sh simulator build/release
     scripts/update-strings.sh --check
-    # Builds for a device, with llama.cpp. The checks below look at that app, because it is the one that ships.
+    # Builds for a device. The checks below look at that app, because it is the one that ships.
     scripts/check-identity.sh build/identity
     app=build/identity/Build/Products/Release-iphoneos/EzraApp.app
     scripts/check-frameworks.sh "$app"
@@ -29,7 +29,6 @@ build_lane() {
 test_lane() {
     test_package EzraKit -Xswiftc -warnings-as-errors
     test_package EzraWhisperKit
-    test_package EzraLlama -Xswiftc -warnings-as-errors
 }
 
 echo "==> Format"

@@ -98,7 +98,8 @@ public final class ClipboardKeeper {
     /// When the next copy has to go.
     private var due: Date?
     private var refreshedAt = Date.distantPast
-    private var pause: Task<Void, Never>?
+    /// The wait for the next look, or for the next copy that is due.
+    private(set) var pause: Task<Void, Never>?
 
     /// The cards that were tapped since the panel opened, in this order.
     private var added: [ClipboardItem.ID] = []

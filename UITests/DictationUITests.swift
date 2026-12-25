@@ -770,17 +770,16 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertTrue(app.buttons["handoff-models"].waitForExistence(timeout: 30))
         screenshot("handoff-no-model")
         settings.activate()
-        // It stands for four seconds, and a slow machine can need longer for the way back. Then the same way again.
         let notice = settings.buttons["notice"]
-        for _ in 0..<3 where !notice.waitForExistence(timeout: 2) {
-            settings.buttons["mic-button"].tap()
-            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40))
-            settings.activate()
-        }
-        XCTAssertTrue(notice.exists)
+        // Then the results show that the first way back brought none.
+        if !notice.waitForExistence(timeout: 2) { screenshot("no notice after the first way back") }
+        waitForNoModelNotice(notice)
         XCTAssertTrue(notice.label.hasPrefix("Model not ready"), notice.label)
         screenshot("no-model")
         XCTAssertFalse(settings.buttons["insert-last"].exists)
+        // A new one, because this one may go before the tap.
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 15), "the notice stays")
+        waitForNoModelNotice(notice)
         // The message leads to the page that solves it.
         notice.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
@@ -789,6 +788,26 @@ final class DictationUITests: KeyboardTestCase {
     }
 
     // MARK: Helpers
+
+    /// The notice stands for four seconds, and a slow machine can need longer for the way back from the app. Then the
+    /// same way again.
+    private func waitForNoModelNotice(
+        _ notice: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let mic = settings.buttons["mic-button"]
+        for _ in 0..<6 {
+            if notice.waitForExistence(timeout: 2) { return }
+            // While the keyboard still waits for the app, its sheet stands in the way.
+            XCTAssertTrue(mic.waitForExistence(timeout: 30), file: file, line: line)
+            mic.tap()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40), file: file, line: line)
+            // The app has to have answered, or the way back brings no message.
+            XCTAssertTrue(
+                app.buttons["handoff-models"].waitForExistence(timeout: 30), file: file, line: line)
+            settings.activate()
+        }
+        XCTAssertTrue(notice.waitForExistence(timeout: 5), "no notice", file: file, line: line)
+    }
 
     private func waitForTitle(
         _ text: String, of title: XCUIElement, file: StaticString = #filePath, line: UInt = #line
@@ -822,7 +841,9 @@ final class DictationUITests: KeyboardTestCase {
         let page = app.navigationBars["Live words test"]
         if !page.waitForExistence(timeout: 2) {
             let row = app.buttons["live-words-test"]
-            for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp() }
+            // Behind the tab bar a row still counts as one that can be tapped.
+            let tabs = app.tabBars.firstMatch.frame.minY
+            for _ in 0..<5 where !(row.exists && row.isHittable && row.frame.maxY < tabs) { app.swipeUp() }
             row.tap()
         }
         XCTAssertTrue(page.waitForExistence(timeout: 5))

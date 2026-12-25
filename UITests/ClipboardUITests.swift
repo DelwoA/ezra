@@ -341,24 +341,7 @@ final class ClipboardUITests: KeyboardTestCase {
         /// never learns that iOS no longer asks.
         func testTwoCopiesJoinByThemselvesOnceIOSNoLongerAsks() throws {
             startWithAnEmptyHistory()
-            openClipboardInAnotherApp(afterCopying: ["p", "i", "n", "e"])
-            // The row in Settings is only there after a first read, also if iOS refuses that one.
-            if allowPasteIfAsked(in: settings) { waitForCard("pine", in: settings) }
-            try allowInSettings()
-            // A read without a question shows the keyboard that it may read by itself. On a slow machine, a read can look
-            // like a question.
-            let words = [["r", "o", "s", "e"], ["f", "e", "r", "n"], ["m", "o", "s", "s"]]
-            let isFree = words.contains { word in
-                openClipboardInAnotherApp(afterCopying: word)
-                waitForCard(word.joined(), in: settings)
-                return !says("iOS asks each time. Stop that", note(in: settings), seconds: 2)
-            }
-            XCTAssertTrue(isFree, "the keyboard still thinks that iOS asks")
-            // The app's word about its own copy can reach the keyboard a moment before that copy. If the last read was the
-            // only sign that iOS does not ask, the keyboard then takes it back and only offers the copy. So here are two.
-            openClipboardInAnotherApp(afterCopying: ["f", "i", "g"])
-            waitForCard("fig", in: settings)
-            settings.terminate()
+            try makeIOSStopAsking()
 
             let field = openSampleField()
             for word in [["o", "a", "k"], ["i", "v", "y"]] {
@@ -384,11 +367,7 @@ final class ClipboardUITests: KeyboardTestCase {
         /// that joins as a second copy, and a card in the list or among the pinned ones that is no longer a picture.
         func testATappedPictureIsReadyToPaste() throws {
             startWithAnEmptyHistory()
-            // The row in Settings is only there after a first read, also if iOS refuses that one.
-            openClipboardInAnotherApp(afterCopying: ["b", "a", "y"])
-            if allowPasteIfAsked(in: settings) { waitForCard("bay", in: settings) }
-            try allowInSettings()
-            settings.terminate()
+            try makeIOSStopAsking()
 
             let field = openSampleField()
             copyPicture()
@@ -439,6 +418,28 @@ final class ClipboardUITests: KeyboardTestCase {
         private func openClipboardInAnotherApp(afterCopying word: [String]) {
             copy(word, in: openSearchInAnotherApp(), of: settings)
             openClipboard(in: settings)
+        }
+
+        /// Until the keyboard reads each copy by itself. The words that this takes stay in the history.
+        private func makeIOSStopAsking() throws {
+            openClipboardInAnotherApp(afterCopying: ["p", "i", "n", "e"])
+            // The row in Settings is only there after a first read, also if iOS refuses that one.
+            if allowPasteIfAsked(in: settings) { waitForCard("pine", in: settings) }
+            try allowInSettings()
+            // A read without a question shows the keyboard that it may read by itself. On a slow machine, a read can look
+            // like a question.
+            let words = [["r", "o", "s", "e"], ["f", "e", "r", "n"], ["m", "o", "s", "s"]]
+            let isFree = words.contains { word in
+                openClipboardInAnotherApp(afterCopying: word)
+                waitForCard(word.joined(), in: settings)
+                return !says("iOS asks each time. Stop that", note(in: settings), seconds: 2)
+            }
+            XCTAssertTrue(isFree, "the keyboard still thinks that iOS asks")
+            // The app's word about its own copy can reach the keyboard a moment before that copy. If the last read was the
+            // only sign that iOS does not ask, the keyboard then takes it back and only offers the copy. So here are two.
+            openClipboardInAnotherApp(afterCopying: ["f", "i", "g"])
+            waitForCard("fig", in: settings)
+            settings.terminate()
         }
 
         private func allowInSettings() throws {

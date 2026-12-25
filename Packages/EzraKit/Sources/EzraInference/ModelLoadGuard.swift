@@ -31,12 +31,6 @@ public final class ModelLoadGuard: Sendable {
         let installation: String?
     }
 
-    /// Each kind of model has its own folder, so that a language model that ended the app never blocks speech.
-    public enum Folder: String, CaseIterable, Sendable {
-        case speech = "LoadGuard"
-        case language = "LanguageModelLoadGuard"
-    }
-
     private let directory: URL
     private let appBuild: String
     private let osVersion: String
@@ -109,24 +103,14 @@ public final class ModelLoadGuard: Sendable {
 
     /// Runs one load inside the marker. The caller must not run two loads at once.
     public func load(_ model: InstalledModel, with engine: any SpeechEngine) async throws {
-        try await load(model.model, in: model.folder, needing: model.model.estimatedPeakMemory) {
-            try await engine.prepare(model)
-        }
-    }
-
-    /// The same for a model of any kind. `work` is the load, and whatever else could take too much memory.
-    /// - Parameter needed: the most memory that `work` takes, in bytes.
-    public func load<Result: Sendable>(
-        _ model: some DownloadableModel, in folder: URL, needing needed: Int64,
-        work: @Sendable () async throws -> Result
-    ) async throws -> Result {
-        let id = model.id
+        let id = model.model.id
         guard !interruptedModelIDs().contains(id) else { throw ModelLoadError.endedTheAppBefore(modelID: id) }
+        let needed = model.model.estimatedPeakMemory
         if let available = availableMemory(), available < needed {
             throw ModelLoadError.notEnoughMemory(needed: needed, available: available)
         }
         // An update of iOS rewrites much of the storage, and the next load is the expensive one anyway.
-        if isFirstLoadAfterIOSUpdate(modelID: id) { try await model.verifyAllFiles(in: folder) }
+        if isFirstLoadAfterIOSUpdate(modelID: id) { try await model.model.verifyAllFiles(in: model.folder) }
         let marker = Marker(
             modelID: id, osVersion: osVersion, appBuild: appBuild, startedAt: .now)
         let data = try JSONEncoder().encode(marker)
@@ -137,11 +121,10 @@ public final class ModelLoadGuard: Sendable {
                 try? FileManager.default.removeItem(at: markerFile)
             }
         }
-        let result = try await work()
+        try await engine.prepare(model)
         // Best effort: without it, the next load only counts as a slow one again.
         try? JSONEncoder().encode(Prepared(modelID: id, osVersion: osVersion, installation: installation))
             .write(to: preparedFile, options: .atomic)
-        return result
     }
 
     /// True if Core ML still has to prepare this model for the phone's chip, which can take minutes and a lot

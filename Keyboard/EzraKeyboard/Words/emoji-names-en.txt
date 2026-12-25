@@ -292,7 +292,6 @@ alert 🚨
 alien 👽
 alien_monster 👾
 aliens 👽 🛸
-all_done ✅
 amazing 🤩
 ambulance 🚑
 ambulances 🚑
@@ -1850,7 +1849,6 @@ older_person 🧓+
 olive 🫒
 olives 🫒
 omg 😱 😮
-on_fire 🔥
 oncoming_automobile 🚘
 oncoming_bus 🚍
 oncoming_fist 👊+

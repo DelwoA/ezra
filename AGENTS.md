@@ -19,7 +19,7 @@ Trust is built in four layers. Fix a problem in the lowest layer that can hold i
 
 - Identity (names, bundle IDs, App Group, URL scheme) lives only in `Config/AppIdentity.xcconfig`. Signing lives only in the git-ignored `Config/LocalSigning.xcconfig`.
 - The keyboard links `EzraIPC` and `EzraFormatting` only. It is UIKit only.
-- Only `EzraWhisperKit` imports WhisperKit, and only `EzraLlama` imports llama.cpp.
+- Only `EzraWhisperKit` imports WhisperKit.
 - Every IPC file has one writer. Before changing the contract, read section 5 of `ARCHITECTURE_AND_PLAN.md` and walk through a crash at each step.
 - Never log, upload, or keep a transcript or audio past the lifetime in the architecture document.
 - No private Apple APIs. No new dependency without a maintainer's approval.

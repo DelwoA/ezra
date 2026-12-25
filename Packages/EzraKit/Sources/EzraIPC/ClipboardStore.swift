@@ -149,8 +149,8 @@ struct ClipboardStore: Sendable {
     private enum Found {
         case nothing
         case unreadable
-        /// A picture without one of its files. No process leaves that behind, because only complete ones have a name. If
-        /// it is there all the same, nobody can ever show it.
+        /// A picture without one of its files. Only complete ones get a name, but deleting one on a full disk can leave
+        /// this behind. Nobody can ever show it.
         case rest
         case text(String, Data)
         case picture(original: URL, bytes: Int)

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import EzraIPC
@@ -64,26 +65,40 @@ private final class TestPasteboard: PasteboardSource {
 /// Time stands still until the test lets the keyboard wake up.
 @MainActor
 private final class TestClock {
-    /// How long the keyboard wants to wait now. Nil if it waits for nothing.
-    private(set) var pause: TimeInterval?
+    /// One wait of the keyboard. It counts as over as soon as the keyboard cancels it, and not only when its task has
+    /// had a turn: on a busy Mac that can be much later.
+    private final class Sleep: Sendable {
+        let seconds: TimeInterval
+        let isCancelled = Mutex(false)
+        init(_ seconds: TimeInterval) { self.seconds = seconds }
+    }
+
+    private var current: Sleep?
     private var alarm: AsyncStream<Void>.Continuation?
-    private var sleeps = 0
+
+    /// How long the keyboard wants to wait now. Nil if it waits for nothing.
+    var pause: TimeInterval? {
+        guard let current, !current.isCancelled.withLock({ $0 }) else { return nil }
+        return current.seconds
+    }
 
     func sleep(_ seconds: TimeInterval) async throws {
         try Task.checkCancellation()
         let (stream, alarm) = AsyncStream.makeStream(of: Void.self)
-        (pause, self.alarm) = (seconds, alarm)
-        sleeps += 1
-        let sleep = sleeps
-        // Also ends when the task is cancelled.
-        for await _ in stream { break }
-        if Task.isCancelled, sleep == sleeps { (pause, self.alarm) = (nil, nil) }
+        let sleep = Sleep(seconds)
+        (current, self.alarm) = (sleep, alarm)
+        await withTaskCancellationHandler {
+            // Also ends when the task is cancelled.
+            for await _ in stream { break }
+        } onCancel: {
+            sleep.isCancelled.withLock { $0 = true }
+        }
         try Task.checkCancellation()
     }
 
     func ring() {
         alarm?.yield()
-        (pause, alarm) = (nil, nil)
+        (current, alarm) = (nil, nil)
     }
 }
 
@@ -126,6 +141,7 @@ private struct Desk {
 
     /// The keyboard has waited as long as it wanted.
     func pass(_ seconds: TimeInterval? = nil) async {
+        await settle()
         world.now += seconds ?? clock.pause ?? 0
         clock.ring()
         await settle()
@@ -133,11 +149,19 @@ private struct Desk {
 
     /// Until nothing more happens without the user.
     func settle() async {
-        for _ in 0..<3 {
+        var step: Task<Void, Never>?
+        repeat {
             for _ in 0..<20 { await Task.yield() }
-            while keeper.running != nil, !pasteboard.isWaiting { await Task.yield() }
-            await keeper.lastStep?.value
-        }
+            while !Task.isCancelled, isBusy { try? await Task.sleep(for: .milliseconds(1)) }
+            step = keeper.lastStep
+            await step?.value
+            // The step may have begun another wait or another look.
+        } while !Task.isCancelled && (isBusy || keeper.lastStep != step)
+    }
+
+    /// Whether a look runs, or the keyboard's next wait has not begun. A bell that rings before that wakes nobody.
+    private var isBusy: Bool {
+        keeper.running != nil && !pasteboard.isWaiting || keeper.pause != nil && clock.pause == nil
     }
 
     var cards: [String]? {
@@ -180,7 +204,8 @@ private struct Desk {
 /// When the keyboard looks, what the panel shows, and when copies go. What may be read is tested in
 /// `ClipboardClientTests`.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+// For a test that hangs. They all share the main thread, and on a busy GitHub Mac a sound one has needed a minute.
+@Suite(.timeLimit(.minutes(5)))
 struct ClipboardKeeperTests {
     private static let day: TimeInterval = 24 * 60 * 60
 
@@ -471,8 +496,8 @@ struct ClipboardKeeperTests {
         await desk.appear()
         #expect(desk.pasteboard.glances == glances)
         desk.keeper.isCovered = false
-        #expect(desk.clock.pause != nil)
         await desk.settle()
+        #expect(desk.clock.pause == 1)
         await desk.pass()
         #expect(desk.world.textsOnDisk == ["one", "two"])
     }
