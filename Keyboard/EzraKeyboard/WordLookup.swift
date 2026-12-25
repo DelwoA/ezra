@@ -3,8 +3,8 @@ import UIKit
 
 /// Finds the words above the keys. What to offer is decided in `WordSuggester`; this decides when, and asks iOS.
 ///
-/// Nothing that the user types is stored, logged or learned. The text is read, used and dropped. Of the words before,
-/// only 20 marks stay in memory, see `OtherLanguage`.
+/// The text is read, used and dropped, and nothing of it is logged. Of the words before, only 20 marks stay in memory, see
+/// `OtherLanguage`. What was learned comes from `MemoryKeeper`, and nothing here adds to it.
 final class WordLookup {
     /// Nil where no words are offered. The bar is then quiet.
     var onWords: ((Suggestions?) -> Void)?
@@ -18,7 +18,8 @@ final class WordLookup {
     /// False until the first words are there, and while the checker still owes an answer about them.
     private var isSettled = false
     /// Nil if the word lists are missing. The keyboard then types as ever.
-    private var suggester = Vocabulary.bundled.map(WordSuggester.init)
+    let vocabulary: Vocabulary?
+    private var suggester: WordSuggester?
     private let checker = Speller()
     private var language = OtherLanguage()
     /// Nil if the file is missing. The bar then has words only.
@@ -31,6 +32,14 @@ final class WordLookup {
     init(emojiMemory: @escaping () -> EmojiMemory, read: @escaping () -> WordContext?) {
         self.emojiMemory = emojiMemory
         self.read = read
+        vocabulary = .bundled
+        suggester = vocabulary.map(WordSuggester.init)
+    }
+
+    /// What the bar may use from now on. The words on screen stay until the text or something else asks for new ones.
+    func use(_ memory: Memory?) {
+        suggester?.memory = memory
+        isSettled = false
     }
 
     /// Call after everything that may have changed the text or the cursor. Returns at once.
@@ -95,7 +104,8 @@ final class WordLookup {
             words = await suggester.suggestions(for: context, isQuiet: language.isQuiet, asking: checker)
             words?.emoji =
                 emojiNames?.suggestions(
-                    for: context, memory: emojiMemory, canDraw: EmojiPainter.canDraw) ?? []
+                    for: context, memory: emojiMemory, learned: suggester.memory,
+                    canDraw: EmojiPainter.canDraw) ?? []
             // It costs no second question, and is known when the word is finished.
             if !context.typed.isEmpty { await judge(context.typed, with: suggester) }
         }

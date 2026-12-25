@@ -547,7 +547,7 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | The first line of `typed.txt` or `spoken.txt` is damaged | Nothing that can be used | The file counts as empty, and its writer replaces it |
 | `yours.json` is damaged | An error | Nothing is used or learned, because nobody knows what was to be forgotten. It is never written over. Only erasing everything helps |
 | A file is from a later build | An error | The same, and it is left alone |
-| The iPhone is locked, or the disk is full | Files that cannot be read or written | Nothing is learned, and nothing is said. A file that cannot be read is never taken for a missing one |
+| The iPhone is locked, or the disk is full | Files that cannot be read or written | Nothing is said. A keyboard that has read the files before keeps the last 200 words in memory for the next save. One that has not learns nothing. A file that cannot be read is never taken for a missing one |
 | The app's settings are lost | A folder that is later than every choice | The app goes on with it |
 
 ### 5.6 How long data is kept
@@ -569,7 +569,8 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | Pinned copies | When the user unpins them (then their time starts again) or deletes them. All of them by Clear all in the app, and by switching the history off. Clear all in the keyboard leaves them. At most 20 |
 | Words, pairs and phrases that were learned, with their counts | When the user forgets one or erases all of them in the app. The least useful ones go when there are too many. Never the text they come from |
 | Marks of words and phrases that were used once | After 10,000 more words, or when they are used again |
-| Words that were typed since the last save, in the keyboard's memory | At the next save: after 50 words, or when the keyboard goes away |
+| The end of what the keys have typed, in the keyboard's memory (`TypedText`) | As further words come, so that two or three are left and never more than eight. All of it when the message ends, when something else changes the text, and in a private field |
+| What the words since the last save have changed in the counts, in the keyboard's memory (`TypedMemory`) | At the next save: after 50 words, or when the keyboard goes away. If nothing can be saved, the last 200 words wait |
 | What the user has added or corrected (`yours.json`) | When the user forgets it or erases everything |
 | Half a copy, after a crash | After 10 minutes |
 | A picture that iOS was handing to the keyboard when that died | After 10 minutes, or by Clear all in the keyboard. Only the keyboard can do that. iOS empties the folder too, when it likes |
@@ -671,6 +672,15 @@ The keyboard learns which words the user writes and which follow each other, fro
 
 - A word that was forgotten is not learned, offered or shown, and neither is a pair or a phrase with it. Its lines go at the next save of each file. Adding it by hand takes it off the list.
 - Undo saves the value from before (`YourWords`).
+
+**Learning from what is typed.** `TypedText` is the only record of what the keys have typed. `AutomaticChange` looks at the word at the cursor in it, and learning takes the words before that.
+
+- A word is taken when the next one is finished too, or when the message ends: Return that sends, a field that the app has emptied, another field, or a keyboard that goes. It has to stand in the text as iOS showed it last. A letter that iOS shows late is waited for, and the word comes with the next key.
+- Not taken: a word of which a part did not come from the keys or the bar, a text replacement, a word that is alone in its field, and everything in a field that is private or wants no words. The keyboard says so to `TypedText` before each key, and the record is then emptied at once.
+- What was typed before a dictation, a pasted text or a moved cursor and was not taken yet is lost. If iOS shows no text although the field has some, it is lost too. That stores less, and costs two or three words.
+- `TypedMemory` counts in memory, and the bar has the new counts at once. A save reads the three files again, adds what waits, and replaces `typed.txt`. So nothing of another keyboard is lost, and a word that was forgotten in the app meanwhile does not come back.
+- `MemoryKeeper` in the keyboard says when, one step after the other and never on the main thread. If `status.json` cannot be read, it goes on using what it has and learns nothing.
+- The first tap on an emoji for a word leaves a mark, and the second one the line `e`.
 
 **Learning from a dictation.** `HostSession` gives a text to the app (`learn`) once its receipt shows delivery, `mayLearn` is true and **the file is deleted**. So learning never delays a deletion and never needs a mark of what was counted last: a text that is still on the disk was not counted, and one that was counted is gone. Then the app reads the files, counts (`DictationLearner`), writes `spoken.txt`, raises `revision` and posts the signal (`MemoryHost.write(spoken:)`). What was thrown away, has failed or has expired is never counted. Speech recognition invents spellings, so a word that is in no list, was never typed and was not confirmed is not offered. After three uses the page asks about it.
 

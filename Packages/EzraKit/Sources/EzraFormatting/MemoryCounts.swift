@@ -56,6 +56,7 @@ struct MemoryCounts: Equatable, Sendable {
     static let mostPairs = 6_000
     static let mostPhrases = 400
     static let mostEmoji = 200
+    static let wordsForEmoji = 1...3
     static let mostWordCodes = 8_000
     static let mostPhraseCodes = 2_000
     static let mostThousands = 20
@@ -132,7 +133,9 @@ struct MemoryCounts: Equatable, Sendable {
         case .phraseOnce(let key), .phrase(let key):
             phraseCodes[code(key)] = nil
             phrases[key, default: once].count(at: now)
-        case .emoji(let key): emoji[key, default: Use(uses: 0, last: now)].count(at: now)
+        case .emoji(let key):
+            wordCodes[code(key)] = nil
+            emoji[key, default: once].count(at: now)
         }
     }
 
@@ -253,7 +256,7 @@ struct MemoryCounts: Equatable, Sendable {
             switch (kind, words.count) {
             case ("p", 2): pairs[key] = use
             case ("g", MemoryKey.wordsInPhrase): phrases[key] = use
-            case ("e", 1...3): emoji[key] = use
+            case ("e", Self.wordsForEmoji): emoji[key] = use
             default: break
             }
         case "f", "c":

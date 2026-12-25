@@ -32,7 +32,7 @@ public struct Stamp: Codable, Hashable, Comparable, Sendable {
         guard self.name == name else { return nil }
     }
 
-    var name: String { "\(milliseconds)-\(id.uuidString)" }
+    public var name: String { "\(milliseconds)-\(id.uuidString)" }
     var time: Date { Date(timeIntervalSince1970: Double(milliseconds) / 1000) }
 
     public static func < (left: Stamp, right: Stamp) -> Bool {

@@ -1,8 +1,8 @@
 /// What the keyboard writes by itself in place of a finished word: a text replacement of the user, or "I" for "i".
 /// One delete right after it brings back what was typed. `WordSuggester` decides what is written.
 ///
-/// Only a word that was typed on the keys can change. So this keeps the characters that the keys have typed since the
-/// last space, and compares them with what stands in front of the cursor.
+/// Only a word that was typed on the keys can change. So this compares what the keys have typed with what stands in front
+/// of the cursor.
 public struct AutomaticChange: Equatable, Sendable {
     /// A word that a key is about to finish.
     public struct Word: Equatable, Sendable {
@@ -24,10 +24,8 @@ public struct AutomaticChange: Equatable, Sendable {
         public var deletions: Int { word.typed.count }
     }
 
-    /// Longer than any abbreviation. A web address must not fill the memory.
-    static let longestRecord = 64
-
-    private var typedHere = ""
+    /// What the keys have typed. Learning takes its words from here too.
+    public var typing = TypedText()
     /// The last change, until the next key that types something.
     private var last: Word?
     private var insertion = LastInsertion()
@@ -41,23 +39,32 @@ public struct AutomaticChange: Equatable, Sendable {
     /// A key has typed this. Call it after `change`.
     ///
     /// - Parameter before: what stood in front of the cursor.
-    public mutating func typed(_ text: String, before: String?) {
+    public mutating func typed(_ text: String, before: String?, capitals: Capitals = .sentences) {
         // A new message. The place of the last one is gone.
         if before?.isEmpty != false { kept = nil }
         endChange()
-        typedHere =
-            text.contains(where: \.isWhitespace) ? "" : String((typedHere + text).suffix(Self.longestRecord))
+        typing.typed(text, before: before, capitals: capitals)
     }
 
-    public mutating func deleted() {
+    public mutating func deleted(_ count: Int = 1) {
         endChange()
-        typedHere = String(typedHere.dropLast())
+        typing.deleted(count)
+    }
+
+    /// The user has tapped a word, a phrase or an emoji above the keys.
+    ///
+    /// - Parameter isKept: it is the word as it was typed.
+    public mutating func tapped(
+        _ edit: SuggestedWord.Edit, at cursor: CursorContext, isKept: Bool = false, capitals: Capitals
+    ) {
+        endChange()
+        typing.tapped(edit, at: cursor, isKept: isKept, capitals: capitals)
     }
 
     /// Something other than a key has changed the text, or the cursor has moved.
     public mutating func forget() {
         endChange()
-        typedHere = ""
+        typing.forget()
     }
 
     private mutating func endChange() {
@@ -76,6 +83,7 @@ public struct AutomaticChange: Equatable, Sendable {
     public func change(
         endedBy mark: String, before: String?, capitals: Capitals, text: (Word) -> String?
     ) -> Change? {
+        let typedHere = typing.word
         guard !typedHere.isEmpty, let before, mark.count == 1, let mark = mark.first, Self.isEnd(mark) else {
             return nil
         }
@@ -94,10 +102,11 @@ public struct AutomaticChange: Equatable, Sendable {
         !cursor.hasSelection && !WordContext.isInsideWord(cursor.after)
     }
 
-    /// Call right after `typed`, for a change that one delete can take back.
+    /// Call right after `typed`. One delete can take the change back.
     ///
     /// - Parameter cursor: what was visible before the change.
     public mutating func record(_ change: Change, at cursor: CursorContext) {
+        typing.replaced(change.word.typed, with: change.text, before: change.word.mark)
         guard !change.text.contains(where: Self.mayGoInParts) else { return }
         var place = cursor
         place.before = change.word.front

@@ -71,13 +71,13 @@ private struct Typist {
 
     private mutating func write(_ key: String, deleting deleted: Int = 0) {
         let (mark, hyphens) = punctuation.typed(key, before: text)
-        if hyphens > 0 { automatic.deleted() }
-        let deleted = deleted + hyphens
+        automatic.deleted(hyphens)
         let change = automatic.change(endedBy: mark, before: text, capitals: capitals) {
             writer.suggester.automaticText(for: $0, in: writer.language)
         }
+        automatic.deleted(deleted)
+        text.removeLast(deleted + hyphens)
         automatic.typed(mark, before: text)
-        text.removeLast(deleted)
         guard let change, AutomaticChange.isPossible(at: cursor) else {
             text += mark
             return

@@ -13,7 +13,7 @@ struct MemoryWriter {
     /// Goes on where it ended, so that no word of it comes twice near another.
     private var nextFiller = 0
 
-    private static let fillers = [
+    static let fillers = [
         "table", "river", "yellow", "window", "engine", "winter", "forest", "bottle", "market", "summer",
         "garden", "kitchen", "blanket", "planet", "island", "camera", "ticket", "museum", "bridge", "hammer",
         "pocket", "jacket", "mirror", "ladder", "castle", "candle", "pillow", "button", "carpet", "basket",

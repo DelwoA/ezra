@@ -140,18 +140,18 @@ found=$(swift_files Keyboard Design | matches 'MemoryHost|DictationLearner' || t
 [ -z "$found" ] || report "only the app may erase what was learned, or learn from dictations" "$found"
 # Nothing that was copied, typed or said may reach a log or the message of a crash.
 private=$(swift_files App Keyboard Packages/EzraKit/Sources |
-    grep -E '/(Clipboard[^/]*|Pasteboard|ProtectedDisk|Memory[^/]*|YourWords)\.swift$' || true)
+    grep -E '/(Clipboard[^/]*|Pasteboard|ProtectedDisk|Memory[^/]*|Typed[^/]*|LearnedWords|YourWords)\.swift$' || true)
 for file in EzraIPC/ClipboardFiles EzraIPC/ProtectedDisk EzraIPC/MemoryFiles EzraFormatting/MemoryCounts \
-    EzraFormatting/YourWords; do
+    EzraFormatting/TypedText EzraFormatting/TypedMemory EzraFormatting/YourWords; do
     grep -qx "Packages/EzraKit/Sources/$file.swift" <<<"$private" ||
         report "$file.swift is gone; update this check"
 done
 found=$(matches "$logs|fatalError|precondition|assert(ionFailure)?\(" <<<"$private")
 [ -z "$found" ] || report "the clipboard and the memory must not log anything or explain a crash" "$found"
 # No test on a Mac can see that a file is encrypted while the iPhone is locked. The weaker options only have longer
-# names, such as completeFileProtectionUnlessOpen, so the name has to end here.
+# names, such as completeFileProtectionUnlessOpen, so the name has to end here. The keyboard's store writes through the disk.
 found=$(matches '\.write\(|createFile|FileHandle|OutputStream' <<<"$private" |
-    grep -vE 'disk\.write\(|\.write\(.*completeFileProtection([^A-Za-z]|$)' || true)
+    grep -vE 'disk\.write\(|store\.write\(typed:|\.write\(.*completeFileProtection([^A-Za-z]|$)' || true)
 [ -z "$found" ] || report "the clipboard and the memory must write with complete file protection" "$found"
 
 # 12. iOS hands over names and text replacements on a thread of its own. A closure from the keyboard's code belongs to

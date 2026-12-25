@@ -73,6 +73,21 @@ struct MemoryLearner: Sendable {
         return changes
     }
 
+    /// Counts an emoji that the user has taken for a word. As with a word, the first time leaves only a mark.
+    mutating func learn(emoji: String, for name: String, in counts: inout MemoryCounts, yours: YourWords)
+        -> [MemoryCounts.Change]
+    {
+        let words = MemoryKey.words(of: MemoryKey.key(name))
+        let key = ([emoji] + words).joined(separator: " ")
+        guard MemoryCounts.wordsForEmoji ~= words.count, !yours.hides(key),
+            words.allSatisfy({ MemoryKey.isWord($0) || MemoryKey.isLetter($0) })
+        else { return [] }
+        let isKnown = counts.emoji[key] != nil || counts.wordCodes[counts.code(key)] != nil
+        let change = isKnown ? MemoryCounts.Change.emoji(key) : .wordOnce(key)
+        counts.apply(change)
+        return [change]
+    }
+
     private mutating func use(of key: String, by word: FinishedWord, in counts: MemoryCounts)
         -> MemoryCounts.Change?
     {
