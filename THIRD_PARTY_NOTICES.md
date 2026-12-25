@@ -8,6 +8,8 @@ WhisperKit and ArgmaxCore, version 1.2.0: run the speech models. https://github.
 
 MIT License. Copyright (c) 2024 argmax, inc.
 
+Ezra's own engine for the keyboard, `EzraWhisper`, follows WhisperKit's rules for times, silence and repeated text.
+
 ArgmaxCore contains files from swift-transformers, changed by Argmax, Inc. https://github.com/huggingface/swift-transformers
 
 Apache License 2.0. Copyright 2022 Hugging Face SAS
@@ -23,6 +25,10 @@ Unicode License V3. Copyright © 1991-2026 Unicode, Inc.
 Sentences from Tatoeba, export of 19 December 2026: the keyboard's word lists were made by counting them. https://tatoeba.org
 
 Creative Commons Attribution 2.0 France. https://creativecommons.org/licenses/by/2.0/fr/ Written by the contributors of Tatoeba. Changed: the app contains only how often words occur and which words follow each other, and no sentences
+
+The words that Whisper can write, from the tokenizer of whisper-small.en by OpenAI. https://huggingface.co/openai/whisper-small.en
+
+Apache License 2.0. Changed: only the words, in another file format
 
 ## Downloaded only if you ask for it
 

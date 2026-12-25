@@ -40,6 +40,12 @@ logs='Logger|os_log|NSLog|[pP]rint *\(|dump\(|fputs'
 # 1. EzraKit has no external dependencies.
 found=$(grep -nE '\.package\(|\.binaryTarget\(|\.plugin\(' Packages/EzraKit/Package.swift || true)
 [ -z "$found" ] || report "EzraKit must not depend on other packages" "$found"
+# Neither has the engine for the keyboard. It reads a model and sound, and has no way to keep or tell what was said.
+found=$(grep -nE '\.package\(|\.binaryTarget\(|\.plugin\(' Packages/EzraWhisper/Package.swift || true)
+[ -z "$found" ] || report "EzraWhisper must not depend on other packages" "$found"
+allow_imports Packages/EzraWhisper/Sources 'Accelerate|CoreML|Foundation'
+found=$(swift_files Packages/EzraWhisper/Sources | matches "$logs|FileManager|FileHandle|\.write\(to:" || true)
+[ -z "$found" ] || report "EzraWhisper must not log or store anything" "$found"
 
 # 2. The keyboard, and the packages it links, use only what they need.
 # The hidden keyboard test is the one place that may open the microphone.

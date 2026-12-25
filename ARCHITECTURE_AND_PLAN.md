@@ -129,6 +129,7 @@ ezra/
 │   │   ├── EzraAudio              microphone, warm session and its limits, saved recordings, conversion, splitting at pauses
 │   │   ├── EzraInference          SpeechEngine, models (catalogue, download, storage), load guard, fake engine
 │   │   └── EzraSetup              pages of the first launch, what is still missing, the way through Settings
+│   ├── EzraWhisper/               Whisper with little memory, for the keyboard. No dependencies
 │   └── EzraWhisperKit/            depends on EzraKit and WhisperKit 1.2.0
 ├── scripts/
 └── docs/
@@ -877,6 +878,19 @@ If a 4 GB phone runs out of memory, try these in order:
 
 whisper.cpp comes last because its Metal path [cannot run in the background](https://github.com/ggml-org/whisper.cpp/issues/3531). It would run on the CPU, or use a Core ML encoder with the same iOS 27 rule.
 
+### 7.6 An engine for the keyboard
+
+`EzraWhisper` runs the same model files as WhisperKit in a fraction of the memory. It is there so that the keyboard can write a dictation itself. **Nothing uses it yet:** the keyboard links it in a later change, which also changes the rules above.
+
+iOS ends a keyboard that uses more than 77 MB on an iPhone 12 to 15. The weights do not count, because they belong to the Neural Engine. What counts with WhisperKit is the rest: a word table of 10 MB, a third model for the sound with 11 MB, and memory that grows with every token, because Core ML's answers are read outside a release pool. On an iPhone 12 Pro Max, iOS ended the keyboard at the second sentence. `EzraWhisper` stayed at [44 to 52 MB](docs/device-runs/2026-12-25-whisper-in-the-keyboard.md), and reached 66 MB for a moment after the emoji page had been open.
+
+- **Sound:** `SoundFeatures` computes what the third model would, with Accelerate and in small blocks. The tests hold it to OpenAI's formula.
+- **Words:** `english.words` is read from the disk, a few bytes at a time. `scripts/update-whisper-words.py` makes it from the tokenizer.
+- **Decoder:** all of its memory is made once, and each token has a release pool of its own.
+- **Rules:** those of WhisperKit for times, silence, repeated text and the next window, in `Writer` and `Cut`. There are two differences: a part never ends before it began, and scores that are not numbers are an error instead of a text. The tests put a script in the place of the model.
+- **English only.** Another model is refused when it is loaded.
+- **One thread at a time.** Whoever owns it has to see to that.
+
 ## 8. Concurrency and audio
 
 - Swift 6 language mode in every target and package. The app and keyboard use main-actor isolation by default; packages do not.
@@ -900,8 +914,8 @@ Trust is built in four layers: architecture, static checks, real verification, t
 | Step | Fails when |
 |---|---|
 | `swift format lint --strict` | Code is not formatted. The tool comes with Xcode 27.2; nothing to install. |
-| `swift test` in `EzraKit` and `EzraWhisperKit` | A unit test fails |
-| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting` (and `AVFAudio` in `MicrophoneTest.swift` only, which may not store or log anything, `ImageIO` in `ClipboardThumbnail.swift` only, and `CoreHaptics` in `KeyTaps.swift` only), opens a link outside `HostLauncher.swift`, chooses its own light or dark mode, uses the glossary or formatter, names `UIPasteboard` outside `Pasteboard.swift`, or asks iOS for the field anywhere but in the one place that waits for it. The app names a type that can read the clipboard history, or reads iOS's clipboard. A file of the clipboard writes to a log, or writes to the disk without complete file protection. The file that saves recordings writes to a log, or loses its protection or its mark against backups, or the app puts recordings into another folder. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
+| `swift test` in `EzraKit`, `EzraWhisper` and `EzraWhisperKit` | A unit test fails |
+| `check-boundaries.sh` | `EzraKit` or `EzraWhisper` declares an external package. `EzraWhisper` imports anything but `Accelerate`, `CoreML` and `Foundation`, writes a file or logs. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting` (and `AVFAudio` in `MicrophoneTest.swift` only, which may not store or log anything, `ImageIO` in `ClipboardThumbnail.swift` only, and `CoreHaptics` in `KeyTaps.swift` only), opens a link outside `HostLauncher.swift`, chooses its own light or dark mode, uses the glossary or formatter, names `UIPasteboard` outside `Pasteboard.swift`, or asks iOS for the field anywhere but in the one place that waits for it. The app names a type that can read the clipboard history, or reads iOS's clipboard. A file of the clipboard writes to a log, or writes to the disk without complete file protection. The file that saves recordings writes to a log, or loses its protection or its mark against backups, or the app puts recordings into another folder. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests. Code outside `EzraWhisperKit` relaxes a concurrency check. |
 | `check-promises.sh` | A text says again that a recording is never in a file. That was the promise before recordings were saved |
 | `check-colors.sh` | A colour of the keyboard's `Theme`, or a way of making a colour in `Design`, crashes when iOS asks for it off the main thread. A way of making a colour gives the same one in light and dark mode. Code outside `PaletteColors.swift` makes a colour that follows light and dark mode |
 | `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |
