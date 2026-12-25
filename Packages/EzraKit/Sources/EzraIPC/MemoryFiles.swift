@@ -121,8 +121,10 @@ struct MemoryFolder: Sendable {
             let url = folder.appending(path: name)
             let written = try? url.resourceValues(forKeys: [.contentModificationDateKey])
                 .contentModificationDate
-            guard let written, written + Self.writingLimit < now else { continue }
-            try? disk.delete(url)
+            guard let written else { continue }
+            // One from the future was written before the clock was put back, and would wait until that day.
+            let isFromTheFuture = written > now + ClipboardName.clockTolerance
+            if isFromTheFuture || written + Self.writingLimit < now { try? disk.delete(url) }
         }
     }
 

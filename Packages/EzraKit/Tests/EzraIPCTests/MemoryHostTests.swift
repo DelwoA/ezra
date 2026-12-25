@@ -331,9 +331,11 @@ private final class MemoryWorld {
         for file in ["typed.txt", "spoken.txt", "yours.json"] {
             try leave(file, secondsAgo: MemoryFolder.writingLimit + 1)
             try leave(file, secondsAgo: MemoryFolder.writingLimit - 1)
+            // The clock was put back since. Such a file would wait until that day.
+            try leave(file, secondsAgo: -ClipboardName.clockTolerance - 1)
         }
         world.keyboard.deleteUnfinished(in: generation, now: now)
-        #expect(left == ["spoken", "spoken", "typed", "yours", "yours"])
+        #expect(left == ["spoken", "spoken", "spoken", "typed", "yours", "yours", "yours"])
         let before = world.published
         #expect(
             try world.host.removeForgotten(
