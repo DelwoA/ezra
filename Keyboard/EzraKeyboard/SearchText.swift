@@ -15,8 +15,8 @@ protocol SearchText: UIView {
     func close()
     func write(_ edit: OwnField.Edit)
     func empty()
-    /// - Returns: false if the cursor cannot go further.
-    func moveCursor(by characters: Int) -> Bool
+    /// At either end of the text, nothing happens.
+    func moveCursor(by characters: Int)
 }
 
 /// A text field of iOS, with all that it can do: cursor, loupe, selection and edit menu.
@@ -105,13 +105,12 @@ final class SearchTextField: UITextField, SearchText, UITextFieldDelegate {
         onChange?()
     }
 
-    func moveCursor(by characters: Int) -> Bool {
-        guard takeFocus(), let selection = selectedTextRange else { return false }
+    func moveCursor(by characters: Int) {
+        guard takeFocus(), let selection = selectedTextRange else { return }
         let distance = cursor.distance(passing: characters)
         // It leaves a selection on the side to which the finger goes.
-        guard distance != 0 || !selection.isEmpty else { return false }
+        guard distance != 0 || !selection.isEmpty else { return }
         select(from: characters < 0 ? selection.start : selection.end, by: distance)
-        return true
     }
 
     /// iOS can take the focus away while the search is open. The next key brings it back, so that it writes where the user
@@ -224,7 +223,7 @@ final class DrawnSearchText: UIView, SearchText {
 
     func write(_ edit: OwnField.Edit) { change(to: written.dropLast(edit.deletions) + edit.insertion) }
     func empty() { change(to: "") }
-    func moveCursor(by characters: Int) -> Bool { false }
+    func moveCursor(by characters: Int) {}
 
     private func change(to new: String) {
         written = new

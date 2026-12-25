@@ -180,8 +180,9 @@ final class EmojiSearchUITests: EmojiTestCase {
         screenshot("emoji-search-menu")
         menu("Cut").tap()
         waitForValue("red ", of: search)
-        paste(at: magnifier)
-        waitForValue("heartred ", of: search)
+        // Holding a finger on the magnifier brings no menu on an iPhone. The field has to be held behind its text.
+        paste(at: place(after: "red ", 60))
+        waitForValue("red heart", of: search)
 
         #if targetEnvironment(simulator)
             // On an iPhone, iOS refuses what the test runner copies.
