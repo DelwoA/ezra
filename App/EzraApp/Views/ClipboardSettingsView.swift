@@ -47,7 +47,7 @@ struct ClipboardSettingsView: View {
     @ViewBuilder private var explanation: some View {
         Section("What it keeps") {
             Text(
-                "Each time you open the clipboard in the keyboard, \(services.identity.displayName) adds the last text or link you copied, so that a tap can insert it again. This includes what you copied on your other Apple devices nearby. Images and files are not kept."
+                "Each time you open the clipboard in the keyboard, \(services.identity.displayName) adds the last text, link or picture you copied, so that you can use it again with a tap. This includes what you copied on your other Apple devices nearby. Files, videos and pictures above 5 MB are not kept."
             )
             .font(.subheadline)
             Text(
@@ -55,7 +55,7 @@ struct ClipboardSettingsView: View {
             )
             .font(.subheadline)
             Text(
-                "It keeps at most 50 copies for \(lifetime.words) each, on this iPhone only. If the keyboard is closed when a copy is due, the copy is erased the next time you open the keyboard or this app. Without Full Access, only the app can erase it."
+                "It keeps at most 50 copies for \(lifetime.words) each, on this iPhone only. All pictures together take at most 100 MB, and the oldest one goes first. If the keyboard is closed when a copy is due, the copy is erased the next time you open the keyboard or this app. Without Full Access, only the app can erase it."
             )
             .font(.subheadline)
             Text(

@@ -169,7 +169,7 @@ No team ID is committed. Simulator builds and CI use `CODE_SIGNING_ALLOWED=NO`. 
 
 ### 5.1 Rules
 
-1. Each file has one writer. Only the writer changes or deletes it. Copies in `clipboard/` are the exception for deleting: the keyboard writes each one once and never changes it. It can only move one to the pinned copies and back. Once the time of a copy that is not pinned is over, or once its generation is retired, it has no writer any more, and either process may delete it.
+1. Each file has one writer. Only the writer changes or deletes it. Copies in `clipboard/` are the exception for deleting: the keyboard writes each one once and never changes it. It can only move one to the pinned copies and back. A copied picture is a folder with two files, and it counts as one file here: it gets its name when it is complete, and moves and goes as a whole. Once the time of a copy that is not pinned is over, or once its generation is retired, it has no writer any more, and either process may delete it.
 2. Files describe the wanted or current state, not events. Reading one twice does no harm.
 3. Writes are atomic: write a temporary file, then rename it. `meter.bin` is the exception.
 4. Every JSON file has a version, `v`. A reader ignores versions it does not know. The version stays the same when an optional field is added, or when a field is removed that no current reader needs, because decoding skips fields it does not know.
@@ -250,17 +250,20 @@ The host marks the folder `ipc/` as left out of backups, where a copy of a text 
 ```
 <App Group>/clipboard/<generation>/recent/<time>-<UUID>.txt     keyboard, one copy
 <App Group>/clipboard/<generation>/pinned/<time>-<UUID>.txt     keyboard, one copy that stays
+<App Group>/clipboard/<generation>/recent/<time>-<UUID>.image/  keyboard, one picture, also in pinned/
+    original.<type>                                             its bytes as they were copied, such as original.public.heic
+    small                                                       at most 400 pixels long, for the card. JPEG or PNG
 <App Group>/clipboard/.<UUID>/                                  a retired generation that is being deleted
 <keyboard's own folder>/clipboard/state.json                    keyboard, holds nothing that was copied
 ```
 
 | Part | Meaning |
 |---|---|
-| A copy | Plain UTF-8 text. It is written under a hidden name, `.<name>.tmp`, and then renamed, so a reader sees all of it or nothing. It never changes after that |
+| A copy | Plain UTF-8 text, or a folder with a picture. It is written under a hidden name, `.<name>.tmp`, and then renamed, so a reader sees all of it or nothing. It never changes after that |
 | `<time>` | Milliseconds since 1970, when the copy was added, or when it was pinned or unpinned. It comes first in every name, so whoever erases reads names only |
 | `<UUID>` | The copy itself. It stays the same when the copy is pinned or unpinned, so a card on the screen keeps its name |
 | `pinned/` | Made with the first pin. No sweep looks into it |
-| The end of the name | The kind, which is also the version. A new format gets a new ending. A build that does not know it does not show the file, and still erases it on time |
+| The end of the name | The kind, which is also the version. A new format gets a new ending. A build that does not know it does not show the file, and still erases it on time. `.image` came with the pictures: the builds before it deal with such a folder like this |
 | `<generation>` | Also a time and a UUID. The app starts a new one each time the user switches the history on or off or clears it, and that retires every older one. A new generation is always later than the last one, also after the clock was set back |
 | `state.json` | `generation`: the newest one that a keyboard has followed. `change`: the count of the last copy that was dealt with. `isDone`: whether Ezra has finished with it. `name`: the file that was meant for it. `freedBy`: the count of the copy whose read has shown that iOS does not ask. Nil if iOS may ask, and in a file from an older build. `ownCopy`: what the app had said about its own copies when that copy was dealt with. `wasClearedInApp`: whether Clear all in the app has come after that copy |
 
@@ -450,6 +453,9 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | Keyboard dies after the rename, before it saves `isDone` | The file, and `isDone` is false | The copy is shown and also offered. A tap gives one card, because equal texts are one |
 | Keyboard dies or goes away after a copy has joined by itself, before it has filled the symbol of its button | The file | The copy is there without its sign. The next opening shows its card among the others |
 | The same, and then Clear all in either process, or the card is deleted | No file, and `isDone` is true | Nothing comes back |
+| Keyboard dies while it writes a picture: before or after its folder, its mark for the backup, the original or the small one | A hidden folder with a part of it | As for a text. Never shown, deleted by a sweep after 10 minutes, and the copy is offered |
+| Keyboard or app dies while it deletes a picture, which are several files | A folder with its name, without the original or the small one | Not shown. The next load deletes the rest, also among the pinned ones, and a sweep does it when its time is over |
+| Keyboard dies after it has put a tapped picture on iOS's clipboard | A new count, and a copy with Ezra's mark in its types | Every keyboard knows the mark and leaves the copy alone. Nothing has to be saved for that, so there is no moment in between |
 | Keyboard dies between saving a repeated text and deleting its older file | Two files with one text | Shown once. The next load deletes the older one |
 | Keyboard dies while it pins, before the rename | The copy among the recent ones, and perhaps an empty `pinned/` | It is not pinned, and the user can hold it again |
 | Keyboard dies after the rename, for a pin or an unpin | The copy in its new place | Done. There is no moment in which it is in both places or in none |
@@ -493,7 +499,8 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | A sweep, an erase or a status comes twice | Nothing left to do | No effect |
 | The phone restarts | A lower count, and the same copy | The copy is offered and not read |
 | The clock is set back | A copy dated in the future | More than a minute: erased, because nobody knows how old it is |
-| Full disk | `state.json` or the copy cannot be saved | No read without a saved `state.json`. What was there stays. Erasing needs no space |
+| Full disk | `state.json` or the copy cannot be saved | No read without a saved `state.json`. What was there stays. Erasing needs no space. Half a picture is deleted at once |
+| Two keyboards pin pictures while a third one saves one, so that all pictures have more than 100 MB | More than 100 MB | The next load deletes the oldest ones that are not pinned |
 | `state.json` is damaged | Nobody knows the last copy | Every copy is offered and not read, until one look has saved it again. The generation counts as a new one, so it gets a folder if it has none |
 | The phone is locked | Names, and files that cannot be read | "Cannot be read now". Nothing is written, so nothing is lost |
 | Full Access is switched off | The keyboard can only read the App Group (section 3.1) | It adds nothing and can erase nothing. It does not show what is over its time, but only the app can erase it: by a sweep, Clear all or switching the history off |
@@ -502,6 +509,7 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | New keyboard, and a status from an older app | No `clipboard` | The app has not said anything: nothing is kept, and only what is over its time is erased |
 | New keyboard, and a status from an app that knows neither the form nor the time | No `layout`, `hoursKept`, `revision`, `cleared` or `ownCopy` | Cards, and 24 hours. After Clear all, a copy that no keyboard has seen counts as new. Without `ownCopy`, a copy made in the app can pass for a proof, as above |
 | `state.json` from an older build | No `freedBy` | iOS may ask, so nothing is read by itself until a quick first read |
+| An older build that knows texts only is installed over this one, or still runs | Folders that end with `.image` | It shows none, counts them among the pinned ones, and erases them on time, with Clear all and with their generation. It keeps no pictures itself |
 | An older build without a clipboard is installed over this one | It knows nothing of the folder | The copies stay on the disk until a build with a clipboard runs again. Only deleting the app erases them before that |
 
 ### 5.6 How long data is kept
@@ -519,7 +527,7 @@ What stays open: an app that never runs again deletes nothing, so its last recor
 | Result text | When the receipt shows delivery, or after 10 minutes |
 | Result text of a recording that was cut off or saved, or that came late (`keepUntil`) | When the receipt shows delivery, when the user starts another dictation, or one day after the last word |
 | Receipt | By the keyboard, once its result is gone |
-| Copied text and links | 24 hours after they were added, or the 1 hour or 7 days that the user has chosen, each on its own. At most 50. All of them at once by Clear all, and by switching the history off |
+| Copied text, links and pictures | 24 hours after they were added, or the 1 hour or 7 days that the user has chosen, each on its own. At most 50, and at most 100 MB of pictures: the oldest one that is not pinned goes first. All of them at once by Clear all, and by switching the history off |
 | Pinned copies | When the user unpins them (then their time starts again) or deletes them. All of them by Clear all in the app, and by switching the history off. Clear all in the keyboard leaves them. At most 20 |
 | Half a copy, after a crash | After 10 minutes |
 | Which copy was seen last (`state.json`) | Kept until the keyboard is deleted. It is a generation, three numbers, two values that are yes or no, and a file name, and never what was copied |
@@ -541,7 +549,7 @@ The keyboard reads iOS's clipboard and writes the history. The app can only swit
 - Only one look runs at a time, because iOS can keep a read waiting for the user's answer as long as he likes. Meanwhile the panel shows what is kept. An answer that comes after the panel has closed changes only the files, and a panel that has closed before iOS was asked reads nothing. If it closed in the last moment, after `state.json` was saved, the copy is unfinished and is offered the next time. Where iOS does not ask, the read goes on all the same, because giving up there would also give up the knowledge that iOS does not ask.
 - When a copy has joined, the keeper tells the controller once (`onJoin`). Nothing that was copied goes along.
 - Copies that are due are erased when the keyboard appears, also while the history is off. After that it waits for the next one, but never longer than 60 seconds, so that a changed clock is noticed.
-- The texts are in memory only while the panel is open, and for the moment in which a new copy is compared with the others and saved.
+- The texts are in memory only while the panel is open, and for the moment in which a new copy is compared with the others and saved. Of the pictures, only the small ones of the cards on the screen are.
 - `Pasteboard` in the keyboard is the only file that asks iOS, on a queue of its own, so that no key waits for a copy.
 
 **When a copy is read.** iOS counts the changes of its clipboard, and `state.json` holds the count of the last copy that was dealt with:
@@ -565,10 +573,20 @@ The keyboard reads iOS's clipboard and writes the history. The app can only swit
 - **It ends at once** when a read is slow or refused, also if the text comes too late to be kept. So if the user lets iOS ask again, there is one question that nobody has tapped for, and no second one. A slow copy from a Mac nearby does the same, and the next opening brings the freedom back.
 - **Even then nothing is read by itself** if an app has marked it as secret, if the count is not higher than the last one, if it may be from before a Clear all in the app, or in a private field: one that says it is for a password, a code or the number of a card. The copy is then noted, and offered in the next field too. Most apps do not say what their fields are for, so no text for the user promises this.
 
-- **Never read, not even on a tap:** a copy that an app marks with a type name as secret, temporary or made by a machine, and one without text or a link. iOS has marks of its own (it expires, it stays on this iPhone, it is concealed), but no way for another app to read them. So a copy that has only those is read and kept.
-- **Not kept:** more than 30,000 bytes, and spaces alone.
+- **Never read, not even on a tap:** a copy that an app marks with a type name as secret, temporary or made by a machine, and one without a text, a link or a picture. iOS has marks of its own (it expires, it stays on this iPhone, it is concealed), but no way for another app to read them. So a copy that has only those is read and kept.
+- **Not kept:** a text of more than 30,000 bytes, spaces alone, a picture of more than 5 MB or more than 4 million pixels (50 million for JPEG), and one that cannot be opened.
 - **Most passwords have no mark,** also those from password apps. Ezra keeps them like any other text. A test holds this, so that no text for the user promises more.
 - **An emptied clipboard** takes its copy out of the history, if the count is the remembered one or the next. Password apps empty it after a while. If the file cannot be deleted, each look tries again as long as the clipboard stays empty. This is a help and no promise: if something else is copied before the next look, nobody can tell.
+
+**Pictures.** A keyboard has little memory, so a copied photo is never decoded as a whole if that can be helped, and never kept that way:
+
+- iOS writes the picture into a file (`NSItemProvider.loadFileRepresentation`). `ClipboardThumbnail`, the only file in the keyboard with ImageIO, asks how large it is before it decodes anything, and makes the small picture for the card. The original is copied from file to file through memory that iOS can take back at any time.
+- **What counts as one:** PNG, JPEG, HEIC, HEIF, GIF, WebP and TIFF. An app often offers several, the best one first. Ezra takes the first one that is small enough. If one copy has several pictures, only the first is kept.
+- **Text and picture together:** real text wins, as from a table or a document. The address of the picture is no real text, and neither is the sign that stands for a picture inside a text.
+- **Two equal pictures are one card.** Only two with the same number of bytes are ever compared, so nothing has to be read otherwise.
+- **All of them together** have at most 100 MB, without the small ones. The oldest one that is not pinned goes first. If the pinned ones leave no room for a new one, the user is told, because trying again would not help.
+- **A tap** cannot put a picture into a field, because iOS lets a keyboard type text only. So the keyboard puts it on iOS's clipboard, for this iPhone only, and the user pastes it. That copy carries a type of Ezra's own, `PasteboardFacts.ownMark`. A keyboard that sees the mark notes the copy as finished and never reads it: it is in the history already, and a read of it would prove nothing about iOS.
+- **How long iOS took** is measured until iOS has given the first file, and not until the small picture is made. A large picture from a Mac nearby can still look like a question.
 
 **Pinned copies** come first, and have no time. Pinning is one rename into `pinned/` with a new time and the same UUID, and unpinning is one rename back. The 21st is refused, because dropping another one would lose what the user chose to keep. A text that is pinned is not added a second time when it is copied again. An emptied clipboard does not take a pinned copy. Clear all in the keyboard erases the others. Clear all in the app erases everything, because the app does not open copies and could not say what it had left. A copy that was unpinned is like any other again, also for an emptied clipboard: Ezra finds it by its UUID.
 
@@ -777,7 +795,7 @@ Trust is built in four layers: architecture, static checks, real verification, t
 |---|---|
 | `swift format lint --strict` | Code is not formatted. The tool comes with Xcode 27.2; nothing to install. |
 | `swift test` in `EzraKit`, `EzraWhisperKit` and `EzraLlama` | A unit test fails |
-| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting` (and `AVFAudio` in `MicrophoneTest.swift` only, which may not store or log anything), opens a link outside `HostLauncher.swift`, chooses its own light or dark mode, uses the glossary or formatter, or names `UIPasteboard` outside `Pasteboard.swift`. The app names a type that can read the clipboard history, or reads iOS's clipboard. A file of the clipboard writes to a log, or writes to the disk without complete file protection. The file that saves recordings writes to a log, or loses its protection or its mark against backups, or the app puts recordings into another folder. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`, or llama.cpp outside `EzraLlama`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests, except the address of the framework in the `Package.swift` of `EzraLlama`. Code outside `EzraWhisperKit` relaxes a concurrency check. |
+| `check-boundaries.sh` | `EzraKit` declares an external package. The keyboard imports anything except `UIKit`, `Foundation`, `os`, `EzraIPC` and `EzraFormatting` (and `AVFAudio` in `MicrophoneTest.swift` only, which may not store or log anything, and `ImageIO` in `ClipboardThumbnail.swift` only), opens a link outside `HostLauncher.swift`, chooses its own light or dark mode, uses the glossary or formatter, or names `UIPasteboard` outside `Pasteboard.swift`. The app names a type that can read the clipboard history, or reads iOS's clipboard. A file of the clipboard writes to a log, or writes to the disk without complete file protection. The file that saves recordings writes to a log, or loses its protection or its mark against backups, or the app puts recordings into another folder. The Live Activity imports anything except Apple's interface frameworks, links a package, or has a text field in its attributes. WhisperKit is imported outside `EzraWhisperKit`, or llama.cpp outside `EzraLlama`. `URLSession` or a web address appears outside `ModelDownloader.swift` and its tests, except the address of the framework in the `Package.swift` of `EzraLlama`. Code outside `EzraWhisperKit` relaxes a concurrency check. |
 | `check-promises.sh` | A text says again that a recording is never in a file. That was the promise before recordings were saved |
 | `check-colors.sh` | A colour of the keyboard's `Theme`, or a way of making a colour in `Design`, crashes when iOS asks for it off the main thread. A way of making a colour gives the same one in light and dark mode. Code outside `PaletteColors.swift` makes a colour that follows light and dark mode |
 | `check-identity.sh` | A value from `AppIdentity.xcconfig` appears in another source file, or a build with a different bundle ID base leaves an old value in the built products |

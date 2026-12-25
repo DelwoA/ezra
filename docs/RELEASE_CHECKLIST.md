@@ -141,6 +141,8 @@ Do not charge the phone while its port is wet. No test has seen water, so write 
 - [ ] A card with 30,000 characters goes into Notes and into a chat without a crash or a pause longer than a second.
 - [ ] The memory that the [keyboard test](#how-to-run-the-keyboard-test) shows, with 50 long copies kept and after opening the clipboard, stays inside the budget above.
 - [ ] A copy that became due while the keyboard was closed is gone when the keyboard comes up, and one that becomes due on the screen goes by itself. Set the clock forward by a day to see both. A pinned copy stays.
+- [ ] Copy a photo in Photos, a picture in Safari and a screenshot. Each is a card with its picture. Tap one, tap a field in Messages, and Paste brings it. Do the same once more, but close the keyboard before Paste. No tapped picture becomes a second card.
+- [ ] The same number with 20 photos among the cards, after scrolling through them and tapping one of nearly 5 MB, stays inside the budget too.
 - [ ] While the iPhone is locked, for example in an answer from the Lock Screen, the clipboard says that it cannot be read, and shows no copy.
 - [ ] The app switcher shows no card while the clipboard is open.
 - [ ] The cards, the numbers and the line below them can be read in light and dark mode, and at the largest text size.
