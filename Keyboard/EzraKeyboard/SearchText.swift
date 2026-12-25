@@ -144,6 +144,7 @@ final class SearchTextField: UITextField, SearchText, UITextFieldDelegate {
         if !fitting.isEmpty, let start = position(from: beginningOfDocument, offset: range.location) {
             select(from: start, by: 0, to: position(from: start, offset: range.length))
             insertText(fitting)
+            onChange?()
         }
         return false
     }
