@@ -14,6 +14,9 @@ private struct Typist {
     /// What stands behind the cursor.
     var after = ""
     let field = UUID()
+    /// iOS reports the text from before each key once more.
+    var isLate = false
+    private var shift = ShiftState()
     private var time = 0.0
 
     init(_ entries: [(typed: String, text: String)] = replacements) {
@@ -37,6 +40,8 @@ private struct Typist {
             time += isQuick ? 0.1 : 1
             // The words follow each key, long before the next one.
             if WordContext(cursor) != nil, after.isEmpty { try await writer.shows(text) }
+            if shift.showsNothing { automatic.forget() }
+            let before = text
             if key == "⌫" {
                 delete()
             } else if key == " ", doubleSpace.tap(at: time, before: text) {
@@ -45,7 +50,23 @@ private struct Typist {
                 write(String(key))
             }
             if key != " " { doubleSpace.reset() }
+            shift.textChanged(
+                from: before, deleting: before.count, inserting: text, capitals: capitals, at: time)
+            if isLate { report(before) }
         }
+    }
+
+    private mutating func report(_ before: String) {
+        _ = shift.follow(
+            CursorContext(before: before, after: after, field: field), hasText: { !text.isEmpty },
+            capitals: capitals, at: time)
+    }
+
+    /// The app sends the message with a button of its own.
+    mutating func sends() {
+        time += 1
+        text = ""
+        report("")
     }
 
     private mutating func write(_ key: String, deleting deleted: Int = 0) {
@@ -147,6 +168,25 @@ struct TextReplacementTests {
         #expect(typist.text == "so omw ")
     }
 
+    /// Catches a pasted "i" that changes because the user typed another word that ends in one and then moved the cursor.
+    @Test func afterATapElsewhereNothingChanges() async throws {
+        var typist = Typist()
+        try await typist.types("so hi")
+        typist.text = "part i"
+        try await typist.types(" ")
+        #expect(typist.text == "part i ")
+    }
+
+    /// Catches half a text that stays behind: a delete may remove less than one of these characters.
+    @Test(arguments: [("ආයුබෝවන්", false), ("नमस्ते", false), ("👨‍👩‍👧👍🏽 ok", true), ("Grüße", true)])
+    func aTextIsTakenBackOnlyIfItsCharactersGoAsAWhole(text: String, isTakenBack: Bool) async throws {
+        var typist = Typist([(typed: "hii", text: text)])
+        try await typist.types("so hii ")
+        #expect(typist.text == "so \(text) ")
+        try await typist.types("⌫")
+        #expect(typist.text == (isTakenBack ? "so hii" : "so \(text)"))
+    }
+
     /// Catches a change that would tear a word apart, and one with a selection.
     @Test func nothingChangesInsideAWord() async throws {
         #expect(try await typed("omw ", after: "so ", behind: "ard") == "so omw ")
@@ -175,10 +215,26 @@ struct TextReplacementTests {
         var typist = Typist()
         try await typist.types("omw ⌫")
         #expect(typist.text == "omw")
-        // The app has sent it. The next message also starts with it.
-        typist.text = ""
+        // The next message also starts with it.
+        typist.sends()
         try await typist.types("omw ")
         #expect(typist.text == "On my way! ")
+    }
+
+    /// Catches a word that was sent without a space and hangs on to the first one of the next message, and a first
+    /// letter that is forgotten because iOS still shows the empty field.
+    @Test(arguments: [false, true])
+    func theNextMessageStartsAnew(isLate: Bool) async throws {
+        var typist = Typist()
+        typist.isLate = isLate
+        try await typist.types("omw ")
+        #expect(typist.text == "On my way! ")
+        try await typist.types("thanks")
+        typist.sends()
+        try await typist.types("omw ")
+        #expect(typist.text == "On my way! ")
+        try await typist.types("⌫")
+        #expect(typist.text == "omw")
     }
 
     /// Catches a delete that brings the abbreviation back long after, or in another text.
@@ -207,6 +263,13 @@ struct TextReplacementTests {
     @Test func aLateFieldChangesNothing() {
         var automatic = AutomaticChange()
         for letter in ["o", "m", "w"] { automatic.typed(letter, before: "so ") }
+        // Only the end of what was typed can be seen yet, and it looks like a word of its own.
+        for word in ["uu", "ii"] {
+            var twice = AutomaticChange()
+            for letter in word { twice.typed(String(letter), before: "part ") }
+            let before = "part \(word.dropLast())"
+            #expect(twice.change(endedBy: " ", before: before, capitals: .sentences) { _ in "x" } == nil)
+        }
         for before in ["so om", "so ", "", nil] {
             #expect(automatic.change(endedBy: " ", before: before, capitals: .sentences) { _ in "x" } == nil)
         }
@@ -230,6 +293,8 @@ struct TextReplacementTests {
         #expect(try await typist.writer.places("so u")[1] == "you")
         #expect(try await typist.writer.places("oya kohomada omw") == ["omw", "On my way!", ""])
         #expect(try await typist.writer.places("oya kohomada OMW")[1] == "OMW")
+        #expect(try await typist.writer.places("oya kohomada Omw")[1] == "Omw", "this capital is the user's")
+        #expect(try await typist.writer.places("oya kohomada. Omw")[1] == "On my way!")
         #expect(
             try await typist.writer.places("oya kohomada zaphiro")[1] == "zaphiro", "a name is only a guess")
         #expect(try await typed("oya kohomada omw ") == "oya kohomada On my way! ")
@@ -261,6 +326,23 @@ struct AutomaticChangeWithCurlyQuotesTests {
         #expect(typist.text == "so nn to Colombo ")
     }
 
+    /// Catches a curly apostrophe that breaks the record of what was typed here: an "i’m" that one delete does not take
+    /// back or that changes again, one that somebody else began, and a "don’t" that no longer counts as English.
+    @Test func whatWasTypedHereHasCurlyApostrophesToo() async throws {
+        var typist = Typist()
+        typist.punctuation = SmartPunctuation(hasQuotes: true, hasDashes: true)
+        typist.isLate = true
+        try await typist.types("so i'm ")
+        #expect(typist.text == "so I’m ")
+        try await typist.types("⌫")
+        #expect(typist.text == "so i’m")
+        try await typist.types(" ")
+        #expect(typist.text == "so i’m ")
+
+        #expect(try await typed("m ", after: "so i’", isSmart: true) == "so i’m ")
+        #expect(try await typed("so don't i ", isSmart: true) == "so don’t I ")
+    }
+
     /// Catches a delete that takes a dash back to two hyphens, or that takes more than the one character.
     @Test func deleteTakesOneCharacter() async throws {
         #expect(try await typed("so --⌫", isSmart: true) == "so ")
@@ -286,7 +368,8 @@ struct CapitalITests {
     @Test(arguments: [
         "so i", "so i.", "so i.e. ", "so i) ", "so (i) ", "so [i] ", "so it ", "so wi-i ", "so @i ", "so 3i ",
         "x.i ", "so i's ",
-        "so ill ", "so im ", "so i-", "oya kohomada i ", "kohomada i'm ",
+        "so ill ", "so im ", "so i-", "oya kohomada i ", "kohomada i'm ", "så i ", "ok så i ", "är i'm ",
+        "මම i ", "@anna i ", "@anna i @marko ", "3 i ", "kohomada.lk i ",
     ])
     func everythingElseStays(keys: String) async throws { #expect(try await typed(keys) == keys) }
 

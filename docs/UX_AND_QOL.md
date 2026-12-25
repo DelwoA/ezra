@@ -347,8 +347,8 @@ The keyboard reads the words in front of the cursor each time. Of earlier messag
 Two things happen when a space, Return or a mark such as a comma finishes a word. Both need a field that wants words and is not for a password, a code or a card, and a word that was typed on the keys. Dictated and pasted text never changes. `AutomaticChange` and `WordSuggester` hold the rules.
 
 - **Text replacements** from the iPhone's settings are written out: "omw" becomes "On my way!". Entries that differ only in their capitals are names, and change nothing. "Omw" counts where shift came by itself, and "OMW" stays as typed. An abbreviation may consist of signs, such as "@@". It works in every language.
-- **A single "i"** becomes "I", also in "i'm", "i'll", "i've" and "i'd". Only while the bar is not quiet, and only if every word before it, up to 20, is known. Not in "i.e." or "i)", and not where the user has just turned shift off or the field wants no capitals.
-- **One delete** right after it takes the change back. The word stands there as it was typed, without the space, and does not change again in this place. After any other key, delete does what it always does.
+- **A single "i"** becomes "I", also in "i'm", "i'll", "i've" and "i'd". Only while the bar is not quiet, and only behind at least one word, if all words before it, up to 20, are known and have only the letters a to z. Not in "i.e." or "i)", and not where the user has just turned shift off or the field wants no capitals.
+- **One delete** right after it takes the change back. The word stands there as it was typed, without the space, and does not change again in this place. Emptying the field ends that: the same abbreviation at its start is then written out again. After any other key, delete does what it always does. So it does behind a text in Sinhala, Hindi and other scripts with signs above or below a letter, where one delete may remove less than a whole character.
 
 No key waits for the spelling checker. If a word before the "i" has not been judged yet, or iOS has not shown the last letter yet, nothing changes.
 

@@ -21,8 +21,9 @@ struct Writer {
 
     /// Shows a text with the cursor at its end, and returns the words above the keys.
     @discardableResult
-    mutating func shows(_ text: String) async throws -> Suggestions {
-        let context = try #require(WordContext(CursorContext(before: text, after: "", field: nil)))
+    mutating func shows(_ text: String, hasText: Bool = false) async throws -> Suggestions {
+        let context = try #require(
+            WordContext(CursorContext(before: text, after: "", field: nil), hasText: hasText))
         for word in language.follow(context) { await judge(word) }
         let words = await suggester.suggestions(for: context, isQuiet: language.isQuiet, asking: checker)
         if !context.typed.isEmpty { await judge(context.typed) }
@@ -207,6 +208,59 @@ struct QuietFromBeforeTests {
         try await writer.shows("oya kohomada karanne hodin ")
         writer.language.endMessage()
         #expect(try await writer.isQuiet(after: "") == true)
+    }
+}
+
+/// iOS sometimes shows nothing for a moment although there is text.
+struct BlankMomentTests {
+    /// Catches one word that counts again and again because the message seems to end behind it.
+    @Test func insideAMessageItChangesNothing() async throws {
+        var writer = Writer()
+        try await writer.shows("")
+        for text in ["oya kohomada", "oya kohomada ", "oya kohomada k", "oya kohomada "] {
+            try await writer.shows(text)
+            try await writer.shows("", hasText: true)
+        }
+        #expect(try await writer.isQuiet(after: "oya kohomada ") == true)
+        writer.language.endMessage()
+        #expect(try await writer.isQuiet(after: "") == false, "two strangers, and not eight")
+    }
+
+    /// Catches a message that never ends because iOS still says that there is text when the app has sent it. Its words
+    /// would be lost, and so would be the first one of the next message.
+    @Test func behindItCanBeTheNextMessage() async throws {
+        var writer = Writer()
+        try await writer.shows("")
+        try await writer.shows("kohomada ")
+        try await writer.shows("kohomada karanne")
+        try await writer.shows("", hasText: true)
+        try await writer.shows("h")
+        try await writer.shows("hodin")
+        try await writer.shows("", hasText: true)
+        try await writer.shows("w")
+        #expect(writer.language.isQuiet, "three strangers in two messages")
+    }
+
+    /// Catches the strangers of an old text that count as typed here, because the cursor went into it over a moment
+    /// without text.
+    @Test func behindItCanBeAnOldText() async throws {
+        var writer = Writer()
+        try await writer.shows("")
+        try await writer.shows("hello ")
+        try await writer.shows("", hasText: true)
+        try await writer.shows("oya kohomada karanne hodin ")
+        writer.language.endMessage()
+        #expect(try await writer.isQuiet(after: "") == false)
+    }
+
+    /// Catches a lookup that never comes to rest: a word that waits for the checker is still asked about.
+    @Test func whatIsNotJudgedYetIsStillAskedFor() async throws {
+        var writer = Writer()
+        writer.checker.isResting = true
+        try await writer.shows("kohomada ")
+        writer.checker.isResting = false
+        try await writer.shows("", hasText: true)
+        #expect(writer.language.isSure)
     }
 }
 

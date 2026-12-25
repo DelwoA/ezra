@@ -730,11 +730,17 @@ final class KeyboardViewController: UIInputViewController {
 
     private func change(endedBy text: String, before: String?) -> AutomaticChange.Change? {
         let proxy = textDocumentProxy
+        // Nothing of a password stays in memory.
+        guard proxy.wantsWords, !proxy.isPrivate else {
+            automaticChange.forget()
+            return nil
+        }
+        // The app has sent the message. Shift knows which reports of iOS are only late.
+        if shift.showsNothing, before?.isEmpty ?? true { automaticChange.forget() }
         let found = automaticChange.change(
             endedBy: text, before: before, capitals: proxy.capitals, text: words.automaticText)
         automaticChange.typed(text, before: before)
-        // Only now, because these ask the app, and almost no key gets here.
-        guard let found, proxy.wantsWords, !proxy.isPrivate else { return nil }
+        guard let found else { return nil }
         let cursor = cursor
         guard AutomaticChange.isPossible(at: cursor) else { return nil }
         automaticChange.record(found, at: cursor)
@@ -745,7 +751,7 @@ final class KeyboardViewController: UIInputViewController {
         let cursor = cursor
         beforeDelete = cursor
         guard let old = automaticChange.takeBack(at: cursor) else {
-            automaticChange.deleted()
+            if cursor.hasSelection { automaticChange.forget() } else { automaticChange.deleted() }
             textDocumentProxy.deleteBackward()
             return textChanged(from: before, deleting: cursor.hasSelection ? 0 : 1)
         }
@@ -826,10 +832,11 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private var wordContext: WordContext? {
-        guard isOnScreen, textDocumentProxy.wantsWords else { return nil }
+        guard isOnScreen, textDocumentProxy.wantsWords, !textDocumentProxy.isPrivate else { return nil }
         return WordContext(
             cursor, isFinished: !lastInsertion.isEmpty,
-            capitals: shift.isTakenBack ? .none : textDocumentProxy.capitals, shift: shift.mode)
+            capitals: shift.isTakenBack ? .none : textDocumentProxy.capitals, shift: shift.mode,
+            hasText: textDocumentProxy.hasText)
     }
 
     /// The words above the keys follow the text a moment later.

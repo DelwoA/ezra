@@ -45,16 +45,22 @@ final class WordLookup {
 
     /// The keyboard goes. The next field starts with a quiet bar and not with the words of this one.
     func stop() {
-        task?.cancel()
-        task = nil
-        turn = LookupTurn()
-        isSettled = false
-        language.endMessage()
+        forgetText()
         onWords?(nil)
     }
 
     /// The cursor is in another field, and so in another message.
-    func fieldChanged() { language.endMessage() }
+    func fieldChanged() { forgetText() }
+
+    /// Of the text, only the marks stay. A lookup that still runs belongs to the old text.
+    private func forgetText() {
+        task?.cancel()
+        task = nil
+        turn = LookupTurn()
+        isSettled = false
+        shown = nil
+        language.endMessage()
+    }
 
     /// What a key writes by itself in place of the word that it finishes. The checker is not asked: a key never waits.
     func automaticText(for word: AutomaticChange.Word) -> String? {
@@ -72,6 +78,7 @@ final class WordLookup {
         // The key press is drawn first. This also turns the reports about one key into one lookup.
         try? await Task.sleep(for: .seconds(LookupTurn.pause))
         guard !Task.isCancelled, let suggester else { return nil }
+        defer { checker.forgetWord() }
         turn.willRead()
         let context = read()
         guard !isSettled || context != shown else { return turn.finish() }
@@ -86,7 +93,7 @@ final class WordLookup {
         let result = turn.finish()
         if result == .show {
             shown = context
-            isSettled = words?.isUnsure != true && language.isSure
+            isSettled = words?.isUnsure != true && (context == nil || language.isSure)
             onWords?(words)
             // Its first answer takes longest, because iOS loads its dictionary. Better now than under the first key.
             if words != nil { checker.wake() }
@@ -111,7 +118,7 @@ private final class Speller: SpellingChecker {
     private let checker = UITextChecker()
     private var pace = CheckerPace()
     private var isAwake = false
-    /// The suggestions and the quiet bar ask about the same word.
+    /// The suggestions and the quiet bar ask about the same word in one lookup.
     private var last: (word: String, isWord: Bool)?
     /// The user's own English comes first, for example British.
     private let language = UITextChecker.availableLanguages.first { $0.hasPrefix("en") } ?? "en_US"
@@ -121,6 +128,8 @@ private final class Speller: SpellingChecker {
         isAwake = true
         _ = isWord("hello")
     }
+
+    func forgetWord() { last = nil }
 
     /// How long it gives no answer.
     var rest: TimeInterval { pace.wait(at: CACurrentMediaTime()) }
