@@ -204,7 +204,8 @@ struct ClipboardDisk: Sendable {
             // Another process was faster.
             return
         } catch POSIXError.ENOSPC {
-            // The iPhone is full to the last block, and not even a new name fits. So nobody else can move the folder either.
+            // The iPhone is full to the last block, and not even a new name fits. Once the first file is gone there is room
+            // again, and another keyboard can still pin what is left. The next load deletes such a part.
             return try delete(folder)
         }
         try delete(hidden)
