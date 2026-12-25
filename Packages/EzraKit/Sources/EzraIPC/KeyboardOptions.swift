@@ -14,17 +14,21 @@ public struct KeyboardOptions: Equatable, Sendable {
     public var showsKeyboardTest: Bool
     /// Whether the keys stand in two halves while the phone is on its side.
     public var splitsKeys: Bool
+    /// Whether the keys are lit from above on a deeper grey. Otherwise they are flat.
+    public var hasGraphiteKeys: Bool
     /// Nil until the user chooses, and while the app cannot read that choice.
     public var clipboard: ClipboardOptions?
 
     public init(
         hapticsEnabled: Bool = true, hapticStrength: HapticStrength = .standard,
-        showsKeyboardTest: Bool = false, splitsKeys: Bool = true, clipboard: ClipboardOptions? = nil
+        showsKeyboardTest: Bool = false, splitsKeys: Bool = true, hasGraphiteKeys: Bool = false,
+        clipboard: ClipboardOptions? = nil
     ) {
         self.hapticsEnabled = hapticsEnabled
         self.hapticStrength = hapticStrength
         self.showsKeyboardTest = showsKeyboardTest
         self.splitsKeys = splitsKeys
+        self.hasGraphiteKeys = hasGraphiteKeys
         self.clipboard = clipboard
     }
 }

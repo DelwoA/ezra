@@ -82,7 +82,7 @@ final class ClipboardMessage: UIView {
     /// The picture is the first thing to go where there is little room.
     func use(_ metrics: KeyboardMetrics) {
         symbol.isHidden =
-            metrics != .upright || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            !metrics.isUpright || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
     }
 
     private func makeButton(appName: String) -> UIButton {

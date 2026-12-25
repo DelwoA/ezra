@@ -80,7 +80,7 @@ Copy this section into "Notes" in App Store Connect.
 
 | API category | App | Keyboard | Live Activity |
 |---|---|---|---|
-| User defaults | `CA92.1`: settings, see below | `CA92.1`: the last emoji, the chosen skin tones, whether the listening sheet opens with room for words, and whether the keys are split | Not used |
+| User defaults | `CA92.1`: settings, see below | `CA92.1`: the last emoji, the chosen skin tones, whether the listening sheet opens with room for words, whether the keys are split, and whether they are graphite | Not used |
 | Active keyboards | `3EC4.1`: whether our own keyboard is switched on, for the setup | Not used | Not used |
 | File timestamps | `C617.1`: our own files | `C617.1`: age of the level file | Not used |
 | Disk space | `E174.1`, `85F4.1`: check and show space before a download | Not used | Not used |

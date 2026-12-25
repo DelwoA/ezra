@@ -115,6 +115,8 @@ public struct StatusRecord: IPCRecord {
     public var showsKeyboardTest: Bool?
     /// Nil from a host without this field means true.
     public var splitsKeys: Bool?
+    /// Nil from a host without this field means false.
+    public var hasGraphiteKeys: Bool?
     public var error: Failure?
     /// Nil from a host without this field, and from one that could not read the user's choice yet.
     public var clipboard: ClipboardOptions?

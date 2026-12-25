@@ -40,6 +40,14 @@ struct CustomizeView: View {
                 .themedRows()
 
                 Section("Keyboard") {
+                    Toggle(isOn: $settings.hasGraphiteKeys) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Graphite keys")
+                            Text("Keys with depth on a darker background, instead of flat ones.")
+                                .font(.footnote).foregroundStyle(EzraTheme.muted)
+                        }
+                    }
+                    .accessibilityIdentifier("graphite-keys")
                     Toggle(isOn: $settings.splitsKeys) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Split keys when the phone is on its side")

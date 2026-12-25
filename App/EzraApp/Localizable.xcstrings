@@ -465,6 +465,9 @@
         }
       }
     },
+    "Graphite keys" : {
+
+    },
     "Haptics" : {
 
     },
@@ -590,6 +593,9 @@
 
     },
     "Keyboards" : {
+
+    },
+    "Keys with depth on a darker background, instead of flat ones." : {
 
     },
     "Language model test" : {

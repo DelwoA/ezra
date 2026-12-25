@@ -31,6 +31,17 @@ nonisolated enum Palette {
     static let functionKeyTop = Shade(dark: 0x2C2C31, light: 0xB9BBC5)
     static let functionKeyBottom = Shade(dark: 0x252529, light: 0xB0B2BD)
     static let functionKeyPressed = Shade(dark: 0x45454C, light: 0xFFFFFF)
+    // The same keyboard with flat keys, which is how Apple's looks. All of them as measured on an iPhone with iOS 27.3.
+    static let flatKey = Shade(dark: 0x434343, light: 0xFFFFFF)
+    static let flatKeyPressed = Shade(dark: 0x676767, light: 0xE5E5E5)
+    static let flatFunctionKeyPressed = Shade(dark: 0x676767, light: 0xC5C5C9)
+    /// Return where there is nothing to send yet.
+    static let flatKeyDisabled = Shade(dark: 0x797979, light: 0xC0C1C5)
+    /// While the space bar is a trackpad. The letters all but go, and in light they do.
+    static let flatKeyResting = Shade(dark: 0x393939, light: 0xF2F2F7)
+    static let flatTextResting = Shade(dark: 0x787878, light: 0xF2F2F7)
+    static let flatText = Shade(dark: 0xFFFFFF, light: 0x000000)
+    static let flatPopup = Shade(dark: 0x444444, light: 0xFFFFFF)
     /// The letter above a pressed key.
     static let popupTop = Shade(dark: 0x5A5A62, light: 0xFFFFFF)
     static let popupBottom = Shade(dark: 0x4A4A51, light: 0xFFFFFF)
@@ -43,7 +54,7 @@ nonisolated enum Palette {
     static let secondary = Shade(dark: 0xC8C8CC, light: 0x4A4A52)
     static let muted = Shade(dark: 0xA5A5A5, light: 0x6E6E78)
     /// The last words of a dictation, while more of them are still coming.
-    static let liveSoft = Shade(dark: 0x7E7E84, light: 0x666670)
+    static let liveSoft = Shade(dark: 0x888890, light: 0x666670)
 
     static let accent = Shade(dark: 0xFF8F6E, light: 0xC64A29)
     /// While a finger is on an accent colour.

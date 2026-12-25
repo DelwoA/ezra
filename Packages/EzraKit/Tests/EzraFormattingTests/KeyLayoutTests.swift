@@ -81,16 +81,30 @@ import Testing
         }
     }
 
-    /// Catches a change to the widths that were chosen in the design, on the screen it was drawn for.
-    @Test func theBottomRowIsAsWideAsTheDesignHasIt() {
-        let size = CGSize(width: 390, height: 216)
-        let bottom = KeyLayout.qwerty(.letters, showsGlobe: false).slots(in: size, lineSpacing: 12).suffix(4)
-        for (slot, (x, width)) in zip(
-            bottom, [(3, 44), (53, 44), (103, 190), (299, 88)] as [(CGFloat, CGFloat)])
-        {
-            #expect(abs(slot.frame.minX - x) < 0.5, "\(slot.key)")
-            #expect(abs(slot.frame.width - width) < 0.5, "\(slot.key)")
+    /// Catches a key that is not where Apple's keyboard has it, as measured on an iPhone 12 Pro Max with iOS 27.3.
+    @Test func eachKeyIsWhereApplesKeyboardHasIt() {
+        func frames(_ layer: KeyLayer) -> [KeyLayout.Slot] {
+            KeyLayout.qwerty(layer, showsGlobe: false).slots(
+                in: CGSize(width: 428, height: 224), lineSpacing: 11, margin: 3.7, lift: 1.5)
         }
+        func expect(_ slots: [KeyLayout.Slot], _ key: Key, _ x: CGFloat, _ width: CGFloat, row: CGFloat) {
+            let slot = slots.first { $0.key == key }
+            let frame = slot?.frame ?? .zero
+            #expect(abs(frame.minX - x) < 0.5 && abs(frame.width - width) < 0.5, "\(key): \(frame)")
+            #expect(frame.height == 45 && frame.minY == 4 + row * 56, "\(key): \(frame)")
+            // What a finger can hit has no holes and does not go beyond the keyboard.
+            #expect(slot?.touchFrame.minY == row * 56 && slot?.touchFrame.height == 56, "\(key)")
+        }
+        let letters = frames(.letters)
+        for (key, x, width, row) in [
+            (.character("q"), 6.7, 36, 0), (.character("p"), 385.3, 36, 0), (.character("a"), 27.7, 36, 1),
+            (.shift, 6.7, 48.7, 2), (.character("z"), 69.7, 36, 2), (.delete, 372.7, 48.7, 2),
+            (.layer(.numbers), 6.7, 46.3, 3), (.layer(.emoji), 59, 46.7, 3), (.space, 111.7, 204.7, 3),
+            (.enter, 322.3, 99.3, 3),
+        ] as [(Key, CGFloat, CGFloat, CGFloat)] {
+            expect(letters, key, x, width, row: row)
+        }
+        expect(frames(.numbers), .character("."), 69.7, 53, row: 2)
     }
 
     /// Catches a key that is too narrow for a finger once three stand beside the space bar, a space bar that is no

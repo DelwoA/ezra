@@ -8,13 +8,15 @@ import Testing
 
     @Test func theyReachTheKeyboard() {
         world.options = .init(
-            hapticsEnabled: false, hapticStrength: .crisp, showsKeyboardTest: true, splitsKeys: false)
+            hapticsEnabled: false, hapticStrength: .crisp, showsKeyboardTest: true, splitsKeys: false,
+            hasGraphiteKeys: true)
         world.launchHost()
         world.showKeyboard()
         #expect(!world.client.hapticsEnabled)
         #expect(world.client.hapticStrength == .crisp)
         #expect(world.client.showsKeyboardTest)
         #expect(world.client.splitsKeys == false)
+        #expect(world.client.hasGraphiteKeys == true)
     }
 
     @Test func aChangeInTheAppReachesAKeyboardOnScreen() {
@@ -38,6 +40,7 @@ import Testing
         status.hapticStrength = nil
         status.showsKeyboardTest = nil
         status.splitsKeys = nil
+        status.hasGraphiteKeys = nil
         status.ownCopy = nil
         try world.hostStore.writeStatus(status)
         world.showKeyboard()
@@ -45,11 +48,12 @@ import Testing
         #expect(world.client.hapticStrength == .standard)
         #expect(!world.client.showsKeyboardTest)
         #expect(world.client.splitsKeys == true, "nobody has switched it off")
+        #expect(world.client.hasGraphiteKeys == false, "nobody has switched it on")
         #expect(world.client.ownCopy == 0)
         #expect(world.client.clipboard == nil, "the app has not said anything, which is not the same as off")
     }
 
-    // MARK: Two halves of keys
+    // MARK: How the keys look
 
     /// Catches a switch that is off again after the app or the keyboard was closed, and one that needs the signal. A
     /// signal that comes twice changes nothing.
@@ -57,29 +61,37 @@ import Testing
         world.launchHost()
         world.showKeyboard()
         #expect(world.client.splitsKeys == true)
+        #expect(world.client.hasGraphiteKeys == false)
         world.losesSignals = true
         world.options.splitsKeys = false
+        world.options.hasGraphiteKeys = true
         #expect(world.publishOptions())
         world.killHost()
         world.restartKeyboard()
         #expect(world.client.splitsKeys == false, "the app's last word counts after a crash")
+        #expect(world.client.hasGraphiteKeys == true)
         world.startHost()
         world.refresh()
         world.refresh()
         #expect(world.client.splitsKeys == false, "a new process of the app has not asked the user again")
+        #expect(world.client.hasGraphiteKeys == true)
         world.options.splitsKeys = true
+        world.options.hasGraphiteKeys = false
         #expect(world.publishOptions())
         world.refresh()
         #expect(world.client.splitsKeys == true)
+        #expect(world.client.hasGraphiteKeys == false)
     }
 
-    /// Catches keys that jump apart because a file is missing, damaged or from a later build. That is no choice, and
+    /// Catches keys that jump apart or change their look because a file is missing, damaged or from a later build. That is no choice, and
     /// the keyboard then stays as it is.
     @Test(arguments: ["missing", "damaged", "later"])
     func aStatusThatCannotBeReadIsNoChoice(file kind: String) throws {
         world.showKeyboard()
         #expect(world.client.splitsKeys == nil, "the app has never run")
+        #expect(world.client.hasGraphiteKeys == nil)
         world.options.splitsKeys = false
+        world.options.hasGraphiteKeys = true
         world.launchHost()
         world.refresh()
         #expect(world.client.splitsKeys == false)
@@ -94,6 +106,7 @@ import Testing
         }
         world.refresh()
         #expect(world.client.splitsKeys == nil)
+        #expect(world.client.hasGraphiteKeys == nil)
     }
 
     // MARK: The clipboard history
@@ -163,7 +176,7 @@ import Testing
         world.showKeyboard()
         world.startRecording()
         let data = try Data(contentsOf: world.directory.appending(path: "ipc/status.json"))
-        for field in ["clipboard", "splitsKeys"] {
+        for field in ["clipboard", "splitsKeys", "hasGraphiteKeys"] {
             #expect(String(decoding: data, as: UTF8.self).contains(field))
         }
         let status = try JSONDecoder().decode(EarlierStatus.self, from: data)
