@@ -93,7 +93,8 @@ final class MemoryEditing {
         switch problem as? MemoryLibrary.Problem {
         case .empty: String(localized: "Enter a word or a phrase.")
         case .tooLong: String(localized: "At most six words and 60 characters.")
-        case .full: String(localized: "There is no room for more. Forget something first.")
+        case .full:
+            String(localized: "There is no room for more of your own words. Forget one of them first.")
         case .isThereAlready(let text): String(localized: "\"\(text)\" is there already.")
         case .notSaved, nil:
             String(localized: "This could not be saved, and nothing has changed. Try again in a moment.")
