@@ -636,7 +636,7 @@ The keyboard learns which words and phrases the user writes, from typing and fro
 
 **It is on from the start.** The home page says so once, to everybody, with a button that opens the page. Whoever also has to read that recordings are saved reads that first.
 
-**Sizes.** Each underlined word reacts on at least 44 by 44 points, so its lines are 44 points apart. A phrase stays on one line if it fits. VoiceOver reads the beginning of a sentence and then goes from entry to entry. The words above the field stop growing where those of the keyboard do.
+**Sizes.** The sentences read as one text: all lines are equally far apart, a little under 40 points, and all gaps between words are a normal space. An underlined word reacts on the whole height of its line. That is less than the 44 points of other buttons, because wider lines no longer look like a text. If the word is shorter than 44 points, it also reacts a little to its left and right. A phrase stays on one line if it fits. VoiceOver reads the beginning of a sentence and then goes from entry to entry. The words above the field stop growing where those of the keyboard do.
 
 ## Undo last insertion
 

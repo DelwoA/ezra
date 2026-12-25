@@ -56,8 +56,13 @@ final class MemoryUITests: KeyboardTestCase {
         openMemory()
         screenshot("memory-page")
         scroll(to: word("machan"))
-        // One of the shortest.
-        assertFingersFit("memory-word-ela", "memory-word-oya")
+        // The shortest ones. They are as high as their line, which is less than the 44 points of other buttons, because
+        // the sentences have to read as one text.
+        for name in ["ela", "oya"] {
+            let size = word(name).frame.size
+            XCTAssertGreaterThan(size.width, 43.5, name)
+            XCTAssertGreaterThan(size.height, 36, name)
+        }
         word("machan").tap()
         XCTAssertTrue(text.waitForExistence(timeout: 5))
         XCTAssertEqual(text.value as? String, "machan")

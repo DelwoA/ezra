@@ -6,12 +6,16 @@ import SwiftUI
 struct MemorySentences: View {
     let summary: MemorySummary
     let open: (MemoryItem) -> Void
+    /// Between two lines, everywhere in the summary. It is wide, because each line is as high as the buttons in it.
+    @ScaledMetric(relativeTo: .title3) private var lineSpacing = 14
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            mixture.accessibilityIdentifier("memory-mixture")
+        // The words bring half of the space above and below each line, so that it belongs to what a finger can hit.
+        VStack(alignment: .leading, spacing: 8) {
+            mixture.lineSpacing(lineSpacing).padding(.vertical, lineSpacing / 2)
+                .accessibilityIdentifier("memory-mixture")
             ForEach(summary.sentences) { sentence in
-                SentenceView(pieces: sentence.pieces(), open: open)
+                SentenceView(pieces: sentence.pieces(), lineSpacing: lineSpacing, open: open)
             }
         }
         .font(.title3)
@@ -31,6 +35,7 @@ struct MemorySentences: View {
 
 private struct SentenceView: View {
     let pieces: [MemorySummary.Sentence.Piece]
+    let lineSpacing: CGFloat
     let open: (MemoryItem) -> Void
     /// Between two words. Each brings its own, so that it is a part of what a finger can hit.
     @ScaledMetric(relativeTo: .title3) private var space = 5
@@ -43,7 +48,7 @@ private struct SentenceView: View {
     }
 
     var body: some View {
-        SentenceLayout(space: space) {
+        SentenceLayout(space: space, lineSpacing: lineSpacing) {
             ForEach(Array(pieces.enumerated()), id: \.offset) { index, piece in
                 switch piece {
                 case .plain(let word):
@@ -54,11 +59,14 @@ private struct SentenceView: View {
                         open(item)
                     } label: {
                         Text(Self.text(of: item, before: before, after: after))
+                            .lineSpacing(lineSpacing)
                             .padding(.trailing, space)
-                            .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                            // As large as the layout wants the button to be.
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .word)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    .layoutValue(key: IsButton.self, value: true)
                     .accessibilityLabel(Self.name(of: item))
                     .accessibilityHint("Opens it, to change or forget it")
                     .accessibilityIdentifier("memory-word-\(Self.name(of: item))")
@@ -79,33 +87,63 @@ private struct SentenceView: View {
     }
 }
 
-/// Puts words beside each other like a text, line by line, on one baseline.
+nonisolated private struct IsButton: LayoutValueKey {
+    static let defaultValue = false
+    static let leastWidth: CGFloat = 44
+}
+
+extension Alignment {
+    /// A short word stands in the middle of its button, and everything else at the left, also if it breaks into lines.
+    fileprivate static let word = Alignment(horizontal: HorizontalAlignment(Word.self), vertical: .center)
+
+    nonisolated private enum Word: AlignmentID {
+        static func defaultValue(in size: ViewDimensions) -> CGFloat {
+            min(size.width, IsButton.leastWidth) / 2
+        }
+    }
+}
+
+/// Puts words beside each other like a text, line by line, on one baseline. A button is as high as its line and at least
+/// 44 points wide. If its word is shorter, it reaches into the words beside it, and the gap stays a normal space.
 private struct SentenceLayout: Layout {
     /// What each word has behind it. At the end of a line it needs no room.
     let space: CGFloat
+    let lineSpacing: CGFloat
+
+    private struct Place {
+        let index: Int
+        let x: CGFloat
+        let size: CGSize
+        let ascent: CGFloat
+    }
 
     private struct Line {
-        var places: [(index: Int, x: CGFloat, size: CGSize, ascent: CGFloat)] = []
+        var places: [Place] = []
         var width: CGFloat = 0
         var ascent: CGFloat = 0
         var descent: CGFloat = 0
-        var height: CGFloat { ascent + descent }
     }
+
+    private func height(of line: Line) -> CGFloat { line.ascent + line.descent + lineSpacing }
 
     private func lines(of subviews: Subviews, in width: CGFloat) -> [Line] {
         var lines = [Line()]
-        // A phrase that is wider than the whole line breaks inside.
-        let most = ProposedViewSize(width: width, height: nil)
         for (index, subview) in subviews.enumerated() {
-            let size = subview.sizeThatFits(most)
-            let ascent = subview.dimensions(in: most)[VerticalAlignment.firstTextBaseline]
+            // Without a proposal, a word has the size of its text. A phrase that is wider than the whole line breaks inside.
+            var proposal = ProposedViewSize.unspecified
+            var size = subview.sizeThatFits(proposal)
+            if size.width - space > width {
+                proposal = ProposedViewSize(width: width, height: nil)
+                size = CGSize(width: width, height: subview.sizeThatFits(proposal).height)
+            }
+            let ascent = subview.dimensions(in: proposal)[VerticalAlignment.firstTextBaseline]
             var x = lines[lines.count - 1].width
             if x > 0, x + size.width - space > width {
                 lines.append(Line())
                 x = 0
             }
             var line = lines.removeLast()
-            line.places.append((index, x, size, ascent))
+            line.places.append(Place(index: index, x: x, size: size, ascent: ascent))
             line.width = x + size.width
             line.ascent = max(line.ascent, ascent)
             line.descent = max(line.descent, size.height - ascent)
@@ -117,7 +155,8 @@ private struct SentenceLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let lines = lines(of: subviews, in: proposal.width ?? .infinity)
         return CGSize(
-            width: proposal.width ?? lines.map(\.width).max() ?? 0, height: lines.map(\.height).reduce(0, +))
+            width: proposal.width ?? lines.map(\.width).max() ?? 0,
+            height: lines.map(height).reduce(0, +))
     }
 
     func placeSubviews(
@@ -126,11 +165,18 @@ private struct SentenceLayout: Layout {
         var y = bounds.minY
         for line in lines(of: subviews, in: bounds.width) {
             for place in line.places {
-                subviews[place.index].place(
-                    at: CGPoint(x: bounds.minX + place.x, y: y + line.ascent - place.ascent),
-                    proposal: ProposedViewSize(width: bounds.width, height: nil))
+                let subview = subviews[place.index]
+                let baseline = y + lineSpacing / 2 + line.ascent
+                var frame = CGRect(
+                    x: bounds.minX + place.x, y: baseline - place.ascent, width: place.size.width,
+                    height: place.size.height)
+                if subview[IsButton.self] {
+                    let missing = max(0, IsButton.leastWidth - frame.width)
+                    frame = frame.insetBy(dx: -missing / 2, dy: -lineSpacing / 2)
+                }
+                subview.place(at: frame.origin, proposal: ProposedViewSize(frame.size))
             }
-            y += line.height
+            y += height(of: line)
         }
     }
 }
