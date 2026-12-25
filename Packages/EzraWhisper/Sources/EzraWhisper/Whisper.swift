@@ -11,8 +11,8 @@ public enum WhisperError: Error, Equatable {
 
 /// Whisper with as little memory as it can do with, for the keyboard. iOS ends a keyboard that uses more than 77 MB.
 ///
-/// It gives the same text as WhisperKit 1.2.0 with the options in `EzraWhisperKit`: the rules for times, for silence,
-/// for text that repeats itself and for the next window are WhisperKit's. Only for models that know English alone.
+/// The rules for times, for silence, for text that repeats itself and for the next window are those of WhisperKit 1.2.0
+/// with the options in `EzraWhisperKit`, so the text is nearly always the same. Only for models that know English alone.
 ///
 /// Not thread safe: one thread at a time.
 public final class Whisper {
