@@ -8,6 +8,8 @@ WhisperKit and ArgmaxCore, version 1.2.0: run the speech models. https://github.
 
 MIT License. Copyright (c) 2024 argmax, inc.
 
+Ezra's own engine for the keyboard, `EzraWhisper`, follows WhisperKit's rules for times, silence and repeated text.
+
 ArgmaxCore contains files from swift-transformers, changed by Argmax, Inc. https://github.com/huggingface/swift-transformers
 
 Apache License 2.0. Copyright 2022 Hugging Face SAS

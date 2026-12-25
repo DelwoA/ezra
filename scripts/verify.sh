@@ -28,6 +28,7 @@ build_lane() {
 }
 test_lane() {
     test_package EzraKit -Xswiftc -warnings-as-errors
+    test_package EzraWhisper -Xswiftc -warnings-as-errors
     test_package EzraWhisperKit
 }
 
