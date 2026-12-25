@@ -23,12 +23,14 @@ imports() {
         sed -E 's/^([^:]+):[0-9]+:.*import[[:space:]]+((struct|class|enum|protocol|typealias|func|let|var|actor)[[:space:]]+)?([A-Za-z_0-9]+).*/\1: \4/'
 }
 
-# Reports imports in a folder that are not on its list. A third argument, "file: module", allows one more import in
+# Reports imports in a folder that are not on its list. Each further argument, "file: module", allows one more import in
 # one file.
 allow_imports() {
-    local folder=$1 allowed=$2 exception=${3:-none} found
+    local folder=$1 allowed=$2 exceptions=none found
+    shift 2
+    [ $# = 0 ] || exceptions=$(printf '%s\n' "$@")
     [ -n "$(swift_files "$folder")" ] || report "no Swift files in $folder; is the path right?"
-    found=$(swift_files "$folder" | imports | grep -vxF "$exception" | grep -vE ": ($allowed)$" || true)
+    found=$(swift_files "$folder" | imports | grep -vxF "$exceptions" | grep -vE ": ($allowed)$" || true)
     [ -z "$found" ] || report "$folder may import only ${allowed//|/, }" "$found"
 }
 
@@ -43,7 +45,12 @@ found=$(grep -nE '\.package\(|\.binaryTarget\(|\.plugin\(' Packages/EzraKit/Pack
 # The hidden keyboard test is the one place that may open the microphone.
 tester=Keyboard/EzraKeyboard/MicrophoneTest.swift
 [ -f "$tester" ] || report "$tester is gone; update this check"
-allow_imports Keyboard/EzraKeyboard 'UIKit|Foundation|os|EzraIPC|EzraFormatting' "$tester: AVFAudio"
+# One file opens copied pictures. It asks how large one is before it decodes it, because a whole photo can cost more
+# memory than a keyboard has.
+thumbnail=Keyboard/EzraKeyboard/ClipboardThumbnail.swift
+[ -f "$thumbnail" ] || report "$thumbnail is gone; update this check"
+allow_imports Keyboard/EzraKeyboard 'UIKit|Foundation|os|EzraIPC|EzraFormatting' \
+    "$tester: AVFAudio" "$thumbnail: ImageIO"
 # It may measure sound, but not keep it, and nothing it hears may reach a log.
 found=$(matches "AVAudioFile|AVAudioRecorder|FileManager|FileHandle|UserDefaults|\.write\(|$logs" <<<"$tester")
 [ -z "$found" ] || report "$tester must not store or log anything" "$found"

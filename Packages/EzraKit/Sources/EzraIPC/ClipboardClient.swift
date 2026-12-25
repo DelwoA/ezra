@@ -2,6 +2,10 @@ import Foundation
 
 /// What iOS says about its clipboard without asking the user.
 public struct PasteboardFacts: Equatable, Sendable {
+    /// The keyboard adds this type to a picture that it puts on iOS's clipboard. So every keyboard knows where that copy
+    /// comes from, also if the one that has put it there dies in the next moment. iOS shows it to no user.
+    public static let ownMark = "local.clipboard-history.card"
+
     /// Goes up with each change, and starts at 0 again when the iPhone restarts, while the copy stays.
     ///
     /// Only for the keyboard: at the same moment, iOS gives the app another number. In the Simulator they are equal.
@@ -20,6 +24,11 @@ public struct PasteboardFacts: Equatable, Sendable {
         self.hasLink = hasLink
     }
 
+    /// Whether a keyboard has put it there from the history.
+    var isOwnCard: Bool { types.contains(Self.ownMark) }
+
+    var hasPicture: Bool { !ClipboardPicture.Format.known(in: types).isEmpty }
+
     /// Whether the app that copied it asks others to leave it alone. Most apps do not mark passwords, so no text
     /// for the user may promise that Ezra recognises them.
     var isMarkedAsSecret: Bool {
@@ -33,16 +42,46 @@ public struct PasteboardFacts: Equatable, Sendable {
 
 /// What came from iOS's clipboard. Reading it can make iOS ask the user.
 public struct PasteboardReading: Sendable {
+    public enum Content: Sendable {
+        case text(String)
+        /// - Parameter small: what the card shows, as a file with a picture.
+        case picture(ClipboardPicture, small: Data)
+        /// It has more bytes or more pixels than `ClipboardPicture` allows.
+        case tooLargePicture
+        /// It says that it is a picture, and it cannot be opened.
+        case damagedPicture
+
+        /// What counts of a copy with a picture and a text, if the text alone is not what the user wanted
+        /// (`ClipboardPicture.isOutweighed`). A picture that cannot be kept must not take its address with it.
+        public static func choose(_ picture: Self?, or text: @autoclosure () -> String?) -> Self? {
+            if case .picture = picture { return picture }
+            guard let text = text(), ClipboardItem.isLink(text) else { return picture }
+            return .text(text)
+        }
+    }
+
     /// The count after reading.
     public let change: Int
     /// Nil if iOS gave nothing.
-    public let text: String?
+    public let content: Content?
+    /// How long iOS took to give it. Not what the keyboard did with it afterwards.
     public let seconds: TimeInterval
 
-    public init(change: Int, text: String?, seconds: TimeInterval) {
+    public init(change: Int, content: Content?, seconds: TimeInterval) {
         self.change = change
-        self.text = text
+        self.content = content
         self.seconds = seconds
+    }
+}
+
+extension PasteboardReading {
+    /// Whether iOS has given anything but spaces.
+    fileprivate var hasSomething: Bool {
+        switch content {
+        case nil: false
+        case .text(let text): text.contains { !$0.isWhitespace }
+        case .picture, .tooLargePicture, .damagedPicture: true
+        }
     }
 }
 
@@ -91,14 +130,18 @@ public actor ClipboardClient {
         case notKept
         case secret
         case tooLong
-        /// Neither text nor a link.
+        case tooLargePicture
+        case damagedPicture
+        /// The pinned pictures leave no room for it. Once one is unpinned, a tap adds it.
+        case noRoom
+        /// Neither text nor a link nor a picture.
         case otherKind
 
         /// Whether a tap reads the copy, as the occasion `asked`. The others only explain.
         public var offersToRead: Bool {
             switch self {
-            case .newCopy, .lastCopy, .refused, .notKept: true
-            case .asksEachTime, .secret, .tooLong, .otherKind: false
+            case .newCopy, .lastCopy, .refused, .notKept, .noRoom: true
+            case .asksEachTime, .secret, .tooLong, .tooLargePicture, .damagedPicture, .otherKind: false
             }
         }
     }
@@ -147,20 +190,26 @@ public actor ClipboardClient {
 
     private let store: ClipboardStore
     private let eraser: ClipboardEraser
+    private let leftovers: ClipboardLeftovers
     private let memory: ClipboardMemory
     private var options: ClipboardOptions?
     /// While nobody knows the user's choice, nothing is erased too early.
     private var lifetime: ClipboardOptions.Lifetime { options?.lifetime ?? .longest }
     private var lastNote: (note: Note, change: Int)?
 
-    /// - Parameter privateDirectory: a folder that only the keyboard can read.
-    public init(directory: URL, privateDirectory: URL) {
-        self.init(directory: directory, privateDirectory: privateDirectory, disk: ClipboardDisk())
+    /// - Parameters:
+    ///   - privateDirectory: a folder that only the keyboard can read.
+    ///   - temporaryDirectory: where iOS puts a copied picture for the keyboard.
+    public init(directory: URL, privateDirectory: URL, temporaryDirectory: URL) {
+        self.init(
+            directory: directory, privateDirectory: privateDirectory, temporaryDirectory: temporaryDirectory,
+            disk: ClipboardDisk())
     }
 
-    init(directory: URL, privateDirectory: URL, disk: ClipboardDisk) {
+    init(directory: URL, privateDirectory: URL, temporaryDirectory: URL, disk: ClipboardDisk) {
         store = ClipboardStore(directory: directory, disk: disk)
         eraser = ClipboardEraser(directory: directory, disk: disk)
+        leftovers = ClipboardLeftovers(directory: temporaryDirectory, disk: disk)
         memory = ClipboardMemory(
             folder: privateDirectory.appending(path: "clipboard", directoryHint: .isDirectory), disk: disk)
     }
@@ -246,6 +295,14 @@ public actor ClipboardClient {
             eraseWhatLeftTheClipboard(facts, state)
             return nil
         }
+        guard !facts.isOwnCard else {
+            // The user has tapped a picture, to paste it. It is in the history, so it is never read.
+            if state.standing(of: facts.change) != .finished {
+                remember(facts.change, isDone: true, after: state)
+            }
+            lastNote = nil
+            return nil
+        }
         // Before anything else, and also on a tap.
         if let reason = reasonToLeaveOut(facts) {
             if state.standing(of: facts.change) != .finished {
@@ -286,7 +343,7 @@ public actor ClipboardClient {
 
     private func reasonToLeaveOut(_ facts: PasteboardFacts) -> Note? {
         if facts.isMarkedAsSecret { return .secret }
-        return facts.hasText || facts.hasLink ? nil : .otherKind
+        return facts.hasText || facts.hasLink || facts.hasPicture ? nil : .otherKind
     }
 
     /// Saves the state before the read. If the copy ends this keyboard, the next one knows, and does not read it again.
@@ -314,24 +371,23 @@ public actor ClipboardClient {
             isProof: canProve)
     }
 
-    /// Call once after a read. Keeps the text if nothing speaks against it. Returns whether there is a new card.
+    /// Call once after a read. Keeps the copy if nothing speaks against it. Returns whether there is a new card.
     ///
-    /// The question from iOS may have been on the screen for minutes. So the text is dropped if there is another copy
+    /// The question from iOS may have been on the screen for minutes. So the copy is dropped if there is another copy
     /// now, which nobody has checked, or if the history was switched off or erased.
     @discardableResult
     public func finish(_ reading: PasteboardReading, _ permit: Permit, now: Date) -> Bool {
         let hasAsked =
-            reading.seconds > Self.slowRead || (reading.text == nil && reading.change == permit.change)
+            reading.seconds > Self.slowRead || (reading.content == nil && reading.change == permit.change)
         guard var state = current(permit) else {
             // This counts all the same.
             if hasAsked { forgetThatIOSDoesNotAsk() }
             lastNote = nil
             return false
         }
-        let isBlank = reading.text?.contains { !$0.isWhitespace } != true
         if hasAsked {
             state.freedBy = nil
-        } else if permit.isProof, reading.change == permit.change, !isBlank {
+        } else if permit.isProof, reading.change == permit.change, reading.hasSomething {
             state.freedBy = permit.freedBy ?? permit.change
         } else {
             state.freedBy = permit.freedBy
@@ -341,26 +397,36 @@ public actor ClipboardClient {
             say(.newCopy, about: reading.change)
             return false
         }
-        guard let text = reading.text else {
-            say(.refused, about: permit.change)
-            return false
-        }
-        guard !isBlank else {
+        /// Finishes with a copy that is not kept.
+        func leaveOut(_ reason: Note?) -> Bool {
             remember(permit.change, isDone: true, after: state)
-            return false
-        }
-        guard text.utf8.count <= Self.maxBytes else {
-            remember(permit.change, isDone: true, after: state)
-            say(.tooLong, about: permit.change)
+            if let reason { say(reason, about: permit.change) }
             return false
         }
         let isNew: Bool
         do {
-            isNew = try store.save(
-                text, as: permit.name, in: permit.generation, lifetime: lifetime, now: now)
+            switch reading.content {
+            case nil:
+                say(.refused, about: permit.change)
+                return false
+            case .text where !reading.hasSomething: return leaveOut(nil)
+            case .text(let text):
+                guard text.utf8.count <= Self.maxBytes else { return leaveOut(.tooLong) }
+                isNew = try store.save(
+                    text, as: permit.name, in: permit.generation, lifetime: lifetime, now: now)
+            case .picture(let picture, let small):
+                guard picture.original.count <= ClipboardPicture.maxBytes else {
+                    return leaveOut(.tooLargePicture)
+                }
+                isNew = try store.save(
+                    picture, small: small, as: permit.name, in: permit.generation, lifetime: lifetime,
+                    now: now)
+            case .tooLargePicture: return leaveOut(.tooLargePicture)
+            case .damagedPicture: return leaveOut(.damagedPicture)
+            }
         } catch {
             keepFreedom(state)
-            say(.notKept, about: permit.change)
+            say(error is ClipboardStore.NoRoom ? .noRoom : .notKept, about: permit.change)
             return false
         }
         // Another keyboard may have cleared everything since the check above. It says so before it deletes, so
@@ -429,11 +495,23 @@ public actor ClipboardClient {
         }
     }
 
-    /// Erases every copy whose time is over, whatever the app has said. Returns when the next one is due. Call it again
-    /// after `follow`, because the user may have chosen another time.
+    /// What the card of a picture shows. Nil if the picture is gone or cannot be read.
+    public func smallPicture(of id: ClipboardItem.ID) -> Data? {
+        guard let generation = options?.generation, let id = UUID(uuidString: id) else { return nil }
+        return store.smallPicture(id, in: generation)
+    }
+
+    /// The picture as it was copied. Nil as above.
+    public func picture(_ id: ClipboardItem.ID) -> ClipboardPicture? {
+        guard let generation = options?.generation, let id = UUID(uuidString: id) else { return nil }
+        return store.picture(id, in: generation)
+    }
+
+    /// Erases every copy whose time is over, whatever the app has said, and what a read that was cut off has left. Returns
+    /// when the next one is due. Call it again after `follow`, because the user may have chosen another time.
     @discardableResult
     public func sweep(now: Date) -> Date? {
-        eraser.sweep(lifetime: lifetime, now: now).next
+        [eraser.sweep(lifetime: lifetime, now: now).next, leftovers.sweep(now: now)].compactMap(\.self).min()
     }
 
     /// Keeps a copy until the user unpins it, and puts it in front.
@@ -469,8 +547,9 @@ public actor ClipboardClient {
         // This first: it tells another keyboard that is just saving to stop, and a crash after it brings nothing
         // back. On a full disk it can fail. The copies go all the same, and the last one is at most offered.
         if let state = try? memory.load() { finishLastCopy(state) }
-        do { try store.deleteAllRecent(in: generation) } catch { return false }
-        return true
+        // One failure does not stop the other.
+        let isDone = (try? store.deleteAllRecent(in: generation)) != nil
+        return (try? leftovers.deleteAll()) != nil && isDone
     }
 
     // MARK: What is remembered

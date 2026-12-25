@@ -252,6 +252,15 @@ import Testing
         #expect(generations.isEmpty)
     }
 
+    /// Catches Clear all and "off" that do nothing on an iPhone without any room.
+    @Test func aFullDiskStillLosesTheHistory() throws {
+        try put(name(age: 5).fileName, in: ClipboardStamp(now - day))
+        let disk = TestDisk()
+        disk.fill()
+        try ClipboardEraser(directory: directory, disk: disk.disk).erase(retiredBy: off)
+        #expect(generations.isEmpty)
+    }
+
     /// Catches "erased" on the screen while something is left, and one failure that keeps all the rest.
     @Test func aFailureIsReportedAndDoesNotKeepTheOthers() throws {
         let stuck = ClipboardStamp(now - day)

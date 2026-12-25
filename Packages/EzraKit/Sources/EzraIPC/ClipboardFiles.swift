@@ -4,10 +4,11 @@ import Foundation
 //
 //     <App Group>/clipboard/<generation>/recent/<time>-<UUID>.txt
 //     <App Group>/clipboard/<generation>/pinned/<time>-<UUID>.txt
+//     <App Group>/clipboard/<generation>/recent/<time>-<UUID>.image/   original.<format>, small
 //
-// Each copy is one file. The keyboard writes it once and never changes it, so no process can overwrite another's
-// work. The time is in the name, so whoever erases opens nothing and needs no file dates. Pinning a copy moves its
-// file, and the file gets the time of that moment.
+// Each copy is one file, or for a picture one folder, which is dealt with like a file. The keyboard writes it once and
+// never changes it, so no process can overwrite another's work. The time is in the name, so whoever erases opens nothing
+// and needs no file dates. Pinning a copy moves its file, and the file gets the time of that moment.
 
 /// The folder inside the App Group that holds the clipboard history.
 public enum ClipboardLocation {
@@ -65,11 +66,13 @@ enum ClipboardPlace: String, CaseIterable {
     case recent
 }
 
-/// The name of the file with one copy: `<time>-<UUID>.<kind>`. No other code knows how it is built.
+/// The name of the file or the folder with one copy: `<time>-<UUID>.<kind>`. No other code knows how it is built.
 struct ClipboardName: Hashable, Comparable, Sendable {
     /// Plain UTF-8 text. A new format gets a new kind: a build that does not know it does not show it, and still
     /// erases it on time.
     static let text = "txt"
+    /// A folder with the picture as it was copied, and a small one for the card.
+    static let picture = "image"
     /// A file that is still being written after this time belongs to a keyboard that has died.
     static let writingLimit: TimeInterval = 10 * 60
     /// How far ahead a time may be. iOS sets the clock right by a few seconds now and then.
@@ -86,6 +89,9 @@ struct ClipboardName: Hashable, Comparable, Sendable {
 
     /// For a file that moves. It is the same copy, so its UUID stays.
     func moved(at now: Date) -> ClipboardName { ClipboardName(stamp: .init(now, id: stamp.id), kind: kind) }
+
+    /// The same copy, once it is known what it is.
+    func with(kind: String) -> ClipboardName { ClipboardName(stamp: stamp, kind: kind) }
 
     private init(stamp: ClipboardStamp, kind: String) {
         self.stamp = stamp
@@ -173,6 +179,89 @@ struct ClipboardDisk: Sendable {
             return
         }
     }
+
+    /// Deletes a copy, in such a way that nobody can keep a part of it.
+    ///
+    /// A picture is a folder, whose files go one after the other, and another keyboard could pin it in between. So it
+    /// first gets a hidden name in `recent/`, which is one step. If this process dies after that, the next sweep finds it
+    /// there.
+    func deleteCopy(_ url: URL) throws {
+        guard ClipboardName(fileName: url.lastPathComponent)?.kind == ClipboardName.picture else {
+            return try delete(url)
+        }
+        let generation = url.deletingLastPathComponent().deletingLastPathComponent()
+        try hideAndDelete(url, in: generation.appending(path: ClipboardPlace.recent.rawValue))
+    }
+
+    /// Deletes a folder that somebody else could move, save into or show. It first gets a hidden name, which is one step.
+    ///
+    /// - Parameter place: where it gets that name, and where a sweep deletes it if this process dies.
+    func hideAndDelete(_ folder: URL, in place: URL) throws {
+        let hidden = place.appending(path: ".\(UUID().uuidString)")
+        do {
+            try move(folder, to: hidden)
+        } catch POSIXError.ENOENT {
+            // Another process was faster.
+            return
+        } catch POSIXError.ENOSPC {
+            // The iPhone is full to the last block, and not even a new name fits. So nobody else can move the folder either.
+            return try delete(folder)
+        }
+        try delete(hidden)
+    }
+}
+
+extension Sequence {
+    /// Carries out the step for each one, also after one has failed. Throws the first failure.
+    func attemptEach(_ step: (Element) throws -> Void) throws {
+        var failure: (any Error)?
+        for element in self {
+            do { try step(element) } catch { failure = failure ?? error }
+        }
+        if let failure { throw failure }
+    }
+}
+
+/// What iOS leaves behind if the keyboard dies while it reads a copied picture: all of the picture, in the folder for
+/// temporary files. iOS deletes it only after the read, and empties that folder when it likes. Only the keyboard can
+/// open the folder.
+struct ClipboardLeftovers: Sendable {
+    /// How iOS names the folder of such a read. The rest of the name is random.
+    static let prefix = ".com.apple.Foundation.NSItemProvider."
+
+    /// The keyboard's folder for temporary files.
+    let directory: URL
+    let disk: ClipboardDisk
+
+    /// Where iOS makes that folder: at the top, or as macOS does, one below.
+    var places: [URL] { [directory, directory.appending(path: "TemporaryItems")] }
+
+    /// Deletes each one that no other keyboard can still be reading. Returns when the next one is due.
+    @discardableResult
+    func sweep(now: Date) -> Date? {
+        var next: Date?
+        for folder in places.flatMap({ (try? folders(in: $0)) ?? [] }) {
+            let made = try? folder.resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate
+            if let made, made <= now + ClipboardName.clockTolerance, made + ClipboardName.writingLimit > now {
+                next = min(next ?? .distantFuture, made + ClipboardName.writingLimit)
+            } else {
+                try? disk.delete(folder)
+            }
+        }
+        return next
+    }
+
+    /// Also those that another keyboard is reading. Its read then fails.
+    ///
+    /// Throws if something is left. The rest is deleted all the same.
+    func deleteAll() throws {
+        try places.attemptEach { try folders(in: $0).attemptEach(disk.delete) }
+    }
+
+    private func folders(in place: URL) throws -> [URL] {
+        try disk.names(in: place).filter { $0.hasPrefix(Self.prefix) }.map { place.appending(path: $0) }
+    }
 }
 
 /// Erases copies. It can do nothing else: it reads names, and never what was copied. The app reaches it only through
@@ -213,7 +302,7 @@ struct ClipboardEraser: Sendable {
                 if let due = ClipboardName.dueDate(ofFile: file, lifetime: lifetime, now: now) {
                     next = min(next ?? due, due)
                 } else {
-                    attempt { try disk.delete(recent.appending(path: file)) }
+                    attempt { try disk.deleteCopy(recent.appending(path: file)) }
                 }
             }
         }
@@ -241,19 +330,13 @@ struct ClipboardEraser: Sendable {
     /// A folder first gets a hidden name, which is one step. From then on nobody can save into it or show it, and
     /// if this process dies, the next sweep deletes it.
     private func retire(where isRetired: (String) -> Bool) throws {
-        var failure: (any Error)?
-        for name in try disk.names(in: directory) where isRetired(name) {
-            let hidden = directory.appending(path: name.hasPrefix(".") ? name : ".\(UUID().uuidString)")
-            do {
-                if !name.hasPrefix(".") { try disk.move(directory.appending(path: name), to: hidden) }
-                try disk.delete(hidden)
-            } catch POSIXError.ENOENT {
-                // Another process was faster.
-                continue
-            } catch {
-                failure = failure ?? error
+        try disk.names(in: directory).filter(isRetired).attemptEach { name in
+            let folder = directory.appending(path: name)
+            if name.hasPrefix(".") {
+                try disk.delete(folder)
+            } else {
+                try disk.hideAndDelete(folder, in: directory)
             }
         }
-        if let failure { throw failure }
     }
 }

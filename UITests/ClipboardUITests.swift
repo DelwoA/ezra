@@ -380,6 +380,62 @@ final class ClipboardUITests: KeyboardTestCase {
             waitForCard("ivy", at: 1)
         }
 
+        /// Catches a picture that is not kept or has no card, a tap that types something or says nothing, a tapped picture
+        /// that joins as a second copy, and a card in the list or among the pinned ones that is no longer a picture.
+        func testATappedPictureIsReadyToPaste() throws {
+            startWithAnEmptyHistory()
+            // The row in Settings is only there after a first read, also if iOS refuses that one.
+            openClipboardInAnotherApp(afterCopying: ["b", "a", "y"])
+            if allowPasteIfAsked(in: settings) { waitForCard("bay", in: settings) }
+            try allowInSettings()
+            settings.terminate()
+
+            let field = openSampleField()
+            copyPicture()
+            openClipboard()
+            waitForCard("Photo")
+            screenshot("clipboard-picture")
+            card(0).tap()
+            waitForNote("Tap the field, then Paste")
+            XCTAssertTrue(card(0).isSelected, "it has the ring")
+            waitUntilEmpty(field)
+            screenshot("clipboard-picture-ready")
+            // Long enough for two looks.
+            Thread.sleep(forTimeInterval: 2.5)
+            XCTAssertFalse(says("Photo", card(1), seconds: 1), "it has collected its own picture")
+            waitForNote("Tap the field, then Paste")
+
+            hold(card(0))
+            app.buttons["row-0"].tap()
+            let pinned = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "value BEGINSWITH %@", "Pinned"), object: card(0))
+            wait(for: [pinned], timeout: 5)
+            waitForCard("Photo")
+            screenshot("clipboard-picture-pinned")
+
+            _ = openPage()
+            choose(layout: "list")
+            _ = openSampleField()
+            openClipboard()
+            waitForCard("Photo")
+            XCTAssertGreaterThan(card(0).frame.width, app.frame.width * 0.9)
+            screenshot("clipboard-picture-list")
+            _ = openPage()
+            choose(layout: "cards")
+        }
+
+        /// As another app does it. On an iPhone, iOS refuses what the test runner copies.
+        private func copyPicture() {
+            let size = CGSize(width: 600, height: 400)
+            let picture = UIGraphicsImageRenderer(size: size).pngData { context in
+                for (index, color) in [UIColor.systemTeal, .systemYellow, .systemPink].enumerated() {
+                    color.setFill()
+                    context.fill(CGRect(x: 200 * index, y: 0, width: 200, height: 400))
+                }
+            }
+            UIPasteboard.general.setData(picture, forPasteboardType: "public.png")
+        }
+
         private func openClipboardInAnotherApp(afterCopying word: [String]) {
             copy(word, in: openSearchInAnotherApp(), of: settings)
             openClipboard(in: settings)

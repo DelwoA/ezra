@@ -13,6 +13,7 @@ import Testing
 /// - A text that iOS hands over after the history was erased is dropped.
 /// - What was on iOS's clipboard at a Clear all in the app joins a later history only after a tap, also if the user has
 ///   switched it off and on since.
+/// - A picture that a keyboard has put on iOS's clipboard is never read.
 /// - After a sweep by any process, nothing is over the time that this process knows.
 /// - A pinned copy goes only when the user unpins, deletes or clears it, and is never there twice.
 /// - A keyboard that follows the app shows a history that is on, whatever the other one does.
@@ -24,6 +25,8 @@ final class ClipboardWalk {
         var crashes = 0
         var byItself = 0
         var pinned = 0
+        var pictures = 0
+        var tappedPictures = 0
 
         mutating func add(_ other: Totals) {
             kept += other.kept
@@ -32,6 +35,8 @@ final class ClipboardWalk {
             crashes += other.crashes
             byItself += other.byItself
             pinned += other.pinned
+            pictures += other.pictures
+            tappedPictures += other.tappedPictures
         }
     }
 
@@ -48,7 +53,7 @@ final class ClipboardWalk {
         let keyboard: Int
         let permit: ClipboardClient.Permit
         let change: Int
-        let text: String?
+        let content: PasteboardReading.Content?
         let seconds: TimeInterval
         /// Whether this read shows that iOS does not ask, if nothing comes in between.
         let isProof: Bool
@@ -115,7 +120,7 @@ final class ClipboardWalk {
 
     func step() async throws {
         let before = files
-        let step = pick(35)
+        let step = pick(38)
         trace.append(step)
         let index = pick(2)
         var isFinishing = false
@@ -123,7 +128,12 @@ final class ClipboardWalk {
         switch step {
         case 0, 1, 2: copy("text \(texts + 1)")
         case 3: if let text = world.copy?.text, !text.hasPrefix("hidden") { copy(text) }
-        case 4: copy("hidden \(texts + 1)", types: ["public.utf8-plain-text", ClipboardWorld.secretType])
+        case 4:
+            if happens(oneIn: 3) {
+                copyPicture("hidden \(texts + 1)", types: ["public.png", ClipboardWorld.secretType])
+            } else {
+                copy("hidden \(texts + 1)", types: ["public.utf8-plain-text", ClipboardWorld.secretType])
+            }
         case 5: world.emptyClipboard()
         case 6: await begin(happens(oneIn: 2) ? .appeared : .watched, with: index)
         case 7, 8, 9, 10:
@@ -179,6 +189,14 @@ final class ClipboardWalk {
         case 34:
             let lifetime = ClipboardOptions.Lifetime.allCases[pick(3)]
             try useTheApp { try world.choose(layout: .list, lifetime: lifetime, $0, dying: $1) }
+        case 35:
+            isFinishing = true
+            // Now and then the same one again.
+            copyPicture("picture \(texts + (happens(oneIn: 3) ? 0 : 1))")
+            await begin([.watched, .opened, .asked][pick(3)], with: index)
+            await finish(openReads.indices.last)
+        case 36: copyPicture("picture \(texts + 1)")
+        case 37: await tapPicture(index)
         default: break
         }
         let after = files
@@ -189,6 +207,9 @@ final class ClipboardWalk {
         let new = Set(copies).subtracting(before.map(\.copy)).filter { !$0.hasPrefix(".") }
         expect(isFinishing || new.isEmpty, "text appeared without a read")
         totals.kept += new.count
+        totals.pictures += new.count { copy in
+            after.contains { $0.copy == copy && $0.name.hasSuffix(".image") }
+        }
         if let current = world.processes.options.clipboard, current.isOn, !isUnpinning {
             let lost = before.subtracting(after)
                 .contains { $0.isPinned && $0.generation == current.generation.name }
@@ -216,6 +237,25 @@ final class ClipboardWalk {
         wasMetInPrivateField = false
     }
 
+    private func copyPicture(_ bytes: String, types: [String] = ["public.heic", "public.jpeg"]) {
+        texts += 1
+        world.copyPicture(bytes, types: types)
+        isUnread = true
+        isOwnCopy = false
+        isAllowed = false
+        wasMetInPrivateField = false
+    }
+
+    /// The user taps a picture to paste it. It takes the place of what was on iOS's clipboard.
+    private func tapPicture(_ index: Int) async {
+        guard let card = await card(of: index), card.content == .picture else { return }
+        guard let picture = await keyboards[index].client.picture(card.id) else {
+            return expect(false, "a card without its picture")
+        }
+        totals.tappedPictures += 1
+        _ = world.put(picture)
+    }
+
     private func newKeyboard() -> Keyboard {
         let disk = TestDisk()
         return Keyboard(client: world.makeKeyboard(disk), disk: disk, heard: world.published)
@@ -236,6 +276,8 @@ final class ClipboardWalk {
             }
         }
         guard let permit else { return }
+        expect(
+            world.copy?.types.contains(PasteboardFacts.ownMark) == false, "the keyboard read its own picture")
         expect(occasion == .asked || isUnread, "read for the second time without a tap")
         expect(
             occasion == .asked || texts > textsAtClear[permit.generation] ?? -1,
@@ -251,7 +293,7 @@ final class ClipboardWalk {
         if isQuestion, !world.isRefused { isAllowed = true }
         openReads.append(
             OpenRead(
-                keyboard: index, permit: permit, change: world.change, text: world.reading.text,
+                keyboard: index, permit: permit, change: world.change, content: world.reading.content,
                 seconds: isQuestion ? 2 : 0.02, isProof: isUnread && !isOwnCopy, wasProven: isProven))
         isUnread = false
     }
@@ -261,7 +303,8 @@ final class ClipboardWalk {
         let read = openReads.remove(at: index)
         let before = files
         let isNew = await keyboards[read.keyboard].client.finish(
-            PasteboardReading(change: world.change, text: read.text, seconds: read.seconds), read.permit,
+            PasteboardReading(change: world.change, content: read.content, seconds: read.seconds),
+            read.permit,
             now: world.now)
         let hasCrashed = keyboards[read.keyboard].disk.hasCrashed
         if read.seconds < 0.5 {
@@ -339,7 +382,7 @@ final class ClipboardWalk {
 
     /// The keyboard dies somewhere in the middle, and a new one comes.
     private func crash(_ index: Int) async {
-        keyboards[index].disk.crash(after: pick(9))
+        keyboards[index].disk.crash(after: pick(12))
         switch pick(5) {
         case 0, 1:
             await begin(.opened, with: index)

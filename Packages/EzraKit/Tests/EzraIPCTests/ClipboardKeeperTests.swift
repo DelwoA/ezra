@@ -11,6 +11,8 @@ private final class TestPasteboard: PasteboardSource {
     var asks = false
     /// Whether iOS takes its time also for what it gives away freely.
     var isSlow = false
+    /// The same, but what it says is from before.
+    var isLate = false
     /// How often the keyboard has looked at all.
     private(set) var glances = 0
     /// How often it wanted to know more than the count and the number of items.
@@ -31,6 +33,11 @@ private final class TestPasteboard: PasteboardSource {
         let facts = world.facts
         if let known, (known.change, known.itemCount) == (facts.change, facts.itemCount) { return nil }
         looks += 1
+        if isLate {
+            await withCheckedContinuation { waiting.append($0) }
+            isLate = false
+            return facts
+        }
         if isSlow { await withCheckedContinuation { waiting.append($0) } }
         defer {
             afterFacts?()
@@ -44,6 +51,8 @@ private final class TestPasteboard: PasteboardSource {
         if asks { await withCheckedContinuation { waiting.append($0) } }
         return world.reading
     }
+
+    func put(_ picture: ClipboardPicture) async -> Int { world.put(picture) }
 
     /// The user answers, or iOS is ready.
     func answer() {
@@ -133,7 +142,7 @@ private struct Desk {
 
     var cards: [String]? {
         guard case .items(let items) = keeper.content else { return nil }
-        return items.map(\.text)
+        return items.map { $0.text ?? "a picture" }
     }
 
     func tap(_ index: Int) {
@@ -840,11 +849,111 @@ struct ClipboardKeeperTests {
         guard case .items(let items) = desk.keeper.content else { throw TestDisk.Crash() }
         for index in [0, 1, 0] { desk.tap(index) }
         #expect(items.map { desk.keeper.order(of: $0.id) } == [3, 2])
-        #expect(items.map { desk.keeper.text(of: $0.id) } == ["two", "one"])
+        #expect(items.map { desk.keeper.item($0.id)?.text } == ["two", "one"])
         desk.keeper.close()
-        #expect(desk.keeper.text(of: items[0].id) == nil, "nothing stays in memory")
+        #expect(desk.keeper.item(items[0].id) == nil, "nothing stays in memory")
         await desk.open()
         #expect(items.map { desk.keeper.order(of: $0.id) } == [nil, nil])
+    }
+
+    // MARK: Pictures
+
+    /// Catches a tap that does nothing for the eye, a second step that nobody is told about, and a ring or a note that
+    /// stays when Paste would bring something else.
+    @Test func aTappedPictureWaitsForPaste() async throws {
+        let desk = await Desk.readingByItself("one")
+        desk.world.copyPicture("a photo")
+        await desk.open()
+        #expect(desk.cards == ["a picture", "one"])
+        let (picture, one) = (desk.items[0], desk.items[1])
+        #expect(await desk.keeper.smallPicture(of: picture.id) == Data("small a photo".utf8))
+        let reads = desk.pasteboard.reads
+
+        #expect(await desk.keeper.makeReady(picture.id))
+        #expect(desk.world.copy?.picture == "a photo")
+        #expect(desk.world.copy?.types == ["public.heic", PasteboardFacts.ownMark])
+        await desk.settle()
+        await desk.pass()
+        #expect(desk.keeper.note == .pictureReady)
+        #expect(desk.keeper.isReady(picture.id))
+        #expect(desk.keeper.order(of: picture.id) == nil, "it is not in the text yet")
+        #expect(desk.pasteboard.reads == reads, "its own picture is no new copy")
+        #expect(desk.cards == ["a picture", "one"])
+
+        desk.keeper.add(one.id)
+        #expect(desk.keeper.note == .added(1))
+        #expect(desk.keeper.isReady(picture.id), "Paste still brings it")
+        desk.world.copy("two")
+        await desk.pass()
+        #expect(!desk.keeper.isReady(picture.id))
+        #expect(desk.cards == ["two", "a picture", "one"])
+
+        #expect(await desk.keeper.makeReady(picture.id))
+        await desk.close()
+        await desk.open()
+        #expect(!desk.keeper.isReady(picture.id), "a new panel begins anew")
+        #expect(desk.keeper.note == .lifetime)
+    }
+
+    /// The tap replaces a copy that was only offered. Catches "New copy. Add it" for a copy that is gone, and in the place
+    /// of the words that the user needs now.
+    @Test func aTappedPictureEndsAnOffer() async throws {
+        let desk = Desk()
+        await desk.appear()
+        // iOS has asked, so the keyboard only offers the next copy.
+        desk.world.secondsToRead = 2
+        desk.world.copyPicture("a photo")
+        await desk.open()
+        desk.world.copy("two")
+        await desk.pass()
+        #expect(desk.keeper.note == .lastCopy(.newCopy))
+        #expect(await desk.keeper.makeReady(desk.items[0].id))
+        #expect(desk.keeper.note == .pictureReady)
+        await desk.settle()
+        desk.keeper.add(desk.items[0].id)
+        #expect(desk.keeper.note == .added(1), "nothing is left to offer")
+    }
+
+    /// Another keyboard has erased it, or the iPhone was locked. Catches a clipboard that is emptied for nothing, and a
+    /// tap that fails without a word.
+    @Test func aPictureThatCannotBeReadChangesNothing() async throws {
+        let desk = await Desk.readingByItself("one")
+        desk.world.copyPicture("a photo")
+        await desk.open()
+        let id = desk.items[0].id
+        let folder = desk.world.directory.appending(
+            path: try #require(desk.world.files.first { $0.hasSuffix(".image") }))
+        let original = folder.appending(path: "original.public.heic").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: original)
+        let change = desk.world.change
+        #expect(await !desk.keeper.makeReady(id))
+        #expect(desk.keeper.note == .pictureNotReady)
+        desk.keeper.add(desk.items[1].id)
+        #expect(desk.keeper.note == .added(1))
+        try FileManager.default.removeItem(at: folder)
+        #expect(await !desk.keeper.makeReady(id))
+        #expect(desk.keeper.note == .added(1), "the card has gone, so there is nothing to say about it")
+        #expect(desk.cards == ["one"])
+        #expect(desk.world.change == change)
+    }
+
+    /// The keyboard has asked iOS what is there, and the user taps before the answer. Catches a ring and a note that go
+    /// because of a copy from before the tap.
+    @Test func aLookFromBeforeTheTapChangesNothing() async throws {
+        let desk = await Desk.readingByItself("one")
+        desk.world.copyPicture("a photo")
+        await desk.open()
+        let picture = desk.items[0].id
+        desk.world.copy("two")
+        desk.pasteboard.isLate = true
+        await desk.pass()
+        #expect(desk.pasteboard.isWaiting)
+        #expect(await desk.keeper.makeReady(picture))
+        desk.pasteboard.answer()
+        await desk.settle()
+        #expect(desk.keeper.isReady(picture))
+        #expect(desk.keeper.note == .pictureReady)
+        #expect(desk.world.copy?.picture == "a photo")
     }
 
     // MARK: Erasing
@@ -938,6 +1047,8 @@ struct ClipboardKeeperTests {
         #expect(await !desk.keeper.eraseAll())
         desk.tap(0)
         #expect(desk.keeper.note == .notErased)
+        #expect(await !desk.keeper.makeReady(desk.items[1].id), "it is no picture")
+        #expect(desk.keeper.note == .notErased, "a tap that fails must not hide that")
         #expect(desk.cards == ["two", "one"])
         try lock(false)
         await desk.keeper.tapNote()
@@ -1049,7 +1160,8 @@ struct ClipboardKeeperTests {
 
     private func card(_ text: String, seconds: TimeInterval = 0, isPinned: Bool = false) -> ClipboardCard {
         ClipboardCard(
-            ClipboardItem(id: "a", text: text, addedAt: now.addingTimeInterval(-seconds), isPinned: isPinned),
+            ClipboardItem(
+                id: "a", content: .text(text), addedAt: now.addingTimeInterval(-seconds), isPinned: isPinned),
             now: now)
     }
 
@@ -1085,6 +1197,18 @@ struct ClipboardKeeperTests {
     func theAge(seconds: TimeInterval, expected: ClipboardCard.Age) {
         #expect(card("one", seconds: seconds).age == expected)
         #expect(!card("one", seconds: seconds).isPinned)
+    }
+
+    /// Catches a picture that counts as an empty text, for example as a link or with a number of words.
+    @Test func aPictureHasOnlyAnAge() {
+        let item = ClipboardItem(id: "a", content: .picture, addedAt: now - 90, isPinned: false)
+        let card = ClipboardCard(item, now: now)
+        #expect(card.isPicture)
+        #expect(card.age == .minutes(1))
+        #expect(card.preview.isEmpty)
+        #expect(!card.isLink)
+        #expect(card.words == nil)
+        #expect(!self.card("one").isPicture)
     }
 
     /// Catches a pinned card that says how old it is, as if it would leave soon.

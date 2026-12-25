@@ -8,6 +8,16 @@ final class ClipboardWorld {
     struct Copy {
         var text: String?
         var types = ["public.utf8-plain-text"]
+        /// The bytes of a picture. Only iOS and the card look into them, so any will do.
+        var picture: String?
+
+        var content: PasteboardReading.Content? {
+            if let text { return .text(text) }
+            return picture.map {
+                .picture(
+                    ClipboardPicture(format: .heic, original: Data($0.utf8)), small: Data("small \($0)".utf8))
+            }
+        }
     }
 
     static let secretType = "org.nspasteboard.ConcealedType"
@@ -34,6 +44,7 @@ final class ClipboardWorld {
     }
     var directory: URL { processes.clipboardDirectory }
     var privateDirectory: URL { processes.directory.appending(path: "private") }
+    var temporaryDirectory: URL { processes.directory.appending(path: "tmp") }
     var stateFile: URL { privateDirectory.appending(path: "clipboard/state.json") }
     var eraser: ClipboardEraser { ClipboardEraser(directory: directory) }
     var store: ClipboardStore { ClipboardStore(directory: directory, disk: ClipboardDisk()) }
@@ -54,7 +65,8 @@ final class ClipboardWorld {
     private static func makeKeyboard(_ processes: TwoProcesses, _ disk: TestDisk) -> ClipboardClient {
         ClipboardClient(
             directory: processes.clipboardDirectory,
-            privateDirectory: processes.directory.appending(path: "private"), disk: disk.disk)
+            privateDirectory: processes.directory.appending(path: "private"),
+            temporaryDirectory: processes.directory.appending(path: "tmp"), disk: disk.disk)
     }
 
     // MARK: Processes
@@ -170,6 +182,19 @@ final class ClipboardWorld {
         copy = Copy(text: text, types: types)
     }
 
+    func copyPicture(_ bytes: String, types: [String] = ["public.heic", "public.jpeg"]) {
+        copy(nil, types: types)
+        copy?.picture = bytes
+    }
+
+    /// What iOS does when the keyboard puts a picture there. Returns the count.
+    func put(_ picture: ClipboardPicture) -> Int {
+        copyPicture(
+            String(decoding: picture.original, as: UTF8.self),
+            types: [picture.format.rawValue, PasteboardFacts.ownMark])
+        return change
+    }
+
     func emptyClipboard() {
         change += 1
         copy = nil
@@ -189,7 +214,7 @@ final class ClipboardWorld {
     }
 
     var reading: PasteboardReading {
-        PasteboardReading(change: change, text: isRefused ? nil : copy?.text, seconds: secondsToRead)
+        PasteboardReading(change: change, content: isRefused ? nil : copy?.content, seconds: secondsToRead)
     }
 
     /// Everything the keyboard does at one occasion. Returns whether it read iOS's clipboard.
@@ -211,24 +236,32 @@ final class ClipboardWorld {
         return items
     }
 
+    /// The texts, and the bytes of the pictures.
     func cards() async -> [String]? {
-        await items()?.map(\.text)
+        guard let items = await items() else { return nil }
+        var cards: [String] = []
+        for item in items {
+            let picture = await keyboard.picture(item.id)
+            cards.append(item.text ?? picture.map { String(decoding: $0.original, as: UTF8.self) } ?? "?")
+        }
+        return cards
     }
 
-    /// Every file below the clipboard's folder, hidden ones too, as a path from there.
+    /// Every copy below the clipboard's folder, hidden and unfinished ones too, as a path from there. A picture is one,
+    /// although it is a folder.
     var files: [String] {
         let paths = (try? FileManager.default.subpathsOfDirectory(atPath: directory.path)) ?? []
-        return paths.filter { path in
-            var isFolder: ObjCBool = false
-            FileManager.default.fileExists(
-                atPath: directory.appending(path: path).path, isDirectory: &isFolder)
-            return !isFolder.boolValue
-        }.sorted()
+        return paths.filter { $0.split(separator: "/").count == 3 }.sorted()
     }
 
-    /// What those files hold.
+    /// What those files hold. Of a picture, the original.
     var textsOnDisk: [String] {
-        files.compactMap { try? String(contentsOf: directory.appending(path: $0), encoding: .utf8) }
+        files.compactMap { path in
+            let file = directory.appending(path: path)
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: file.path)) ?? []
+            let original = names.first { $0.hasPrefix("original.") }.map { file.appending(path: $0) }
+            return try? String(contentsOf: original ?? file, encoding: .utf8)
+        }
     }
 }
 
