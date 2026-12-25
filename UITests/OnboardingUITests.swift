@@ -162,7 +162,10 @@ final class OnboardingUITests: KeyboardTestCase {
         let silence = app.staticTexts["Full Access is off"]
         for _ in 0..<15
         where !mic.exists && !silence.exists && !question.waitForExistence(timeout: 1) {}
-        if !mic.exists, !silence.exists {
+        if silence.exists {
+            // So that a page that shows this too early can be found in the results.
+            screenshot("Full Access is off, before the globe")
+        } else if !mic.exists {
             waitForPage(title)
             waitUntilHittable(side, "no way on without the globe")
         }
