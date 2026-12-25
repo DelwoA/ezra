@@ -10,7 +10,11 @@ extension UITextDocumentProxy {
     var isPrivate: Bool {
         if isSecureTextEntry == true { return true }
         switch textContentType {
-        case .password, .newPassword, .oneTimeCode, .creditCardNumber, .creditCardSecurityCode: return true
+        case .password, .newPassword, .oneTimeCode, .creditCardNumber, .creditCardSecurityCode,
+            .creditCardType,
+            .creditCardExpiration, .creditCardExpirationMonth, .creditCardExpirationYear, .creditCardName,
+            .creditCardGivenName, .creditCardMiddleName, .creditCardFamilyName:
+            return true
         default: return false
         }
     }

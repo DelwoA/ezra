@@ -905,7 +905,7 @@ final class KeyboardViewController: UIInputViewController {
         cursor.before = shift.known(field.documentContextBeforeInput, at: time) ?? ""
         guard let edit = emoji.edit(at: cursor) else { return updateWords() }
         emojiMemory.use(emoji.text, of: emoji.emoji)
-        memory?.learn(TypedWords(emoji))
+        if mayLearn { memory?.learn(TypedWords(emoji)) }
         carryOut(edit, at: cursor)
     }
 
