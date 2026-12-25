@@ -51,6 +51,26 @@ final class MemoryUITests: KeyboardTestCase {
         XCTAssertTrue(text.waitForNonExistence(timeout: 5))
     }
 
+    /// The words are why the field is there. iOS keeps only the field above the keyboard, and once they were behind the
+    /// title.
+    private func waitForOffers(_ situation: String) {
+        let title = app.navigationBars.firstMatch
+        let offer = app.buttons["memory-offer-1"]
+        let field = app.textFields["memory-try"]
+        let areThere = NSPredicate { _, _ in
+            MainActor.assumeIsolated {
+                offer.exists && offer.isHittable && field.isHittable
+                    && offer.frame.minY >= (title.exists ? title.frame.maxY : 0)
+                    && offer.frame.maxY <= field.frame.minY
+            }
+        }
+        XCTAssertEqual(
+            XCTWaiter().wait(
+                for: [XCTNSPredicateExpectation(predicate: areThere, object: nil)], timeout: 10), .completed,
+            "\(situation): title \(title.exists ? title.frame : .zero), words \(offer.exists ? offer.frame : .zero), field \(field.frame)"
+        )
+    }
+
     /// Catches a word that cannot be hit or opens another one, and a "Saved" that leaves the sentence as it was.
     func testAWordIsChangedWhereItStands() {
         openMemory()
@@ -153,9 +173,10 @@ final class MemoryUITests: KeyboardTestCase {
         screenshot("memory-empty")
     }
 
-    /// The field has to use the same files as the keyboard. Catches one that knows only English, and an entry that counts
-    /// only after the next start.
+    /// The field has to use the same files as the keyboard. Catches one that knows only English, an entry that counts
+    /// only after the next start, and offers that nobody sees while they type.
     func testTheFieldOffersWhatWasTaught() {
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
         openMemory()
         let teach = app.textFields["memory-teach"]
         scroll(to: teach)
@@ -170,12 +191,16 @@ final class MemoryUITests: KeyboardTestCase {
         wait(
             for: [expectation(for: .init(format: "label == 'around noon'"), evaluatedWith: phrase)],
             timeout: 10)
+        waitForOffers("upright")
         screenshot("memory-try")
         phrase.tap()
         waitForText("usually around noon ", in: field)
         field.typeText("neth")
         let best = app.buttons["memory-offer-1"]
         wait(for: [expectation(for: .init(format: "label == 'Nethmi'"), evaluatedWith: best)], timeout: 10)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        waitForOffers("on its side")
+        screenshot("memory-try-landscape")
         best.tap()
         waitForText("usually around noon Nethmi ", in: field)
     }
@@ -194,6 +219,12 @@ final class MemoryUITests: KeyboardTestCase {
         for name in ["memory-right", "memory-fix", "memory-wrong"] { assertInside(app.buttons[name]) }
         for name in ["kohomada", "can we move the call", "congrats 🎉"] { assertInside(word(name)) }
         screenshot("memory-largest-sentences")
+        let field = app.textFields["memory-try"]
+        scroll(to: field)
+        field.tap()
+        field.typeText("neth")
+        waitForOffers("largest text")
+        screenshot("memory-try-largest")
         app.terminate()
 
         openMemory()

@@ -9,7 +9,9 @@ struct MemoryView: View {
     @State private var editing: MemoryEditing
     @State private var taught = ""
     @State private var problem: String?
+    @FocusState private var isTrying: Bool
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private var library: MemoryLibrary { services.memory }
     private var name: String { services.identity.displayName }
@@ -27,21 +29,35 @@ struct MemoryView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(
-                        "What \(name) knows about how you write. It never leaves this iPhone. Tap anything underlined to change it."
-                    )
-                    .font(.subheadline)
-                    .foregroundStyle(EzraTheme.muted)
-                    .padding(.horizontal, 4)
-                    content
-                    MemorySwitches(services: services)
+            ScrollViewReader { scroller in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(
+                            "What \(name) knows about how you write. It never leaves this iPhone. Tap anything underlined to change it."
+                        )
+                        .font(.subheadline)
+                        .foregroundStyle(EzraTheme.muted)
+                        .padding(.horizontal, 4)
+                        content
+                        MemorySwitches(services: services)
+                    }
+                    .padding(16)
                 }
-                .padding(16)
+                // As on the home page: the keyboard comes, grows or gives way to another one, or the phone turns.
+                .onScrollGeometryChange(for: EdgeInsets.self, of: \.contentInsets) { _, _ in
+                    showOffers(scroller)
+                }
+                // The keyboard is there already if the user comes from the field above.
+                .onChange(of: isTrying) { showOffers(scroller) }
             }
-            .scrollDismissesKeyboard(.interactively)
-            .endsAboveTabBar()
+            // So nobody scrolls the offered words away while typing.
+            .scrollDismissesKeyboard(.immediately)
+            // The keyboard covers the tab bar, and needs the room.
+            .endsAboveTabBar(!isTrying)
+            // In landscape, the title would leave no room for the offered words.
+            .toolbarVisibility(
+                isTrying && verticalSizeClass == .compact ? .hidden : .automatic, for: .navigationBar
+            )
             .showsMessage(of: editing)
             .background(EzraTheme.page)
             .navigationTitle("Memory")
@@ -64,13 +80,21 @@ struct MemoryView: View {
         }
     }
 
+    /// The offered words stand above the field. iOS keeps only the field in view, and the words behind the title.
+    private func showOffers(_ scroller: ScrollViewProxy) {
+        guard isTrying else { return }
+        withAnimation { scroller.scrollTo("try", anchor: .bottom) }
+    }
+
     @ViewBuilder private var content: some View {
         switch library.state {
         case .unread: EmptyView()
         case .open:
             if let question = library.items.questions.first { ask(about: question) }
             summary
-            MemoryTryIt(library: library)
+            MemoryTryIt(library: library, isFocused: $isTrying)
+                // Not quite down to the keyboard. This takes no room on the page.
+                .padding(.bottom, 8).id("try").padding(.bottom, -8)
             MemoryProgressCard(progress: .init(offeredByThousand: library.memory?.offeredByThousand ?? []))
         case .closed:
             state(

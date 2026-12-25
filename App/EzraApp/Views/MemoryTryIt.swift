@@ -7,15 +7,22 @@ import UIKit
 /// A field with the words that the keyboard would offer above it, from the same code and the same files.
 struct MemoryTryIt: View {
     let library: MemoryLibrary
+    @FocusState.Binding private var isFocused: Bool
     @State private var text = ""
     @State private var suggestions: Suggestions?
     @State private var lookup: MemoryLookup
-    @FocusState private var isFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
-    init(library: MemoryLibrary) {
+    init(library: MemoryLibrary, isFocused: FocusState<Bool>.Binding) {
         self.library = library
+        _isFocused = isFocused
         _lookup = State(initialValue: MemoryLookup(vocabulary: library.vocabulary))
     }
+
+    /// In landscape and with the largest text, the keyboard leaves room for the words and the field, and for nothing
+    /// else.
+    private var isSmall: Bool { isFocused && (verticalSizeClass == .compact || typeSize.isAccessibilitySize) }
 
     /// Everything that changes the answer.
     private struct Question: Equatable {
@@ -28,8 +35,10 @@ struct MemoryTryIt: View {
         VStack(spacing: 0) {
             strip
             VStack(alignment: .leading, spacing: 4) {
-                Text("Try it: what the keyboard offers now")
-                    .font(.footnote).foregroundStyle(EzraTheme.muted).accessibilityHidden(true)
+                if !isSmall {
+                    Text("Try it: what the keyboard offers now")
+                        .font(.footnote).foregroundStyle(EzraTheme.muted).accessibilityHidden(true)
+                }
                 TextField("Type here", text: $text)
                     .font(.title3)
                     // The strip helps here, and not the keyboard. It also learns nothing from such a field.
