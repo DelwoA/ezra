@@ -73,6 +73,7 @@ import Testing
             var stream: AsyncThrowingStream<[Float], any Error>.Continuation?
             var starts = 0
             var failure: (any Error)?
+            var isSlow = false
         }
         private let state = Mutex(State())
         private static let tenth = (0..<1_600).map { 0.2 * sin(Float($0) / 10) }
@@ -92,7 +93,9 @@ import Testing
             return stream
         }
 
-        func stop() { end(nil) }
+        /// The last sound comes after the stop, until `end`.
+        func isSlow(_ isSlow: Bool) { state.withLock { $0.isSlow = isSlow } }
+        func stop() { if !state.withLock({ $0.isSlow }) { end(nil) } }
         func end(_ error: (any Error)?) {
             state.withLock {
                 $0.stream?.finish(throwing: error)
@@ -119,6 +122,7 @@ import Testing
             var isGone = false
             var isPreparing = false
             var loads = 0
+            var calls = 0
             var mayLoadByItself = true
             var error: (any Error)?
             var writingError: (any Error)?
@@ -145,6 +149,8 @@ import Testing
         var seconds: [Double] { state.withLock { $0.seconds } }
         var isReady: Bool { state.withLock { $0.isReady } }
         var loads: Int { state.withLock { $0.loads } }
+        /// How often it was asked for a text, or for a draft.
+        var calls: Int { state.withLock { $0.calls } }
 
         func has(_ model: String) -> Bool { model == "small" }
         func mayLoadByItself(_: String) -> Bool { state.withLock { $0.mayLoadByItself } }
@@ -163,6 +169,7 @@ import Testing
         }
 
         func transcribe(_ audio: PCM16kMono, isDraft: Bool) async throws -> Transcript {
+            state.withLock { $0.calls += 1 }
             while state.withLock({ $0.isGone }) { try await Task.sleep(for: .seconds(60)) }
             while state.withLock({ $0.isHeld }) { try await Task.sleep(for: .milliseconds(2)) }
             let seconds = audio.duration / .seconds(1)
@@ -635,7 +642,8 @@ import Testing
     }
 
     /// The first keyboard still writes when the user is back in its app, after a look at another one.
-    @Test func thereAndBackAgainTheTextStillComes() async {
+    /// The second one has started to write it, or not yet.
+    @Test(arguments: [false, true]) func thereAndBackAgainTheTextStillComes(hasStarted: Bool) async {
         let phone = Phone()
         let first = Keyboard(on: phone)
         first.appear()
@@ -647,6 +655,7 @@ import Testing
         let second = Keyboard(on: phone)
         second.engine.hold(true)
         second.appear()
+        if hasStarted { await until { phone.sounds.contains { $0.hasSuffix(".tried") } } }
         second.leave()
         first.appear()
         #expect(first.host.isBusy)
@@ -654,6 +663,57 @@ import Testing
         await until { phone.sounds.isEmpty && !first.host.isBusy }
         first.look()
         #expect(phone.typed == ["Text"] || first.client.state == .resultWaiting(mayBeInserted: false))
+    }
+
+    /// The same, and the user leaves once more before the first keyboard has noticed anything. It needs time from iOS for the
+    /// recording that it starts anew.
+    @Test func whoStartsAnewOffTheScreenHasTimeForIt() async {
+        let phone = Phone()
+        let first = Keyboard(on: phone)
+        first.appear()
+        await first.dictate(seconds: 2)
+        first.engine.hold(true)
+        first.tap()
+        await until { first.engine.calls == 1 }
+        first.leave()
+        let second = Keyboard(on: phone)
+        second.engine.hold(true)
+        second.appear()
+        second.leave()
+        first.appear()
+        first.leave()
+        await until { first.engine.calls == 2 }
+        #expect(first.timesHeld - first.timesReturned == 1)
+        #expect(phone.sounds.count == 1, "no mark, because iOS may end it any time out here")
+        first.engine.hold(false)
+        await until { !first.host.isBusy }
+        #expect(first.timesHeld == first.timesReturned)
+        #expect(phone.sounds.isEmpty)
+    }
+
+    /// Live words that are ready after the next keyboard has taken over must not end the recording at once.
+    @Test func liveWordsDoNotCutTheEndOff() async throws {
+        let phone = Phone()
+        phone.options.dictation?.showsWords = true
+        phone.publish()
+        let first = Keyboard(on: phone, patience: .seconds(30))
+        first.appear()
+        first.microphone.isSlow(true)
+        first.engine.hold(true)
+        await first.dictate(seconds: 2)
+        await until { first.engine.calls == 1 }
+        first.leave()
+
+        let second = Keyboard(on: phone, stillness: .seconds(2))
+        second.appear()
+        first.engine.hold(false)
+        await until { first.engine.seconds.count == 1 }
+        try await Task.sleep(for: .milliseconds(50))
+        first.microphone.hear(seconds: 1)
+        try await Task.sleep(for: .milliseconds(50))
+        first.microphone.end(nil)
+        await until { !first.host.isBusy && !second.host.isBusy }
+        #expect(second.engine.seconds.reduce(0, +) == 3)
     }
 
     /// The app has said something to all keyboards, and an old one wakes up with it.

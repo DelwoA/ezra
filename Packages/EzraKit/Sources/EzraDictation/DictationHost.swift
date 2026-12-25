@@ -145,6 +145,9 @@ public final class DictationHost {
     public func leave() {
         isOnScreen = false
         guard let run, giveTimeBack == nil else { return }
+        // If iOS ends it out here, that says nothing about the recording. And the user may be in another app already, whose
+        // keyboard would wait for a tap.
+        removeMark(of: run)
         giveTimeBack = tools.holdOn()
         leaving = Task { [weak self, patience] in
             try? await Task.sleep(for: patience)
@@ -247,9 +250,9 @@ public final class DictationHost {
             await work(next)
             guard run === next else { return }
             run = nil
-            returnTime()
-            // It was cancelled because another keyboard had taken over, and this one is in front again.
+            // It was cancelled because another keyboard had taken over, and this one was in front again.
             if next.session !== self.session { writeSavedSound() }
+            if run == nil { returnTime() }
         }
     }
 
@@ -273,9 +276,7 @@ public final class DictationHost {
     private func record(for run: Run, withWords: Bool) async {
         guard !Task.isCancelled else { return tell(run) { $0.cleanUp(now: .now) } }
         // It had to wait for the one before, and the user has not. A microphone that comes on now would listen to nobody.
-        guard !run.isStopRequested else {
-            return fail(run, with: run.wasLeft ? AudioError.interrupted : DictationError.noSpeech)
-        }
+        guard !run.isStopRequested else { return fail(run, with: DictationError.noSpeech) }
         guard let model else { return fail(run, with: KeyboardEngineError.noModel) }
         let processor = makeProcessor(model, drafts: withWords ? drafts(for: run) : nil)
         defer { processor.cancel() }
@@ -354,7 +355,7 @@ public final class DictationHost {
         defer {
             processor.cancel()
             // After every outcome. Only a keyboard that ends in the middle leaves it there.
-            if run.session.isInCharge { try? sounds.removeMark(of: run.id) }
+            removeMark(of: run)
         }
         do {
             // Before the mark: a model that ends the keyboard is not the recording's fault.
@@ -362,7 +363,7 @@ public final class DictationHost {
             try Task.checkCancellation()
             // iOS may have paused this keyboard until now, and another one writes the text.
             guard run.session.isInCharge else { return }
-            try sounds.markAsTried(run.id)
+            if isOnScreen { try sounds.markAsTried(run.id) }
             try await Self.read(run.id, in: sounds, until: stillness, into: processor)
             finish(run, with: try await processor.finish(formatter: formatter).text)
         } catch is CancellationError where Task.isCancelled {
@@ -370,6 +371,11 @@ public final class DictationHost {
         } catch {
             fail(run, with: error)
         }
+    }
+
+    /// The mark of another keyboard stays.
+    private func removeMark(of run: Run) {
+        if run.session.isInCharge { try? sounds.removeMark(of: run.id) }
     }
 
     /// Five minutes are 19 MB in memory, which is too much for a keyboard. So the next second is read when the model has
@@ -470,8 +476,15 @@ public final class DictationHost {
         } show: { [weak self] text in
             // Off the main thread.
             let words = text.map { formatter.format($0) }
-            await self?.tell(run) { $0.publish(words: words, for: run.id, now: .now) }
+            await self?.show(words, for: run)
         }
+    }
+
+    /// Not with `tell`, which cancels: another keyboard may have taken over, and the last sound is still on its way to the
+    /// file.
+    private func show(_ words: String?, for run: Run) {
+        guard run.session.isInCharge else { return }
+        run.session.publish(words: words, for: run.id, now: .now)
     }
 
     /// Unlike the final text, a draft waits for nothing: not for the model, and not for somebody to look.
