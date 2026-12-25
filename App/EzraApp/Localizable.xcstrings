@@ -885,6 +885,9 @@
     "No speech was heard. Try again closer to the microphone." : {
 
     },
+    "No words of your own yet" : {
+
+    },
     "Not allowed" : {
 
     },
@@ -1069,6 +1072,9 @@
 
     },
     "Say anything, then tap the tick." : {
+
+    },
+    "See all" : {
 
     },
     "See all %lld entries" : {
@@ -1331,6 +1337,9 @@
     "The recording was interrupted by a call or another app. Try again." : {
 
     },
+    "The search also finds ordinary words, and what you have used only a few times." : {
+
+    },
     "The session ended because of a call, another app or a change of the microphone." : {
 
     },
@@ -1411,6 +1420,9 @@
 
     },
     "This needs the internet once. After it, %@ works in airplane mode." : {
+
+    },
+    "This page names what is not ordinary English. To change or forget any other word, open \"See all\" and search for it." : {
 
     },
     "Throw away" : {

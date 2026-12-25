@@ -83,6 +83,9 @@ public struct MemorySummary: Equatable, Sendable {
     public let sentences: [Sentence]
     /// How many entries the list has.
     public let count: Int
+    /// Nothing is stored at all. Ordinary words are not in the list and only a search finds them, so there can be some
+    /// while `count` is 0.
+    public let isEmpty: Bool
 
     /// - Parameters:
     ///   - words: how many words the user has finished.
@@ -90,6 +93,7 @@ public struct MemorySummary: Equatable, Sendable {
     public init(_ items: [MemoryItem], words: Int, unknown: Int) {
         let shown = items.filter(\.isShown)
         count = shown.count
+        isEmpty = items.isEmpty
         // In the order of the page.
         sentences = Self.most.compactMap { kind, most in
             let best = shown.filter { $0.kind == kind }.bestFirst.prefix(most)

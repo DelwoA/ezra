@@ -113,11 +113,20 @@ struct MemoryListView: View {
 
     private var nothing: some View {
         let wanted = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasOthers = wanted.isEmpty && !editing.library.items.isEmpty
         return ContentUnavailableView {
             Label {
-                wanted.isEmpty ? Text("Nothing learned yet") : Text("Nothing found")
+                if hasOthers {
+                    Text("No words of your own yet")
+                } else {
+                    wanted.isEmpty ? Text("Nothing learned yet") : Text("Nothing found")
+                }
             } icon: {
                 Image(systemName: "bookmark").foregroundStyle(EzraTheme.accent)
+            }
+        } description: {
+            if hasOthers {
+                Text("The search also finds ordinary words, and what you have used only a few times.")
             }
         } actions: {
             Button {

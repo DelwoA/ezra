@@ -156,7 +156,7 @@ struct MemoryView: View {
             words: (library.memory?.typedWords ?? 0) + (library.memory?.spokenWords ?? 0),
             unknown: library.memory?.unknownWords ?? 0)
         return VStack(alignment: .leading, spacing: 14) {
-            if summary.count == 0 {
+            if summary.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Nothing learned yet").font(.headline).accessibilityIdentifier("memory-empty")
                     Text(
@@ -168,9 +168,18 @@ struct MemoryView: View {
                 }
             } else {
                 MemorySentences(summary: summary, open: editing.open)
+                if summary.count == 0 {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("No words of your own yet").font(.headline)
+                        Text(
+                            "This page names what is not ordinary English. To change or forget any other word, open \"See all\" and search for it."
+                        )
+                        .font(.subheadline).foregroundStyle(EzraTheme.secondary)
+                    }
+                }
             }
             teach
-            if summary.count > 0 {
+            if !summary.isEmpty {
                 NavigationLink {
                     MemoryListView(editing: editing)
                 } label: {

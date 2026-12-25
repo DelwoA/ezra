@@ -107,6 +107,19 @@ extension MemorySummary.Sentence {
             ])
     }
 
+    /// Catches a page that says nothing was learned, and has no way to the search, while words are stored. One of them can
+    /// be a password.
+    @Test func ordinaryWordsAreNotNothing() throws {
+        func summary(_ lines: String) throws -> MemorySummary {
+            let memory = try Memory(typed: Data("memory 1 1f 900\n\(lines)".utf8))
+            return MemorySummary(memory.items(with: vocabulary), words: 900, unknown: 0)
+        }
+        #expect(try summary("").isEmpty)
+        let ordinary = try summary("w window 9 0\nw river 4 0\n")
+        #expect(ordinary.count == 0 && ordinary.sentences.isEmpty && !ordinary.isEmpty)
+        #expect(ordinary.seeAll(bundle: appTexts, locale: english) == "See all")
+    }
+
     /// Catches a page that grows with every word, and one that leaves a kind out.
     @Test func manyEntriesStayAFewLines() throws {
         let letters = Array("bcdfghklmn")

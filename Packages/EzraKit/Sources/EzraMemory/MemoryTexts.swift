@@ -44,6 +44,9 @@ extension MemoryItem {
 extension MemorySummary {
     /// For the button to the list.
     public func seeAll(bundle: Bundle = .main, locale: Locale = .current) -> String {
-        String(localized: "See all \(count) entries", bundle: bundle, locale: locale)
+        // The list then has no entries, but its search finds some.
+        count == 0
+            ? String(localized: "See all", bundle: bundle, locale: locale)
+            : String(localized: "See all \(count) entries", bundle: bundle, locale: locale)
     }
 }
