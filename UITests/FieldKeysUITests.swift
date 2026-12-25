@@ -90,6 +90,8 @@ final class FieldKeysUITests: KeyboardTestCase {
     /// was on its side.
     func testAFieldForDigitsHasAPad() {
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        // Apple's own pad has no key that leads to another keyboard. So Ezra has to be the one that was used last.
+        openSampleField()
         let field = openSampleField("--field", "decimal")
         XCTAssertTrue(key("5").waitForExistence(timeout: 5))
         XCTAssertFalse(key("space").exists)
