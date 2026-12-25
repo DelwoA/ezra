@@ -893,6 +893,9 @@
     "Slowest" : {
 
     },
+    "Smart punctuation" : {
+
+    },
     "Speak. %@ types." : {
 
     },
@@ -1214,6 +1217,9 @@
 
     },
     "Turns the microphone on" : {
+
+    },
+    "Types curly quotes, and a dash for two hyphens." : {
 
     },
     "Typing only" : {

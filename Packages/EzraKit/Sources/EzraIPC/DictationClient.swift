@@ -90,6 +90,8 @@ public final class DictationClient {
     public private(set) var splitsKeys: Bool?
     /// Whether the keys are lit from above. Nil in the same case.
     public private(set) var hasGraphiteKeys: Bool?
+    /// Whether the keys type curly quotes, and a dash for two hyphens. Nil in the same case.
+    public private(set) var hasSmartPunctuation: Bool?
     /// What the app last said about the clipboard history, for `ClipboardClient`. Nil if it has not said anything.
     public private(set) var clipboard: ClipboardOptions?
     /// Changes with each copy that the app itself has made, for `ClipboardSurroundings`. 0 if it has made none, and nil
@@ -173,6 +175,7 @@ public final class DictationClient {
         showsKeyboardTest = status?.showsKeyboardTest ?? false
         splitsKeys = status.map { $0.splitsKeys ?? true }
         hasGraphiteKeys = status.map { $0.hasGraphiteKeys ?? false }
+        hasSmartPunctuation = status.map { $0.hasSmartPunctuation ?? true }
         clipboard = status?.clipboard
         ownCopy = status.map { $0.ownCopy ?? 0 }
         // The clock was set back.

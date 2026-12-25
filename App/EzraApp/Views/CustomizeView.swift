@@ -56,6 +56,14 @@ struct CustomizeView: View {
                         }
                     }
                     .accessibilityIdentifier("split-keys")
+                    Toggle(isOn: $settings.hasSmartPunctuation) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Smart punctuation")
+                            Text("Types curly quotes, and a dash for two hyphens.")
+                                .font(.footnote).foregroundStyle(EzraTheme.muted)
+                        }
+                    }
+                    .accessibilityIdentifier("smart-punctuation")
                 }
                 .themedRows()
                 Section { clipboard }.themedRows()

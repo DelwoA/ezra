@@ -194,11 +194,16 @@ extension UITextDocumentProxy {
         case .default, .asciiCapable, .namePhonePad, .twitter, .webSearch: break
         @unknown default: break
         }
-        let quiet: [UITextContentType] = [
+        return !holdsNoWords
+    }
+
+    /// Whether the app says that the field is for an address, a number, a user name or a password.
+    var holdsNoWords: Bool {
+        let types: [UITextContentType] = [
             .username, .password, .newPassword, .oneTimeCode, .emailAddress, .URL, .telephoneNumber,
             .creditCardNumber, .postalCode,
         ]
-        guard let type = textContentType ?? nil else { return true }
-        return !quiet.contains(type)
+        guard let type = textContentType ?? nil else { return false }
+        return types.contains(type)
     }
 }

@@ -79,7 +79,7 @@ final class HoldRowView: UIView {
         let key = source.convert(frame, to: self)
         let row = HoldRow(
             count: offer.count, above: key, width: bounds.width, sideMargin: metrics.rowMargin,
-            itemSize: metrics.rowItem)
+            itemSize: offer.hasWords ? metrics.rowWord : metrics.rowItem)
         let characters = offer.items(plainAt: row.itemAboveKey)
         open(
             characters.map { HoldItem(character: title($0)) }, typing: characters, in: row,
@@ -270,7 +270,8 @@ final class HoldRowView: UIView {
         let label = UILabel()
         label.textAlignment = .center
         guard !item.isCharacter else {
-            label.font = .keyboard(24, max: 30, for: traitCollection)
+            let isWord = (item.title?.count ?? 0) > 1
+            label.font = .keyboard(isWord ? 18 : 24, max: isWord ? 22 : 30, for: traitCollection)
             label.text = item.title
             // With twelve items in a row, a wide letter in a large font has to get smaller.
             label.adjustsFontSizeToFitWidth = true

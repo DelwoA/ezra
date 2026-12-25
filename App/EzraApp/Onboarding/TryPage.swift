@@ -136,12 +136,32 @@ struct TestField: View {
             UITextInputMode.currentInputModeDidChangeNotification,
         ].map { NotificationCenter.default.publisher(for: $0) })
 
+    /// `--field` next to `--demo` makes it a field for something else than text, for the tests of the keys.
+    private static let keyboardType: UIKeyboardType = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("--demo"), let index = arguments.firstIndex(of: "--field") else {
+            return .default
+        }
+        return switch arguments.dropFirst(index + 1).first {
+        case "address": .URL
+        case "web-search": .webSearch
+        case "mail": .emailAddress
+        case "social": .twitter
+        case "numbers": .numbersAndPunctuation
+        case "digits": .numberPad
+        case "decimal": .decimalPad
+        case "ascii": .asciiCapable
+        default: .default
+        }
+    }()
+
     var body: some View {
         TextField(
             "Test field", text: $text, prompt: prompt.foregroundStyle(EzraTheme.muted), axis: .vertical
         )
         .lineLimit(isSmall ? 1...2 : 1...10)
         .focused($isFocused)
+        .keyboardType(Self.keyboardType)
         .font(.system(.body))
         .frame(minHeight: isSmall ? 0 : minHeight - 28, alignment: .top)
         .padding(.horizontal, 16)

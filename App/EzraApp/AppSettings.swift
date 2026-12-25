@@ -29,6 +29,7 @@ final class AppSettings {
         static let showsKeyboardTest = "showsKeyboardTest"
         static let splitsKeys = "splitsKeys"
         static let hasGraphiteKeys = "hasGraphiteKeys"
+        static let hasSmartPunctuation = "hasSmartPunctuation"
         static let showsLiveWords = "showsLiveWords"
         static let languageModelReport = "languageModelReport"
         static let clipboard = "clipboard"
@@ -71,6 +72,11 @@ final class AppSettings {
     var splitsKeys: Bool { didSet { defaults.set(splitsKeys, forKey: Key.splitsKeys) } }
     /// Off until the user turns it on. The keys are flat then.
     var hasGraphiteKeys: Bool { didSet { defaults.set(hasGraphiteKeys, forKey: Key.hasGraphiteKeys) } }
+    /// Whether the keyboard types curly quotes, and a dash for two hyphens. iOS does not tell a keyboard what the user has
+    /// chosen for its own in Settings.
+    var hasSmartPunctuation: Bool {
+        didSet { defaults.set(hasSmartPunctuation, forKey: Key.hasSmartPunctuation) }
+    }
     /// Whether the keyboard shows the words while the user speaks. Read when a dictation starts.
     var showsLiveWords: Bool { didSet { defaults.set(showsLiveWords, forKey: Key.showsLiveWords) } }
     /// What the language model test found last. It holds no dictated text.
@@ -97,7 +103,7 @@ final class AppSettings {
         KeyboardOptions(
             hapticsEnabled: hapticsEnabled, hapticStrength: hapticStrength,
             showsKeyboardTest: showsKeyboardTest, splitsKeys: splitsKeys, hasGraphiteKeys: hasGraphiteKeys,
-            clipboard: clipboard)
+            hasSmartPunctuation: hasSmartPunctuation, clipboard: clipboard)
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -112,6 +118,7 @@ final class AppSettings {
         showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
         splitsKeys = Self.isOn(Key.splitsKeys, in: defaults)
         hasGraphiteKeys = defaults.bool(forKey: Key.hasGraphiteKeys)
+        hasSmartPunctuation = Self.isOn(Key.hasSmartPunctuation, in: defaults)
         showsLiveWords = Self.isOn(Key.showsLiveWords, in: defaults)
         languageModelReport = defaults.string(forKey: Key.languageModelReport)
         clipboard = Self.clipboard(in: defaults)
@@ -129,6 +136,7 @@ final class AppSettings {
         showsKeyboardTest = defaults.bool(forKey: Key.showsKeyboardTest)
         splitsKeys = Self.isOn(Key.splitsKeys, in: defaults)
         hasGraphiteKeys = defaults.bool(forKey: Key.hasGraphiteKeys)
+        hasSmartPunctuation = Self.isOn(Key.hasSmartPunctuation, in: defaults)
         showsLiveWords = Self.isOn(Key.showsLiveWords, in: defaults)
         languageModelReport = defaults.string(forKey: Key.languageModelReport)
         clipboard = Self.clipboard(in: defaults)
