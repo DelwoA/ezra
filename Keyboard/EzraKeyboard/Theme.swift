@@ -41,7 +41,8 @@ enum Theme {
     static let flatPopup = Fill(UIColor(Palette.flatPopup))
     static let flatText = UIColor(Palette.flatText)
     static let flatTextDisabled = UIColor(Palette.flatText, opacity: 0.09, inLight: 0.09)
-    static let flatTextResting = UIColor(Palette.flatTextResting)
+    /// In light there is nothing on the keys then. As a colour like that of the key, it would leave its edges.
+    static let flatTextResting = UIColor(Palette.flatTextResting, opacity: 1, inLight: 0)
     /// The bar of a held key.
     static let menu = UIColor(Palette.popup)
     /// Shift while it makes a capital: the opposite of the keys around it.
@@ -113,18 +114,21 @@ struct KeyPrint: Equatable {
     let max: CGFloat
     /// How far it is below the middle of the key. For letters, digits and signs that is the line they stand on.
     let drop: CGFloat
+    /// Signs then have the height of capitals.
+    var hasCapitalForms = false
 }
 
 /// What stands on the keys. The numbers are those of Apple's keyboard, as measured on an iPhone 12 Pro Max with iOS 27.3,
 /// upright and on its side.
 struct KeyPrints: Equatable {
     let smallLetter: KeyPrint
-    /// Capitals, digits and signs.
+    /// Capitals, digits and most signs.
     let other: KeyPrint
     /// 123 and ABC beside the space bar.
     let layer: KeyPrint
-    /// 123 and #+= in the third row.
-    let thirdRow: KeyPrint
+    /// In the third row.
+    let toSymbols: KeyPrint
+    let backToNumbers: KeyPrint
     let symbol: KeyPrint
     let returnArrow: KeyPrint
     /// The other symbols of Return, such as the magnifier.
@@ -133,14 +137,40 @@ struct KeyPrints: Equatable {
 
     static let upright = KeyPrints(
         smallLetter: .init(size: 25, max: 30, drop: 8.2), other: .init(size: 22, max: 27, drop: 8.2),
-        layer: .init(size: 18, max: 22, drop: 5.5), thirdRow: .init(size: 15, max: 18, drop: 5.9),
+        layer: .init(size: 18, max: 22, drop: 5.5),
+        toSymbols: .init(size: 13.4, max: 16, drop: 5.2, hasCapitalForms: true),
+        backToNumbers: .init(size: 15, max: 18, drop: 5.9),
         symbol: .init(size: 19, max: 24, drop: 0.3), returnArrow: .init(size: 19, max: 24, drop: -1.25),
         returnSymbol: .init(size: 19, max: 24, drop: -2.1), face: .init(size: 19, max: 24, drop: -1))
     static let onItsSide = KeyPrints(
         smallLetter: .init(size: 22, max: 26, drop: 7), other: .init(size: 19, max: 23, drop: 7),
-        layer: .init(size: 16, max: 20, drop: 5.3), thirdRow: .init(size: 15, max: 18, drop: 5.6),
+        layer: .init(size: 16, max: 20, drop: 5.3),
+        toSymbols: .init(size: 13.4, max: 16, drop: 4.6, hasCapitalForms: true),
+        backToNumbers: .init(size: 15, max: 18, drop: 5.6),
         symbol: .init(size: 18, max: 22, drop: -0.5), returnArrow: .init(size: 18, max: 22, drop: -1.4),
         returnSymbol: .init(size: 18, max: 22, drop: -2.1), face: .init(size: 18, max: 22, drop: -1))
+
+    /// Signs that are larger or smaller than the digits, or stand higher or lower: size and drop beside digits of 22
+    /// points.
+    private static let signs: [Character: (size: CGFloat, drop: CGFloat)] = {
+        let groups: [(String, CGFloat, CGFloat)] = [
+            ("-+()[]{}<>", 22, 6.8), ("/\\|", 20, 6.1), (".,:", 25, 9.5), (";", 22, 8.5), ("@", 22, 7.6),
+            ("#", 25, 9.2), ("%", 21, 7.7), ("^", 18, 6.2), ("*", 20, 6.2), ("=", 19, 5.7), ("_", 22, 9.6),
+            ("~", 25, 7.9), ("•", 37, 11.3),
+        ]
+        return groups.reduce(into: [:]) { signs, group in
+            for sign in group.0 { signs[sign] = (group.1, group.2) }
+        }
+    }()
+
+    /// How a capital, a digit or a sign stands on its key.
+    func other(_ title: String) -> KeyPrint {
+        guard title.count == 1, let first = title.first, let sign = Self.signs[first] else { return other }
+        let scale = other.size / Self.upright.other.size
+        return KeyPrint(
+            size: sign.size * scale, max: other.max * sign.size / Self.upright.other.size,
+            drop: sign.drop * scale)
+    }
 }
 
 /// The sizes that depend on the phone and on how it is held, and the surface of the keys, which the user chooses.
@@ -150,6 +180,8 @@ struct KeyboardMetrics: Equatable {
     let rowGap: CGFloat
     /// Left and right of the keys, besides half a gap.
     let margin: CGFloat
+    /// How far the keys are above the middle of what a finger can hit.
+    var lift: CGFloat = 0
     let cornerRadius: CGFloat
     /// One item in the bar of a held key. Narrower where the items would not all fit.
     let rowItem: CGSize
@@ -169,11 +201,11 @@ struct KeyboardMetrics: Equatable {
     static func upright(width: CGFloat) -> KeyboardMetrics { width < 414 ? .uprightSmall : .upright }
 
     static let upright = KeyboardMetrics(
-        height: 272, topBar: 48, rowGap: 11, margin: 3.7, cornerRadius: 8.5,
+        height: 272, topBar: 48, rowGap: 11, margin: 3.7, lift: 1.5, cornerRadius: 8.5,
         rowItem: CGSize(width: 42, height: 48), rowMargin: 5, waveform: 72, prints: .upright)
     /// Apple's rows are 2 points lower on iPhones that are narrower than 414 points.
     private static let uprightSmall = KeyboardMetrics(
-        height: 264, topBar: 48, rowGap: 11, margin: 3.7, cornerRadius: 8.5,
+        height: 264, topBar: 48, rowGap: 11, margin: 3.7, lift: 1.5, cornerRadius: 8.5,
         rowItem: CGSize(width: 42, height: 48), rowMargin: 5, waveform: 72, prints: .upright)
     static let onItsSide = KeyboardMetrics(
         height: 206, topBar: 44, rowGap: 8, margin: 3, cornerRadius: 8,
@@ -198,6 +230,14 @@ extension UIFont {
     /// The same for labels, which follow a change by themselves.
     static func label(_ font: UIFont, max: CGFloat) -> UIFont {
         UIFontMetrics(forTextStyle: .body).scaledFont(for: font, maximumPointSize: max)
+    }
+
+    /// Signs such as the plus are then in the middle of the capitals and not of the small letters.
+    var withCapitalForms: UIFont {
+        let feature: [UIFontDescriptor.FeatureKey: Int] = [
+            .type: kCaseSensitiveLayoutType, .selector: kCaseSensitiveLayoutOnSelector,
+        ]
+        return UIFont(descriptor: fontDescriptor.addingAttributes([.featureSettings: [feature]]), size: 0)
     }
 }
 

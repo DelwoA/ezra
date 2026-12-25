@@ -85,12 +85,15 @@ import Testing
     @Test func eachKeyIsWhereApplesKeyboardHasIt() {
         func frames(_ layer: KeyLayer) -> [KeyLayout.Slot] {
             KeyLayout.qwerty(layer, showsGlobe: false).slots(
-                in: CGSize(width: 428, height: 224), lineSpacing: 11, margin: 3.7)
+                in: CGSize(width: 428, height: 224), lineSpacing: 11, margin: 3.7, lift: 1.5)
         }
         func expect(_ slots: [KeyLayout.Slot], _ key: Key, _ x: CGFloat, _ width: CGFloat, row: CGFloat) {
-            let frame = slots.first { $0.key == key }?.frame ?? .zero
+            let slot = slots.first { $0.key == key }
+            let frame = slot?.frame ?? .zero
             #expect(abs(frame.minX - x) < 0.5 && abs(frame.width - width) < 0.5, "\(key): \(frame)")
-            #expect(frame.height == 45 && frame.minY == 5.5 + row * 56, "\(key): \(frame)")
+            #expect(frame.height == 45 && frame.minY == 4 + row * 56, "\(key): \(frame)")
+            // What a finger can hit has no holes and does not go beyond the keyboard.
+            #expect(slot?.touchFrame.minY == row * 56 && slot?.touchFrame.height == 56, "\(key)")
         }
         let letters = frames(.letters)
         for (key, x, width, row) in [

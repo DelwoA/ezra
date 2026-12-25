@@ -234,11 +234,14 @@ final class KeyGridView: UIView {
     private func keyPrint(for title: String, on key: Key) -> KeyPrint {
         let prints = metrics.prints
         guard case .layer(let target) = key else {
-            return title.first?.isLowercase == true ? prints.smallLetter : prints.other
+            return title.first?.isLowercase == true ? prints.smallLetter : prints.other(title)
         }
-        // 123 stands in the third row where the letters are two steps away.
-        return target == .symbols || target == .numbers && layout.layer == .symbols
-            ? prints.thirdRow : prints.layer
+        return switch target {
+        case .symbols: prints.toSymbols
+        // It stands in the third row where the letters are two steps away.
+        case .numbers where layout.layer == .symbols: prints.backToNumbers
+        default: prints.layer
+        }
     }
 
     private func isAccented(_ key: Key) -> Bool { key == .enter && returnKey.isAccented && isReturnEnabled }
@@ -287,7 +290,8 @@ final class KeyGridView: UIView {
     }
 
     private func font(_ print: KeyPrint) -> UIFont {
-        .keyboard(print.size, max: print.max, for: traitCollection)
+        let font = UIFont.keyboard(print.size, max: print.max, for: traitCollection)
+        return print.hasCapitalForms ? font.withCapitalForms : font
     }
 
     private func drawSymbol(_ name: String, _ print: KeyPrint, color: UIColor, in frame: CGRect) {
@@ -315,6 +319,8 @@ final class KeyGridView: UIView {
     }
 
     private func drawText(_ text: String, _ print: KeyPrint, color: UIColor, in frame: CGRect) {
+        // The star of a text is small and high. On a key it is large, as on Apple's.
+        let text = text == "*" ? "\u{2217}" : text
         let font = font(print)
         let width = text.size(withAttributes: [.font: font]).width
         // Keys keep their size, so what is too wide shrinks until it fits.
@@ -368,7 +374,8 @@ final class KeyGridView: UIView {
 
     private func slots(of layout: KeyLayout) -> [KeyLayout.Slot] {
         layout.slots(
-            in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin, isSplit: metrics.isSplit)
+            in: bounds.size, lineSpacing: metrics.rowGap, margin: metrics.margin, lift: metrics.lift,
+            isSplit: metrics.isSplit)
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {

@@ -155,11 +155,12 @@ public struct KeyLayout: Sendable {
     ///
     /// - Parameters:
     ///   - margin: on the left and the right, besides half a gap.
+    ///   - lift: how far the keys are above the middle of what a finger can hit. Not for two halves.
     ///   - isSplit: in two halves, one for each thumb. Not where that would make the keys too narrow, and not for the
     ///     row below the emoji.
     public func slots(
         in size: CGSize, spacing: CGFloat = 6, lineSpacing: CGFloat = 10, margin: CGFloat = 0,
-        isSplit: Bool = false
+        lift: CGFloat = 0, isSplit: Bool = false
     ) -> [Slot] {
         if isSplit, let halves = SplitKeys(self, in: size, margin: margin) {
             return halves.slots(spacing: spacing, lineSpacing: lineSpacing)
@@ -185,7 +186,7 @@ public struct KeyLayout: Sendable {
                 // The first and last keys of a row also take the margin beside them.
                 let left = position == 0 ? 0 : cell.minX
                 let right = position == row.keys.count - 1 ? size.width : cell.maxX
-                var frame = cell.insetBy(dx: spacing / 2, dy: lineSpacing / 2)
+                var frame = cell.insetBy(dx: spacing / 2, dy: lineSpacing / 2).offsetBy(dx: 0, dy: -lift)
                 if row.hasEdgeGaps, position == 0 || position == row.keys.count - 1 {
                     frame.size.width -= Self.edgeGap * unit
                     if position > 0 { frame.origin.x += Self.edgeGap * unit }
