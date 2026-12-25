@@ -57,7 +57,8 @@ public struct Fingers<Finger: Hashable> {
     public struct Press {
         public let finger: Finger
         public fileprivate(set) var place: KeyLayout.Place
-        fileprivate let start: CGPoint
+        /// A slide counts from here.
+        fileprivate var start: CGPoint
         /// The key did what it does when the finger landed, and lifting it types nothing.
         public fileprivate(set) var hasActed = false
         public var key: Key { place.key }
@@ -190,14 +191,19 @@ public struct Fingers<Finger: Hashable> {
         {
             return stopDeleting() + [.deleteWord]
         }
+        if press.hasActed, typing != nil || rowFinger != nil {
+            // Only one finger at a time has a letter to type. A thumb that rolls meanwhile means nothing by it, also
+            // when the other one has lifted.
+            presses[index].start = point
+            return []
+        }
         guard let place, place != press.place else { return [] }
         if let deleting, deleting.finger == finger {
             // A swipe to the left also leaves the delete key, and is not over yet.
             return point.x < press.start.x && deleting.ticks == 0 ? [] : stopDeleting()
         }
         if press.hasActed {
-            // Only one finger at a time has a letter to type.
-            guard typing == nil, rowFinger == nil, canSlide(finger, to: place.key),
+            guard canSlide(finger, to: place.key),
                 // A finger that only rolls a little on a tap is still on its key.
                 hypot(point.x - press.start.x, point.y - press.start.y) >= HoldMenu.slideDistance
             else { return [] }

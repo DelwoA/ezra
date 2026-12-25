@@ -505,6 +505,7 @@ private let apostrophe = Key.character("'")
         try hands.land("right", on: b)
         try hands.slide("left", to: a)
         hands.lift("right")
+        try hands.slide("left", by: 1)
         hands.lift("left")
         #expect(text(hands.steps) == "B")
         #expect(hands.shiftLifts == [true], "only its finger lifts, and shift has typed")
@@ -681,6 +682,18 @@ private let apostrophe = Key.character("'")
         try hands.slide("right", by: 2)
         hands.lift("right")
         #expect(hands.typed == [numbers, five])
+
+        // The other finger may also lift first. A slide that is meant still works then.
+        hands = Hands()
+        try hands.land("left", on: numbers)
+        try hands.land("right", on: five)
+        try hands.slide("left", to: .character("."))
+        hands.lift("right")
+        try hands.slide("left", by: 1)
+        #expect(hands.fingers.typing == nil)
+        try hands.slide("left", to: six)
+        hands.lift("left")
+        #expect(hands.typed == [numbers, five, six])
     }
 
     /// Catches numbers that come back when #+= lifts, although a space has led to the letters meanwhile.
