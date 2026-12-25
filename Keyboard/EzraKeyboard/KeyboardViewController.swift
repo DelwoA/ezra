@@ -52,6 +52,8 @@ final class KeyboardViewController: UIInputViewController {
     private var doubleSpace = DoubleSpace()
     /// Behind a suggested word, until the next character.
     private var automaticSpace = AutomaticSpace()
+    /// A text replacement, or "I" for "i", until the next key.
+    private var automaticChange = AutomaticChange()
     /// What was at the cursor when the finger landed on delete.
     private var beforeDelete: CursorContext?
     /// The search among the emoji. While there is one, the keys write into it, and nothing of that reaches the app.
@@ -183,6 +185,7 @@ final class KeyboardViewController: UIInputViewController {
         isOnScreen = false
         animatesChanges = false
         words.stop()
+        automaticChange = AutomaticChange()
         lastInsertion.clear()
         // A running dictation keeps its sheet, and goes on without the finger.
         endHold()
@@ -579,6 +582,7 @@ final class KeyboardViewController: UIInputViewController {
     private func insert(_ text: String, before: String, record: (inout LastInsertion) -> Void) {
         // First, because iOS may report the change before `insertText` returns.
         record(&lastInsertion)
+        automaticChange.forget()
         textDocumentProxy.insertText(text)
         textChanged(from: before, inserting: text)
         // Of several quick insertions, only the last one can be undone.
@@ -601,6 +605,7 @@ final class KeyboardViewController: UIInputViewController {
             return lastInsertion.clear()
         }
         lastInsertion.clear()
+        automaticChange.forget()
         deleteBackward(count)
         textChanged(from: cursor.before, deleting: count)
     }
@@ -650,20 +655,10 @@ final class KeyboardViewController: UIInputViewController {
         if key != .space { doubleSpace.reset() }
         switch key {
         case .character(let text):
-            if space == .hasToGo { textDocumentProxy.deleteBackward() }
-            let typed = shift.type(text)
-            textDocumentProxy.insertText(typed)
-            textChanged(from: before, deleting: space == .hasToGo ? 1 : 0, inserting: typed)
+            write(shift.type(text), deleting: space == .hasToGo ? 1 : 0, before: before)
         case .space: typeSpace(isThere: space == .isAlreadyThere, before: before)
-        case .enter:
-            textDocumentProxy.insertText("\n")
-            // Where Return sends or searches, only iOS knows what is there afterwards.
-            textChanged(from: before, inserting: returnActs ? "" : "\n")
-        case .delete:
-            let cursor = cursor
-            beforeDelete = cursor
-            textDocumentProxy.deleteBackward()
-            textChanged(from: before, deleting: cursor.hasSelection ? 0 : 1)
+        case .enter: write("\n", before: before)
+        case .delete: delete(before: before)
         // `liftShift` ends it.
         case .shift: shift.press(at: ProcessInfo.processInfo.systemUptime)
         case .layer(let layer): show(layer)
@@ -673,6 +668,49 @@ final class KeyboardViewController: UIInputViewController {
         if key.leadsToLetters { leaveNumbers() }
         showShift()
         updateStatus()
+    }
+
+    /// Types what a key stands for. If that finishes a word which the keyboard writes differently, the word changes first.
+    ///
+    /// - Parameter deleted: how many characters go before that. It is a space, so the key then finishes no word.
+    private func write(_ text: String, deleting deleted: Int = 0, before: String?) {
+        let change = change(endedBy: text, before: before)
+        let deletions = deleted + (change?.deletions ?? 0)
+        deleteBackward(deletions)
+        // Two steps, because an app that sends on Return waits for a line break of its own.
+        if let change { textDocumentProxy.insertText(change.text) }
+        textDocumentProxy.insertText(text)
+        // Where Return sends or searches, only iOS knows what is there afterwards.
+        if text == "\n", returnActs { return textChanged(from: before) }
+        textChanged(from: before, deleting: deletions, inserting: (change?.text ?? "") + text)
+    }
+
+    private func change(endedBy text: String, before: String?) -> AutomaticChange.Change? {
+        let proxy = textDocumentProxy
+        let found = automaticChange.change(
+            endedBy: text, before: before, capitals: proxy.capitals, text: words.automaticText)
+        automaticChange.typed(text, before: before)
+        // Only now, because these ask the app, and almost no key gets here.
+        guard let found, proxy.wantsWords, !proxy.isPrivate else { return nil }
+        let cursor = cursor
+        guard AutomaticChange.isPossible(at: cursor) else { return nil }
+        automaticChange.record(found, at: cursor)
+        return found
+    }
+
+    private func delete(before: String?) {
+        let cursor = cursor
+        beforeDelete = cursor
+        guard let old = automaticChange.takeBack(at: cursor) else {
+            automaticChange.deleted()
+            textDocumentProxy.deleteBackward()
+            return textChanged(from: before, deleting: cursor.hasSelection ? 0 : 1)
+        }
+        deleteBackward(old.deletions)
+        textDocumentProxy.insertText(old.typed)
+        // A swipe that starts here removes the word that has come back, as if only the space had gone.
+        beforeDelete?.before = cursor.before.dropLast(old.deletions) + old.typed + " "
+        textChanged(from: before, deleting: old.deletions, inserting: old.typed)
     }
 
     private func showShift() { grid?.shift = (search?.shift ?? shift).mode }
@@ -697,6 +735,7 @@ final class KeyboardViewController: UIInputViewController {
         let before = textDocumentProxy.documentContextBeforeInput
         let count = DeleteRepeat.count(tick: tick, before: before)
         guard count > 0 else { return }
+        automaticChange.forget()
         // Once the field is empty, the finger feels that nothing happens any more.
         if textDocumentProxy.hasText { haptics.press(.deleteRepeat) }
         deleteBackward(count)
@@ -710,6 +749,7 @@ final class KeyboardViewController: UIInputViewController {
         haptics.play(.threshold)
         let count = DeleteRepeat.restOfWord(
             before: beforeDelete.before, hadSelection: beforeDelete.hasSelection)
+        automaticChange.forget()
         deleteBackward(count)
         // iOS may have reported it by now, so what is there now does not count.
         textChanged(
@@ -727,6 +767,7 @@ final class KeyboardViewController: UIInputViewController {
         // The cursor has just moved somewhere else. The words follow it.
         guard let edit = word.edit(at: cursor) else { return updateWords() }
         lastInsertion.clear()
+        automaticChange.forget()
         dismissNotice()
         doubleSpace.reset()
         deleteBackward(edit.deletions)
@@ -759,10 +800,7 @@ final class KeyboardViewController: UIInputViewController {
     private func typeSpace(isThere: Bool, before: String?) {
         let isFullStop = doubleSpace.tap(at: ProcessInfo.processInfo.systemUptime, before: before)
         if isThere { return textChanged(from: before) }
-        if isFullStop { textDocumentProxy.deleteBackward() }
-        let text = isFullStop ? ". " : " "
-        textDocumentProxy.insertText(text)
-        textChanged(from: before, deleting: isFullStop ? 1 : 0, inserting: text)
+        write(isFullStop ? ". " : " ", deleting: isFullStop ? 1 : 0, before: before)
     }
 
     private func moveCursor(by offset: Int) {
@@ -796,6 +834,8 @@ final class KeyboardViewController: UIInputViewController {
             cursor, hasText: { textDocumentProxy.hasText }, capitals: textDocumentProxy.capitals,
             at: ProcessInfo.processInfo.systemUptime)
         if isNewField {
+            words.fieldChanged()
+            automaticChange = AutomaticChange()
             if search != nil { closeEmoji() }
             leaveNumbers()
         }
@@ -1085,6 +1125,7 @@ final class KeyboardViewController: UIInputViewController {
             self?.haptics.play(.threshold)
             self?.lastInsertion.clear()
             self?.automaticSpace = AutomaticSpace()
+            self?.automaticChange.forget()
             self?.updateStatus()
         }
         grid.onCursorMove = { [weak self] in self?.moveCursor(by: $0) }

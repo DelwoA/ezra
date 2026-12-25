@@ -2,11 +2,15 @@
 /// word is written.
 public struct WordContext: Equatable, Sendable {
     /// The letters before the cursor that can still become another word, as they were typed. Empty after a space.
-    let typed: String
+    public let typed: String
     /// All letters before the cursor, also those of a finished word.
     let atCursor: String
     /// Up to two words in front of it, in lowercase, or one of the signs that `Vocabulary` has for other places.
     let before: [String]
+    /// The last finished words in front of the cursor, as they were typed, also those of other sentences.
+    let words: [String]
+    /// Nothing stands before or after the cursor.
+    let isFieldEmpty: Bool
     /// The first letter becomes a capital: at the start of a sentence, or because of shift.
     let isCapitalised: Bool
     let isAllCapitals: Bool
@@ -32,6 +36,8 @@ public struct WordContext: Equatable, Sendable {
         atCursor = String(word)
         typed = isNext ? "" : atCursor
         let front = isNext ? cursor.before : String(rest)
+        words = Self.lastWords(of: front)
+        isFieldEmpty = cursor.before.isEmpty && cursor.after.isEmpty
         let startsSentence = InsertionSpacing.startsSentence(after: front)
         before = startsSentence ? [Self.sentenceStart] : Self.words(before: front)
         // What is typed already shows what the user wants. In front of it, the field and shift decide. One capital
@@ -52,7 +58,7 @@ public struct WordContext: Equatable, Sendable {
     static let anywhere = "*"
 
     /// Characters that make the letters after them part of a name, an address or code.
-    private static let marksInNames: Set<Character> = [
+    static let marksInNames: Set<Character> = [
         "@", "#", "_", "/", "\\", ".", "=", "&", "~", "%", "+", "$", "*", "<", ">", "|",
     ]
 
@@ -72,7 +78,7 @@ public struct WordContext: Equatable, Sendable {
         after.first.map { isInWord($0) || $0.isNumber } ?? false
     }
 
-    private static func isInWord(_ character: Character) -> Bool {
+    static func isInWord(_ character: Character) -> Bool {
         character.isLetter || character == "'" || character == "’"
     }
 

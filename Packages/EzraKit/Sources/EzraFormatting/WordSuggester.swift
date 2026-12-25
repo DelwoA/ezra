@@ -17,16 +17,37 @@ public struct PersonalWords: Sendable {
     static let most = 4_000
 
     private let words: [(key: String, text: String)]
+    /// The text replacements: what is typed and what is written differ in more than their capitals. "will" and "Will" is
+    /// a friend, and must not change the word.
+    private let replacements: [String: (typed: String, text: String)]
 
     /// - Parameter entries: what is typed, and what it stands for.
     public init(_ entries: [(typed: String, text: String)] = []) {
-        words = entries.prefix(Self.most).compactMap { typed, text in
-            typed.isEmpty || text.isEmpty || typed.contains(where: \.isWhitespace)
-                ? nil : (WordContext.key(typed), text)
-        }
+        let usable = entries.lazy.filter { typed, text in
+            !typed.isEmpty && !text.isEmpty && !typed.contains(where: \.isWhitespace)
+        }.map { (key: WordContext.key($0.typed), entry: $0) }
+        words = usable.prefix(Self.most).map { ($0.key, $0.entry.text) }
+        // From all entries, so that a large address book does not push them out.
+        replacements = Dictionary(
+            usable.filter { $0.key != WordContext.key($0.entry.text) }.prefix(Self.most).map {
+                ($0.key, $0.entry)
+            },
+            uniquingKeysWith: { first, _ in first })
     }
 
-    func text(for key: String) -> String? { words.first { $0.key == key }?.text }
+    func text(for key: String) -> String? { replacements[key]?.text ?? words.first { $0.key == key }?.text }
+
+    func isReplacement(_ key: String) -> Bool { replacements[key] != nil }
+
+    /// The long text for a finished abbreviation. In capitals, it stays as it was typed, unless it is written that way.
+    fileprivate func text(for word: AutomaticChange.Word) -> String? {
+        guard let entry = replacements[WordContext.key(word.typed)] else { return nil }
+        if word.typed == entry.typed || word.typed == word.typed.lowercased() { return entry.text }
+        guard word.startsWithCapital, word.typed.dropFirst() == word.typed.dropFirst().lowercased() else {
+            return nil
+        }
+        return InsertionSpacing.capitalizingSentenceStart(entry.text, before: nil)
+    }
 
     func completions(of key: String) -> [String] {
         words.filter { $0.key != key && $0.key.hasPrefix(key) }.map(\.text).sorted { $0.count < $1.count }
@@ -47,6 +68,8 @@ public struct WordSuggester: Sendable {
         var kind = SuggestedWord.Kind.word
         /// Like the level of a word: ten more is twice as likely.
         let score: Int
+        /// The next space writes it by itself.
+        var isAutomatic = false
     }
 
     // Scores for what the list of words cannot tell.
@@ -72,12 +95,15 @@ public struct WordSuggester: Sendable {
     private static let rarestOther = 40
 
     /// Runs away from the main thread, apart from what the checker does.
+    ///
+    /// - Parameter isQuiet: the user writes another language. See `OtherLanguage`.
     @concurrent
     public func suggestions(
-        for context: WordContext, asking checker: some SpellingChecker
+        for context: WordContext, isQuiet: Bool = false, asking checker: some SpellingChecker
     ) async -> Suggestions {
         guard !context.typed.isEmpty else {
-            return Suggestions(words: Array(next(after: context.before, in: context).prefix(3)))
+            let words = isQuiet ? [] : next(after: context.before, in: context)
+            return Suggestions(words: Array(words.prefix(3)))
         }
         let key = context.typedKey
         let own = vocabulary.word(key)
@@ -105,13 +131,63 @@ public struct WordSuggester: Sendable {
         let typed = SuggestedWord(
             text: context.typed, kind: .typed(isKnown: isKnown), atCursor: context.atCursor)
         func suggested(_ candidate: Candidate) -> SuggestedWord {
+            // Nobody can call a word of another language a mistake, so nothing gets the line of a correction.
             SuggestedWord(
-                text: context.written(candidate.text), kind: candidate.kind, atCursor: context.atCursor)
+                text: context.written(candidate.text), kind: isQuiet ? .word : candidate.kind,
+                atCursor: context.atCursor)
         }
+        let guesses = others.map(suggested)
+        // The first one stands in the middle. In another language, that is what was typed, unless the next space would
+        // write something else. English next words say nothing there, so places can stay empty: they are for the
+        // words that the keyboard will learn.
         let words =
-            [best].compactMap(\.self).map(suggested) + [typed] + others.map(suggested)
-            + next(after: context.before.suffix(1) + [key], in: context, isAfterTyped: true)
-        return Suggestions(words: Array(words.prefix(3)))
+            switch best {
+            case let best? where !isQuiet || best.isAutomatic: [suggested(best), typed] + guesses
+            case let best: [typed] + [best].compactMap(\.self).map(suggested) + guesses
+            }
+        let following =
+            isQuiet ? [] : next(after: context.before.suffix(1) + [key], in: context, isAfterTyped: true)
+        return Suggestions(words: Array((words + following).prefix(3)))
+    }
+
+    /// Whether a finished word belongs to another language: nobody knows it as English. Nil if the checker gives no
+    /// answer now. Runs away from the main thread, like the suggestions.
+    @concurrent
+    public func isStranger(_ word: String, asking checker: some SpellingChecker) async -> Bool? {
+        isKnown(word) ? false : await checker.isWord(word).map(!)
+    }
+
+    /// Whether a word is no stranger, as far as this can be said without the checker.
+    private func isKnown(_ word: String) -> Bool {
+        let key = WordContext.key(word)
+        // Other alphabets are typed on other keyboards, and say nothing about these letters.
+        guard key.count > 1, key.count <= WordContext.longestWord,
+            key.utf8.allSatisfy({ UInt8(ascii: "a")...UInt8(ascii: "z") ~= $0 || $0 == UInt8(ascii: "'") })
+        else { return true }
+        func isListed(_ key: String) -> Bool { vocabulary.word(key) != nil || personal.text(for: key) != nil }
+        // "dont" only lacks its apostrophe, and "Nethmi's" is the car of somebody in the contacts.
+        return isListed(key) || vocabulary.withApostrophe(key) != nil
+            || key.hasSuffix("'s") && isListed(String(key.dropLast(2)))
+    }
+
+    /// What the keyboard writes by itself in place of a word that has just been finished. Asks no checker, because a key
+    /// waits for the answer.
+    public func automaticText(for word: AutomaticChange.Word, in language: OtherLanguage) -> String? {
+        personal.text(for: word) ?? capitalI(for: word, in: language)
+    }
+
+    /// "I" for "i", also in "i'm".
+    private func capitalI(for word: AutomaticChange.Word, in language: OtherLanguage) -> String? {
+        guard ["i", "i'm", "i'll", "i've", "i'd"].contains(word.typed.replacing("’", with: "'")) else {
+            return nil
+        }
+        // "i.e." and the points of a list.
+        if word.typed == "i", [".", ")", "]", "}"].contains(word.mark) { return nil }
+        // Where shift comes by itself, a small letter means that the user has turned it off.
+        guard word.capitals != .none, !word.startsWithCapital,
+            language.isSurelyEnglish(WordContext.lastWords(of: word.front), isKnown: isKnown)
+        else { return nil }
+        return "I" + word.typed.dropFirst()
     }
 
     /// From the lists alone.
@@ -142,8 +218,14 @@ public struct WordSuggester: Sendable {
         }
         // A friend called Will does not change the word "will".
         func isOnlyAName(_ text: String) -> Bool { vocabulary.word(WordContext.key(text)) == nil }
-        if let text = personal.text(for: key), text != context.typed, own == nil || isOnlyAName(text) {
-            candidates.append(Candidate(text: text, score: Self.replacement))
+        let isReplacement = personal.isReplacement(key)
+        if let text = personal.text(for: key), text != context.typed,
+            own == nil || isReplacement || isOnlyAName(text)
+        {
+            candidates.append(
+                Candidate(
+                    text: text, score: Self.replacement, isAutomatic: isReplacement && !context.isAllCapitals)
+            )
         }
         // One letter fits half of all names.
         if key.count > 1 {

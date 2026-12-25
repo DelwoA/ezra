@@ -90,6 +90,37 @@ final class SuggestedWordsUITests: KeyboardTestCase {
         waitForValue("In the teh ", of: field)
     }
 
+    /// Catches an "i" that stays small, a delete that does not bring it back, and one that is changed again after that.
+    func testASingleIBecomesACapitalAndOneDeleteTakesItBack() {
+        prepare(fullAccess: false)
+        let field = openSampleField()
+        type("s", "o", "space", "i", "space")
+        waitForValue("So I ", of: field)
+        type("delete")
+        waitForValue("So i", of: field)
+        type("space")
+        waitForValue("So i ", of: field)
+    }
+
+    /// The same for a text replacement. iOS comes with one, and the test is skipped where somebody has removed it.
+    func testATextReplacementIsWrittenOutAndOneDeleteTakesItBack() throws {
+        prepare(fullAccess: false)
+        let field = openSampleField()
+        type("s", "o", "space", "o", "m", "w")
+        waitForValue("So omw", of: field)
+        let offered = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND label == 'On my way!'"), object: best)
+        guard XCTWaiter().wait(for: [offered], timeout: 5) == .completed else {
+            throw XCTSkip("iOS gives the keyboard no text replacement here")
+        }
+        type("space")
+        waitForValue("So On my way! ", of: field)
+        type("delete")
+        waitForValue("So omw", of: field)
+        type("space")
+        waitForValue("So omw ", of: field)
+    }
+
     /// Catches words that go into the middle of another word, or that change the text after the cursor.
     func testTheTextAfterTheCursorStays() {
         prepare(fullAccess: false)

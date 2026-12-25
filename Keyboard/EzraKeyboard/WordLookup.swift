@@ -3,7 +3,8 @@ import UIKit
 
 /// Finds the words above the keys. What to offer is decided in `WordSuggester`; this decides when, and asks iOS.
 ///
-/// Nothing that the user types is kept, logged or learned. The text is read, used and dropped.
+/// Nothing that the user types is stored, logged or learned. The text is read, used and dropped. Of the words before,
+/// only 20 marks stay in memory, see `OtherLanguage`.
 final class WordLookup {
     /// Nil where no words are offered. The bar is then quiet.
     var onWords: ((Suggestions?) -> Void)?
@@ -19,6 +20,7 @@ final class WordLookup {
     /// Nil if the word lists are missing. The keyboard then types as ever.
     private var suggester = Vocabulary.bundled.map(WordSuggester.init)
     private let checker = Speller()
+    private var language = OtherLanguage()
 
     init(read: @escaping () -> WordContext?) {
         self.read = read
@@ -47,12 +49,23 @@ final class WordLookup {
         task = nil
         turn = LookupTurn()
         isSettled = false
+        language.endMessage()
         onWords?(nil)
+    }
+
+    /// The cursor is in another field, and so in another message.
+    func fieldChanged() { language.endMessage() }
+
+    /// What a key writes by itself in place of the word that it finishes. The checker is not asked: a key never waits.
+    func automaticText(for word: AutomaticChange.Word) -> String? {
+        suggester?.automaticText(for: word, in: language)
     }
 
     /// Names from the contacts and text replacements. iOS gives them to every keyboard, also without Full Access.
     func use(_ lexicon: UILexicon) {
         suggester?.personal = PersonalWords(lexicon.entries.map { ($0.userInput, $0.documentText) })
+        language.forgetVerdicts()
+        isSettled = false
     }
 
     private func lookUp() async -> LookupTurn.Result? {
@@ -62,20 +75,32 @@ final class WordLookup {
         turn.willRead()
         let context = read()
         guard !isSettled || context != shown else { return turn.finish() }
-        let words =
-            if let context { await suggester.suggestions(for: context, asking: checker) } else {
-                Suggestions?.none
-            }
+        var words: Suggestions?
+        if let context {
+            for word in language.follow(context) { await judge(word, with: suggester) }
+            words = await suggester.suggestions(for: context, isQuiet: language.isQuiet, asking: checker)
+            // It costs no second question, and is known when the word is finished.
+            if !context.typed.isEmpty { await judge(context.typed, with: suggester) }
+        }
         guard !Task.isCancelled else { return nil }
         let result = turn.finish()
         if result == .show {
             shown = context
-            isSettled = words?.isUnsure != true
+            isSettled = words?.isUnsure != true && language.isSure
             onWords?(words)
             // Its first answer takes longest, because iOS loads its dictionary. Better now than under the first key.
             if words != nil { checker.wake() }
         }
         return result
+    }
+
+    /// Without an answer, the word stays unjudged, and is asked about again. An answer that comes late still belongs to
+    /// its word, whatever stands at the cursor by then.
+    private func judge(_ word: String, with suggester: WordSuggester) async {
+        guard let isStranger = await suggester.isStranger(word, asking: checker), !Task.isCancelled else {
+            return
+        }
+        language.judge(word, isStranger: isStranger)
     }
 }
 
@@ -86,6 +111,8 @@ private final class Speller: SpellingChecker {
     private let checker = UITextChecker()
     private var pace = CheckerPace()
     private var isAwake = false
+    /// The suggestions and the quiet bar ask about the same word.
+    private var last: (word: String, isWord: Bool)?
     /// The user's own English comes first, for example British.
     private let language = UITextChecker.availableLanguages.first { $0.hasPrefix("en") } ?? "en_US"
 
@@ -99,11 +126,14 @@ private final class Speller: SpellingChecker {
     var rest: TimeInterval { pace.wait(at: CACurrentMediaTime()) }
 
     func isWord(_ word: String) -> Bool? {
-        ask { checker, language in
+        if let last, last.word == word { return last.isWord }
+        let isWord = ask { checker, language in
             checker.rangeOfMisspelledWord(
                 in: word, range: Self.whole(word), startingAt: 0, wrap: false, language: language
             ).location == NSNotFound
         }
+        last = isWord.map { (word, $0) }
+        return isWord
     }
 
     func completions(of word: String) -> [String] {

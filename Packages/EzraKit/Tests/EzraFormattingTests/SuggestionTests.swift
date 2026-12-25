@@ -4,7 +4,7 @@ import Testing
 @testable import EzraFormatting
 
 /// The word lists that the keyboard ships. Tests with made-up lists would not show what the user sees.
-private let vocabulary: Vocabulary = {
+let vocabulary: Vocabulary = {
     let folder = URL(filePath: #filePath).appending(path: "../../../../../Keyboard/EzraKeyboard/Words")
         .standardized
     func read(_ name: String) -> Data { try! Data(contentsOf: folder.appending(path: name)) }

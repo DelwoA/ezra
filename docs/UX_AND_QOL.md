@@ -12,8 +12,8 @@ This document defines how Ezra behaves for the person using it. The [architectur
 | Undo | Last insertion | History |
 | Glossary | Exact replacement after transcription | Hints to the Whisper model |
 | Spoken commands | "New line", "new paragraph" | Brackets, dashes and other symbols |
-| QWERTY | Three layers, shift, capitals that come by themselves, repeat delete, globe, two halves with the phone on its side | Autocorrect, swipe typing |
-| Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one | Learning from the user, other languages |
+| QWERTY | Three layers, shift, capitals that come by themselves, repeat delete, globe, two halves with the phone on its side, the user's text replacements, "I" for "i" | Autocorrect, swipe typing |
+| Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one. Quiet while the user writes another language | Learning from the user, words of other languages |
 | Emoji | All that this iOS can draw, the last ones used, skin tones, search in English | Search in other languages, two people with two skin tones |
 | Clipboard | What was copied, kept for 24 hours, as cards or as a list. A tap types one, and holding one pins or deletes it. New copies join by themselves once iOS does not ask. Off until the user turns it on | Pictures, search |
 | Session | 1 minute since last use, 60-minute cap, Live Activity | Action Button shortcut |
@@ -54,6 +54,7 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - Holding the space bar for 0.3 seconds turns it into a trackpad: slide to move the cursor, one character for every 9 points. A quick finger takes it further, up to almost four times as far, so that the start of a line is one slide away. The letters fade meanwhile, the space bar says "Slide to move" in orange, and no space is typed. Until the cursor has moved, [another finger on a key](#water-on-the-screen) ends the trackpad.
 - Holding a letter that has accents, or 123, opens a bar above it. See [Holding a key](#holding-a-key).
 - Two quick spaces after a word type a full stop and a space.
+- A space, Return or a mark writes out the user's text replacements, and "I" for a single "i". See [What the keyboard writes by itself](#what-the-keyboard-writes-by-itself).
 - Return shows what it does with a symbol, the same as on Apple's keyboard: an arrow back for a new line, a magnifier to search, an arrow up to send, an arrow to the right to go or join, a check mark for done, an angle for next, a phone for an emergency call. It is orange where it sends, searches, goes somewhere or is done. VoiceOver says the word. Where the app asks for it, Return is grey while the field is empty. It then does nothing, and the finger feels nothing.
 - Shift [turns itself on](#capitals-and-shift) where a sentence starts.
 - [123 changes the keys](#123-and-abc) when the finger lands, and one slide types a symbol.
@@ -264,17 +265,50 @@ The middle of the bar has three places, always equally wide, with a thin line be
 - **The best guess** is in the middle, heavier and in the colour of text. The other two are grey. Beside Undo no word stands out, because each of the two is only a guess. If nothing longer fits the finished word, it stands in the middle itself.
 - **A tap** replaces the word in front of the cursor, or adds the next word, and types a space. It never changes the text after the cursor. If a space is there already, the cursor moves past it instead.
 - **The space it typed** gives way: a full stop, comma or other mark closes up to the word, and a space bar tapped out of habit adds no second one. Two quick spaces still make a full stop.
-- **Nothing corrects itself.** The space bar types a space. A word that was typed stays as it is until the user taps another one.
+- **Nothing corrects itself**, apart from [two small things](#what-the-keyboard-writes-by-itself). A word that was typed stays as it is until the user taps another one.
 - **No words** while text is selected or the cursor is inside a word. The places stay empty then, and do not move.
 - **Fields that ask for no help** get none, and the bar is empty as before: autocorrection or spell checking off, web and e-mail addresses, numbers, user names, passwords and codes. Undo then stands alone in the middle.
 - **Priority:** a message covers all three places for its four seconds. Undo and a waiting dictation need only the first, with one word: "Undo", "Insert", or "Again?" if the text may already be there.
 - **Capitals** follow shift, caps lock, what was typed, and the start of a sentence, unless the field switches capitals off or the user has just taken the capital back. "Monday", "iPhone" and "I'm" keep their form.
 
-**Where the words come from.** The keyboard has two lists, made by `scripts/update-words.py` from English sentences of Tatoeba: 22,704 words with how common each is, and which words usually follow one or two others. They decide the order, so a rare word never stands in front of a common one. iOS's spelling checker (`UITextChecker`) is asked only about letters that the list does not know. Its order is no help, because it returns completions by the alphabet. Names from the contacts and the user's text replacements come from iOS too (`UILexicon`), which gives them to every keyboard. Swear words are known, so they are not called wrong, but never offered.
+#### The quiet bar
 
-**Typing never waits for the words.** A key types its letter first. The lookup starts 35 milliseconds later, away from the main thread, and never twice at once. If the text has changed meanwhile, the answer is dropped and the lookup starts again. iOS wants its checker on the main thread. After an answer that took more than 4 milliseconds, the keyboard leaves it alone for twenty times as long, and the words come from the list. Meanwhile, letters that the list does not know get no quotation marks and no correction, because they may be a name. The checker is asked again when its rest is over. Its first answer does not count, because iOS then loads the dictionary. `LookupTurn` and `CheckerPace` hold these rules.
+Many people write another language in English letters, such as Sinhala or Hindi, and mix it with English. For them, an English guess in the middle of the bar is wrong most of the time. So the bar notices it and goes quiet. `OtherLanguage` holds the rule.
 
-Nothing that is typed is kept, logged or learned. All of this works the same without Full Access. Terms of the [glossary](#personal-glossary) are not offered, because the keyboard never loads it.
+- **A stranger** is a word of two letters or more, from a to z, that is not in the list, not a name or text replacement from iOS, and wrong for iOS's spelling checker. "dont" only lacks its apostrophe and is none. Addresses, tags, numbers and "b4" are no words at all. Without an answer from the checker, a word is no stranger.
+- **The bar is quiet** if there is a stranger among the last 20 finished words of this message. It is also quiet if this message has fewer than four finished words and at least three of the last 20 over all messages were strangers. So an English message after a Singlish one gets the usual bar back after four words.
+- **The word being typed has no say**, because half a word is always strange. The bar changes between two words, unless the checker answers late.
+
+| Quiet bar | Left | Middle | Right |
+|---|---|---|---|
+| While typing | The best guess | The word as typed | The second guess |
+| After a space, or at the start | Empty | Empty | Empty |
+
+- No guess has the orange line, and "I", "the" and "and" do not fill empty places.
+- A text replacement stands in the middle here too, because the next space writes it.
+- A name that iOS does not know, or a slip that was not repaired, also makes an English message quiet for 20 words. The guesses are then one place further to the side.
+
+The keyboard reads the words in front of the cursor each time. Of earlier messages it keeps 20 marks in memory, stranger or not, and no words. They are gone when iOS ends the keyboard.
+
+#### What the keyboard writes by itself
+
+Two things happen when a space, Return or a mark such as a comma finishes a word. Both need a field that wants words and is not for a password, a code or a card, and a word that was typed on the keys. Dictated and pasted text never changes. `AutomaticChange` and `WordSuggester` hold the rules.
+
+- **Text replacements** from the iPhone's settings are written out: "omw" becomes "On my way!". Entries that differ only in their capitals are names, and change nothing. "Omw" counts where shift came by itself, and "OMW" stays as typed. An abbreviation may consist of signs, such as "@@". It works in every language.
+- **A single "i"** becomes "I", also in "i'm", "i'll", "i've" and "i'd". Only while the bar is not quiet, and only if every word before it, up to 20, is known. Not in "i.e." or "i)", and not where the user has just turned shift off or the field wants no capitals.
+- **One delete** right after it takes the change back. The word stands there as it was typed, without the space, and does not change again in this place. After any other key, delete does what it always does.
+
+No key waits for the spelling checker. If a word before the "i" has not been judged yet, or iOS has not shown the last letter yet, nothing changes.
+
+#### Where the words come from
+
+The keyboard has two lists, made by `scripts/update-words.py` from English sentences of Tatoeba: 22,704 words with how common each is, and which words usually follow one or two others. They decide the order, so a rare word never stands in front of a common one. iOS's spelling checker (`UITextChecker`) is asked only about letters that the list does not know. Its order is no help, because it returns completions by the alphabet. Names from the contacts and the user's text replacements come from iOS too (`UILexicon`), which gives them to every keyboard. Swear words are known, so they are not called wrong, but never offered.
+
+#### Typing never waits for the words
+
+A key types its letter first. The lookup starts 35 milliseconds later, away from the main thread, and never twice at once. If the text has changed meanwhile, the answer is dropped and the lookup starts again. iOS wants its checker on the main thread. After an answer that took more than 4 milliseconds, the keyboard leaves it alone for twenty times as long, and the words come from the list. Meanwhile, letters that the list does not know get no quotation marks and no correction, because they may be a name. The checker is asked again when its rest is over. Its first answer does not count, because iOS then loads the dictionary. `LookupTurn` and `CheckerPace` hold these rules.
+
+Nothing that is typed is stored, logged or learned. All of this works the same without Full Access. Terms of the [glossary](#personal-glossary) are not offered, because the keyboard never loads it.
 
 ### Listening sheet
 
