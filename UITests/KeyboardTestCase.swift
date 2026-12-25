@@ -184,13 +184,30 @@ class KeyboardTestCase: XCTestCase {
     /// the tap lands on the bar.
     func scroll(to element: XCUIElement) {
         let bar = app.tabBars.firstMatch
+        let title = app.navigationBars.firstMatch
         for _ in 0..<12 {
-            if element.waitForExistence(timeout: 1), element.isHittable, element.frame.maxY < bar.frame.minY {
-                return
+            if element.waitForExistence(timeout: 1) {
+                if element.isHittable, element.frame.maxY < bar.frame.minY { return }
+                let top = title.exists ? title.frame.maxY : 0
+                let distance = (top + bar.frame.minY) / 2 - element.frame.midY
+                // In landscape one swipe is longer than what is on the screen, and carries it behind the title.
+                if !element.frame.isEmpty, element.frame.midY < top {
+                    dragDown(by: min(distance, bar.frame.minY - top - 20), from: top + 10)
+                    continue
+                }
             }
             // A faster one can fly past it on a small iPhone.
             app.swipeUp(velocity: .slow)
         }
+    }
+
+    /// Beside the cards, so that it moves no switch. The finger rests at the end, so the page does not go on by itself.
+    private func dragDown(by distance: CGFloat, from y: CGFloat) {
+        let start = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: app.frame.maxX - 6, dy: y))
+        start.press(
+            forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
+            withVelocity: .default, thenHoldForDuration: 0.1)
     }
 
     /// The page with every step of the setup and the session, from any tab.

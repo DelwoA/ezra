@@ -151,6 +151,10 @@ final class MemoryUITests: KeyboardTestCase {
         app.buttons["memory-right"].tap()
         XCTAssertTrue(question.waitForNonExistence(timeout: 5))
         openList()
+        // Used only four times, so it stands further down than the list has loaded.
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("karst")
         XCTAssertTrue(row("Karsten").waitForExistence(timeout: 5))
     }
 
