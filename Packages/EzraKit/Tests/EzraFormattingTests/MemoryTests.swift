@@ -844,6 +844,20 @@ struct MemoryWriter {
         #expect(!writer.yours.hides(long) && writer.yours.hides(long + " velvet"))
     }
 
+    /// Five words with four spellings each have more mixtures than are looked at. Catches a forgotten phrase that shows
+    /// again, although the file still has it as it was then.
+    @Test(arguments: ["", "x", "y", "z"]) func aPhraseIsForgottenAsItStands(ending: String) throws {
+        let words = ["aba", "ebe", "ibi", "obo", "ubu"]
+        let entries = words.map { #"{"text":"\#($0)","was":["\#($0)x","\#($0)y","\#($0)z"]}"# }
+        let phrase = words.map { $0 + ending }.joined(separator: " ")
+        let mark = String(MemoryKey.code(phrase, salt: 0xa1), radix: 16)
+        let file =
+            #"{"v":1,"salt":"a1","words":[\#(entries.joined(separator: ","))],"forgotten":["\#(mark)"]}"#
+        let yours = try YourWords(Data(file.utf8))
+        #expect(yours.hides(phrase))
+        #expect(!yours.hides(words.dropLast().map { $0 + ending }.joined(separator: " ")))
+    }
+
     /// Catches a damaged file that counts as "nothing was forgotten".
     @Test func aFileThatCannotBeReadIsNotEmpty() throws {
         for text in ["", "{", #"{"v":1}"#, #"{"v":1,"salt":"a1","words":[],"forgotten":["what"]}"#] {

@@ -400,10 +400,14 @@ public struct YourWords: Equatable, Sendable {
         let ofUser = words.indices.map { Array(texts(at: $0, in: words)) }
         // How the text can go on from each word.
         let ways = words.indices.map { first in
-            // A word of the user is one of its spellings already.
-            let hasWord = ofUser[first].last?.end == first + 1
-            return (hasWord ? [] : [(end: first + 1, spellings: [words[first]])])
-                + ofUser[first].map { (end: $0.end, spellings: spellings[$0.place]) }
+            // The word as it stands here comes first, so that the text itself is always one of the mixtures looked at.
+            [(end: first + 1, spellings: [words[first]])]
+                + ofUser[first].map { end, place in
+                    let names = spellings[place]
+                    return (
+                        end: end, spellings: end > first + 1 ? names : names.filter { $0 != words[first] }
+                    )
+                }
         }
         // Where the last one ends of all that the user has added and that has begun by then.
         var end = 0
