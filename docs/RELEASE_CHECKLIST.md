@@ -36,7 +36,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 **Memory**
 
 - [ ] After an update from build 7, the home page says once that the keyboard learns, and the Memory page opens without an error or a warning.
-- [ ] Dictate a made-up name three times, in three messages. Memory asks whether it is right. Correct it, dictate it once more, and the text has the new spelling.
+- [ ] Dictate a made-up name three times, with at least 30 other words between one time and the next, because a second use counts only then. Memory asks whether it is right. Correct it, dictate it once more, and the text has the new spelling. Forget it: the message names the glossary, and the next dictation no longer has the new spelling.
 - [ ] Erase everything while the keyboard is open in another app, and go on typing there. The page says "Erased", and none of the old words come back.
 - [ ] With VoiceOver, go through the sentences, open a word, forget it, and take that back with Undo.
 
