@@ -55,4 +55,15 @@ for test in ${1+"$@"}; do
         status=1
     fi
 done
+# Apple's sizes on other iPhones: narrow, middle and widest.
+number=0
+for other in "iPhone SE (3rd generation)" "iPhone 17" "iPhone 17 Pro Max"; do
+    number=$((number + 1))
+    next=$(xcrun simctl create "Sizes $number" "$other") || continue
+    xcrun simctl bootstatus "$next" -b >/dev/null
+    xcodebuild test-without-building -project Ezra.xcodeproj -scheme EzraApp -configuration Debug \
+        -destination "id=$next" -derivedDataPath "$output/derived" -resultBundlePath "$output/other-$number.xcresult" \
+        -collect-test-diagnostics never ${only[@]+"${only[@]}"} >"$output/other-$number.log" 2>&1 || true
+    xcrun simctl shutdown "$next"; xcrun simctl delete "$next"
+done
 exit "$status"
