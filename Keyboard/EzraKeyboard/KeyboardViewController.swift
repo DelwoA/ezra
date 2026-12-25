@@ -50,6 +50,7 @@ final class KeyboardViewController: UIInputViewController {
     private var lastInsertion = LastInsertion()
     /// Finds out whether the last insertion can be undone.
     private var undoCheck: Task<Void, Never>?
+    private var returnCheck: Task<Void, Never>?
     private var doubleSpace = DoubleSpace()
     /// Behind a suggested word, until the next character.
     private var automaticSpace = AutomaticSpace()
@@ -615,7 +616,20 @@ final class KeyboardViewController: UIInputViewController {
             from: before, deleting: deleted, inserting: text, capitals: textDocumentProxy.capitals,
             at: ProcessInfo.processInfo.systemUptime)
         showShift()
-        if !text.isEmpty { for keys in returnKeys { keys.isReturnEnabled = true } }
+        guard !text.isEmpty else { return checkReturnKeySoon() }
+        for keys in returnKeys { keys.isReturnEnabled = true }
+    }
+
+    /// On an iPhone, iOS reports that the last character is gone while `hasText` still says yes, and then says nothing
+    /// more. Return would stay active in an empty field.
+    private func checkReturnKeySoon() {
+        guard textDocumentProxy.enablesReturnKeyAutomatically == true else { return }
+        returnCheck?.cancel()
+        returnCheck = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            self?.updateReturnKey()
+        }
     }
 
     /// Some apps want no Return while the field is empty.
@@ -1081,7 +1095,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     /// A tap switches to the next keyboard, and a long press shows the list. iOS does both.
-    private func makeGlobe(color: UIColor) -> UIControl {
+    private func makeGlobe(color: UIColor) -> UIButton {
         let globe = UIButton(configuration: .plain())
         globe.configuration?.image = .symbol("globe", size: 18, weight: .regular)
         globe.configuration?.baseForegroundColor = color
