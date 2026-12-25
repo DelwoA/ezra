@@ -598,19 +598,19 @@ The keyboard's own insertion also triggers the text-changed callbacks, sometimes
 
 The feedback comes when the finger lands on a key or a button, before the text changes and before anything else happens. In fast typing, the next letter is felt before the last one is in the text. `KeyboardFeedback` in `EzraIPC` decides what each event feels like, and `KeyLanding` in `EzraFormatting` keeps the order.
 
+**Whatever Apple's keyboard also has feels as it does there.** Its keys do not use UIKit's impacts. Each plays one short tap of Core Haptics, with an intensity and a sharpness from 0 to 1. Which touch gets which tap was read from UIKit of iOS 27. The numbers are those of iOS's own pattern files, as the authors of the open-source keyboard [iikb](https://github.com/AVGVSTVS96/iikb) read them from an iPhone with iOS 27. Apple also varies each tap by up to 5% at random, which nobody feels, and Ezra leaves that out. Whether the two keyboards feel the same is still to be compared on an iPhone.
+
 | Event | Feedback | When |
 |---|---|---|
-| Letter, number or symbol | Rigid impact at 60%, 80% or 100% for Subtle, Standard and Crisp | Finger lands. None for a slide from 123 or shift: the finger has felt that key |
-| Emoji | The same as a letter | It gets larger under the finger. None for a finger that scrolls |
-| Shift, 123, the emoji key, ABC, space, return, globe, the symbol of a group, the search field and its cross, a suggested word, the clipboard button, and a small button without a feel of its own | Medium impact at 60%, 80% or 100% | Finger lands. None for a grey Return, or for shift that turns itself on |
-| Delete | Heavy impact at 50%, 65% or 80% | Finger lands |
-| Each repeat of a held delete | Light impact at 60%, 80% or 100% | Before the text goes. None once the field is empty |
-| Trackpad starts, word deleted, the held microphone records, or lifting the finger now cancels | Rigid impact | At that moment |
-| Cursor moves by one character | Selection | With each character |
-| A held key, emoji or card opens its bar | Heavy impact at 60%, 80% or 100% | As it opens |
-| The finger is on another item of the bar, or slides to the symbol of another group | Selection | With each item. None beside the bar |
-| An item is chosen | Light impact at 80%, 90% or 100% | Finger lifts, before the text. A pinned or deleted card has no other feel |
-| Letting go beside every item | Soft impact at 50%, 65% or 80% | Finger lifts |
+| Letter, number or symbol, an emoji, the symbol of a group of emoji, a suggested word | Apple's tap for text: 0.51, sharpness 0.31 | Finger lands. None for a slide from 123 or shift: the finger has felt that key. None for a finger that scrolls the emoji |
+| Space | Apple's tap for space: 0.43, sharpness 0.64 | Finger lands |
+| Shift, 123, the emoji key, ABC, return, globe, the search field and its cross, the clipboard button, and a small button without a feel of its own | Apple's tap for other keys: 0.49, sharpness 0.229 | Finger lands. None for a grey Return, or for shift that turns itself on |
+| Delete | Apple's tap for delete: 0.45, sharpness 0.313 | Finger lands |
+| Each repeat of a held delete that removes a character | Apple's lighter one: 0.35, sharpness 0.313 | Before the text goes. None once the field is empty |
+| Each repeat that removes a whole word, or a swipe to the left on delete | Apple's for fast deleting: 0.40, sharpness 0.313 | Before the text goes |
+| The held space bar becomes a trackpad | Medium impact at 80% | At that moment. Apple's keyboard plays the feel of a link that opens its preview, which has no public name, so this is the nearest **(unproven)** |
+| A held key, emoji or card opens its bar, and the finger is on another item of it or slides to the symbol of another group | Selection, as on Apple's keyboard | As it opens, and with each item. None beside the bar |
+| The held microphone records, or lifting the finger now cancels | Rigid impact | At that moment |
 | Microphone | Heavy impact | Finger lands |
 | Check mark, or lifting the finger that held the microphone | Rigid impact | Finger lands, or lifts |
 | X, or lifting the finger to cancel | Soft impact | Finger lands, or lifts |
@@ -621,15 +621,16 @@ The feedback comes when the finger lands on a key or a button, before the text c
 | The recording stopped by itself while the user may still be speaking | Error, three times, 0.7 seconds apart | After 1.5 seconds without sound. A finger that lands anywhere on the keyboard ends it |
 | Failed, Ezra was closed after the check mark, or a tap on the microphone while a dictation still waits | Error | The failure is known, or the sheet opens. None for a dictation that has stopped before the keyboard opened |
 
-- At Crisp, a letter and the check mark feel the same. They are never on screen together.
+- Moving the cursor with the space bar, choosing an item of a bar and letting go beside it have no feel, because they have none on Apple's keyboard. So pinning or deleting a card is not felt either: the finger felt the item, and the cards show the rest. A failure is.
+- Standard is exactly Apple's strength. Subtle is 70% of it and Crisp 140%, with the same sharpness. They change the taps of the keys and nothing else.
 - A finger that slides from one letter to the next feels only the first.
-- The four feels of the bar are of four kinds, and none is the kind of a letter (rigid) or of 123 (medium), because the finger has just felt one of those. A heavy impact is also delete's, which opens no bar. Letting go of 123 without a slide has no feel, because nothing was chosen or closed.
 - A microphone that cannot dictate feels like a small button, and then like a failure.
 - Three errors in a row are the only feel that repeats without a finger. The user is speaking and does not look at the phone, and one buzz is easily taken for a message. There is no sound. While the alarm runs, a text that goes in is not felt.
-- The generators are made once and belong to the keyboard's root view. iOS lets them go idle within seconds. So the likely ones are prepared when the keyboard appears, and after each event the ones that may come next. A moving finger prepares nothing, except when the cursor moves.
+- The taps of the keys come from an engine that belongs to the keyboard (`KeyTaps`), as on Apple's keyboard. It starts when the keyboard appears and stops when it goes. iOS may let it sleep while nobody types. If iOS has stopped it, the next key starts it again and is felt a moment later. If iOS refuses it twice in a row, the keys do without for ten seconds, or until the keyboard appears again, so that typing is never slower for it. UIKit's generators share one engine, and iikb found that it can stay asleep after the keyboard has moved from one app to another.
+- UIKit's generators, for everything else, are made once and belong to the keyboard's root view. iOS lets them go idle within seconds. So the likely ones are prepared when the keyboard appears, and after each event the ones that may come next.
 - The app calls `setAllowHapticsAndSystemSoundsDuringRecording(true)`, because iOS mutes haptics during recording by default. Apple documents this for the recording app. M0.5 tests whether it also covers the keyboard, which is a separate process.
 - Sources disagree on whether keyboard haptics need Full Access. M0.5 tests both.
-- A setting turns all haptics off, and another sets the strength of the keys and of the bar they open. No state may depend on haptics alone.
+- A setting turns all haptics off, and another sets the strength of the keys. No state may depend on haptics alone.
 
 ### Key clicks
 
@@ -821,7 +822,7 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Search among the emoji | In place of the groups, with the keys below it: at most 60 characters, and one row of emoji, of which only those on screen are drawn. The words, 92 KB, are mapped from their file like the word lists, and only while the search is open |
 | Clipboard | Only while it is open, in place of the keys: the texts, at most 70 with 30,000 bytes each, so 2.1 MB, one cell with three labels for each card on screen, and three keys. A card shows no more than the first 200 characters. A picture on a card has at most 400 by 400 pixels, so 0.64 MB, for about nine cards at once. A tap on one takes up to 5 MB for a moment, and as much again if iOS copies it. Not measured on an iPhone. Closed, it keeps the time of the next copy that is due and the last facts from iOS. The look each second asks iOS for two numbers. On a Mac it took about 0.03 milliseconds of the main thread |
 | Motion | A plain layer for each key that was let go, for 0.2 seconds |
-| Haptics and key clicks | Seven system generators, made once. iOS plays the click |
+| Haptics and key clicks | One Core Haptics engine with a player for each of the six taps, only while haptics are on, and six system generators, made once. What the engine costs has not been measured on an iPhone. iOS plays the click |
 | Keyboard test | AVFAudio is linked. The rest exists only while the panel is open, in place of the keys |
 | Glossary, commands, filler words | None; they run in the app |
 | Session countdown | None; the app and Live Activity own it |

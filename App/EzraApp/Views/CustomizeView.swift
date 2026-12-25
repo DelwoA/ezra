@@ -82,6 +82,10 @@ struct CustomizeView: View {
                     }
                 } header: {
                     Text("Haptics")
+                } footer: {
+                    if settings.hapticsEnabled {
+                        Text("Standard feels like Apple's keyboard.").themedFooter()
+                    }
                 }
                 .themedRows()
 

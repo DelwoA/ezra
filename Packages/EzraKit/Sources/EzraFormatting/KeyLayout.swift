@@ -509,9 +509,12 @@ public enum DeleteRepeat {
     /// Words are slower, so that the user can stop in time.
     static let ticksPerWord = 2
 
+    /// Whether a repeat deletes a whole word. `tick` counts from 1.
+    public static func isWord(tick: Int) -> Bool { tick > charactersBeforeWords }
+
     /// How many characters to delete on a repeat. `tick` counts from 1.
     public static func count(tick: Int, before context: String?) -> Int {
-        guard tick > charactersBeforeWords, let context, !context.isEmpty else { return 1 }
+        guard isWord(tick: tick), let context, !context.isEmpty else { return 1 }
         guard (tick - charactersBeforeWords) % ticksPerWord == 1 else { return 0 }
         return max(1, lastWordLength(in: context))
     }

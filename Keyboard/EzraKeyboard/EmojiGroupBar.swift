@@ -41,7 +41,7 @@ final class EmojiGroupBar: UIControl {
             element.accessibilityLabel = page.name
             element.accessibilityIdentifier = "emoji-group-\(page.identifier)"
             element.activate = { [weak self] in
-                self?.onTouchDown?(.functionKey)
+                self?.onTouchDown?(.letter)
                 self?.onPage?(index)
             }
             return element
@@ -112,7 +112,7 @@ final class EmojiGroupBar: UIControl {
     override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
         let page = page(under: touch)
         underFinger = page
-        onTouchDown?(.functionKey)
+        onTouchDown?(.letter)
         onPage?(page)
         return true
     }

@@ -227,6 +227,7 @@ final class KeyboardViewController: UIInputViewController {
         insertedText = nil
         stoppedView?.forgetWords()
         updateTicker()
+        haptics.rest()
     }
 
     /// Full Access can change while the keyboard process lives, so this runs each time it appears.
@@ -791,7 +792,7 @@ final class KeyboardViewController: UIInputViewController {
         guard count > 0 else { return }
         automaticChange.forget()
         // Once the field is empty, the finger feels that nothing happens any more.
-        if textDocumentProxy.hasText { haptics.press(.deleteRepeat) }
+        if textDocumentProxy.hasText { haptics.press(.init(repeatOfDelete: tick)) }
         deleteBackward(count)
         textChanged(from: before, deleting: count)
     }
@@ -800,7 +801,7 @@ final class KeyboardViewController: UIInputViewController {
     private func deleteRestOfWord() {
         guard search == nil else { return deleteRestOfWordInSearch() }
         guard let beforeDelete else { return }
-        haptics.play(.threshold)
+        haptics.play(.deleteWord)
         let count = DeleteRepeat.restOfWord(
             before: beforeDelete.before, hadSelection: beforeDelete.hasSelection)
         automaticChange.forget()
@@ -878,7 +879,6 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func moveCursor(by offset: Int) {
-        haptics.play(.cursorStep)
         textDocumentProxy.adjustTextPosition(byCharacterOffset: offset)
     }
 
@@ -1224,7 +1224,7 @@ final class KeyboardViewController: UIInputViewController {
         grid.onDeleteRepeat = { [weak self] in self?.repeatDelete(tick: $0) }
         grid.onDeleteWord = { [weak self] in self?.deleteRestOfWord() }
         grid.onCursorStart = { [weak self] in
-            self?.haptics.play(.threshold)
+            self?.haptics.play(.trackpad)
             self?.lastInsertion.clear()
             self?.automaticSpace = AutomaticSpace()
             self?.automaticChange.forget()
@@ -1602,12 +1602,12 @@ extension KeyboardViewController {
         guard search?.repeatDelete(tick: tick, at: ProcessInfo.processInfo.systemUptime) == true else {
             return
         }
-        haptics.press(.deleteRepeat)
+        haptics.press(.init(repeatOfDelete: tick))
         searchChanged()
     }
 
     private func deleteRestOfWordInSearch() {
-        haptics.play(.threshold)
+        haptics.play(.deleteWord)
         search?.deleteRestOfWord(at: ProcessInfo.processInfo.systemUptime)
         searchChanged()
     }
