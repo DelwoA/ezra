@@ -772,7 +772,7 @@ final class DictationUITests: KeyboardTestCase {
         settings.activate()
         // It stands for four seconds, and a slow machine can need longer for the way back. Then the same way again.
         let notice = settings.buttons["notice"]
-        for _ in 0..<3 where !notice.waitForExistence(timeout: 2) {
+        for _ in 0..<6 where !notice.waitForExistence(timeout: 2) {
             settings.buttons["mic-button"].tap()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40))
             settings.activate()

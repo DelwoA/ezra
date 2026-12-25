@@ -150,9 +150,16 @@ final class OnboardingUITests: KeyboardTestCase {
 
     /// On the page with the test field.
     private func chooseKeyboard() {
-        // iOS shows the keyboard that was used last, which can be ours from an earlier test.
-        if !app.buttons["mic-button"].waitForExistence(timeout: 5) {
-            waitForPage("Hold the globe, choose \(keyboardName)")
+        // iOS shows the keyboard that was used last, which can be ours from an earlier test. On a slow machine it took
+        // longer than five seconds, and then the page never asks for the globe.
+        let mic = app.buttons["mic-button"]
+        let title = "Hold the globe, choose \(keyboardName)"
+        let question = app.staticTexts.matching(identifier: "page-title").matching(
+            NSPredicate(format: "label == %@", title)
+        ).firstMatch
+        for _ in 0..<15 where !mic.exists && !question.waitForExistence(timeout: 1) {}
+        if !mic.exists {
+            waitForPage(title)
             waitUntilHittable(side, "no way on without the globe")
         }
         showKeyboard(in: app)
