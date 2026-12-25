@@ -28,22 +28,27 @@ struct StoppedSheetText: Equatable {
             case .recordingStopped: String(localized: "Recording stopped")
             case .textInserted: String(localized: "Text inserted")
             case .notSaved: String(localized: "Not saved")
+            case .notRecording: String(localized: "Not recording")
             case .notRecordingYet: String(localized: "Not recording yet")
             case .textIsReady: String(localized: "Your text is ready")
             case .throwItAway: String(localized: "Throw it away?")
             }
-        var lines = Self.lines(for: page.fact)
-        if page.asksToOpenApp {
+        var lines = Self.lines(for: page.fact, appName: appName)
+        if let errand = page.errand {
+            let text =
+                switch errand {
+                case .text: String(localized: "Open \(appName), and it writes the text")
+                case .model: String(localized: "Open \(appName) and download a model")
+                }
             // How much is missing can be read from how much is saved, and there is no room for a third line.
-            lines =
-                lines.prefix(1) + [Line(text: String(localized: "Open \(appName), and it writes the text"))]
+            lines = lines.prefix(1) + [Line(text: text)]
         }
         self.lines = lines
         introduction =
             page.words == .heard(isIntroduced: true) ? String(localized: "The last words were") : nil
     }
 
-    private static func lines(for fact: StoppedSheet.Fact) -> [Line] {
+    private static func lines(for fact: StoppedSheet.Fact, appName: String) -> [Line] {
         switch fact {
         case .saved(let length, isLast: false):
             [Line(text: String(localized: "Your recording is saved"), isStrong: true, length: length)]
@@ -62,6 +67,8 @@ struct StoppedSheetText: Equatable {
                 Line(text: String(localized: "The rest is missing."), isStrong: true),
             ]
         case .sayItAgain: [Line(text: String(localized: "Recording stopped. Please say it again"))]
+        case .noMicrophone(let failure):
+            [Line(text: KeyboardStatus.reason(for: failure, appName: appName))]
         case .stopped(let time?): [Line(text: String(localized: "Recording stopped at \(time.clock)"))]
         case .stopped(nil): [Line(text: String(localized: "Recording stopped"))]
         case .fromLastDictation: [Line(text: String(localized: "From your last dictation"))]

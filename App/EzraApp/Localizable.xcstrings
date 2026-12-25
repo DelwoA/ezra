@@ -32,6 +32,9 @@
     "%@ can hear you." : {
 
     },
+    "%@ can stay closed. The keyboard does everything itself." : {
+
+    },
     "%@ closed while this iPhone prepared the model. Keep it open this time." : {
 
     },
@@ -361,6 +364,9 @@
     "Copied" : {
 
     },
+    "Copy" : {
+
+    },
     "Copy a word in another app, open the clipboard in the keyboard, and tap Allow Paste" : {
 
     },
@@ -487,6 +493,9 @@
     "Every copy was erased." : {
 
     },
+    "Every step" : {
+
+    },
     "Every step, and the microphone session" : {
 
     },
@@ -548,6 +557,9 @@
 
     },
     "From now on, %@ keeps the recording of a dictation in a protected file until its text is ready. If iOS closes the app in the middle, you can still get the text. The recording never leaves this iPhone, and after a day the app deletes it the next time it runs." : {
+
+    },
+    "From now on, the recording of a dictation is in a protected file until its text is ready. If iOS closes the keyboard in the middle, you still get the text the next time it appears. The recording never leaves this iPhone. It is kept for one day at most, and deleted the next time the keyboard appears after that." : {
 
     },
     "From what I dictate" : {
@@ -1238,6 +1250,9 @@
     "Tap the orange mic" : {
 
     },
+    "Tap the orange mic in any app, and speak." : {
+
+    },
     "Tap the orange mic in any app. If %@ opens first, swipe back and speak." : {
 
     },
@@ -1316,6 +1331,9 @@
     "The microphone is off" : {
 
     },
+    "The microphone is on only while you dictate." : {
+
+    },
     "The microphone is still off. The next page has a button for it." : {
 
     },
@@ -1332,6 +1350,9 @@
 
     },
     "The model is ready." : {
+
+    },
+    "The recording stays on this iPhone and is deleted once its text is ready. If there is no text yet, it is kept for one day at most, and deleted the next time the keyboard appears after that." : {
 
     },
     "The recording stays on this iPhone and is deleted once its text is ready. If there is no text yet, it is kept for one day at most, and the app deletes it the next time it runs after that." : {
@@ -1536,6 +1557,9 @@
       }
     },
     "Used only for a dictation, a session or the keyboard test. iOS shows an orange dot while it is on." : {
+
+    },
+    "Used only while you dictate. iOS shows an orange dot while it is on." : {
 
     },
     "Verified on %@" : {

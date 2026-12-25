@@ -1,6 +1,6 @@
 # Ezra
 
-An offline Whisper dictation keyboard for iOS. The host app records and transcribes. The keyboard sends commands and inserts text.
+An offline Whisper dictation keyboard for iOS. The keyboard records, transcribes and inserts by itself. The app holds the models, the settings and what was learned.
 
 Trust is built in four layers. Fix a problem in the lowest layer that can hold it:
 
@@ -18,7 +18,9 @@ Trust is built in four layers. Fix a problem in the lowest layer that can hold i
 ## Rules
 
 - Identity (names, bundle IDs, App Group, URL scheme) lives only in `Config/AppIdentity.xcconfig`. Signing lives only in the git-ignored `Config/LocalSigning.xcconfig`.
-- The keyboard links `EzraIPC` and `EzraFormatting` only. It is UIKit only.
+- The keyboard links `EzraIPC`, `EzraFormatting`, `EzraAudio`, `EzraDictation` and `EzraWhisper` only. It is UIKit only, and WebKit is in `WebMicrophone.swift` alone. iOS ends it at 77 MB.
+- The keyboard never opens the app for a dictation and never uses the network.
+- The older way, in which the app records for the keyboard, stays in the code and tested, behind `EzraFeatureFlags.dictatesInKeyboard`.
 - Only `EzraWhisperKit` imports WhisperKit.
 - Every IPC file has one writer. Before changing the contract, read section 5 of `ARCHITECTURE_AND_PLAN.md` and walk through a crash at each step.
 - Never log, upload, or keep a transcript or audio past the lifetime in the architecture document.

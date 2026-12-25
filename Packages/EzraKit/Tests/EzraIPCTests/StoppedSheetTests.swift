@@ -12,7 +12,8 @@ import Testing
     private let recording = DictationClient.State.recording(since: Date(timeIntervalSinceReferenceDate: 0))
 
     private static let stages: [Stage] = [
-        .writing, .recording(.ask), .recording(.openApp), .recording(.onlyByHand), .lost,
+        .writing, .recording(.ask), .recording(.openApp), .recording(.onlyByHand), .recording(.needsModel),
+        .lost,
         .text(mayBeInserted: false), .text(mayBeInserted: true),
     ]
 
@@ -22,6 +23,46 @@ import Testing
             StoppedDictation(requestId: UUID(), stage: stage, length: 42),
             isAfterMicrophone: isAfterMicrophone, now: start)
         return sheet
+    }
+
+    // MARK: Without a microphone
+
+    private static let noMicrophone: [StatusRecord.Failure] = [
+        .microphoneDenied, .microphoneInUse, .microphoneBlocked, .microphoneSilent,
+    ]
+
+    // Bug: the sheet closes without a word, or stays when the next dictation has started.
+    @Test(arguments: noMicrophone)
+    func withoutAMicrophoneTheSheetSaysWhy(failure: StatusRecord.Failure) throws {
+        let sheet = OpenSheet()
+        #expect(!sheet.follow(.preparing, nil, now: start))
+        #expect(sheet.page == nil)
+        #expect(!sheet.follow(.failed(failure), nil, now: start + 1), "nobody spoke, so there is no alarm")
+        let page = try #require(sheet.page)
+        #expect(page.title == .notRecording)
+        #expect(page.fact == .noMicrophone(failure))
+        #expect(page.dock == .failed)
+        #expect(page.errand == nil)
+        // The files are read again and again.
+        #expect(!sheet.follow(.failed(failure), nil, now: start + 2))
+        #expect(sheet.page == page)
+        #expect(sheet.tap(.main, now: start + 3) == .startAgain)
+        #expect(!sheet.follow(.preparing, nil, now: start + 3))
+        #expect(sheet.page == nil)
+    }
+
+    // Bug: a sheet in front of the keys each time the keyboard opens, for a call that is long over. Or one for a failure
+    // that has a message above the keys.
+    @Test(arguments: noMicrophone + [.noSpeech, .interrupted, .engineFailed])
+    func anOldFailureOrAnotherOneOpensNoSheet(failure: StatusRecord.Failure) {
+        let sheet = OpenSheet()
+        sheet.appear()
+        _ = sheet.follow(.failed(failure), nil, now: start)
+        #expect(sheet.page == nil)
+        guard !failure.isOfMicrophone else { return }
+        _ = sheet.follow(.preparing, nil, now: start)
+        _ = sheet.follow(.failed(failure), nil, now: start + 1)
+        #expect(sheet.page == nil)
     }
 
     // MARK: Which page
@@ -40,6 +81,7 @@ import Testing
                 .full(.getText(opensApp: true))
             ),
             (.recording(.onlyByHand), false, .recordingStopped, .saved(length: 42, isLast: false), .byHand),
+            (.recording(.needsModel), true, .notRecordingYet, .saved(length: 42, isLast: true), .byHand),
             (.lost, false, .notSaved, .sayItAgain, .lost),
             (.text(mayBeInserted: false), false, .textIsReady, .fromLastDictation, .full(.insert)),
             (.text(mayBeInserted: false), true, .notRecordingYet, .lastTextWaits, .full(.insert)),
@@ -52,7 +94,13 @@ import Testing
         #expect(page.title == title)
         #expect(page.fact == fact)
         #expect(page.dock == dock)
-        #expect(page.asksToOpenApp == (stage == .recording(.onlyByHand)))
+        let errand: Sheet.Page.Errand? =
+            switch stage {
+            case .recording(.onlyByHand): .text
+            case .recording(.needsModel): .model
+            default: nil
+            }
+        #expect(page.errand == errand)
     }
 
     // Bug: "Your recording is saved" for one that is not, or only in part.
@@ -155,7 +203,7 @@ import Testing
             switch stage {
             case .writing: #expect(main == nil)
             case .recording(.ask), .recording(.openApp): #expect(main == .getText)
-            case .recording(.onlyByHand): #expect(main == .putAside)
+            case .recording(.onlyByHand), .recording(.needsModel): #expect(main == .putAside)
             case .text: #expect(main == .insert)
             case .lost: break
             }

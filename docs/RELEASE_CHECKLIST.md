@@ -8,6 +8,23 @@ From a green `main` to TestFlight and the App Store. Copy the list into the rele
 
 This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), which has the question numbers, pass marks and fallbacks, plus the device checklists of M1 to M4. Use a Release build on iOS 27, with the debugger detached. Record every result with the `device-proof` skill in `docs/device-runs/`, including failures.
 
+**Dictation in the keyboard**
+
+This is how Ezra dictates since December 2026 ([architecture](../ARCHITECTURE_AND_PLAN.md), sections 5.9 and 6.4). The parts "Neural Engine in the background", "Ezra is closed in the middle of a dictation", "Handoff" and "Live Activity" below are about the older way through the app. They only count while `EzraFeatureFlags.dictatesInKeyboard` is off. Close Ezra in the app switcher before each of these checks.
+
+- [ ] Speak 5, 30 and 120 seconds in Notes, Messages and Safari, in a quiet and in a loud room. The text is as good as that of build 7, no words are lost where chunks meet, and Ezra never opens.
+- [ ] Note the time from the tap to "Listening…", and from the check mark to the text, each for ten dictations. Say whether the first word was cut off.
+- [ ] The orange dot comes with "Listening…" and goes with the check mark, the X and the keyboard.
+- [ ] The keyboard uses under 60 MB during a dictation and under 70 MB for a moment, also right after the emoji, and after a dictation of 5 minutes. It never disappears.
+- [ ] While you speak, try each of these: a call that you accept, one that you decline, Siri, the lock button, the app switcher, another app that records, and a headset that connects and one that goes away. What you said until then becomes text, there or in the next field, once and without being asked.
+- [ ] End the keyboard from Xcode in the middle of a dictation, and once more while it writes. The next keyboard offers the text, up to the last tenth of a second. The same after a restart of the iPhone.
+- [ ] During a call, and with the microphone switched off for Ezra in Settings: the keyboard says why there is no microphone, "Try again" works afterwards, and Ezra does not open.
+- [ ] In Lockdown Mode the keyboard says that it cannot use the microphone.
+- [ ] With Low Power Mode, and on a hot iPhone, the text still comes. Note how long it takes.
+- [ ] After an update of the app, open Ezra once and dictate at once. The keyboard says that it is getting ready, records all the same, and the text follows. Note the time.
+- [ ] After an update from build 7 with a text that waits: the home page of Ezra shows it, and Copy copies it.
+- [ ] Music in another app stops at most while you dictate, and goes on afterwards.
+
 **Neural Engine in the background (questions 1, 2 and 10)**
 
 - [ ] The build is signed with App Groups. If the entitlement for background inference is needed, it is approved, added to `EzraApp.entitlements` and signed too. It is not in the project today.
@@ -18,7 +35,7 @@ This is milestone [M0.5](MILESTONES.md#m05-hardware-validation-spike-gate), whic
 
 - [ ] The first load of `small.en` stays under 75% of the launch value of `os_proc_available_memory()`. Use a model that this phone has never loaded.
 - [ ] After a forced kill during loading, the next launch does not repeat the load, and offers a smaller model.
-- [ ] The keyboard uses under 30 MB in steady use and under 45 MB at peak, also at the largest text size and with VoiceOver on.
+- [ ] Outside a dictation, the keyboard uses under 30 MB in steady use and under 45 MB at peak, also at the largest text size and with VoiceOver on.
 - [ ] Emoji: note the memory that the [keyboard test](#how-to-run-the-keyboard-test) shows in a keyboard that has just started. Then open the emoji, scroll from the first to the last one, go back with ABC, and run the test again. The keyboard does not disappear, and both numbers are in `docs/device-runs/`. A second round adds next to nothing.
 
 **Keyboard test**
@@ -164,7 +181,7 @@ Do not charge the phone while its port is wet. No test has seen water, so write 
 
 **Restart, update and storage**
 
-- [ ] After a restart, the first dictation works through the handoff, and the glossary and settings are still there.
+- [ ] After a restart, the first dictation works without opening Ezra, and the glossary and settings are still there.
 - [ ] After an update of iOS, and after an update of the app, the app says that the model is prepared again, does so on screen, and does not accept a dictation until it is ready.
 - [ ] After two updates of the app, its size in Settings, General, iPhone Storage has not grown by a prepared model for each. A start from the Home Screen after one from Xcode does not prepare the model again.
 - [ ] With too little storage, the download is refused with the amount to free, and the model still says "Download" and not "Resume".
@@ -184,7 +201,7 @@ Do not charge the phone while its port is wet. No test has seen water, so write 
 
 ## 3. TestFlight
 
-- [ ] Upload, and install the build from TestFlight on the iPhone 12. Repeat the handoff, background and Stop checks with it.
+- [ ] Upload, and install the build from TestFlight on the iPhone 12. Repeat the part "Dictation in the keyboard" with it.
 - [ ] Internal testers first, then external testers. External testing needs a beta review and the notes from [App Review notes](APP_REVIEW_NOTES.md).
 - [ ] Testers use iOS 18, 26 and 27, and at least one uses VoiceOver every day.
 - [ ] No crash or lost text is open.

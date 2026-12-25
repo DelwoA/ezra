@@ -42,8 +42,8 @@ final class OnboardingUITests: KeyboardTestCase {
         chooseKeyboard()
         XCTAssertTrue(app.staticTexts["Full Access"].waitForExistence(timeout: 10), "no tick for Full Access")
         waitForPage("Tap the orange mic", timeout: 30)
+        // The keyboard says that it listens. The app cannot know, and its page still says what to do.
         startListening()
-        XCTAssertTrue(app.staticTexts["Listening"].exists)
         app.buttons["done"].tap()
         waitForPage("It works")
 

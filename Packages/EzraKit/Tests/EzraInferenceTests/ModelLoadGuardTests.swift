@@ -1,4 +1,5 @@
 import EzraAudio
+import EzraDictation
 import Foundation
 import Testing
 
@@ -275,7 +276,19 @@ import Testing
     @Test func asksWhenThereIsNothingToLoad() {
         #expect(plan(nil, installed: ["small.en"]) == .chooseModel)
         #expect(plan("small.en", installed: []) == .chooseModel)
-        #expect(plan("removed-from-catalog", installed: ["removed-from-catalog"]) == .chooseModel)
+    }
+
+    /// Otherwise nobody would load the next model that is downloaded, because the choice would still be the old one.
+    @Test func aModelThatIsNoLongerOfferedMakesRoom() {
+        func plan(installed: Set<String>, interrupted: Set<String> = []) -> LoadPlan {
+            LoadPlan(
+                activeID: "small", installedIDs: installed, interruptedIDs: interrupted,
+                catalog: catalog.english)
+        }
+        #expect(plan(installed: ["small"]) == .replace(with: nil))
+        #expect(plan(installed: ["small", "tiny.en", "small.en", "base.en"]) == .replace(with: "small.en"))
+        #expect(
+            plan(installed: ["small.en", "base.en"], interrupted: ["small.en"]) == .replace(with: "base.en"))
     }
 
     @Test func fallsBackToTheLargestSafeInstalledModel() {

@@ -1,7 +1,7 @@
 import Foundation
 
-/// The sheet that says that a dictation has stopped: which case it shows, which buttons it has, and what a tap on each
-/// does. The keyboard only draws it and carries out what `tap` returns.
+/// The sheet that says that a dictation has stopped, or could not start: which case it shows, which buttons it has, and what
+/// a tap on each does. The keyboard only draws it and carries out what `tap` returns.
 ///
 /// No single tap loses a recording or a text, and neither does a second one in the same place.
 public struct StoppedSheet: Equatable, Sendable {
@@ -9,6 +9,7 @@ public struct StoppedSheet: Equatable, Sendable {
         case recordingStopped
         case textInserted
         case notSaved
+        case notRecording
         case notRecordingYet
         case textIsReady
         case throwItAway
@@ -22,6 +23,7 @@ public struct StoppedSheet: Equatable, Sendable {
         case recording(length: TimeInterval?)
         case beginning(StoppedDictation.Beginning?)
         case sayItAgain
+        case noMicrophone(StatusRecord.Failure)
         case stopped(at: TimeInterval?)
         case fromLastDictation
         case lastTextWaits
@@ -45,10 +47,12 @@ public struct StoppedSheet: Equatable, Sendable {
         case writing
         /// Throw away, Later and the main button.
         case full(Main)
-        /// Throw away, and Later as the main button. No button may promise to open the app.
+        /// Throw away, and Later as the main button. No button may promise to open the app, or a text without a model.
         case byHand
         /// Close and Start again.
         case lost
+        /// Close and Try again.
+        case failed
         /// Keep, where Throw away was before, and then Throw away.
         case question
         /// No button. The first touch closes the sheet.
@@ -85,6 +89,8 @@ public struct StoppedSheet: Equatable, Sendable {
             case dictation(StoppedDictation)
             /// The text went into the field by itself.
             case inserted(length: TimeInterval?)
+            /// The host in the keyboard got no microphone.
+            case noMicrophone(StatusRecord.Failure)
         }
 
         public fileprivate(set) var subject: Subject
@@ -109,6 +115,8 @@ public struct StoppedSheet: Equatable, Sendable {
     private var changedAt = Date.distantPast
     /// This keyboard has said that it listens. So the user may still be speaking.
     private var saidThatItListens = false
+    /// The user waits for the microphone, and looks at the sheet.
+    private var isStarting = false
 
     public init() {}
 
@@ -123,6 +131,7 @@ public struct StoppedSheet: Equatable, Sendable {
         if case .recording = state { saidThatItListens = true }
         let old = page
         page = nextPage(state, stopped)
+        isStarting = state == .preparing
         if page?.dock != old?.dock || page?.requestId != old?.requestId { changedAt = now }
         guard old == nil, let stopped, page != nil, stopped.isUnasked else { return false }
         return endBelief()
@@ -144,7 +153,12 @@ public struct StoppedSheet: Equatable, Sendable {
             // A question that changes under the finger is none. What has arrived waits for the answer.
             if !page.isAsking { page.subject = .dictation(stopped) }
             return page
+        case .noMicrophone(let failure) where state == .failed(failure): return page
         default:
+            // Only in answer to a tap. A keyboard that has just come says it above the keys.
+            if case .failed(let failure) = state, failure.isOfMicrophone, isStarting {
+                return Page(subject: .noMicrophone(failure))
+            }
             guard let stopped, !stopped.isPutAside else { return nil }
             // A text that waits is offered above the keys, where it is in nobody's way.
             if case .text = stopped.stage { return nil }
@@ -223,9 +237,9 @@ public struct StoppedSheet: Equatable, Sendable {
         case (.question, .left), (.question, .escape): .answer(.keep)
         case (.question, .main): .answer(.throwAway)
         case (.question, .second): nil
-        case (.lost, .left), (.lost, .escape): .answer(.close)
-        case (.lost, .main): .answer(.startAgain)
-        case (.lost, .second): nil
+        case (.lost, .left), (.lost, .escape), (.failed, .left), (.failed, .escape): .answer(.close)
+        case (.lost, .main), (.failed, .main): .answer(.startAgain)
+        case (.lost, .second), (.failed, .second): nil
         case (.writing, .left), (.full, .left), (.byHand, .left): .ask
         case (.writing, .second), (.full, .second), (.byHand, .main): .answer(.putAside)
         case (.writing, .escape), (.full, .escape), (.byHand, .escape): .answer(.putAside)
@@ -240,19 +254,21 @@ public struct StoppedSheet: Equatable, Sendable {
 
 extension StoppedSheet.Page {
     public var dock: StoppedSheet.Dock {
+        if case .noMicrophone = subject { return .failed }
         guard case .dictation(let dictation) = subject else { return .none }
         if isAsking { return .question }
         return switch dictation.stage {
         case .writing: .writing
         case .recording(.ask): .full(.getText(opensApp: false))
         case .recording(.openApp): .full(.getText(opensApp: true))
-        case .recording(.onlyByHand): .byHand
+        case .recording(.onlyByHand), .recording(.needsModel): .byHand
         case .lost: .lost
         case .text: .full(.insert)
         }
     }
 
     public var title: StoppedSheet.Title {
+        if case .noMicrophone = subject { return .notRecording }
         guard case .dictation(let dictation) = subject else { return .textInserted }
         if isAsking { return .throwItAway }
         if isAfterMicrophone { return .notRecordingYet }
@@ -266,6 +282,7 @@ extension StoppedSheet.Page {
     public var fact: StoppedSheet.Fact {
         switch subject {
         case .inserted(let length): .stopped(at: length)
+        case .noMicrophone(let failure): .noMicrophone(failure)
         case .dictation(let dictation): fact(of: dictation)
         }
     }
@@ -289,10 +306,19 @@ extension StoppedSheet.Page {
         }
     }
 
-    /// Whether a line says that the user has to open the app.
-    public var asksToOpenApp: Bool { dock == .byHand }
+    /// What the user has to open the app for. A line says it.
+    public enum Errand: Equatable, Sendable {
+        case text
+        case model
+    }
+
+    public var errand: Errand? {
+        guard dock == .byHand, case .dictation(let dictation) = subject else { return nil }
+        return dictation.stage == .recording(.needsModel) ? .model : .text
+    }
 
     public var words: StoppedSheet.Words {
+        if case .noMicrophone = subject { return .heard(isIntroduced: false) }
         guard case .dictation(let dictation) = subject else { return .insertedText }
         return switch (dictation.stage, dictation.saved) {
         case (.text, _): .waitingText

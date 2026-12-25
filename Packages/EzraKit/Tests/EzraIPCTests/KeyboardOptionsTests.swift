@@ -58,6 +58,19 @@ import Testing
         #expect(world.client.memoryOptions == nil, "nothing may be learned until the app has spoken")
     }
 
+    /// The keyboard reads them between `appear` and `refresh`, because `refresh` can type a text to learn from.
+    @Test func whatMayBeLearnedIsKnownBeforeTheFirstTextGoesIn() {
+        world.launchHost()
+        world.showKeyboard()
+        world.hideKeyboard()
+        world.losesSignals = true
+        let memory = MemoryOptions(generation: Stamp(after: nil, now: world.now))
+        world.options.memory = memory
+        #expect(world.publishOptions())
+        world.client.appear(now: world.now)
+        #expect(world.client.memoryOptions == memory)
+    }
+
     // MARK: How the keys look
 
     /// Catches a switch that is off again after the app or the keyboard was closed, and one that needs the signal. A

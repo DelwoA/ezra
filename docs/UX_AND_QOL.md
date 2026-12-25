@@ -6,7 +6,7 @@ This document defines how Ezra behaves for the person using it. The [architectur
 
 | Feature | v1 | v1.1 or later |
 |---|---|---|
-| Microphone | Tap to start and stop; hold to talk during a warm session | Adjustable hold delay |
+| Microphone | Tap to start and stop, or hold to talk. The keyboard does it alone | Adjustable hold delay |
 | Editing | Space bar as a trackpad, swipe on delete for a word, two spaces for a full stop | Moving by line |
 | Holding a key | Accents on letters, more signs on numbers and symbols, seven symbols on 123, skin tones on emoji | Menus for other buttons |
 | Undo | Last insertion | History |
@@ -16,18 +16,17 @@ This document defines how Ezra behaves for the person using it. The [architectur
 | Suggested words | Three above the keys, in English: completions, corrections and next words. A tap types one. Quiet while the user writes another language. An emoji at the right for a word that has one. [Learns](#what-the-keyboard-learns) words, pairs and phrases from the user, in any language | Word lists of other languages |
 | Emoji | All that this iOS can draw, the ones used most, skin tones, search in English | Search in other languages, two people with two skin tones |
 | Clipboard | What was copied, kept for 24 hours, as cards or as a list. A tap types one, and holding one pins or deletes it. New copies join by themselves once iOS does not ask. A tap on a picture gets it ready for Paste. Off until the user turns it on | Search |
-| Session | 1 minute since last use, 60-minute cap, Live Activity | Action Button shortcut |
 
 ## The app and the keyboard
 
-The keyboard is the product. The app sets it up and holds the models, and has no recorder of its own. The first launch shows an [introduction](#onboarding), and after that there are four pages:
+The keyboard is the product, and it dictates by itself: the app can be closed. The app sets the keyboard up and holds the models, and has no recorder of its own. The first launch shows an [introduction](#onboarding), and after that there are four pages:
 
 | Page | What is there |
 |---|---|
 | Home (opens first) | One line that says whether dictation works. If something is missing, one row names the first thing and has a button for it. A dictation without a text has a [card](#when-ezra-is-closed-in-the-middle). Below, a field to try the keyboard, and four small ticks: Model, Mic, Keyboard, Full Access |
 | Models | Storage used, and a card for each model: size, language, relative speed and accuracy, memory it needs, and which one is recommended for this iPhone. Download, Pause, Cancel, Resume, Repair, Use and Delete |
 | Memory | [What the keyboard has learned](#memory), with a way to change, switch off and erase it |
-| Customize | Colours, live words, filler words, the glossary, the [clipboard history](#clipboard), switches for [graphite keys](#look), [split keys](#split-keys) and [curly quotes](#curly-quotes-and-dashes), haptics and their strength, how long the microphone stays ready, its permission, a privacy summary, spoken commands, a switch for the keyboard test, the introduction once more, the version. Setup leads to a page with every step in detail, and with the button that starts and ends a session |
+| Customize | Colours, live words, filler words, the glossary, the [clipboard history](#clipboard), switches for [graphite keys](#look), [split keys](#split-keys) and [curly quotes](#curly-quotes-and-dashes), haptics and their strength, the permission for the microphone, a privacy summary, spoken commands, a switch for the keyboard test, the introduction once more, the version. Setup leads to a page with every step in detail |
 
 Each page ends 16 points above the floating tab bar, so the bar never covers a button or text. In landscape, while the keyboard is up, the home page shows only the field with two lines, because the title and the keyboard leave less than 100 points between them.
 
@@ -63,7 +62,6 @@ The extension is UIKit only. It shows the keys, or in their place the emoji, the
 - [123 changes the keys](#123-and-abc) when the finger lands, and one slide types a symbol.
 - The key for money has the sign of the region that is set on the iPhone, if there is one that people write: € in the euro area, £, ¥, ₩, ₽, ₹, ₺ and six more. Everywhere else it is $. The dollar is then on #+=.
 - The bar above the keys has the button of the [clipboard](#clipboard) on the left and the orange microphone on the right. Neither ever moves. Between them are three [suggested words](#suggested-words). When there is a reason, Undo or a waiting dictation takes the first place, or one short message takes all three. "Recording saved" is wider than one place: beside it two words stay where each still gets 56 points, and otherwise the best guess alone.
-- A green dot on the microphone means that a session is running, so a dictation starts at once and without opening the app.
 - iOS leaves out its own microphone key below the keyboard, because the keyboard says that it has one (`hasDictationKey`). It does so also without Full Access, when Ezra's microphone can only say what is missing.
 - The ways into the app and the keyboard test are not in the bar. They are behind the "…" at the top of the clipboard.
 - The space bar is empty, as on Apple's keyboard. VoiceOver says "space".
@@ -297,14 +295,14 @@ A tap on the clipboard button puts what was copied in place of the keys and of t
 - **iOS asks** before the keyboard may read what was copied in another app. The question comes over the panel, and the cards that are there already can be used right after it. A second tap never brings the question twice. If a read took so long that iOS probably asked, the line offers the page that says how to stop it.
 - **What is not added** is said on the same line: a copy marked as secret, a text that is too long (more than 30,000 bytes), a picture that is too large (more than 5 MB or more than 4 million pixels, for JPEG and HEIC 50 million, for GIF 2 million) or cannot be opened, and anything but text, links and pictures. So is a copy that iOS refused, that could not be saved, or for which the pinned pictures leave no room, and a tap then tries again.
 - **24 hours, 50 copies,** and 20 pinned ones. Pictures count like texts, and all of them together have at most 100 MB: the oldest one that is not pinned goes first. The user can choose 1 hour or 7 days instead, and the line below the cards says which. While the keyboard is on the screen, a copy goes at the moment it is due. Otherwise it goes the next time the keyboard or the app is opened. Without Full Access, only the app can erase it.
-- **At the top** are a button that deletes everything that is not pinned, after one more tap on Delete, and the "…". If there are pinned copies, the question is "Delete all but pinned?", and with nothing else left the button is gone. The "…" opens the ways into the app: its settings and the glossary. With "Show the keyboard test" on in Customize, it also has Test, and the other two show only their symbols, so that every button stays at least 44 points wide on a screen of 320 points. See [Keyboard test](#keyboard-test).
-- **The "…" is also there while the history is off.** Without Full Access it is not, because iOS then does not let the keyboard open the app, and nothing behind it could work.
+- **At the top** are a button that deletes everything that is not pinned, after one more tap on Delete, and the "…". If there are pinned copies, the question is "Delete all but pinned?", and with nothing else left the button is gone. The "…" opens the ways into the app: its settings and the glossary. While the keyboard dictates by itself, it opens no app, and these two are gone. With "Show the keyboard test" on in Customize, it also has Test, and the other two show only their symbols, so that every button stays at least 44 points wide on a screen of 320 points. See [Keyboard test](#keyboard-test).
+- **The "…" is also there while the history is off,** if there is anything behind it. Without Full Access it is not, because iOS then does not let the keyboard open the app, and nothing behind it could work.
 - When the keyboard goes, a dictation starts or the user opens a page of the app, the panel closes. When the phone turns, it stays.
 
 | Instead of cards | When | What the user can do |
 |---|---|---|
 | "Nothing here yet." | The history is on and empty | "Copy something while this keyboard is open, or just before you open it." |
-| "Clipboard history is off." | From the start, until the user turns it on | One button opens the page with the switch. It does not turn anything on by itself |
+| "Clipboard history is off." | From the start, until the user turns it on | The line below says where the switch is in the app. If the keyboard may open the app, one button opens that page. It does not turn anything on by itself |
 | "The clipboard needs Full Access." | Full Access is off | The way through Settings, in words |
 | "The history cannot be read now." | For example while the iPhone is locked | Unlock it |
 
@@ -425,7 +423,9 @@ The keyboard counts which words the user writes, which follow each other, and wh
 ```
 
 - What the user has said so far stands above the buttons, with an orange waveform between them. See [Live words](#live-words). Without words, a large waveform takes their place, and the time stands above "Listening…".
-- It takes the place of the whole keyboard exactly as long as a dictation runs, also when the user comes back from the app in the middle of a recording. If the dictation stops by itself, [another sheet](#when-a-dictation-stops-by-itself) takes its place.
+- It takes the place of the whole keyboard exactly as long as a dictation runs.
+- "One moment…" stands there until the microphone hears something, which takes about half a second. Then it says "Listening…", and not before: what is said earlier may be lost.
+- After an update of Ezra or of iOS, the first text can take up to a minute, because iOS prepares the speech model again. The keyboard starts with that as soon as it appears. If the user dictates meanwhile, the recording starts at once, and after the check mark the sheet says "Getting ready, your text follows". If the dictation stops by itself, [another sheet](#when-a-dictation-stops-by-itself) takes its place.
 - X and the check mark are in the bottom corners, where the thumbs are. X discards the recording. The check mark stops it and inserts the text.
 - The light behind the waveform appears with the first audio and changes only when more arrives. It gets a little stronger with the voice.
 - The time turns amber for the last 10 seconds of the 5 minutes.
@@ -434,7 +434,7 @@ The keyboard counts which words the user writes, which follow each other, and wh
 
 ### Live words
 
-While the user speaks, the sheet shows what the app has understood so far. The final text is made separately and is often better, so only that is inserted. The switch "Live words" in Customize is on at first. It costs battery, and the switch says so.
+While the user speaks, the sheet shows what the speech model has understood so far. The final text is made separately and is often better, so only that is inserted. The switch "Live words" in Customize is on at first. It costs battery, and the switch says so.
 
 - **Grey, then solid.** The words are grey while they can still change, and the last two are softer, because the next draft changes those most often. At the tick all of them turn solid.
 - **New words** come in groups, about every one or two seconds, and fade in where they stand. While the iPhone is warm they come about every 2.5 seconds and further behind the voice, so that they need not end.
@@ -443,14 +443,14 @@ While the user speaks, the sheet shows what the app has understood so far. The f
 - **"Say something"** stands in the place of the first word until the microphone has heard a voice, and does not come back in this dictation. After that the place stays empty until the first words, a second or two later.
 - **When words end during a dictation**, because the iPhone is too slow, too hot or saving power, they fade out and the waveform grows back to its large size. Nothing is announced, because nothing is lost.
 - **The text that was inserted** takes the place of the words, and leaves through the top edge while the keys come back. After X or a failure, the words fade with the sheet.
-- **When the keyboard leaves the screen**, it forgets the words. If the dictation still runs when it comes back, the app sends them again.
-- The sheet opens in the layout of the last dictation, and changes it at once if the app says something else in the first 0.3 seconds. After that the change is a movement.
+- **When the keyboard leaves the screen**, it forgets the words. If the dictation still runs when it comes back, they are there again.
+- The sheet opens in the layout of the last dictation, and changes it at once if the dictation has another one in the first 0.3 seconds. After that the change is a movement.
 
 `LiveWords`, `LineWindow`, `ListeningLayout` and `SpeechHint` in `EzraFormatting` decide all of this, and `WordsView` in the keyboard draws it.
 
 ### When a dictation stops by itself
 
-iOS can take the microphone away or close Ezra while the user goes on speaking behind another app. The keyboard then says so with a sheet in place of the keys. Before that it goes through two steps, counted from the last loudness that the app has written:
+iOS can take the microphone away while the user goes on speaking, for example for a call. The keyboard then says so with a sheet in place of the keys. Before that it goes through two steps, counted from the last loudness:
 
 | Time without sound | What the user sees |
 |---|---|
@@ -468,25 +468,27 @@ If sound comes back, the listening sheet does too. Quiet in the room is sound, s
 |  past. Can you ask your sister whether         |
 |                                                |
 |  (bin)     (keys)     (    Get the text  >   ) |
-|  Throw away  Later         Opens Ezra          |
+|  Throw away  Later                             |
 +------------------------------------------------+
 ```
 
+The keyboard writes such a text by itself, so most of the time the sheet only says that it is being written. "Get the text" is there if that did not work.
+
 | What has happened | Title | Below it | Buttons |
 |---|---|---|---|
-| Ezra lives and writes the text | Recording stopped | "Your recording is saved (0:42)" | Throw away, Later, and beside them "Writing what you said…" |
+| The text is being written | Recording stopped | "Your recording is saved (0:42)" | Throw away, Later, and beside them "Writing what you said…" |
 | The text went in by itself | Text inserted | "Recording stopped at 0:42", and the end of the text | None. The first touch anywhere brings the keys back and types nothing |
-| Nobody writes the text yet | Recording stopped | "Your recording is saved (0:42)" | Throw away, Later, **Get the text**. If Ezra has to open for it, the button has an arrow and "Opens Ezra" below it |
-| The same, and iOS does not let the keyboard open Ezra | Recording stopped | "Open Ezra, and it writes the text" | Throw away, Later |
+| Nobody writes the text yet | Recording stopped | "Your recording is saved (0:42)" | Throw away, Later, **Get the text** |
 | The iPhone was full | Recording stopped | "Only the first 28 seconds are saved. The last 14 seconds are missing." | As above |
 | Nothing is saved | Not saved | "Recording stopped. Please say it again", and the last words that were heard | Close, Start again |
 | A tap on the microphone while a recording or a text waits | Not recording yet | "Your last recording is saved", or "Your last text is still waiting" | As above, or Throw away, Later, **Insert** |
 | The text came while the sheet was open, and cannot go in by itself: after Later, or in another field | Your text is ready | "From your last dictation", or that it may already be in the text | Throw away, Later, **Insert** |
+| The microphone did not start after a tap | Not recording | Why, in one sentence, see [Recording](#recording) | Close, **Try again** |
 | Throw away was tapped | Throw it away? | What would go, and how long it is | **Keep**, Throw away |
 
 - **The last words stay** on the sheet, in grey: they are only what was heard so far. The start of a text that waits, and the end of one that was inserted, are solid.
-- **"Your recording is saved"** is there only if the app has said so. If all that is known is that the app had the sound, it says "Your recording".
-- **No tap loses anything without a second one in another place.** Keep comes to where Throw away was, so a second tap there only takes the question back. The main button never starts a new dictation, except as "Start again" when nothing is left to lose.
+- **"Your recording is saved"** is there only if all of it is in the file. If only the sound was there, it says "Your recording".
+- **No tap loses anything without a second one in another place.** Keep comes to where Throw away was, so a second tap there only takes the question back. The main button never starts a new dictation, except as "Start again" or "Try again" when nothing is left to lose.
 - **Touches count half a second after a change,** and not before. A finger can be on its way to the check mark in the moment in which the sheet comes. This holds for the listening sheet too when it comes back.
 - **A finger that lifts late,** from the check mark's place or from the held microphone, never throws away: once the dictation has stopped by itself, X and sliding to the left do nothing.
 - **Later** brings the keys back at any time, also while Ezra writes. The bar then says "Writing…", "Recording saved" or "Insert", and the text waits there: it does not come by itself any more, because the user has typed something else since. A tap on "Recording saved", or on the microphone, opens the sheet again.
@@ -507,7 +509,7 @@ A diagnostic for TestFlight, not a feature. It is off until the user turns it on
 
 ### Messages
 
-If a dictation cannot start or has failed, the bar above the keys says so in a few words. The message leaves after 4 seconds, with a tap, or with the next key, and it never covers the keys. If the tap on the microphone opened the app, the 4 seconds start when the user is back, or 3 seconds after the tap if the keyboard is still there, as in a field of the app itself. VoiceOver also hears what to do next. If the app can solve the problem, the message has an arrow, and a tap opens the right page. A dictation that waits is not such a message: [its sheet](#when-a-dictation-stops-by-itself) and its line in the bar stay. `KeyboardNotice` in `EzraIPC` decides which message is shown and for how long.
+If a dictation cannot start or has failed, the bar above the keys says so in a few words. The message leaves after 4 seconds, with a tap, or with the next key, and it never covers the keys. VoiceOver also hears what to do next. A dictation that waits is not such a message: [its sheet](#when-a-dictation-stops-by-itself) and its line in the bar stay. `KeyboardNotice` in `EzraIPC` decides which message is shown and for how long.
 
 ## States
 
@@ -515,41 +517,45 @@ If a dictation cannot start or has failed, the bar above the keys says so in a f
 |---|---|---|
 | No Full Access | Keys | Grey. A tap says "Enable Full Access in Settings" |
 | Unsigned build | Keys | Grey. A tap says "Dictation unavailable in this build" |
-| Setup unfinished | Keys | Starts the handoff, if enabled. The app then says what is missing |
-| Session off | Keys | Starts the handoff |
-| Ready | Keys; green dot during a session | Starts recording; during a session it can also be held |
-| Preparing | Sheet without words, faint dots, "Connecting mic…" | X cancels; the check mark waits |
+| No speech model | Keys | A tap says "Model not ready, open Ezra" |
+| Ready | Keys | Starts recording, with a tap or while it is held |
+| Preparing | Sheet without words, faint dots, "One moment…" | X cancels; the check mark waits |
 | Recording | Sheet, the words so far or "Say something", live waveform, elapsed time, "Listening…" | X cancels; the check mark stops and inserts |
-| Transcribing | Sheet, the words in solid colour, faint dots, "Transcribing…", progress in the check mark | X cancels |
+| Transcribing | Sheet, the words in solid colour, faint dots, "Transcribing…", progress in the check mark. "Getting ready, your text follows" while iOS prepares the model | X cancels |
 | No sound for 0.7 seconds while recording | The same sheet at rest: no light, the time stands still, no "Listening…" | X cancels; the check mark stops and inserts |
 | Inserted | Keys, "Undo" beside two next words | Starts recording |
 | Stopped at 5 minutes | The text is inserted, and a message says why it ended | Starts recording |
-| The recording stopped by itself: a call, Siri, a headset, a microphone that gives nothing, or Ezra was closed | [The sheet of a stopped dictation](#when-a-dictation-stops-by-itself), with the alarm if the user may still be speaking | Behind the sheet |
+| The recording stopped by itself: a call, Siri, a headset, a microphone that gives nothing, or a keyboard that iOS closed | [The sheet of a stopped dictation](#when-a-dictation-stops-by-itself), with the alarm if the user may still be speaking | Behind the sheet |
 | The same, but the user tapped the check mark before the keyboard could say so | What was said until then is inserted, and a message says "Recording stopped early" | Starts recording |
 | After Later | Keys, and in the bar "Writing…", "Recording saved" beside one or two words, or "Insert" beside two, for up to one day. It does not leave by itself | Opens the sheet: "Not recording yet" |
 | A text that came late, more than 10 minutes after the last tap, or in another field, from a dictation that had stopped by itself or from the saved recording | "Insert", as for any text that waits, for up to one day | Opens the sheet: "Not recording yet" |
 | An ordinary text that waits, for 10 minutes | Keys, "Insert" beside two words, or "Again?" if it may already be in the text. In a field without words, "Insert last" or "Insert again?" | Starts recording |
-| App stopped answering, and nothing is saved | The sheet "Not saved" with the last words, or before the first sound the message "Session ended, tap the mic" | Starts again |
+| Nothing is saved | The sheet "Not saved" with the last words | Starts again |
+| No microphone | The sheet "Not recording" with the reason and "Try again" | Behind the sheet |
 | Failed | The reason in a few words | Tries again |
 
 The waveform and the light behind it move only when real audio arrives, so a dead microphone never looks alive.
 
-Every failure names its cause: microphone permission missing, model missing, interrupted by a call in the first moment, no speech heard, not enough memory, or Ezra was closed. If the recording is saved, the sheet only says that, and "Get the text" opens Ezra, whose page names the cause.
+Every failure names its cause: microphone permission missing, model missing, interrupted by a call in the first moment, no speech heard, or not enough memory. If the recording is saved, the sheet only says that.
 
 ## Recording
 
-- **Tap:** starts and stops. Works on every route.
-- **Hold:** holding the microphone for 0.35 seconds starts recording, and lifting the finger stops it and inserts the text. Sliding more than 60 points to the left first throws the recording away instead. It works only during a session, because the handoff would leave the app under the finger. Without a session, a long press is a tap. If iOS takes the touch away, the recording goes on without the finger.
-- **First word:** during a session the app keeps the last 0.4 seconds of audio in memory, so the first word is not cut off. This audio is written to the disk only if a dictation starts, as the beginning of it.
+- **Tap:** starts and stops.
+- **Nothing opens.** The keyboard records and writes the text itself, in whatever app the user is, and also if Ezra was closed. The microphone is on from the tap to the check mark, with the orange dot of iOS, and at no other time.
+- **Without a microphone,** the sheet says why in one sentence and offers "Try again": Ezra may not use it, a call or another app has it, Lockdown Mode forbids it, or it did not start.
+- **Leaving in the middle:** another app, the lock button or the Home Screen take the keyboard away. After 2 seconds the recording ends, because nobody can see any more that it runs. The text is written if iOS leaves the time for it, and otherwise when a keyboard of Ezra next appears, in any app. It then waits as "Insert", or goes in by itself if the same field is active within 10 minutes.
+- **Hold:** holding the microphone for 0.35 seconds starts recording, and lifting the finger stops it and inserts the text. Sliding more than 60 points to the left first throws the recording away instead. If iOS takes the touch away, the recording goes on without the finger.
 - **Length:** one dictation can last 5 minutes. Ezra then stops and transcribes what it has.
 - **Cut off:** when a call, Siri or a headset takes the microphone away, Ezra does the same. It also does so when the microphone delivers nothing for 3 seconds without a notice from iOS. Nothing that was said before is thrown away. The keyboard says ["Recording stopped"](#when-a-dictation-stops-by-itself) and names no cause, because iOS does not always tell it. Only a cut in the first moment after the tap says "Interrupted, tap to try again", because there is no word in it. So does one after which no speech was found.
-- **Nothing gets lost:** while you speak, the recording is also in a [protected file](PRIVACY.md) of the app. It goes once its text is ready.
-- **A muted headset** does not end a dictation. After 3 seconds of complete silence the app writes no new loudness, and the keyboard says that the recording stopped. If sound comes back, the dictation goes on where it was. If the app ends it first, at 5 minutes or by Stop, its text waits for up to a day like that of any other cut.
+- **Nothing gets lost:** while you speak, the recording is also in a [protected file](PRIVACY.md) of the keyboard. It goes once its text is ready. If iOS closes the keyboard in the middle, the next one writes the text by itself.
+- **A muted headset** does not end a dictation. After 3 seconds of complete silence there is no new loudness, and the keyboard says that the recording stopped. If sound comes back, the dictation goes on where it was. If the 5 minutes end it first, its text waits for up to a day like that of any other cut.
 - **Fits in:** the keyboard adds the spaces a dictation needs around it, and a capital at the start of a sentence, unless the field switches capitals off. Names and code such as "iPhone" or "parseDate()" keep their form.
-- **Text arrives once:** the app transcribes while you speak to shorten the wait, but the keyboard inserts only the final text. The [live words](#live-words) are never inserted.
+- **Text arrives once:** the model already works while you speak, which shortens the wait, but only the final text is inserted. The [live words](#live-words) are never inserted.
 - Ezra never presses Return or Send. In a field where Return sends, searches or goes on, a dictated line break becomes a space.
 
 ## Opening Ezra when no session is active
+
+**Switched off.** This is the older way, in which the app records for the keyboard. It is in the code, and `EzraFeatureFlags.dictatesInKeyboard` turns it on again (see the [architecture](../ARCHITECTURE_AND_PLAN.md#1-summary)). With it, the page "Customize" also has the choice how long the microphone stays ready and the live words test, "Setup" has the button that starts a session, and the microphone in the keyboard has a green dot while one runs and can only be held then.
 
 1. The user taps the mic. The keyboard opens the Ezra app, which starts recording at once.
 2. The app shows one full page: "Mic armed", how long it stays ready, and how to go back. It says so only once audio arrives. X only hides the page, and the dictation goes on. "Throw away" is a button of its own and takes two taps. Stop turns the microphone off, and what was said until then becomes a text. The page has a window of its own, so an open glossary editor cannot cover it and keeps what was typed. If the model or the permission is missing, the page says so and has the button that solves it. If the user was in Ezra already, for example at the test pad, there is no way back to show, so the page stays away.
@@ -559,6 +565,8 @@ Every failure names its cause: microphone permission missing, model missing, int
 Since iOS 26.4 an app cannot return the user automatically, so no text in Ezra may promise that.
 
 ### When Ezra is closed in the middle
+
+This too belongs to the older way. Only one part of it is still in use: a recording from a build before 8 is shown on the home page, and the app writes its text. The keyboard has dictations of its own and does not see that one, so the card shows the text and has a button that copies it.
 
 iOS can close Ezra at any moment, for example when a game needs the memory. What was said until then is in a file.
 
@@ -695,6 +703,8 @@ Each key and button also plays the click of iOS when the finger lands, and so do
 
 ## Session and Live Activity
 
+Switched off, like [opening Ezra](#opening-ezra-when-no-session-is-active).
+
 - The user can choose Off, 1 (default), 3, 5 or 15 minutes, or 1 hour. The time counts from the last use, and each dictation restarts it. With Off, the microphone stops after each dictation.
 - A session always ends 60 minutes after it started. If a dictation is running at that moment, it finishes first.
 - A session starts with a dictation, when "Get the text" opens the app, or with Start session on the app's Setup page, which Customize leads to. That page counts down to the end of the session and has an End button.
@@ -706,6 +716,8 @@ Each key and button also plays the click of iOS when the finger lands, and so do
 - Music in other apps goes on during a session.
 
 ## Live words test
+
+Hidden while the keyboard dictates by itself, because it measures the app.
 
 A diagnostic for TestFlight, not a feature. It is in Customize, under "For testing", and answers one question on a real iPhone: is the speech model fast enough for [live words](#live-words), and what do they cost?
 
@@ -726,10 +738,10 @@ The first launch is a short walk with one thing per page. `SetupFlow` in `EzraSe
 | Page | What the user does | What ticks it off |
 |---|---|---|
 | Welcome | Taps Get started | Nothing to tick |
-| Speech model | Taps Download. The page goes on by itself, and the download shows at the top from then on | The engine can transcribe with the model |
+| Speech model | Taps Download. The page goes on by itself, and the download shows at the top from then on | The model is where the keyboard can use it |
 | Microphone | Taps Continue and answers iOS | iOS says that the app may record |
 | Keyboard | Taps Open Settings and turns on two switches. A moving picture shows which | iOS lists the keyboard among the active ones |
-| Try it | Chooses Ezra with the globe key, taps the orange microphone and speaks | Full Access: the keyboard's marker. First words: a dictation arrived in the field |
+| Try it | Chooses Ezra with the globe key, taps the orange microphone and speaks | Full Access: the keyboard's marker. First words: a text arrived in the field in one piece |
 | All set | Nothing. The home page opens by itself | |
 
 **Rules**
@@ -756,7 +768,7 @@ The first launch is a short walk with one thing per page. `SetupFlow` in `EzraSe
 - The download goes on while the user does the other steps, and after they leave the app. If iOS ended the app meanwhile, it goes on at the next start.
 - Without internet, iOS waits and reports nothing. After 15 seconds without progress the app says that it waits.
 - With too little storage the page says how much to free, and offers Later.
-- Preparing the model needs the app on screen, so the texts then ask to keep it open. If iOS ends the app in the background during that, the next start prepares the model again and does not blame it. This also holds if the download ended in the background.
+- The app only puts the model where the keyboard finds it, which takes a moment. The keyboard prepares it when it first appears. Only English models are offered, because the keyboard's engine knows no other language.
 
 With VoiceOver, each page starts at its title, and a change is announced. With Reduce Motion, larger accessibility sizes or in landscape, a numbered list replaces the moving picture, and pictures without information go.
 
@@ -852,12 +864,14 @@ The rest is the same in both. The keyboard has one grey surface. It lies over th
 
 The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not publish its limit; reports range from about 30 to 90 MB. An iPhone 12 Pro Max allowed about 77 MB, and the keyboard used 19 MB while typing and 50 MB at most, after a scroll through every emoji ([Debug build](device-runs/2026-12-24-keyboard-memory.md)). A [Release build of build 7](device-runs/2026-12-25-build-7.md) used 18 to 23 MB in steady use and 61 MB at most while all emoji were scrolled, with larger emoji. That peak is over the budget, and iOS still left 38 MB.
 
-1. UIKit only. No SwiftUI, WebKit or Core ML in the extension. AVFAudio is there for the [keyboard test](#keyboard-test) alone, in one file. The keyboard links it even while the test is off, and what that costs has not been measured on an iPhone.
+**During a dictation** the budget is under 60 MB, and under 70 for a moment. On an iPhone 12 Pro Max it was [44 to 52 MB](device-runs/2026-12-25-whisper-in-the-keyboard.md), and 66 for a moment right after the emoji.
+
+1. UIKit only, and no SwiftUI. WebKit and Core ML are there for a dictation alone. The page of the microphone and the speech model go when the keyboard leaves the screen, when the emoji open and when iOS warns, but not in the middle of a dictation. The model also goes 20 seconds after its last use. In a dictation, that is a pause of 20 seconds. With live words it is back half a second later, and otherwise with the next piece of speech. AVFAudio is there for the [keyboard test](#keyboard-test) alone, in one file. The keyboard links it even while the test is off, and what that costs has not been measured on an iPhone.
 2. Only the view in front exists. The key grid is released once the emoji, the clipboard or a sheet of the dictation has replaced it, and drawn again when they leave.
 3. QWERTY is one view that draws its keys and finds touches itself, not a view per key. A key press draws only that key and the edges of its neighbours again. The keys of a row share one shadow. One for each key would take longer, and one for all rows would need a buffer as large as the keyboard.
 4. No blur, no offscreen rendering and no stacked full-size images. One full-keyboard image costs about 4 MB at 3x scale. The upright surface, the round buttons and the letter above the finger are gradient layers, which need none. With the phone on its side, a gradient layer cannot end at nothing on all four edges, and a mask would need a buffer as large as the keyboard. So the surface is then one small picture, of which iOS stretches only the pixels in the middle. A shadow on a layer always has a path, and nothing is masked. The live words are one picture, only of the lines that can be seen and one more.
 5. The waveform is one shape layer fed from a small fixed buffer. It is redrawn for each frame only while the bars move to a new level.
-6. Audio, models, the glossary and formatting stay in the app. The clipboard history is the keyboard's, and is in memory only while its panel is open, and for the moment in which a new copy is compared with the others and saved. A photo is never decoded as a whole: iOS writes it into a file, and JPEG and HEIC can be opened at a small size. Any other picture has to be decoded once for its card, so it may have at most 4 million pixels, and a GIF 2 million. After that only the small pictures of the cards on the screen are in memory, and each goes with its card.
+6. A recording goes to the disk piece by piece, and only what the model has not written yet is in memory. The glossary is read for a dictation and let go after it. The clipboard history is the keyboard's, and is in memory only while its panel is open, and for the moment in which a new copy is compared with the others and saved. A photo is never decoded as a whole: iOS writes it into a file, and JPEG and HEIC can be opened at a small size. Any other picture has to be decoded once for its card, so it may have at most 4 million pixels, and a GIF 2 million. After that only the small pictures of the cards on the screen are in memory, and each goes with its card.
 7. No images where an SF Symbol works, and no custom fonts.
 8. The process is reused, so leaks add up. The memory test shows and hides the keyboard 50 times.
 9. Emoji are drawn in one size, at two pixels for each point, and only when they come on screen. The panel, its cells and their pictures go when it closes. But iOS keeps something of every emoji that a process has drawn, and offers no way to release it. On a Mac, all 1,923 emoji left about 16 MB that count against the limit, so about 8 KB each, and larger pictures that the system took back by itself. At today's size (38 points, before that 28) it was the same 16 MB. Drawing at three pixels took more than one and a half times as long, and needs more than twice the memory for each picture. So the cost grows with the number of different emoji that were on screen, and has an end. On an iPhone 12 Pro Max it was about 29 MB, and a second scroll added nothing ([measured](device-runs/2026-12-24-keyboard-memory.md) in a Debug build, with the smaller emoji of build 6). With today's size and a Release build, the highest was 61 MB, and a second scroll added nothing to it. The [release checklist](RELEASE_CHECKLIST.md) says how to measure it in a Release build.
@@ -880,5 +894,6 @@ The budget is under 30 MB in steady use and under 45 MB at peak. iOS does not pu
 | Motion | A plain layer for each key that was let go, for 0.2 seconds |
 | Haptics and key clicks | One Core Haptics engine with a player for each of the six taps, only while haptics are on, and six system generators, made once. On an iPhone, a fresh keyboard with it used 18 to 19 MB. iOS plays the click |
 | Keyboard test | AVFAudio is linked. The rest exists only while the panel is open, in place of the keys |
-| Glossary, commands, filler words | None; they run in the app |
-| Session countdown | None; the app and Live Activity own it |
+| Glossary, commands, filler words | Only while a text is formatted |
+| Microphone | One web view with one page of text, made 0.6 seconds after the keyboard appears. WebKit's own processes do not count. With the model loaded, a whole dictation used 48 to 52 MB, against 44 to 45 without the microphone |
+| Speech model | About 25 to 30 MB while it is loaded, the same after nine texts. The weights belong to the Neural Engine and do not count. The first preparation needs at most 36 MB |

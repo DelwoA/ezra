@@ -100,211 +100,102 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5))
     }
 
-    /// The whole way from another app: the keyboard opens the app, the app records, the user goes back, and
-    /// the text arrives exactly once.
-    func testHandoffFromAnotherAppAndBack() {
+    // MARK: Without the app
+
+    /// The way it is meant to be: another app is in front, Ezra is closed, and nothing opens. Catches a keyboard that needs
+    /// the app for anything, and a text that arrives twice.
+    func testDictatesInAnotherAppWhileEzraIsClosed() {
         app.launchArguments = ["--demo"]
-        app.launch()
-        let search = openSearchInAnotherApp()
-        waitForStatus(beginningWith: "Tap to open", in: settings)
-        screenshot("session-off")
-
-        settings.buttons["mic-button"].tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "the keyboard must open the app")
-        let title = app.staticTexts["handoff-title"]
-        waitForTitle("Mic armed", of: title)
-        screenshot("handoff")
-
-        // The user goes back, speaks there, and finishes on the keyboard's own sheet.
-        settings.activate()
-        // On a slow machine iOS takes a while to bring the keyboard back.
-        let done = settings.buttons["done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 20))
-        XCTAssertTrue(settings.staticTexts["elapsed"].exists)
-        screenshot("listening-after-handoff")
-        done.tap()
-        XCTAssertTrue(settings.buttons["mic-button"].waitForExistence(timeout: 10))
-
-        // iOS decides whether the field counts as the same one. If not, the user gets the chip.
-        let chip = settings.buttons["insert-last"]
-        if chip.waitForExistence(timeout: 4) {
-            screenshot("chip")
-            XCTAssertNotEqual(search.value as? String, Self.cleanTranscript)
-            chip.tap()
-        }
-        waitForValue(Self.cleanTranscript, of: search)
-        XCTAssertFalse(chip.exists)
-        screenshot("back")
-
-        // Showing the keyboard again must not insert it again.
-        app.activate()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
-        waitUntilHittable(app.tabBars.buttons["Home"], "the page is only for the way back")
-        XCTAssertFalse(title.exists)
-        settings.activate()
-        XCTAssertFalse(chip.waitForExistence(timeout: 3))
-        XCTAssertEqual(search.value as? String, Self.cleanTranscript)
-    }
-
-    /// A cover would wait behind the open editor, and the user would see no reason to go back.
-    func testTheHandoffStandsInFrontOfAnOpenEditor() {
-        app.launchArguments = ["--demo"]
-        app.launch()
-        app.tabBars.buttons["Customize"].tap()
-        app.buttons["glossary"].firstMatch.tap()
-        app.buttons["glossary-add"].tap()
-        let spoken = app.textFields["glossary-spoken"]
-        XCTAssertTrue(spoken.waitForExistence(timeout: 5))
-        spoken.tap()
-        spoken.typeText("draft")
-
-        _ = openSearchInAnotherApp()
-        waitForStatus(beginningWith: "Tap to open", in: settings)
-        settings.buttons["mic-button"].tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        waitForTitle("Mic armed", of: app.staticTexts["handoff-title"])
-        XCTAssertFalse(app.keyboards.firstMatch.exists, "nothing may cover the page")
-        screenshot("handoff-over-editor")
-        let close = app.buttons["handoff-close"]
-        XCTAssertTrue(close.isHittable)
-        close.tap()
-        XCTAssertTrue(spoken.waitForExistence(timeout: 5))
-        XCTAssertEqual(spoken.value as? String, "draft", "the draft survives")
-
-        // The page only hides. The dictation goes on, and can be cancelled where it was started.
-        settings.activate()
-        let cancel = settings.buttons["cancel"]
-        // On GitHub's Mac, the keyboard once needed longer than ten seconds to come back.
-        XCTAssertTrue(cancel.waitForExistence(timeout: 30))
-        cancel.tap()
-        XCTAssertTrue(settings.buttons["mic-button"].waitForExistence(timeout: 10))
-    }
-
-    // MARK: Saved recordings
-
-    /// iOS closes the app in the middle of a dictation. Catches a sheet that goes on listening, a microphone button that
-    /// starts a new dictation instead, a recording that is lost because there is no model, and a text that never comes, or
-    /// comes twice.
-    func testWhatWasSaidOutlivesTheApp() {
-        app.launchArguments = ["--demo"]
-        app.launch()
-        let search = openSearchInAnotherApp()
-        startListeningThroughTheApp()
-        settings.activate()
-        XCTAssertTrue(settings.buttons["done"].waitForExistence(timeout: 10))
-
-        app.terminate()
-        let title = element("stopped-title", in: settings)
-        waitForTitle("Recording stopped", of: title)
-        XCTAssertFalse(settings.buttons["done"].exists)
-        let get = settings.buttons["sheet-get-text"]
-        XCTAssertTrue(get.waitForExistence(timeout: 10))
-        screenshot("stopped-app-closed")
-
-        // The keys come back, and nothing is lost: the line above them and the microphone lead to the sheet again.
-        waitUntilTouchesCount()
-        settings.buttons["sheet-later"].tap()
-        let line = settings.buttons["recording-waits"]
-        XCTAssertTrue(line.waitForExistence(timeout: 10))
-        XCTAssertTrue(key("a", in: settings).waitForExistence(timeout: 5))
-        screenshot("stopped-later")
-        line.tap()
-        waitForTitle("Recording stopped", of: title)
-        waitUntilTouchesCount()
-        settings.buttons["sheet-later"].tap()
-        XCTAssertTrue(line.waitForExistence(timeout: 10))
-        settings.buttons["mic-button"].tap()
-        waitForTitle("Not recording yet", of: title)
-        screenshot("stopped-microphone")
-        waitUntilTouchesCount()
-        get.tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40))
-        // Started by a link, the app has no made-up engine, and this Simulator has no model.
-        waitForTitle("No speech model yet", of: app.staticTexts["handoff-title"])
-        let detail = app.staticTexts["handoff-detail"]
-        XCTAssertTrue(detail.label.hasPrefix("What you said is saved."), detail.label)
-        XCTAssertTrue(app.buttons["throw-away"].exists)
-        screenshot("handoff-saved")
-
-        // Now the app can write it, and nobody has to ask.
-        app.terminate()
-        app.launch()
-        let card = app.staticTexts["saved-title"]
-        waitForTitle("Your last text is ready", of: card)
-        screenshot("home-text-waits")
-        settings.activate()
-        // iOS decides whether the field counts as the same one. If not, the sheet that asked for the text offers it, or
-        // the bar if iOS has started the keyboard again.
-        let insert = settings.buttons["sheet-insert"]
-        let chip = settings.buttons["insert-last"]
-        // On a slow machine iOS puts its own keyboard there.
-        if !insert.waitForExistence(timeout: 4), !chip.exists { showKeyboard(in: settings) }
-        if insert.exists {
-            screenshot("stopped-text-is-ready")
-            waitUntilTouchesCount()
-            insert.tap()
-        } else if chip.waitForExistence(timeout: 2) {
-            chip.tap()
-        }
-        waitForValue(Self.cleanTranscript, of: search)
-
-        app.activate()
-        XCTAssertTrue(card.waitForNonExistence(timeout: 10), "the user has it")
-        settings.activate()
-        XCTAssertFalse(chip.waitForExistence(timeout: 3))
-        XCTAssertFalse(line.exists)
-        XCTAssertFalse(title.exists)
-        XCTAssertEqual(search.value as? String, Self.cleanTranscript)
-    }
-
-    /// Catches a recording that is gone after one careless tap, and one that comes back after two.
-    func testThrowingAwayTakesTwoTaps() {
-        app.launchArguments = ["--demo"]
-        app.launch()
-        let search = openSearchInAnotherApp()
-        startListeningThroughTheApp()
-        let title = app.staticTexts["handoff-title"]
-        let button = app.buttons["throw-away"]
-        button.tap()
-        XCTAssertEqual(button.label, "Tap again to throw it away")
-        XCTAssertEqual(title.label, "Mic armed")
-        screenshot("handoff-throw-away")
-        button.tap()
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
-
-        settings.activate()
-        XCTAssertTrue(settings.buttons["mic-button"].waitForExistence(timeout: 10))
-        XCTAssertFalse(settings.buttons["insert-last"].waitForExistence(timeout: 3))
-        XCTAssertFalse(settings.buttons["recording-waits"].exists)
-        XCTAssertFalse(element("stopped-title", in: settings).exists)
-        waitUntilEmpty(search)
-        app.terminate()
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["saved-title"].waitForExistence(timeout: 3))
-    }
-
-    /// From another app, without a session. Ends on the page of the app.
-    private func startListeningThroughTheApp() {
-        waitForStatus(beginningWith: "Tap to open", in: settings)
+        app.terminate()
+        let search = openSearchInAnotherApp()
+        waitForStatus(beginningWith: "Ready", in: settings)
+        screenshot("ready-while-the-app-is-closed")
         settings.buttons["mic-button"].tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "the keyboard must open the app")
-        waitForTitle("Mic armed", of: app.staticTexts["handoff-title"])
+        let done = settings.buttons["done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        XCTAssertTrue(settings.staticTexts["elapsed"].waitForExistence(timeout: 10), "nothing is recorded")
+        screenshot("listening-while-the-app-is-closed")
+        done.tap()
+        waitForValue(Self.cleanTranscript, of: search)
+        XCTAssertEqual(app.state, .notRunning, "a dictation must not start the app")
+
+        // Showing the keyboard again must not insert it again.
+        XCUIDevice.shared.press(.home)
+        settings.activate()
+        showKeyboard(in: settings)
+        XCTAssertFalse(settings.buttons["insert-last"].waitForExistence(timeout: 3))
+        XCTAssertEqual(search.value as? String, Self.cleanTranscript)
     }
 
-    /// During a session the microphone button also works like a walkie-talkie.
+    /// The user leaves in the middle of a sentence. Catches a recording that is lost with the keyboard, a microphone that
+    /// stays on where nobody sees it, and a text that never comes, or comes twice.
+    func testWhatWasSaidOutlivesTheKeyboard() {
+        app.launchArguments = ["--demo"]
+        app.launch()
+        let search = openSearchInAnotherApp()
+        waitForStatus(beginningWith: "Ready", in: settings)
+        settings.buttons["mic-button"].tap()
+        XCTAssertTrue(settings.staticTexts["elapsed"].waitForExistence(timeout: 10), "nothing is recorded")
+        XCUIDevice.shared.press(.home)
+        // The keyboard waits for a moment whether it comes back, and then writes what it has.
+        sleep(6)
+        settings.activate()
+        if !settings.buttons["done"].exists, !element("stopped-title", in: settings).exists {
+            showKeyboard(in: settings)
+        }
+        XCTAssertFalse(settings.buttons["done"].waitForExistence(timeout: 2), "it must not go on listening")
+        screenshot("back-after-leaving")
+        // iOS decides whether the field counts as the same one. If not, the sheet or the bar offers the text.
+        let insert = settings.buttons["sheet-insert"]
+        let chip = settings.buttons["insert-last"]
+        if insert.waitForExistence(timeout: 4) {
+            waitUntilTouchesCount()
+            insert.tap()
+        } else if chip.exists {
+            chip.tap()
+        }
+        waitForValue(Self.cleanTranscript, of: search)
+        let close = element("stopped-close", in: settings)
+        if close.exists {
+            waitUntilTouchesCount()
+            close.tap()
+        }
+        XCTAssertTrue(settings.buttons["mic-button"].waitForExistence(timeout: 10))
+        XCTAssertFalse(chip.waitForExistence(timeout: 3))
+        XCTAssertFalse(settings.buttons["recording-waits"].exists)
+        XCTAssertEqual(search.value as? String, Self.cleanTranscript)
+    }
+
+    /// A call has the microphone. Catches a keyboard that says nothing, that listens to nothing, or that opens the app.
+    func testWithoutAMicrophoneTheKeyboardSaysWhy() {
+        let field = openSampleField("--no-microphone")
+        waitUntilReady()
+        app.buttons["mic-button"].tap()
+        waitForTitle("Not recording", of: element("stopped-title", in: app))
+        let fact = element("stopped-fact", in: app)
+        XCTAssertTrue(fact.label.hasPrefix("The microphone is in use"), fact.label)
+        XCTAssertTrue(app.buttons["sheet-try-again"].exists)
+        screenshot("no-microphone")
+        waitUntilTouchesCount()
+        app.buttons["sheet-try-again"].tap()
+        waitForTitle("Not recording", of: element("stopped-title", in: app))
+        waitUntilTouchesCount()
+        app.buttons["sheet-close"].tap()
+        waitForKeys()
+        waitUntilEmpty(field)
+    }
+
+    /// The microphone button also works like a walkie-talkie.
     func testHoldToTalkInsertsOnReleaseAndCancelsToTheLeft() {
         let field = openSampleField()
         waitUntilReady()
-        // Without a session, a long press is a slow tap: the sheet stays until the user is done.
-        // The first dictation starts the session.
         dictate()
         waitForValue(Self.cleanTranscript, of: field)
         waitForKeys()
         type("space")
         waitUntilReady()
-        screenshot("session-live")
-
         let mic = app.buttons["mic-button"]
         let start = mic.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(
@@ -319,8 +210,8 @@ final class DictationUITests: KeyboardTestCase {
         waitForKeys()
     }
 
-    /// The home page and the setup page once nothing is missing, and the shortcuts from the keyboard into the app.
-    func testTheReadyCardAndTheShortcuts() {
+    /// The home page and the setup page once nothing is missing. Catches a keyboard that leads into the app again.
+    func testTheReadyCardAndNoWayIntoTheApp() {
         let field = openSampleField()
         waitUntilReady()
         dictate()
@@ -332,32 +223,15 @@ final class DictationUITests: KeyboardTestCase {
         XCTAssertTrue(state.label.hasPrefix("Ready."), state.label)
         openSetupPage()
         XCTAssertTrue(app.staticTexts["setup-done"].waitForExistence(timeout: 10))
-        let start = app.buttons["start-session"]
-        start.tap()
-        let end = app.buttons["end-session"]
-        XCTAssertTrue(end.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["session-status"].label.contains("Mic ready for"))
+        XCTAssertFalse(app.buttons["start-session"].exists, "the keyboard needs none")
         screenshot("setup-ready")
-        end.tap()
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
 
         app.tabBars.buttons["Home"].tap()
         openKeyboardAgain(on: field)
         let shortcuts = app.buttons["shortcuts"]
         XCTAssertFalse(shortcuts.exists, "the bar has the clipboard, the words and the microphone")
-        openTopOfClipboard()
-        shortcuts.tap()
-        let glossary = app.buttons["shortcut-glossary"]
-        XCTAssertTrue(glossary.waitForExistence(timeout: 5))
-        XCTAssertFalse(shortcuts.exists, "they take its place")
-        screenshot("shortcuts")
-        app.buttons["shortcuts-close"].tap()
-        XCTAssertTrue(shortcuts.waitForExistence(timeout: 5))
-        XCTAssertFalse(glossary.exists)
-        shortcuts.tap()
-        XCTAssertTrue(glossary.waitForExistence(timeout: 5))
-        glossary.tap()
-        XCTAssertTrue(app.navigationBars["Glossary"].waitForExistence(timeout: 10))
+        openClipboard()
+        XCTAssertFalse(shortcuts.exists)
     }
 
     /// The hidden test is offered only while its switch is on, and leaves every button wide enough for a finger.
@@ -366,21 +240,25 @@ final class DictationUITests: KeyboardTestCase {
         setSwitch("keyboard-test", isOn: false)
         openSampleField()
         waitUntilReady()
-        openTopOfClipboard()
-        app.buttons["shortcuts"].tap()
-        XCTAssertTrue(app.buttons["shortcut-glossary"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["shortcut-test"].exists)
+        openClipboard()
+        let shortcuts = app.buttons["shortcuts"]
+        XCTAssertFalse(shortcuts.exists, "there is nothing behind it")
 
         setSwitch("keyboard-test", isOn: true)
         openSampleField()
         waitUntilReady()
-        openTopOfClipboard()
-        app.buttons["shortcuts"].tap()
+        openClipboard()
+        XCTAssertTrue(shortcuts.waitForExistence(timeout: 5))
+        shortcuts.tap()
         XCTAssertTrue(app.buttons["shortcut-test"].waitForExistence(timeout: 5))
-        assertFingersFit("shortcuts-close", "shortcut-customize", "shortcut-glossary", "shortcut-test")
+        XCTAssertFalse(shortcuts.exists, "the test takes its place")
+        XCTAssertFalse(app.buttons["shortcut-glossary"].exists, "nothing in the keyboard opens the app")
+        assertFingersFit("shortcuts-close", "shortcut-test")
         XCTAssertLessThanOrEqual(
             app.buttons["shortcut-test"].frame.maxX, app.buttons["shortcuts-close"].frame.minX)
         screenshot("shortcuts-with-test")
+        app.buttons["shortcuts-close"].tap()
+        XCTAssertTrue(shortcuts.waitForExistence(timeout: 5))
 
         // Leave it as it was for the other tests.
         setSwitch("keyboard-test", isOn: false)
@@ -435,11 +313,8 @@ final class DictationUITests: KeyboardTestCase {
         app.launchArguments = ["--demo"]
         app.launch()
         _ = openSearchInAnotherApp()
-        waitForStatus(beginningWith: "Tap to open", in: settings)
+        waitForStatus(beginningWith: "Ready", in: settings)
         settings.buttons["mic-button"].tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        waitForTitle("Mic armed", of: app.staticTexts["handoff-title"])
-        settings.activate()
         XCTAssertTrue(settings.buttons["done"].waitForExistence(timeout: 10))
         waitForWords(in: settings)
         assertNothingOverlaps(in: settings)
@@ -629,64 +504,6 @@ final class DictationUITests: KeyboardTestCase {
             app.buttons["sheet-get-text"].waitForExistence(timeout: 5), file: file, line: line)
     }
 
-    /// Catches drafts that go on although live words are off, a page that nobody can reach, and one that shows what
-    /// was said.
-    func testTheLiveWordsTestMeasuresDraftsAndShowsNoWords() {
-        turnLiveWordsOnAgainAfterAFailure()
-        let field = openSampleField()
-        waitUntilReady()
-        dictate(forSeconds: 5)
-        waitForValue(Self.cleanTranscript, of: field)
-        openLiveWordsTest()
-        let report = app.staticTexts["live-words-report"]
-        XCTAssertTrue(report.waitForExistence(timeout: 5))
-        XCTAssertTrue(report.label.contains("1. Drafts on"), report.label)
-        XCTAssertNotNil(report.label.firstMatch(of: /Drafts: [1-9].*, failed 0/), report.label)
-        XCTAssertTrue(report.label.contains("Audio up to 3 s: one draft "), report.label)
-        XCTAssertNotNil(report.label.firstMatch(of: /Longest gap in the sound: [0-9]/), report.label)
-
-        // Without live words, to compare. The app keeps running, because the report ends with it.
-        app.navigationBars.buttons.firstMatch.tap()
-        let toggle = app.switches["live-words-switch"].firstMatch
-        for _ in 0..<5 where !(toggle.waitForExistence(timeout: 1) && toggle.isHittable) { app.swipeDown() }
-        flip(toggle)
-        waitForValue("0", of: toggle)
-        app.tabBars.buttons["Home"].tap()
-        openKeyboardAgain(on: field)
-        waitUntilReady()
-        dictate(forSeconds: 3)
-        waitForValue(Self.cleanTranscript + " " + Self.cleanTranscript, of: field)
-        openLiveWordsTest()
-        XCTAssertTrue(report.label.contains("2. Drafts off"), report.label)
-        for words in ["function", "passes", "parses", "data"] {
-            XCTAssertFalse(report.label.contains(words), report.label)
-        }
-        screenshot("page-live-words-test")
-        // An earlier test may have left the report from before this start, with a button of its own.
-        app.buttons["Copy result"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Copied"].waitForExistence(timeout: 5))
-        app.swipeUp()
-        screenshot("page-live-words-test-end")
-        setAppearance("light")
-        openLiveWordsTest()
-        screenshot("page-live-words-test-light")
-        app.swipeUp()
-        screenshot("page-live-words-test-light-end")
-        // Leave it as it was for the other tests.
-        setAppearance("dark")
-
-        setSwitch("live-words-switch", isOn: true)
-
-        // The list ends with the app. What the last dictation cost is in a file.
-        openLiveWordsTest()
-        XCTAssertFalse(report.exists)
-        let last = app.staticTexts["live-words-before-this-start"]
-        XCTAssertTrue(last.waitForExistence(timeout: 5))
-        XCTAssertTrue(last.label.contains("It was over before the app ended"), last.label)
-        XCTAssertNotNil(last.label.firstMatch(of: /Processor: highest [0-9]+ % of one core/), last.label)
-        screenshot("page-live-words-test-after-a-start")
-    }
-
     /// The app is in front already, so its link leads nowhere. Catches a message that waits for a return that never
     /// comes.
     func testAMessageLeavesByItselfInTheAppToo() {
@@ -758,59 +575,30 @@ final class DictationUITests: KeyboardTestCase {
         }
     }
 
-    /// The app is not running at all.
-    func testAColdStartFromTheKeyboard() {
-        // Once with `--demo`, so that the introduction is over.
-        app.launchArguments = ["--demo"]
+    /// The keyboard cannot get the microphone's permission or a model by itself. Catches one that opens the app, at the tap on
+    /// the microphone or on the message.
+    func testWhatOnlyTheAppCanDoIsSaidAndNothingOpens() {
+        // Without the made-up speech. The Simulator has no model, and the permission only if another test has asked for it.
+        app.launchArguments = [
+            "-onboardingPage", "finished", "-knowsThatRecordingsAreSaved", "YES",
+            "-knowsThatTheKeyboardLearns", "YES",
+        ]
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 10))
         app.terminate()
         _ = openSearchInAnotherApp()
         settings.buttons["mic-button"].tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40))
-        // Started by a link, the app has no made-up engine, and this Simulator has no model.
-        // A busy Mac takes a while to launch it.
-        XCTAssertTrue(app.buttons["handoff-models"].waitForExistence(timeout: 30))
-        screenshot("handoff-no-model")
-        settings.activate()
         let notice = settings.buttons["notice"]
-        // Then the results show that the first way back brought none.
-        if !notice.waitForExistence(timeout: 2) { screenshot("no notice after the first way back") }
-        waitForNoModelNotice(notice)
-        XCTAssertTrue(notice.label.hasPrefix("Model not ready"), notice.label)
-        screenshot("no-model")
-        XCTAssertFalse(settings.buttons["insert-last"].exists)
-        // A new one, because this one may go before the tap.
-        XCTAssertTrue(notice.waitForNonExistence(timeout: 15), "the notice stays")
-        waitForNoModelNotice(notice)
-        // The message leads to the page that solves it.
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        let messages = ["Allow the microphone in ", "Model not ready, open "]
+        XCTAssertTrue(messages.contains(where: notice.label.hasPrefix), notice.label)
+        screenshot("only-in-the-app")
         notice.tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.navigationBars["Models"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.buttons["Models"].isSelected)
+        XCTAssertFalse(app.wait(for: .runningForeground, timeout: 3), "it was opened")
+        XCTAssertEqual(app.state, .notRunning)
     }
 
     // MARK: Helpers
-
-    /// The notice stands for four seconds, and a slow machine can need longer for the way back from the app. Then the
-    /// same way again.
-    private func waitForNoModelNotice(
-        _ notice: XCUIElement, file: StaticString = #filePath, line: UInt = #line
-    ) {
-        let mic = settings.buttons["mic-button"]
-        for _ in 0..<6 {
-            if notice.waitForExistence(timeout: 2) { return }
-            // While the keyboard still waits for the app, its sheet stands in the way.
-            XCTAssertTrue(mic.waitForExistence(timeout: 30), file: file, line: line)
-            mic.tap()
-            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 40), file: file, line: line)
-            // The app has to have answered, or the way back brings no message.
-            XCTAssertTrue(
-                app.buttons["handoff-models"].waitForExistence(timeout: 30), file: file, line: line)
-            settings.activate()
-        }
-        XCTAssertTrue(notice.waitForExistence(timeout: 5), "no notice", file: file, line: line)
-    }
 
     private func waitForTitle(
         _ text: String, of title: XCUIElement, file: StaticString = #filePath, line: UInt = #line
@@ -824,49 +612,10 @@ final class DictationUITests: KeyboardTestCase {
             line: line)
     }
 
-    /// The top of the clipboard has the "…" with what leads into the app.
-    private func openTopOfClipboard(file: StaticString = #filePath, line: UInt = #line) {
+    private func openClipboard(file: StaticString = #filePath, line: UInt = #line) {
         app.buttons["clipboard"].tap()
-        XCTAssertTrue(app.buttons["shortcuts"].waitForExistence(timeout: 5), file: file, line: line)
-    }
-
-    /// From any page and with the keyboard open or not. The page may still be there from the last time.
-    private func openLiveWordsTest() {
-        if app.buttons["clipboard"].exists {
-            // The keyboard covers the tab bar.
-            openTopOfClipboard()
-            app.buttons["shortcuts"].tap()
-            app.buttons["shortcut-customize"].tap()
-        }
-        let customize = app.tabBars.buttons["Customize"]
-        waitUntilHittable(customize, "the keyboard is still there")
-        customize.tap()
-        let page = app.navigationBars["Live words test"]
-        if !page.waitForExistence(timeout: 2) {
-            let row = app.buttons["live-words-test"]
-            // Behind the tab bar a row still counts as one that can be tapped.
-            let tabs = app.tabBars.firstMatch.frame.minY
-            for _ in 0..<5 where !(row.exists && row.isHittable && row.frame.maxY < tabs) { app.swipeUp() }
-            row.tap()
-        }
-        XCTAssertTrue(page.waitForExistence(timeout: 5))
-    }
-
-    /// From a page that Customize leads to.
-    private func setAppearance(_ name: String) {
-        app.navigationBars.buttons.firstMatch.tap()
-        let choice = app.buttons["appearance-\(name)"]
-        for _ in 0..<5 where !(choice.waitForExistence(timeout: 1) && choice.isHittable) { app.swipeDown() }
-        choice.tap()
-        XCTAssertTrue(choice.isSelected)
-    }
-
-    /// Records until the sheet shows at least this time, and stops.
-    private func dictate(forSeconds seconds: Int) {
-        startListening()
-        waitUntilElapsed(seconds)
-        app.buttons["done"].tap()
-        waitForKeys()
+        let title = app.descendants(matching: .any)["clipboard-title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5), file: file, line: line)
     }
 
     /// - Parameter seconds: from one to nine.

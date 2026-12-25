@@ -1,7 +1,8 @@
+import EzraIPC
 import EzraSetup
 import SwiftUI
 
-/// Every step of the setup in detail, and the switch for the microphone. The home page shows only what is missing.
+/// Every step of the setup in detail. The home page shows only what is missing.
 struct SetupView: View {
     let services: AppServices
     let showModels: () -> Void
@@ -64,10 +65,10 @@ struct SetupView: View {
             Divider().overlay(EzraTheme.hairline)
             CheckRow(title: "Microphone", symbol: "mic") {
                 Text(
-                    """
-                    Used only for a dictation, a session or the keyboard test. \
-                    iOS shows an orange dot while it is on.
-                    """)
+                    EzraFeatureFlags.dictatesInKeyboard
+                        ? "Used only while you dictate. iOS shows an orange dot while it is on."
+                        : "Used only for a dictation, a session or the keyboard test. iOS shows an orange dot while it is on."
+                )
             } trailing: {
                 switch services.microphone {
                 case .granted: Badge("Allowed", "checkmark", tone: .success)
@@ -191,7 +192,7 @@ private struct CheckRow<Detail: View, Trailing: View>: View {
 
 // MARK: Ready
 
-/// One card instead of the list, once nothing is missing. It also turns the microphone on and off.
+/// One card instead of the list, once nothing is missing.
 private struct ReadyCard: View {
     let services: AppServices
     @Binding var showsSteps: Bool
@@ -214,30 +215,7 @@ private struct ReadyCard: View {
                     summary.font(.footnote).foregroundStyle(EzraTheme.muted)
                 }
             }
-            Divider().overlay(EzraTheme.hairline)
-            AdaptiveRow {
-                HStack(spacing: 8) {
-                    Circle().fill(isOn ? Tone.success.color : EzraTheme.muted).frame(width: 8, height: 8)
-                    status
-                }
-                .font(.subheadline.weight(.medium))
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("session-status")
-                Spacer(minLength: 8)
-                if isOn {
-                    Button("End session", role: .destructive) { session.end(.stopped) }
-                        .buttonStyle(.quiet)
-                        .accessibilityHint("Turns the microphone off")
-                        .accessibilityIdentifier("end-session")
-                } else {
-                    Button("Start session") { Task { await services.startSession() } }
-                        .buttonStyle(.quiet)
-                        .disabled(isOff)
-                        .accessibilityHint("Turns the microphone on")
-                        .accessibilityIdentifier("start-session")
-                }
-            }
-            Text(explanation).font(.footnote).foregroundStyle(EzraTheme.muted)
+            if !EzraFeatureFlags.dictatesInKeyboard { microphone }
             Button {
                 withAnimation { showsSteps.toggle() }
             } label: {
@@ -256,6 +234,34 @@ private struct ReadyCard: View {
             .accessibilityIdentifier("setup-steps")
         }
         .card()
+    }
+
+    /// Turns the microphone on and off, for an app that records for the keyboard.
+    @ViewBuilder private var microphone: some View {
+        Divider().overlay(EzraTheme.hairline)
+        AdaptiveRow {
+            HStack(spacing: 8) {
+                Circle().fill(isOn ? Tone.success.color : EzraTheme.muted).frame(width: 8, height: 8)
+                status
+            }
+            .font(.subheadline.weight(.medium))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("session-status")
+            Spacer(minLength: 8)
+            if isOn {
+                Button("End session", role: .destructive) { session.end(.stopped) }
+                    .buttonStyle(.quiet)
+                    .accessibilityHint("Turns the microphone off")
+                    .accessibilityIdentifier("end-session")
+            } else {
+                Button("Start session") { Task { await services.startSession() } }
+                    .buttonStyle(.quiet)
+                    .disabled(isOff)
+                    .accessibilityHint("Turns the microphone on")
+                    .accessibilityIdentifier("start-session")
+            }
+        }
+        Text(explanation).font(.footnote).foregroundStyle(EzraTheme.muted)
     }
 
     private var summary: Text {

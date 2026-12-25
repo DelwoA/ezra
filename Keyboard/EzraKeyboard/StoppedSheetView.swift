@@ -122,7 +122,7 @@ final class StoppedSheetView: UIView, UIGestureRecognizerDelegate {
     private func feel(of place: StoppedSheet.Place) -> KeyboardFeedback.Event {
         switch (page?.dock, place) {
         case (.question, .main): .cancel
-        case (.lost, .main): .recordingStart
+        case (.lost, .main), (.failed, .main): .recordingStart
         default: .functionKey
         }
     }
@@ -163,6 +163,7 @@ final class StoppedSheetView: UIView, UIGestureRecognizerDelegate {
                 }
         case .byHand: (left.face, main.face) = (.throwAway, .wideLater)
         case .lost: (left.face, main.face) = (.close, .startAgain)
+        case .failed: (left.face, main.face) = (.close, .tryAgain)
         case .question: (left.face, main.face) = (.keep, .confirm)
         case .none: break
         }
@@ -383,7 +384,7 @@ extension StoppedSheet.Dock {
         switch self {
         case .writing: .working
         case .full: .three
-        case .byHand, .lost: .two
+        case .byHand, .lost, .failed: .two
         case .question: .question
         case .none: .empty
         }
@@ -413,6 +414,10 @@ extension SheetButton.Face {
         look: .main(glows: false), title: String(localized: "Start again"), before: "mic.fill",
         label: String(localized: "Start again"), hint: String(localized: "Starts recording"),
         identifier: "sheet-start-again")
+    fileprivate static let tryAgain = Self(
+        look: .main(glows: false), title: String(localized: "Try again"), before: "mic.fill",
+        label: String(localized: "Try again"), hint: String(localized: "Starts recording"),
+        identifier: "sheet-try-again")
     fileprivate static let insert = Self(
         look: .main(glows: true), title: String(localized: "Insert"), label: String(localized: "Insert"),
         hint: String(localized: "Types the waiting text at the cursor"), identifier: "sheet-insert")

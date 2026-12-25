@@ -1,7 +1,7 @@
 import Foundation
 
-/// The app's side of what was learned: switches it, erases it, and is the only writer of `spoken.txt` and `yours.json`.
-/// The keyboard's side is `KeyboardMemoryStore`.
+/// The app's side of what was learned: switches it, erases it, and is the only writer of `yours.json`, and of `spoken.txt`
+/// if the app writes the dictations. The keyboard's side is `KeyboardMemoryStore`.
 ///
 /// As with the clipboard history, iOS can end the app between any two steps. So the choice is saved first, then the
 /// keyboard is told, then the folders follow, and each visit of the app carries out the last choice again.

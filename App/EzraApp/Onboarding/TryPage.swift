@@ -1,4 +1,5 @@
 import Combine
+import EzraIPC
 import EzraSetup
 import SwiftUI
 
@@ -176,7 +177,11 @@ struct TestField: View {
         .accessibilityIdentifier("sample")
         .onChange(of: text) { old, new in
             // A dictation arrives in one piece, and typing does not.
-            if case .finished = services.dictation.phase, new.count > old.count + 1 {
+            guard new.count > old.count + 1 else { return }
+            // Of what the keyboard does itself the app sees only the text.
+            if EzraFeatureFlags.dictatesInKeyboard {
+                services.onboarding.textArrived()
+            } else if case .finished = services.dictation.phase {
                 services.onboarding.textArrived()
             }
         }

@@ -27,7 +27,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>The keyboard test listens for about two seconds to find out whether this keyboard can record. It keeps no sound. Your dictations are recorded by the $(APP_DISPLAY_NAME) app.</string>
+	<string>The keyboard listens only while you dictate, and turns your words into text on this iPhone. The sound never leaves it.</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionAttributes</key>

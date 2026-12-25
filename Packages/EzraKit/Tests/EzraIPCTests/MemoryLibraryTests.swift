@@ -22,16 +22,19 @@ import Testing
         connect()
     }
 
-    private static func makeLibrary(in directory: URL, on disk: ProtectedDisk) -> MemoryLibrary {
+    private static func makeLibrary(
+        in directory: URL, on disk: ProtectedDisk, leavesSpoken: Bool = false
+    ) -> MemoryLibrary {
         MemoryLibrary(
             host: MemoryHost(directory: directory.appending(path: "memory"), disk: disk),
-            vocabulary: Vocabulary(words: Data("and 200\nhello 150\nthe 220\n".utf8), nextWords: Data()))
+            vocabulary: Vocabulary(words: Data("and 200\nhello 150\nthe 220\n".utf8), nextWords: Data()),
+            leavesSpoken: leavesSpoken)
     }
 
     /// The app ends, and starts again.
-    func restart(on disk: ProtectedDisk = ProtectedDisk()) {
+    func restart(on disk: ProtectedDisk = ProtectedDisk(), leavesSpoken: Bool = false) {
         processes.killHost()
-        library = Self.makeLibrary(in: processes.directory, on: disk)
+        library = Self.makeLibrary(in: processes.directory, on: disk, leavesSpoken: leavesSpoken)
         connect()
         processes.launchHost()
     }
@@ -73,7 +76,7 @@ import Testing
     /// What the keyboard has learned from its keys.
     func type(_ lines: String) throws {
         let file = Data("memory 1 1f 900\n\(lines)".utf8)
-        let isWritten = try KeyboardMemoryStore(directory: directory).write(
+        let isWritten = try KeyboardMemoryStore(directory: directory, ownsSpoken: false).write(
             typed: file, replacing: self.file("typed.txt"), in: #require(library.options).generation)
         #expect(isWritten)
     }
@@ -81,7 +84,7 @@ import Testing
     /// As in the keyboard, when it has heard of the change.
     func letTheKeyboardForget() async {
         guard let generation = library.options?.generation else { return }
-        let store = KeyboardMemoryStore(directory: directory)
+        let store = KeyboardMemoryStore(directory: directory, ownsSpoken: false)
         let read: @Sendable () throws -> TypedMemory.Files? = {
             try store.read(generation).map { ($0.typed, $0.spoken, $0.yours) }
         }
@@ -535,6 +538,20 @@ import Testing
         try world.library.forget(after)
         world.library.endUndo()
         #expect(!world.isAnywhere("zanthe may"))
+    }
+
+    /// The keyboard writes the dictations, and with them the file. Catches an app that writes it too.
+    @Test func theAppLeavesTheFileOfTheKeyboardAlone() async throws {
+        await world.visit()
+        await world.teach("kohomada", times: 3)
+        let before = world.file("spoken.txt")
+        world.restart(leavesSpoken: true)
+        await world.visit()
+        await world.dictate("oya kohomada")
+        try world.library.forget(#require(world.item("kohomada")))
+        world.library.endUndo()
+        #expect(world.item("kohomada") == nil)
+        #expect(before != nil && world.file("spoken.txt") == before)
     }
 
     /// iOS ends the app while Undo is offered. Catches a word that stays on the iPhone until the next dictation.

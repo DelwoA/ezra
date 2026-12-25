@@ -58,17 +58,35 @@ thumbnail=Keyboard/EzraKeyboard/ClipboardThumbnail.swift
 # One file runs the engine behind the keys' haptics.
 taps=Keyboard/EzraKeyboard/KeyTaps.swift
 [ -f "$taps" ] || report "$taps is gone; update this check"
-allow_imports Keyboard/EzraKeyboard 'UIKit|Foundation|os|EzraIPC|EzraFormatting' \
-    "$tester: AVFAudio" "$thumbnail: ImageIO" "$taps: CoreHaptics"
-# It may measure sound, but not keep it, and nothing it hears may reach a log.
-found=$(matches "AVAudioFile|AVAudioRecorder|FileManager|FileHandle|UserDefaults|\.write\(|$logs" <<<"$tester")
-[ -z "$found" ] || report "$tester must not store or log anything" "$found"
+# A dictation has three: the hidden page that records, the owner of the speech model, and the one that joins them.
+page=Keyboard/EzraKeyboard/WebMicrophone.swift
+speech=Keyboard/EzraKeyboard/SpeechModel.swift
+dictation=Keyboard/EzraKeyboard/OwnDictation.swift
+for file in "$page" "$speech" "$dictation"; do
+    [ -f "$file" ] || report "$file is gone; update this check"
+done
+allow_imports Keyboard/EzraKeyboard 'UIKit|Foundation|Synchronization|os|EzraIPC|EzraFormatting' \
+    "$tester: AVFAudio" "$thumbnail: ImageIO" "$taps: CoreHaptics" \
+    "$page: WebKit" "$page: EzraAudio" "$speech: EzraAudio" "$speech: EzraDictation" "$speech: EzraWhisper" \
+    "$dictation: EzraAudio" "$dictation: EzraDictation"
+# The two that hear may measure sound or pass it on, but not keep it, and nothing they hear may reach a log.
+found=$(printf '%s\n' "$tester" "$page" |
+    matches "AVAudioFile|AVAudioRecorder|FileManager|FileHandle|UserDefaults|\.write\(|$logs")
+[ -z "$found" ] || report "what opens the microphone must not store or log anything" "$found"
+found=$(printf '%s\n' "$speech" "$dictation" | matches "$logs")
+[ -z "$found" ] || report "a dictation must not reach a log" "$found"
+# The page is a browser. This line in it forbids every address, and WebKit enforces it.
+grep -qF "content=\"default-src 'none';" "$page" || report "$page must forbid its page every address"
+found=$(matches 'load\(URLRequest|loadFileURL|loadSimulatedRequest|connect-src|\.default\(\)' <<<"$page")
+[ -z "$found" ] || report "$page may show only its own text" "$found"
 # The colours, which the keyboard also compiles.
 allow_imports Design 'UIKit'
 # The Live Activity only draws. Its Stop button runs in the app.
 allow_imports Widgets 'ActivityKit|AppIntents|Foundation|SwiftUI|WidgetKit'
 allow_imports Packages/EzraKit/Sources/EzraIPC 'Foundation|Dispatch|notify|os'
 allow_imports Packages/EzraKit/Sources/EzraFormatting 'CoreGraphics|Foundation'
+# One dictation, whoever runs the engine. It may not know the catalogue of models or the downloader.
+allow_imports Packages/EzraKit/Sources/EzraDictation 'EzraAudio|EzraFormatting|EzraIPC|Foundation|Synchronization|os'
 # What the introduction shows is decided here, so that it can be tested without a phone.
 allow_imports Packages/EzraKit/Sources/EzraSetup 'Foundation'
 # Joins the two packages of the keyboard for the app. The keyboard may not link it.
@@ -82,8 +100,8 @@ linked() {
 grep -qx '  EzraLiveActivity:' project.yml || report "EzraLiveActivity is not in project.yml; update this check"
 found=$(linked EzraLiveActivity)
 [ -z "$found" ] || report "EzraLiveActivity may link no package or framework in project.yml" "$found"
-found=$(linked EzraKeyboard | grep -vxE 'EzraIPC|EzraFormatting' || true)
-[ -z "$found" ] || report "EzraKeyboard may link only EzraIPC and EzraFormatting in project.yml" "$found"
+found=$(linked EzraKeyboard | grep -vxE 'EzraIPC|EzraFormatting|EzraAudio|EzraDictation|EzraWhisper' || true)
+[ -z "$found" ] || report "EzraKeyboard may link only what a dictation needs in project.yml" "$found"
 
 # 4. Only EzraWhisperKit imports WhisperKit.
 only_in() {
@@ -117,10 +135,10 @@ found=$(swift_files Keyboard Design | grep -vxF "$launcher" |
     matches 'UIApplication|extensionContext|openURL|[^A-Za-z]URL\(string:|LSApplicationWorkspace|NSSelectorFromString' || true)
 [ -z "$found" ] || report "only $launcher may open anything" "$found"
 
-# 8. Formatting and the glossary run in the app. In the keyboard they would cost memory. The word itself may stand
-# on a button.
-found=$(swift_files Keyboard Design | matches '(^|[^"])Glossary|TranscriptFormatter' || true)
-[ -z "$found" ] || report "the keyboard must not format text or load the glossary" "$found"
+# 8. The glossary costs memory, so it is loaded for a dictation and nowhere else in the keyboard. The word itself may
+# stand on a button.
+found=$(swift_files Keyboard Design | grep -vxF "$dictation" | matches '(^|[^"])Glossary|TranscriptFormatter' || true)
+[ -z "$found" ] || report "only $dictation may load the glossary in the keyboard" "$found"
 
 # 9. What the Live Activity shows is stored by iOS and visible on the Lock Screen, so it holds no words.
 found=$(swift_files Widgets/Shared | matches '(let|var)[[:space:]]+[A-Za-z_]+:[[:space:]]*\[?(String|Substring|AttributedString|Data)' || true)
@@ -145,7 +163,7 @@ found=$(swift_files App Widgets | matches 'UIPasteboard' |
 found=$(swift_files App Design Widgets | matches 'KeyboardMemoryStore' || true)
 [ -z "$found" ] || report "only the keyboard may write what was typed" "$found"
 found=$(swift_files Keyboard Design | matches 'MemoryHost|DictationLearner' || true)
-[ -z "$found" ] || report "only the app may erase what was learned, or learn from dictations" "$found"
+[ -z "$found" ] || report "only the app may erase what was learned" "$found"
 # Nothing that was copied, typed or said may reach a log or the message of a crash.
 private=$(swift_files App Keyboard Packages/EzraKit/Sources |
     grep -E '/(Clipboard[^/]*|Pasteboard|ProtectedDisk|Memory[^/]*|Typed[^/]*|LearnedWords|YourWords)\.swift$' || true)
@@ -160,7 +178,7 @@ found=$(matches "$logs|fatalError|precondition|assert(ionFailure)?\(" <<<"$priva
 # names, such as completeFileProtectionUnlessOpen, so the name has to end here. `disk` is ProtectedDisk. `store` is the
 # keyboard's KeyboardMemoryStore and `host` the app's MemoryHost, and both write with it.
 found=$(matches '\.write\(|createFile|FileHandle|OutputStream' <<<"$private" |
-    grep -vE 'disk\.write\(|store\.write\(typed:|host\.write\(|\.write\(.*completeFileProtection([^A-Za-z]|$)' || true)
+    grep -vE 'disk\.write\(|store\.write\((typed|spoken):|host\.write\(|\.write\(.*completeFileProtection([^A-Za-z]|$)' || true)
 [ -z "$found" ] || report "the clipboard and the memory must write with complete file protection" "$found"
 
 # 12. iOS hands over names and text replacements on a thread of its own. A closure from the keyboard's code belongs to
@@ -177,10 +195,13 @@ grep -qE '\.protectionKey: FileProtectionType\.completeUnlessOpen$' "$recordings
 grep -qE 'isExcludedFromBackup = true$' "$recordings" || report "$recordings must keep its files out of backups"
 found=$(matches "$logs" <<<"$recordings")
 [ -z "$found" ] || report "$recordings must not log anything" "$found"
-# In the App Group, the keyboard could read them.
+# Never in the App Group: the app and the keyboard each keep their own recordings to themselves.
 found=$(swift_files App Keyboard Packages/EzraKit/Sources | grep -vxF "$recordings" | matches 'SoundFolder\(' |
-    grep -vF 'SoundFolder(support.appending(path: "Recordings"))' || true)
-[ -z "$found" ] || report "recordings belong in the app's own folder" "$found"
+    grep -vF 'SoundFolder(support.appending(path: "Recordings"))' |
+    grep -vF 'DictationHost.swift' || true)
+[ -z "$found" ] || report "recordings belong in the own folder of the app or of the keyboard" "$found"
+grep -qF 'let own = URL.applicationSupportDirectory.' "$dictation" && grep -qF 'directory: own, app: directory' "$dictation" ||
+    report "$dictation must keep dictations in the keyboard's own folder"
 
 # 14. iOS replaces what it knows about the field on a thread of its own, and asking for it meanwhile ends the keyboard.
 # `field` and `needsGlobe` in the keyboard wait for the end of that, so everything else has to use them.

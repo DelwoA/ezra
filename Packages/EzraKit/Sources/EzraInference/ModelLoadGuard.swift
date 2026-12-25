@@ -174,12 +174,26 @@ public enum LoadPlan: Equatable, Sendable {
     case fallBack(from: String, to: String)
     /// The chosen model ended the app. `suggestion` is a smaller one to download, if there is any.
     case blocked(modelID: String, suggestion: String?)
+    /// This version does not know the chosen model any more, as with the multilingual ones since the keyboard dictates.
+    /// The best one that is installed takes its place. Nil if there is none, and then the next download does.
+    case replace(with: String?)
     case chooseModel
 
     public init(
         activeID: String?, installedIDs: Set<String>, interruptedIDs: Set<String>, catalog: ModelCatalog
     ) {
-        guard let activeID, let active = catalog.model(id: activeID), installedIDs.contains(activeID) else {
+        guard let activeID else {
+            self = .chooseModel
+            return
+        }
+        guard let active = catalog.model(id: activeID) else {
+            let usable = catalog.models.filter {
+                installedIDs.contains($0.id) && !interruptedIDs.contains($0.id)
+            }
+            self = .replace(with: usable.max { $0.downloadSize < $1.downloadSize }?.id)
+            return
+        }
+        guard installedIDs.contains(activeID) else {
             self = .chooseModel
             return
         }

@@ -1,4 +1,5 @@
 import EzraAudio
+import EzraDictation
 import EzraIPC
 import Foundation
 import Observation
@@ -22,7 +23,7 @@ final class KeyboardLink {
     /// The recording that still needs its text. Nil while the app writes it.
     private(set) var savedSound: SavedSound?
     /// A text that the keyboard keeps for the user, because the dictation did not end as usual.
-    private(set) var isTextWaiting = false
+    private(set) var waitingText: String?
 
     @ObservationIgnored private let dictation: DictationController
     @ObservationIgnored private let microphone: SessionController
@@ -47,7 +48,7 @@ final class KeyboardLink {
         store = IPCLocation.directory(appGroupID: identity.appGroupID).map(HostStore.init)
         let groupID = identity.appGroupID
         session = store.map {
-            HostSession(store: $0, sounds: SoundFiles(folder: sounds), now: .now, learn: learn) {
+            HostSession(store: $0, sounds: SavedSoundFiles(sounds), now: .now, learn: learn) {
                 DarwinNotification($0, appGroupID: groupID).post()
             }
         }
@@ -163,8 +164,8 @@ final class KeyboardLink {
     private func followSession() {
         guard let session else { return }
         if savedSound != session.savedSound { savedSound = session.savedSound }
-        let isTextWaiting = session.isTextWaiting(now: .now)
-        if self.isTextWaiting != isTextWaiting { self.isTextWaiting = isTextWaiting }
+        let waitingText = session.waitingText(now: .now)
+        if self.waitingText != waitingText { self.waitingText = waitingText }
     }
 
     /// iOS can start the app while its files are still closed, as after a restart of the iPhone. Whether a recording may
@@ -216,6 +217,10 @@ final class KeyboardLink {
         if case .cancel = session?.throwAway(id, now: .now), dictation.requestId == id { dictation.cancel() }
         if handoff == id { handoff = nil }
         followSession()
+    }
+
+    func throwAwayWaitingText() {
+        if waitingText != nil, let id = session?.status.requestId { throwAway(id) }
     }
 
     // MARK: What the keyboard asks for
@@ -291,33 +296,6 @@ final class KeyboardLink {
             presence = try store.readKeyboardSeen().map { .lastSeen($0.lastSeenAt) } ?? .notSeen
         } catch {
             presence = .unreadable
-        }
-    }
-}
-
-/// The recordings, as the package for the keyboard's files knows them. It knows nothing about sound.
-nonisolated private struct SoundFiles: SavedSounds {
-    let folder: SoundFolder
-
-    func all() throws -> [SavedSound] {
-        try folder.sounds().map {
-            SavedSound(
-                requestId: $0.requestId, changedAt: $0.changedAt, duration: $0.duration / .seconds(1),
-                wasTried: $0.wasTried)
-        }
-    }
-
-    func delete(_ requestId: UUID) throws { try folder.delete(requestId) }
-    func setDate(_ date: Date, of requestId: UUID) throws { try folder.setDate(date, of: requestId) }
-}
-
-extension SoundWriter.Extent {
-    /// As the keyboard hears of it.
-    fileprivate var savesSound: Bool? {
-        switch self {
-        case .everything: true
-        case .beginning: false
-        case .nothing: nil
         }
     }
 }

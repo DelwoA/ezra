@@ -47,8 +47,13 @@ enum KeyboardStatus: Equatable {
                 localized: "What you said before that is in your text. Tap the microphone to go on."))
     }
 
-    /// - Parameter canOpenApp: false when the handoff is switched off or iOS refused it.
-    func message(appName: String, canOpenApp: Bool) -> Message {
+    /// - Parameters:
+    ///   - canOpenApp: false when the handoff is switched off or iOS refused it.
+    ///   - isGettingReady: iOS still prepares the model, which takes up to a minute.
+    func message(appName: String, canOpenApp: Bool, isGettingReady: Bool = false) -> Message {
+        if isGettingReady, self == .dictation(.transcribing) {
+            return Message(title: String(localized: "Getting ready, your text follows"), tone: .neutral)
+        }
         var message = text(appName: appName, canOpenApp: canOpenApp)
         message.page = state?.page
         return message
@@ -77,7 +82,7 @@ enum KeyboardStatus: Equatable {
                     title: String(localized: "Open \(appName) to arm the mic"),
                     advice: String(localized: "Start a session there, then come back here."))
         case .dictation(.ready): Message(title: String(localized: "Ready"), tone: .neutral)
-        case .dictation(.preparing): Message(title: String(localized: "Connecting mic…"), tone: .neutral)
+        case .dictation(.preparing): Message(title: String(localized: "One moment…"), tone: .neutral)
         case .dictation(.recording): Message(title: String(localized: "Listening…"), tone: .neutral)
         // Its sheet and the line above the keys say more. This is only for VoiceOver on the microphone.
         case .dictation(.stopped), .dictation(.soundWaiting):
@@ -110,8 +115,24 @@ enum KeyboardStatus: Equatable {
         }
     }
 
+    /// Why there is no microphone, in one sentence.
+    static func reason(for failure: StatusRecord.Failure, appName: String) -> String {
+        switch failure {
+        case .microphoneDenied:
+            String(localized: "\(appName) may not use the microphone. Allow it in Settings, \(appName).")
+        case .microphoneInUse: String(localized: "The microphone is in use, for example by a call.")
+        case .microphoneBlocked:
+            String(localized: "Lockdown Mode does not let a keyboard use the microphone.")
+        default: String(localized: "The microphone did not start.")
+        }
+    }
+
     private static func message(for failure: StatusRecord.Failure, appName: String) -> Message {
         switch failure {
+        case .microphoneInUse, .microphoneBlocked, .microphoneSilent:
+            Message(
+                title: String(localized: "No microphone, tap to try again"),
+                advice: reason(for: failure, appName: appName))
         case .microphoneDenied:
             Message(
                 title: String(localized: "Allow the microphone in Settings"),

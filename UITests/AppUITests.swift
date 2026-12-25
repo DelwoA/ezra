@@ -26,9 +26,10 @@ final class AppUITests: KeyboardTestCase {
         XCTAssertTrue(app.buttons["glossary"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["appearance-dark"].isSelected, "dark is the default")
         screenshot("page-customize")
-        let timeout = app.buttons["session-timeout"]
-        scroll(to: timeout)
-        XCTAssertTrue(timeout.isHittable)
+        let setup = app.buttons["setup"].firstMatch
+        scroll(to: setup)
+        XCTAssertTrue(setup.isHittable)
+        XCTAssertFalse(app.buttons["session-timeout"].exists, "the microphone is on only for a dictation")
         screenshot("page-customize-2")
     }
 

@@ -11,7 +11,7 @@ private final class MemoryWorld {
     var saved: MemoryOptions?
 
     var directory: URL { processes.directory.appending(path: "memory") }
-    var keyboard: KeyboardMemoryStore { KeyboardMemoryStore(directory: directory) }
+    var keyboard: KeyboardMemoryStore { KeyboardMemoryStore(directory: directory, ownsSpoken: false) }
     var host: MemoryHost { host(on: ProtectedDisk()) }
     func host(on disk: ProtectedDisk) -> MemoryHost { MemoryHost(directory: directory, disk: disk) }
 
@@ -357,6 +357,28 @@ private final class MemoryWorld {
             ) { _, _ in nil })
         #expect(left == ["spoken", "typed", "yours"])
         #expect(world.published == before && world.typed == "one")
+    }
+
+    /// The keyboard writes the dictations. Catches a file that two processes write, and what a dead keyboard has left.
+    @Test func onlyTheOwnerWritesWhatWasSpoken() throws {
+        world.visit()
+        let generation = try #require(world.published).generation
+        #expect(try !world.keyboard.write(spoken: Data("one".utf8), replacing: nil, in: generation))
+        #expect(world.spoken == nil)
+
+        let owner = KeyboardMemoryStore(directory: world.directory, ownsSpoken: true)
+        #expect(try owner.write(spoken: Data("one".utf8), replacing: nil, in: generation))
+        #expect(world.spoken == "one")
+        #expect(try !owner.write(spoken: Data("late".utf8), replacing: nil, in: generation))
+        #expect(world.spoken == "one" && world.names(in: generation) == ["spoken.txt"])
+
+        let url = world.directory.appending(path: "\(generation.name)/.spoken.txt.\(UUID().uuidString).tmp")
+        try Data("secret".utf8).write(to: url)
+        let later = Date.now + MemoryFolder.writingLimit + 1
+        world.keyboard.deleteUnfinished(in: generation, now: later)
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        owner.deleteUnfinished(in: generation, now: later)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 
     /// Catches a "saved" that is none, and a keyboard that is told to read a file that was never written.

@@ -1,5 +1,6 @@
 import EzraIPC
 import SwiftUI
+import UIKit
 
 /// What became of a dictation that did not end as usual. Shows nothing while there is none.
 struct SavedSoundCard: View {
@@ -26,9 +27,19 @@ struct SavedSoundCard: View {
                     .accessibilityIdentifier("saved-get-text")
                 throwAway(sound.requestId)
             }
-        } else if services.keyboard.isTextWaiting {
-            card(Text("Your last text is ready"), detail: Text("It waits in the keyboard for one tap.")) {
-                EmptyView()
+        } else if let text = services.keyboard.waitingText {
+            if EzraFeatureFlags.dictatesInKeyboard {
+                // From a version that recorded in the app. The keyboard has dictations of its own and does not see this one.
+                card(Text("Your last text is ready"), detail: Text(verbatim: text)) {
+                    Button("Copy") { UIPasteboard.general.string = text }
+                        .buttonStyle(.accent)
+                        .accessibilityIdentifier("saved-copy")
+                    ThrowAwayButton { services.keyboard.throwAwayWaitingText() }
+                }
+            } else {
+                card(Text("Your last text is ready"), detail: Text("It waits in the keyboard for one tap.")) {
+                    EmptyView()
+                }
             }
         }
     }

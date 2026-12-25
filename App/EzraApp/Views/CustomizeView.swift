@@ -90,32 +90,42 @@ struct CustomizeView: View {
                 .themedRows()
 
                 Section {
-                    Picker("Keep microphone ready", selection: $settings.sessionTimeout) {
-                        ForEach(SessionTimeout.allCases) { Text($0.title).tag($0) }
+                    if !EzraFeatureFlags.dictatesInKeyboard {
+                        Picker("Keep microphone ready", selection: $settings.sessionTimeout) {
+                            ForEach(SessionTimeout.allCases) { Text($0.title).tag($0) }
+                        }
+                        .accessibilityIdentifier("session-timeout")
                     }
-                    .accessibilityIdentifier("session-timeout")
                     microphone
                     NavigationLink {
                         SetupView(services: services, showModels: showModels)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Setup")
-                            Text("Every step, and the microphone session")
-                                .font(.footnote).foregroundStyle(EzraTheme.muted)
+                            Text(
+                                EzraFeatureFlags.dictatesInKeyboard
+                                    ? "Every step" : "Every step, and the microphone session"
+                            )
+                            .font(.footnote).foregroundStyle(EzraTheme.muted)
                         }
                     }
                     .accessibilityIdentifier("setup")
                 } header: {
                     Text("Microphone")
                 } footer: {
-                    Text(sessionExplanation).themedFooter()
+                    Text(
+                        EzraFeatureFlags.dictatesInKeyboard
+                            ? "The microphone is on only while you dictate." : sessionExplanation
+                    ).themedFooter()
                 }
                 .themedRows()
 
                 Section("Privacy") {
                     fact("Speech becomes text on this iPhone, and never leaves it.", "lock.fill")
                     fact(
-                        "The recording stays on this iPhone and is deleted once its text is ready. If there is no text yet, it is kept for one day at most, and the app deletes it the next time it runs after that.",
+                        EzraFeatureFlags.dictatesInKeyboard
+                            ? "The recording stays on this iPhone and is deleted once its text is ready. If there is no text yet, it is kept for one day at most, and deleted the next time the keyboard appears after that."
+                            : "The recording stays on this iPhone and is deleted once its text is ready. If there is no text yet, it is kept for one day at most, and the app deletes it the next time it runs after that.",
                         "waveform")
                     fact(
                         "The words that the keyboard learns stay on this iPhone. You can see, change and erase them in Memory.",
@@ -127,8 +137,10 @@ struct CustomizeView: View {
                 Section {
                     Toggle("Show the keyboard test", isOn: $settings.showsKeyboardTest)
                         .accessibilityIdentifier("keyboard-test")
-                    NavigationLink("Live words test") { LiveWordsTestView(test: services.liveWordsTest) }
-                        .accessibilityIdentifier("live-words-test")
+                    if !EzraFeatureFlags.dictatesInKeyboard {
+                        NavigationLink("Live words test") { LiveWordsTestView(test: services.liveWordsTest) }
+                            .accessibilityIdentifier("live-words-test")
+                    }
                 } header: {
                     Text("For testing")
                 } footer: {

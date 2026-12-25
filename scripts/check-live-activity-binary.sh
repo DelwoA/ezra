@@ -25,7 +25,7 @@ symbols=$(nm "$binary" 2>/dev/null | xcrun swift-demangle || true)
 # Without this, a stripped binary would pass the check below.
 grep -q 'SessionLiveActivity' <<<"$symbols" ||
     report "no SessionLiveActivity symbols; the binary is stripped or is not the Live Activity"
-for module in WhisperKit ArgmaxCore EzraInference EzraAudio EzraIPC EzraFormatting; do
+for module in WhisperKit ArgmaxCore EzraInference EzraDictation EzraAudio EzraIPC EzraFormatting; do
     found=$(grep -m 3 "$module" <<<"$symbols" || true)
     [ -z "$found" ] || report "the Live Activity contains code from $module" "$found"
 done

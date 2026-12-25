@@ -22,6 +22,16 @@
     "%@ limit, text inserted" : {
 
     },
+    "%@ may not use the microphone. Allow it in Settings, %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ may not use the microphone. Allow it in Settings, %2$@."
+          }
+        }
+      }
+    },
     "%@ settings" : {
 
     },
@@ -58,15 +68,6 @@
     "ABC" : {
 
     },
-    "Adds these words" : {
-
-    },
-    "Adds this word" : {
-
-    },
-    "Again?" : {
-      "comment" : "Insert the text again?"
-    },
     "Activity" : {
 
     },
@@ -79,6 +80,15 @@
     "Added, number %lld" : {
 
     },
+    "Adds these words" : {
+
+    },
+    "Adds this word" : {
+
+    },
+    "Again?" : {
+      "comment" : "Insert the text again?"
+    },
     "Allow the microphone in %@" : {
 
     },
@@ -90,6 +100,9 @@
     },
     "Asks once more" : {
 
+    },
+    "call" : {
+      "comment" : "Return key"
     },
     "Cancel" : {
 
@@ -121,7 +134,10 @@
     "Close the search" : {
 
     },
-    "Connecting mic…" : {
+    "continue" : {
+      "comment" : "Return key"
+    },
+    "Copy something while this keyboard is open, or just before you open it." : {
 
     },
     "Corrects the word you are typing" : {
@@ -153,6 +169,9 @@
     },
     "Dictation unavailable in this build" : {
 
+    },
+    "done" : {
+      "comment" : "Return key"
     },
     "Done" : {
 
@@ -190,8 +209,14 @@
     "Gets it ready to paste" : {
 
     },
+    "Getting ready, your text follows" : {
+
+    },
     "Glossary" : {
 
+    },
+    "go" : {
+      "comment" : "Return key"
     },
     "Hides this message" : {
 
@@ -223,18 +248,6 @@
     "Interrupted, tap to try again" : {
 
     },
-    "No emoji found" : {
-
-    },
-    "Replaces the word you are typing, or follows a finished one" : {
-
-    },
-    "Search Emoji" : {
-
-    },
-    "Shows the letters, which write in here" : {
-
-    },
     "iOS asks each time. %@ says how to stop that." : {
 
     },
@@ -251,6 +264,15 @@
 
     },
     "It starts recording. Swipe back and keep speaking." : {
+
+    },
+    "join" : {
+      "comment" : "Return key"
+    },
+    "Just now" : {
+
+    },
+    "Keep" : {
 
     },
     "Keeps the word as you typed it" : {
@@ -277,19 +299,31 @@
     "Live words" : {
 
     },
+    "Lockdown Mode does not let a keyboard use the microphone." : {
+
+    },
     "Makes the next letter a capital" : {
 
     },
     "Microphone level" : {
 
     },
-    "New copy. Add it" : {
-
-    },
     "Model not ready, open %@" : {
 
     },
+    "New copy. Add it" : {
+
+    },
+    "next" : {
+      "comment" : "Return key"
+    },
     "Next keyboard" : {
+
+    },
+    "No emoji found" : {
+
+    },
+    "No microphone, tap to try again" : {
 
     },
     "No room left. Unpin a picture, then try again" : {
@@ -302,6 +336,9 @@
 
     },
     "Not enough memory" : {
+
+    },
+    "Not recording" : {
 
     },
     "Not recording yet" : {
@@ -319,6 +356,9 @@
     "Objects" : {
 
     },
+    "One moment…" : {
+
+    },
     "Only text, links and pictures are kept" : {
 
     },
@@ -326,6 +366,9 @@
 
     },
     "Only the first %@ are saved." : {
+
+    },
+    "Open %@ and download a model" : {
 
     },
     "Open %@ to arm the mic" : {
@@ -388,8 +431,26 @@
     "Removes what was just inserted" : {
 
     },
+    "Replaces the word you are typing, or follows a finished one" : {
+
+    },
+    "return" : {
+      "comment" : "Return key"
+    },
+    "route" : {
+      "comment" : "Return key"
+    },
     "Say something" : {
 
+    },
+    "search" : {
+      "comment" : "Return key"
+    },
+    "Search Emoji" : {
+
+    },
+    "send" : {
+      "comment" : "Return key"
     },
     "Session ended, tap the mic" : {
 
@@ -412,10 +473,16 @@
     "Shows the keys. Nothing is lost." : {
 
     },
+    "Shows the letters, which write in here" : {
+
+    },
     "Slide to move" : {
 
     },
     "Smileys and People" : {
+
+    },
+    "space" : {
 
     },
     "Start a session there, then come back here." : {
@@ -463,6 +530,9 @@
     "Text inserted" : {
 
     },
+    "Text is ready" : {
+
+    },
     "The clipboard needs Full Access." : {
 
     },
@@ -490,6 +560,12 @@
     "The last words were" : {
 
     },
+    "The microphone did not start." : {
+
+    },
+    "The microphone is in use, for example by a call." : {
+
+    },
     "The rest is missing." : {
 
     },
@@ -497,9 +573,6 @@
 
     },
     "This copy is no longer there" : {
-
-    },
-    "Text is ready" : {
 
     },
     "Throw away" : {
@@ -518,6 +591,9 @@
 
     },
     "Travel" : {
+
+    },
+    "Try again" : {
 
     },
     "Turn it on in %@ under Customize, Clipboard. This keyboard then keeps what you copy for %@, on this iPhone only." : {
@@ -592,48 +668,6 @@
 
     },
     "Your text is ready" : {
-
-    },
-    "call" : {
-      "comment" : "Return key"
-    },
-    "continue" : {
-      "comment" : "Return key"
-    },
-    "Copy something while this keyboard is open, or just before you open it." : {
-
-    },
-    "done" : {
-      "comment" : "Return key"
-    },
-    "go" : {
-      "comment" : "Return key"
-    },
-    "join" : {
-      "comment" : "Return key"
-    },
-    "Just now" : {
-
-    },
-    "Keep" : {
-
-    },
-    "next" : {
-      "comment" : "Return key"
-    },
-    "return" : {
-      "comment" : "Return key"
-    },
-    "route" : {
-      "comment" : "Return key"
-    },
-    "search" : {
-      "comment" : "Return key"
-    },
-    "send" : {
-      "comment" : "Return key"
-    },
-    "space" : {
 
     }
   },

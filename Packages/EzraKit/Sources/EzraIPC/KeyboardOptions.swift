@@ -22,11 +22,14 @@ public struct KeyboardOptions: Equatable, Sendable {
     public var clipboard: ClipboardOptions?
     /// Nil until the app has come to the screen once, and while it cannot read the choice.
     public var memory: MemoryOptions?
+    /// Nil while there is no model that the keyboard can use.
+    public var dictation: DictationOptions?
 
     public init(
         hapticsEnabled: Bool = true, hapticStrength: HapticStrength = .standard,
         showsKeyboardTest: Bool = false, splitsKeys: Bool = true, hasGraphiteKeys: Bool = false,
-        hasSmartPunctuation: Bool = true, clipboard: ClipboardOptions? = nil, memory: MemoryOptions? = nil
+        hasSmartPunctuation: Bool = true, clipboard: ClipboardOptions? = nil, memory: MemoryOptions? = nil,
+        dictation: DictationOptions? = nil
     ) {
         self.hapticsEnabled = hapticsEnabled
         self.hapticStrength = hapticStrength
@@ -36,6 +39,22 @@ public struct KeyboardOptions: Equatable, Sendable {
         self.hasSmartPunctuation = hasSmartPunctuation
         self.clipboard = clipboard
         self.memory = memory
+        self.dictation = dictation
+    }
+}
+
+/// How the keyboard writes a dictation itself.
+public struct DictationOptions: Codable, Equatable, Sendable {
+    /// The folder of the model, inside `ModelLocation`.
+    public var model: String
+    public var removesFillers: Bool
+    /// Whether words show while the user speaks.
+    public var showsWords: Bool
+
+    public init(model: String, removesFillers: Bool, showsWords: Bool) {
+        self.model = model
+        self.removesFillers = removesFillers
+        self.showsWords = showsWords
     }
 }
 
