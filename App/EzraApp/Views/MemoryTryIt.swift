@@ -10,14 +10,14 @@ struct MemoryTryIt: View {
     @FocusState.Binding private var isFocused: Bool
     @State private var text = ""
     @State private var suggestions: Suggestions?
-    @State private var lookup: MemoryLookup
+    /// Made for the first question and then kept, because it opens the spelling checker and the list of emoji.
+    @State private var lookup: MemoryLookup?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     init(library: MemoryLibrary, isFocused: FocusState<Bool>.Binding) {
         self.library = library
         _isFocused = isFocused
-        _lookup = State(initialValue: MemoryLookup(vocabulary: library.vocabulary))
     }
 
     /// In landscape and with the largest text, the keyboard leaves room for the words and the field, and for nothing
@@ -58,6 +58,8 @@ struct MemoryTryIt: View {
         .task(id: Question(text: text, options: library.options, isRead: library.memory != nil)) {
             // The key is drawn first, as in the keyboard.
             guard (try? await Task.sleep(for: .seconds(LookupTurn.pause))) != nil else { return }
+            let lookup = lookup ?? MemoryLookup(vocabulary: library.vocabulary)
+            self.lookup = lookup
             let memory = library.options?.isOn == true ? library.memory : nil
             let found = await lookup.suggestions(for: text, with: memory)
             if !Task.isCancelled { suggestions = found }
