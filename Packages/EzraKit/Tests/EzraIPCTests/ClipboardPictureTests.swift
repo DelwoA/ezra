@@ -407,11 +407,11 @@ import Testing
         #expect(ClipboardPicture.isOutweighed(by: text) == isOutweighed)
     }
 
-    /// Catches a screenshot that is refused, and a picture that ends the keyboard while it is decoded.
+    /// Catches a photo or a screenshot that is refused, and a picture that ends the keyboard while it is decoded.
     @Test(
         arguments: [
             (.png, 1320, 2868, true), (.png, 4000, 1000, true), (.png, 4001, 1000, false),
-            (.heic, 4032, 3024, false), (.jpeg, 4032, 3024, true), (.jpeg, 8064, 6048, true),
+            (.heic, 4032, 3024, true), (.heif, 8064, 6048, true), (.jpeg, 8064, 6048, true),
             (.jpeg, 12000, 9000, false), (.png, .max, .max, false), (.jpeg, 0, 10, false),
             (.png, 10, -1, false),
         ] as [(ClipboardPicture.Format, Int, Int, Bool)])

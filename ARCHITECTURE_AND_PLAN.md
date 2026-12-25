@@ -574,7 +574,7 @@ The keyboard reads iOS's clipboard and writes the history. The app can only swit
 - **Even then nothing is read by itself** if an app has marked it as secret, if the count is not higher than the last one, if it may be from before a Clear all in the app, or in a private field: one that says it is for a password, a code or the number of a card. The copy is then noted, and offered in the next field too. Most apps do not say what their fields are for, so no text for the user promises this.
 
 - **Never read, not even on a tap:** a copy that an app marks with a type name as secret, temporary or made by a machine, and one without a text, a link or a picture. iOS has marks of its own (it expires, it stays on this iPhone, it is concealed), but no way for another app to read them. So a copy that has only those is read and kept.
-- **Not kept:** a text of more than 30,000 bytes, spaces alone, a picture of more than 5 MB or more than 4 million pixels (50 million for JPEG), and one that cannot be opened.
+- **Not kept:** a text of more than 30,000 bytes, spaces alone, a picture of more than 5 MB or more than 4 million pixels (50 million for JPEG and HEIC), and one that cannot be opened.
 - **Most passwords have no mark,** also those from password apps. Ezra keeps them like any other text. A test holds this, so that no text for the user promises more.
 - **An emptied clipboard** takes its copy out of the history, if the count is the remembered one or the next. Password apps empty it after a while. If the file cannot be deleted, each look tries again as long as the clipboard stays empty. This is a help and no promise: if something else is copied before the next look, nobody can tell.
 

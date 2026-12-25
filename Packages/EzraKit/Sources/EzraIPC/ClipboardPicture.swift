@@ -22,8 +22,9 @@ public struct ClipboardPicture: Equatable, Sendable {
     /// Most formats have to be decoded as a whole before there is a small picture, with 4 bytes for each pixel. A
     /// screenshot of the largest iPhone has 3.8 million.
     public static let maxPixels = 4_000_000
-    /// JPEG can be decoded at an eighth of its size from the start. This is the largest photo of an iPhone.
-    public static let maxPixelsOfJPEG = 50_000_000
+    /// JPEG can be decoded at an eighth of its size from the start, and HEIC in tiles. This is the largest photo of an
+    /// iPhone.
+    public static let maxPixelsOfPhotos = 50_000_000
     /// The long side of the small picture on a card, in pixels.
     public static let smallSide = 400
 
@@ -37,7 +38,11 @@ public struct ClipboardPicture: Equatable, Sendable {
 
     /// Whether the keyboard has the memory to make the small picture. Not for a size that no picture can have.
     public static func canDecode(_ format: Format, width: Int, height: Int) -> Bool {
-        let limit = format == .jpeg ? maxPixelsOfJPEG : maxPixels
+        let limit =
+            switch format {
+            case .jpeg, .heic, .heif: maxPixelsOfPhotos
+            case .png, .gif, .webp, .tiff: maxPixels
+            }
         // Divided, because a damaged file can claim sides whose product does not fit into a number.
         return width > 0 && height > 0 && width <= limit / height
     }

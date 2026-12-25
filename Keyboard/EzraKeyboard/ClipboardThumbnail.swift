@@ -23,7 +23,10 @@ nonisolated enum ClipboardThumbnail {
         guard ClipboardPicture.canDecode(format, width: width, height: height) else {
             return .tooLargePicture
         }
-        guard let small = autoreleasepool(invoking: { small(of: source, at: index) }) else {
+        // Only a picture that can let something through says so.
+        let isOpaque = facts[kCGImagePropertyHasAlpha] as? Bool != true
+        guard let small = autoreleasepool(invoking: { small(of: source, at: index, isOpaque: isOpaque) })
+        else {
             return .damagedPicture
         }
         // Not loaded: iOS reads the parts that somebody asks for, also after the file has lost its name.
@@ -31,7 +34,7 @@ nonisolated enum ClipboardThumbnail {
         return .picture(ClipboardPicture(format: format, original: original), small: small)
     }
 
-    private static func small(of source: CGImageSource, at index: Int) -> Data? {
+    private static func small(of source: CGImageSource, at index: Int, isOpaque: Bool) -> Data? {
         let options: [CFString: Any] = [
             // One that is in the file already can be too small, or show something else.
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -43,8 +46,8 @@ nonisolated enum ClipboardThumbnail {
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else {
             return nil
         }
-        // A sticker lets the card show through, which JPEG cannot store.
-        let isOpaque = [.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
+        // A sticker lets the card show through, which JPEG cannot store. The small picture of a HEIC photo always claims
+        // that it does too, and as PNG it would be many times as large.
         let format = isOpaque ? ClipboardPicture.Format.jpeg : .png
         let data = NSMutableData()
         guard
