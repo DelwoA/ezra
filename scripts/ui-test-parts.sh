@@ -2,7 +2,7 @@
 # Deals the UI tests out to several machines, for the ui-tests workflow. It prints a JSON list with one entry for each
 # machine: the names to give to scripts/ui-tests.sh.
 # Usage: scripts/ui-test-parts.sh [TestClass | TestClass/testMethod ...]   Without a name it deals out all of them.
-#   MACHINES: the most machines to use (default 4: a GitHub account gets 5 Macs at a time, and CI needs one)
+#   MACHINES: the most machines to use (default 4: a GitHub account gets 5 Macs at a time, and CI needs some too)
 #   ENOUGH:   tests that are worth a machine of their own (default 6: a machine needs 14 minutes before its first test)
 set -euo pipefail
 cd "$(dirname "$0")/.."
