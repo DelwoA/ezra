@@ -2,7 +2,8 @@ name: ui-tests
 
 # Drives the keyboard and the app in a new Simulator. A Simulator needs several gigabytes of memory, which is too
 # much for a Mac that is in use, so the tests run here: started by hand for a branch, and by themselves when this
-# file or their script changes.
+# file or one of their scripts changes. All of them take about three hours on one machine, so scripts/ui-test-parts.sh
+# deals them out to as many as four, which works because each test works alone and in any order.
 #   gh workflow run ui-tests.yml --ref <branch>
 #   gh workflow run ui-tests.yml --ref <branch> -f tests="TypingUITests DictationUITests/testCancelInsertsNothing"
 # A new run replaces one that is still going for the same branch and the same tests.
@@ -17,6 +18,7 @@ on:
     paths:
       - .github/workflows/ui-tests.yml
       - scripts/ui-tests.sh
+      - scripts/ui-test-parts.sh
 
 permissions:
   contents: read
@@ -26,14 +28,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ui-tests:
+  parts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.deal.outputs.parts }}
+    env:
+      # Through the environment, so that what was typed is never part of the script.
+      TESTS: ${{ inputs.tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: deal
+        run: |
+          # No file name expansion, and one argument for each name.
+          set -f
+          parts=$(scripts/ui-test-parts.sh $TESTS)
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+
+  part:
+    name: part ${{ strategy.job-index }}
+    needs: parts
+    strategy:
+      # Show every failure of a run at once.
+      fail-fast: false
+      matrix:
+        tests: ${{ fromJSON(needs.parts.outputs.parts) }}
     # GitHub-hosted only. A self-hosted runner on a public repository would run code from any fork.
     runs-on: xcode-27
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      # Through the environment, so that what was typed is never part of the script.
-      TESTS: ${{ inputs.tests }}
+      TESTS: ${{ matrix.tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,17 +71,25 @@ jobs:
         # A job that runs out of time is cancelled, and uploads nothing.
         timeout-minutes: 80
         run: |
-          # No file name expansion, and one argument for each name.
-          set -f
+          # One argument for each name.
           scripts/ui-tests.sh $TESTS
       # The results with the screenshots that the tests take, and the logs. Also after a failure, when they matter most.
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ui-tests
+          name: ui-tests-${{ strategy.job-index }}
           path: |
             build/ui-tests/results.xcresult
             build/ui-tests/build.log
             build/ui-tests/test.log
           retention-days: 7
           if-no-files-found: ignore
+
+  # One result for all parts. always(): a skipped job would look like a pass.
+  ui-tests:
+    needs: part
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.part.result }}" = success

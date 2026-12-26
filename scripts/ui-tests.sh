@@ -41,10 +41,10 @@ status=0
 xcodebuild test-without-building -project Ezra.xcodeproj -scheme EzraApp -configuration Debug \
     -destination "id=$simulator" -derivedDataPath "$output/derived" -resultBundlePath "$results" \
     -collect-test-diagnostics never ${only[@]+"${only[@]}"} >"$output/test.log" 2>&1 || status=$?
-grep -E "^Test Case .*(passed|failed)|: error: |Executed [0-9]+ tests" "$output/test.log" || tail -40 "$output/test.log"
-# A name that matches no test must not count as a pass.
+grep -E "^Test Case .*(passed|failed|skipped)|: error: |Executed [0-9]+ tests" "$output/test.log" || tail -40 "$output/test.log"
+# A name that matches no test must not count as a pass. A test may skip itself, and says why.
 for test in ${1+"$@"}; do
-    if ! grep -qE "^Test Case '-\[EzraUITests\.${test/\// }[] ].*(passed|failed)" "$output/test.log"; then
+    if ! grep -qE "^Test Case '-\[EzraUITests\.${test/\// }[] ].*(passed|failed|skipped)" "$output/test.log"; then
         echo "No test ran for $test. Check the name." >&2
         status=1
     fi
