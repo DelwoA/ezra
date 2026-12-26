@@ -1019,7 +1019,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  verify:
+  part:                                  # and a job `verify`, which passes only when all three do
+    strategy:
+      matrix:
+        parts: [kit, quick release, identity whisper]
     runs-on: xcode-27
     timeout-minutes: 30
     env:
@@ -1027,7 +1030,7 @@ jobs:
     steps:
       - uses: actions/checkout@<full commit SHA>
       - run: scripts/install-xcodegen.sh   # version 2.49.1, checksum verified
-      - run: scripts/verify.sh
+      - run: scripts/verify.sh ${{ matrix.parts }}
 ```
 
 - CI uses no secrets and only GitHub-hosted runners. A self-hosted runner on a public repository would run code from any fork.

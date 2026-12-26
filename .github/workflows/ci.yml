@@ -13,15 +13,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  # The parts of scripts/verify.sh on three machines, in groups that take about as long (4 to 5 minutes, 26 Dec 2026).
+  # Together on one, they shared 3 cores and took 9 to 11. More machines would wait longer to start than they save.
+  part:
+    name: ${{ matrix.parts }}
     # GitHub-hosted only. A self-hosted runner on a public repository would run code from any fork.
     runs-on: xcode-27
     timeout-minutes: 30
+    strategy:
+      # Show every failure of a push at once.
+      fail-fast: false
+      matrix:
+        parts: [kit, quick release, identity whisper]
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: scripts/install-xcodegen.sh
-      - run: scripts/verify.sh
+      - if: matrix.parts != 'kit'
+        run: scripts/install-xcodegen.sh
+      - run: scripts/verify.sh ${{ matrix.parts }}
+
+  # One result for the whole script, under the name it always had. always(): a skipped job would look like a pass.
+  verify:
+    needs: part
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.part.result }}" = success
