@@ -1019,7 +1019,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  already-passed: ...   # after a merge, on Linux: scripts/already-passed.sh
   verify:
+    needs: already-passed
+    if: ${{ !cancelled() && needs.already-passed.outputs.answer != 'yes' }}
     runs-on: xcode-27
     timeout-minutes: 30
     env:
@@ -1030,6 +1033,7 @@ jobs:
       - run: scripts/verify.sh
 ```
 
+- On a pull request, `verify` notes which files it tests, as an artifact named after their git tree. After a merge it is skipped when such a run already passed on exactly the same files, which is the case when `main` has not moved since that run. Any doubt means that it runs, and runs of forks do not count.
 - CI uses no secrets and only GitHub-hosted runners. A self-hosted runner on a public repository would run code from any fork.
 - A second workflow, `ui-tests`, runs `scripts/ui-tests.sh` on the same image. It starts by hand for a branch (`gh workflow run ui-tests.yml --ref <branch>`, with `-f tests="..."` for some of them) and by itself only when the workflow or the script changes. It is not a required check, because it takes much longer than `verify`. It keeps the results, with the screenshots that the tests take, for 7 days. The tests run there and not on a developer's Mac, where a Simulator beside other work needs too much memory.
 - The `xcode-27` image has only iOS 27 Simulators. M1 adds a job on `macos-15`, which has iOS 18 Simulators, to test the oldest version we support. That image has Xcode 26, so the code must also build there.

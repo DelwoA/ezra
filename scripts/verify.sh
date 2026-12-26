@@ -40,6 +40,8 @@ echo "==> Promises about recordings"
 scripts/check-promises.sh
 echo "==> Colours"
 scripts/check-colors.sh build/colors
+echo "==> Look-up after a merge"
+scripts/already-passed.test.sh
 echo "==> Project"
 xcodegen generate --quiet
 
