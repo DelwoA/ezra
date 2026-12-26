@@ -13,7 +13,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # After a merge: did the pull request's last commit hold the same files, and did they pass? Then the checks need no
+  # second Mac. GitHub has few with Xcode 27, and pull requests wait for them.
+  already-passed:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      answer: ${{ steps.look.outputs.answer }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "answer=$(scripts/already-passed.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA" ci.yml)" >> "$GITHUB_OUTPUT"
+
   verify:
+    # On a pull request `already-passed` is skipped and says nothing, so the checks run. If it fails, they run too.
+    needs: already-passed
+    if: ${{ !cancelled() && needs.already-passed.outputs.answer != 'yes' }}
     # GitHub-hosted only. A self-hosted runner on a public repository would run code from any fork.
     runs-on: xcode-27
     timeout-minutes: 30
