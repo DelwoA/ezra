@@ -13,15 +13,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  # Each part of scripts/verify.sh gets a machine of its own. Together on one, they shared 3 cores and took 11 minutes.
+  part:
+    name: ${{ matrix.part }}
     # GitHub-hosted only. A self-hosted runner on a public repository would run code from any fork.
     runs-on: xcode-27
     timeout-minutes: 30
+    strategy:
+      # Show every failure of a push at once.
+      fail-fast: false
+      matrix:
+        part: [quick, tests, release, identity]
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: scripts/install-xcodegen.sh
-      - run: scripts/verify.sh
+      - if: matrix.part == 'release' || matrix.part == 'identity'
+        run: scripts/install-xcodegen.sh
+      - run: scripts/verify.sh ${{ matrix.part }}
+
+  # One result for the whole script, under the name it always had. always(): a skipped job would look like a pass.
+  verify:
+    needs: part
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.part.result }}" = success
