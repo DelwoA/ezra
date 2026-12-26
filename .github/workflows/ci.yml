@@ -13,15 +13,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # After a merge: did the pull request's last commit hold the same files, and did they pass? Then the checks need no
-  # second Mac. GitHub has few with Xcode 27, and pull requests wait for them.
+  # After a merge: did a pull request's run already pass on exactly the same files? Then the checks need no second Mac.
+  # GitHub has few with Xcode 27, and pull requests wait for them.
   already-passed:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
       actions: read
     outputs:
       answer: ${{ steps.look.outputs.answer }}
@@ -32,7 +31,7 @@ jobs:
       - id: look
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "answer=$(scripts/already-passed.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA" ci.yml)" >> "$GITHUB_OUTPUT"
+        run: echo "answer=$(scripts/already-passed.sh "$GITHUB_REPOSITORY" "$(git rev-parse 'HEAD^{tree}')" ci.yml)" >> "$GITHUB_OUTPUT"
 
   verify:
     # On a pull request `already-passed` is skipped and says nothing, so the checks run. If it fails, they run too.
@@ -47,5 +46,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # For already-passed.sh after the merge. What is checked out is the pull request merged into main. Without this
+      # record main is only checked once more, so a failed upload fails nothing.
+      - name: Note which files this run tests
+        id: tested
+        if: github.event_name == 'pull_request'
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "$tree" > "$RUNNER_TEMP/tested-files"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - name: Keep that note
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-${{ steps.tested.outputs.tree }}
+          path: ${{ runner.temp }}/tested-files
+          retention-days: 14
+          overwrite: true
       - run: scripts/install-xcodegen.sh
       - run: scripts/verify.sh
