@@ -17,7 +17,15 @@ let package = Package(
     ],
     targets: [
         .target(name: "EzraIPC"),
-        .target(name: "EzraFormatting"),
+        // Its tests type thousands of words, and most of their time went into code that was not optimised. Only for
+        // `swift test` on a Mac: a build for iOS never gets these flags. -assert-config keeps `assert` and the bounds
+        // checks of unsafe buffers, which -O alone removes silently.
+        .target(
+            name: "EzraFormatting",
+            swiftSettings: [
+                .unsafeFlags(
+                    ["-O", "-assert-config", "Debug"], .when(platforms: [.macOS], configuration: .debug))
+            ]),
         .target(name: "EzraAudio"),
         // From sound to text, for the app and the keyboard. It has no model files, no downloads and no network.
         .target(name: "EzraDictation", dependencies: ["EzraAudio", "EzraFormatting", "EzraIPC"]),
