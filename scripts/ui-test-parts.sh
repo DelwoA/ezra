@@ -13,6 +13,13 @@ all=$(awk '
     match($0, /func test[A-Za-z0-9_]*\(\)/) { print class "/" substr($0, RSTART + 5, RLENGTH - 7) }
 ' UITests/*.swift)
 
+# A test that is written in a way the lines above do not read, or that is in a subfolder, would never run.
+written=$(grep -rhoE --include='*.swift' 'func +`?test[A-Za-z0-9_]*' UITests | grep -c .)
+if [ "$written" -ne "$(grep -c . <<<"$all")" ]; then
+    echo "error: UITests has $written test functions, but $(grep -c . <<<"$all") would run. Read them all in $0." >&2
+    exit 1
+fi
+
 tests=$all
 if [ $# -gt 0 ]; then
     tests=
