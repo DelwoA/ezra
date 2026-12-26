@@ -4,8 +4,8 @@
 #   sh scripts/already-passed.sh <owner/repo> <git tree> <workflow file>    prints "yes" or "no"
 #
 # On a pull request the workflow records the files it tests: an artifact named "tested-<git tree>" (what GitHub
-# tests there is the pull request already merged into main). "yes" only when the newest run with that record is a
-# pull request's run of this workflow and all of it passed. Anything else is "no", an answer that GitHub did not
+# tests there is the pull request already merged into main). "yes" only when one single run has that record, and it is
+# a pull request's run of this workflow and all of it passed. Anything else is "no", an answer that GitHub did not
 # give included, so the checks then run as usual. The reason goes to standard error. Needs gh with GH_TOKEN.
 set -u
 
@@ -17,11 +17,14 @@ answer() {
   exit 0
 }
 
-# Runs of a fork do not count: anybody can write what those record.
+# Runs of a fork do not count: anybody can write what those record. With several runs it is not clear which result is
+# the last one, because a run that is started again keeps its number.
 run=$(gh api "repos/$repo/actions/artifacts?name=tested-$tree&per_page=100" --jq '[.artifacts[]
-  | select(.expired | not) | .workflow_run | select(.repository_id == .head_repository_id) | .id] | max // empty') ||
+  | select(.expired | not) | .workflow_run | select(.repository_id == .head_repository_id) | .id]
+  | unique | if length > 1 then "several" else .[0] // empty end') ||
   answer no "GitHub did not say which runs tested $tree"
 [ -n "$run" ] || answer no "no pull request's run tested these files ($tree)"
+[ "$run" != several ] || answer no "several runs tested these files ($tree)"
 
 result=$(gh api "repos/$repo/actions/runs/$run" --jq '[.event, .conclusion, .path] | join(" ")') ||
   answer no "GitHub did not say how run $run ended"
