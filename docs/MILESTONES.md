@@ -131,7 +131,7 @@ Also record the thermal state after 10 dictations in a row, and errors on a fixe
 - The SDK declares `documentIdentifier` as never nil, but it was nil for a moment while text changed, and that crashed the keyboard. The keyboard now treats it as an unknown field.
 - `HandoffFlagTests` covers the flag. A build with the flag off was not tried by hand.
 - On an iPhone 18 Pro Simulator, where iOS draws its own globe under the keyboard, Ezra shows no second one. No UI test covers this: `scripts/ui-tests.sh` uses a phone with a home button.
-- The UI tests do not run on every pull request. The `ui-tests` workflow runs them on GitHub when it is started for a branch.
+- The UI tests do not run on every pull request. The `ui-tests` workflow runs them on GitHub, on as many as four machines, when it is started for a branch.
 
 **Device checklist (iPhone 12)**
 
